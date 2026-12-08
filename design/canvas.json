@@ -1,0 +1,576 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-08T19:45:00Z"
+ },
+ "title": "Octopus B2B \u2014 customer app UI",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "Dashboard",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Catalogue.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 2420,
+   "title": "Sourcing catalogue",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Product.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 2480,
+   "title": "Product detail \u2014 matched to the live shop page",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RFQ.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 1120,
+   "title": "RFQ form + save bar",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Orders.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 1440,
+   "h": 1100,
+   "title": "Orders (IndexTable)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Order.dc.html": {
+   "x": 1520,
+   "y": 2600,
+   "w": 1440,
+   "h": 1180,
+   "title": "Order detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Wallet.dc.html": {
+   "x": 3040,
+   "y": 2600,
+   "w": 1440,
+   "h": 1040,
+   "title": "Wallet",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Requests.dc.html": {
+   "x": 4560,
+   "y": 2600,
+   "w": 1440,
+   "h": 980,
+   "title": "Request history",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Quotes.dc.html": {
+   "x": 0,
+   "y": 3900,
+   "w": 1440,
+   "h": 960,
+   "title": "Quote inbox",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Quote.dc.html": {
+   "x": 1520,
+   "y": 3900,
+   "w": 1440,
+   "h": 1240,
+   "title": "Quote detail: accept, counter, decline",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Shipment.dc.html": {
+   "x": 3040,
+   "y": 3900,
+   "w": 1440,
+   "h": 1280,
+   "title": "Shipment tracking (white-label)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Dropship.dc.html": {
+   "x": 4560,
+   "y": 3900,
+   "w": 1440,
+   "h": 1180,
+   "title": "Dropshipping + Shopify",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Settings.dc.html": {
+   "x": 0,
+   "y": 5300,
+   "w": 1440,
+   "h": 1320,
+   "title": "Settings: company, team, notifications",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Integrations.dc.html": {
+   "x": 1520,
+   "y": 5300,
+   "w": 1440,
+   "h": 1460,
+   "title": "Integrations: channels, API, webhooks",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pools.dc.html": {
+   "x": 3040,
+   "y": 5300,
+   "w": 1440,
+   "h": 1180,
+   "title": "MOQ pools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Turnkey.dc.html": {
+   "x": 4560,
+   "y": 5300,
+   "w": 1440,
+   "h": 2520,
+   "title": "Turnkey catalogue \u2014 312 projects",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Brand.dc.html": {
+   "x": 0,
+   "y": 7940,
+   "w": 1440,
+   "h": 2060,
+   "title": "Make My Brand",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Warehouse.dc.html": {
+   "x": 1520,
+   "y": 7940,
+   "w": 1440,
+   "h": 1700,
+   "title": "Warehouse (3PL)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Sourcing.dc.html": {
+   "x": 3040,
+   "y": 7940,
+   "w": 1440,
+   "h": 1360,
+   "title": "Request a product (not in catalogue)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Cart.dc.html": {
+   "x": 4560,
+   "y": 7940,
+   "w": 1440,
+   "h": 1180,
+   "title": "Quote cart",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Notifications.dc.html": {
+   "x": 0,
+   "y": 10120,
+   "w": 1440,
+   "h": 920,
+   "title": "Notifications",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Invoices.dc.html": {
+   "x": 1520,
+   "y": 10120,
+   "w": 1440,
+   "h": 900,
+   "title": "Invoices",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Support.dc.html": {
+   "x": 3040,
+   "y": 10120,
+   "w": 1440,
+   "h": 1280,
+   "title": "Support and tickets",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SignIn.dc.html": {
+   "x": 4560,
+   "y": 10120,
+   "w": 1440,
+   "h": 900,
+   "title": "Sign in \u2014 any Google account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Topup.dc.html": {
+   "x": 0,
+   "y": 11520,
+   "w": 1440,
+   "h": 1080,
+   "title": "Top up wallet",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pay.dc.html": {
+   "x": 1520,
+   "y": 11520,
+   "w": 1440,
+   "h": 1040,
+   "title": "Pay a balance from wallet",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Sample.dc.html": {
+   "x": 3040,
+   "y": 11520,
+   "w": 1440,
+   "h": 1120,
+   "title": "Order a sample",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BrandNew.dc.html": {
+   "x": 4560,
+   "y": 11520,
+   "w": 1440,
+   "h": 1700,
+   "title": "Start a brand job",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TurnkeyNew.dc.html": {
+   "x": 0,
+   "y": 13340,
+   "w": 1440,
+   "h": 1240,
+   "title": "Turnkey enquiry",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pool.dc.html": {
+   "x": 1520,
+   "y": 13340,
+   "w": 1440,
+   "h": 1240,
+   "title": "MOQ pool detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DropshipNew.dc.html": {
+   "x": 3040,
+   "y": 13340,
+   "w": 1440,
+   "h": 1180,
+   "title": "Request dropshipping",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Inbound.dc.html": {
+   "x": 4560,
+   "y": 13340,
+   "w": 1440,
+   "h": 1180,
+   "title": "Book an inbound",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Documents.dc.html": {
+   "x": 0,
+   "y": 14700,
+   "w": 1440,
+   "h": 980,
+   "title": "Documents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Search.dc.html": {
+   "x": 1520,
+   "y": 14700,
+   "w": 1440,
+   "h": 920,
+   "title": "Search results",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Shipping.dc.html": {
+   "x": 3040,
+   "y": 14700,
+   "w": 1440,
+   "h": 1320,
+   "title": "Shipping and duties guide",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Help.dc.html": {
+   "x": 4560,
+   "y": 14700,
+   "w": 1440,
+   "h": 1160,
+   "title": "Help and FAQ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TurnkeyProject.dc.html": {
+   "x": 0,
+   "y": 16140,
+   "w": 1440,
+   "h": 1740,
+   "title": "Turnkey project detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TurnkeyEnquiry.dc.html": {
+   "x": 1520,
+   "y": 16140,
+   "w": 1440,
+   "h": 2240,
+   "title": "My turnkey projects + BOQ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Buttons.dc.html": {
+   "x": 3040,
+   "y": 16140,
+   "w": 1440,
+   "h": 1760,
+   "title": "Admin button system \u2014 9 intents x 4 appearances",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Octo.dc.html": {
+   "x": 4560,
+   "y": 16140,
+   "w": 1440,
+   "h": 1460,
+   "title": "Octo assistant, read-only",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Subscription.dc.html": {
+   "x": 0,
+   "y": 18500,
+   "w": 1440,
+   "h": 1800,
+   "title": "Plan and subscription",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Cancel.dc.html": {
+   "x": 1520,
+   "y": 18500,
+   "w": 1440,
+   "h": 1860,
+   "title": "Cancel plan",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CancelOrder.dc.html": {
+   "x": 3040,
+   "y": 18500,
+   "w": 1440,
+   "h": 1700,
+   "title": "Cancel an order",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Refund.dc.html": {
+   "x": 4560,
+   "y": 18500,
+   "w": 1440,
+   "h": 1760,
+   "title": "Request a refund",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Claim.dc.html": {
+   "x": 0,
+   "y": 20480,
+   "w": 1440,
+   "h": 1680,
+   "title": "Raise a claim",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CloseAccount.dc.html": {
+   "x": 1520,
+   "y": 20480,
+   "w": 1440,
+   "h": 1800,
+   "title": "Close account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Terms.dc.html": {
+   "x": 3040,
+   "y": 20480,
+   "w": 1440,
+   "h": 2640,
+   "title": "Terms and conditions, HK law",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DropshipProduct.dc.html": {
+   "x": 4560,
+   "y": 20480,
+   "w": 1440,
+   "h": 2000,
+   "title": "Dropship product detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DropshipOrder.dc.html": {
+   "x": 0,
+   "y": 23240,
+   "w": 1440,
+   "h": 1480,
+   "title": "Dropship order detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DropshipCatalogue.dc.html": {
+   "x": 1520,
+   "y": 23240,
+   "w": 1440,
+   "h": 2420,
+   "title": "Dropship catalogue \u2014 1 pc minimum",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VisitChina.dc.html": {
+   "x": 3040,
+   "y": 23240,
+   "w": 1440,
+   "h": 1460,
+   "title": "Visit China",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TripNew.dc.html": {
+   "x": 4560,
+   "y": 23240,
+   "w": 1440,
+   "h": 1900,
+   "title": "Request a visit",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Trip.dc.html": {
+   "x": 0,
+   "y": 25780,
+   "w": 1440,
+   "h": 1560,
+   "title": "Trip detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Shipments.dc.html": {
+   "x": 1520,
+   "y": 25780,
+   "w": 1440,
+   "h": 900,
+   "title": "My shipments",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "SignIn.dc.html",
+  "Search.dc.html",
+  "Notifications.dc.html",
+  "Catalogue.dc.html",
+  "DropshipCatalogue.dc.html",
+  "Turnkey.dc.html",
+  "Product.dc.html",
+  "DropshipProduct.dc.html",
+  "TurnkeyProject.dc.html",
+  "Sourcing.dc.html",
+  "Cart.dc.html",
+  "RFQ.dc.html",
+  "Requests.dc.html",
+  "Quotes.dc.html",
+  "Quote.dc.html",
+  "Sample.dc.html",
+  "Orders.dc.html",
+  "Order.dc.html",
+  "Pay.dc.html",
+  "CancelOrder.dc.html",
+  "Claim.dc.html",
+  "Shipment.dc.html",
+  "Shipping.dc.html",
+  "Wallet.dc.html",
+  "Topup.dc.html",
+  "Refund.dc.html",
+  "Invoices.dc.html",
+  "Documents.dc.html",
+  "Subscription.dc.html",
+  "Cancel.dc.html",
+  "Pools.dc.html",
+  "Pool.dc.html",
+  "Dropship.dc.html",
+  "DropshipOrder.dc.html",
+  "DropshipNew.dc.html",
+  "Warehouse.dc.html",
+  "Inbound.dc.html",
+  "TurnkeyEnquiry.dc.html",
+  "TurnkeyNew.dc.html",
+  "Brand.dc.html",
+  "BrandNew.dc.html",
+  "Integrations.dc.html",
+  "Settings.dc.html",
+  "Terms.dc.html",
+  "CloseAccount.dc.html",
+  "Support.dc.html",
+  "Help.dc.html",
+  "Octo.dc.html",
+  "Buttons.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Octopus B2B \u2014 customer app",
+   "kind": "title1",
+   "maxW": 6000
+  },
+  "s1": {
+   "x": 6080,
+   "y": 0,
+   "w": 360,
+   "text": "Built on the live Back Office shell: navy sidebar with grouped sections and a blue active bar, white top bar with the command search (Ctrl K) and + New, tab strip, dot status chips, 10px cards on #F6F7F9.\n\nThe sidebar and tabs work \u2014 click through all thirteen screens in Play.",
+   "fill": "blue"
+  },
+  "s2": {
+   "x": 6080,
+   "y": 520,
+   "w": 360,
+   "text": "Wallet only, no escrow. Buyers recharge the wallet and spend it on orders, samples, pool commitments and warehouse charges. Unspent credit is refundable to the source account, never cash. 30% advance to lock, 70% before shipment, after QC and before the bill of lading. FOB China is the default term. DDP duty is paid by the shipping partner, inside the shipping price. Anyone with a Google account can sign in; company details are asked once, before the first order.",
+   "fill": "yellow"
+  }
+ },
+ "designSystems": []
+}

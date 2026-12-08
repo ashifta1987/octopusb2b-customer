@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Warehouse (3PL) — Octopus B2B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+h1,h2{color:#1A174A}
+a{color:#2563EB;text-decoration:none;transition:color .15s ease}a:hover{color:#1D4ED8}
+button{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+button:hover{filter:brightness(.97)}
+tbody tr:hover{background:#FAFBFD}
+:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
+::selection{background:#DBEAFE}
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@300..700&display=swap');
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:100vh;background:#F5F7FA;font-family:Rubik,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:20px;color:#374151">
+  <aside style="flex:0 0 248px;width:248px;background:#1A1947;display:flex;flex-direction:column;padding-bottom:8px">
+      <div style="padding:14px 14px 16px 14px">
+        <div style="background:#fff;border-radius:10px;padding:10px 12px">
+          <img src="/_blob/d23c5cfb7b6ce482e07685ad8cf09ba8" alt="Octopus B2B — Global Sourcing, Simplified" style="width:100%;height:auto;display:block">
+        </div>
+      </div>
+      <a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span style="flex-grow:1">Dashboard</span></a>
+      <div style="display:flex;align-items:center;padding:16px 16px 6px 16px"><span style="font-size:11px;font-weight:650;color:#8A89B0;letter-spacing:0.7px">CATALOGUE</span><span style="flex-grow:1"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8A89B0" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <a href="Catalogue.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg><span style="flex-grow:1">Sourcing catalogue</span></a>
+      <a href="DropshipCatalogue.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M3 12h11"/><path d="M10 7l5 5-5 5"/><path d="M14 4h5a2 2 0 012 2v12a2 2 0 01-2 2h-5"/></svg><span style="flex-grow:1">Dropship catalogue</span></a>
+      <a href="Turnkey.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M10 10v10"/><path d="M14 14h4"/></svg><span style="flex-grow:1">Turnkey catalogue</span></a>
+      <div style="display:flex;align-items:center;padding:16px 16px 6px 16px"><span style="font-size:11px;font-weight:650;color:#8A89B0;letter-spacing:0.7px">BUYING</span><span style="flex-grow:1"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8A89B0" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <a href="Requests.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span style="flex-grow:1">Requests</span><span style="background:#E0263C;color:#fff;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700">4</span></a>
+      <a href="Quotes.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 15l2 2 4-4"/></svg><span style="flex-grow:1">Quotes</span><span style="background:#E0263C;color:#fff;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700">3</span></a>
+      <a href="Orders.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M6 2l-2 5v13a2 2 0 002 2h12a2 2 0 002-2V7l-2-5z"/><path d="M4 7h16"/><path d="M15 11a3 3 0 01-6 0"/></svg><span style="flex-grow:1">Orders</span></a>
+      <div style="display:flex;align-items:center;padding:16px 16px 6px 16px"><span style="font-size:11px;font-weight:650;color:#8A89B0;letter-spacing:0.7px">MY BUSINESS</span><span style="flex-grow:1"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8A89B0" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <a href="Dropship.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a4 4 0 018 0v2"/><path d="M3 11h18"/></svg><span style="flex-grow:1">My dropship store</span></a>
+      <a href="Warehouse.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#fff;font-weight:600;background:#262559;border-left:3px solid #4A90E2;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M3 10l9-6 9 6v10a1 1 0 01-1 1H4a1 1 0 01-1-1z"/><path d="M8 21v-7h8v7"/><path d="M8 17h8"/></svg><span style="flex-grow:1">My stock (3PL)</span></a>
+      <a href="TurnkeyEnquiry.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M10 10v10"/><path d="M14 14h4"/></svg><span style="flex-grow:1">My turnkey projects</span></a>
+      <a href="Shipments.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><rect x="1" y="6" width="13" height="10" rx="1.5"/><path d="M14 9h4l3 3v4h-7z"/><circle cx="6" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></svg><span style="flex-grow:1">My shipments</span></a>
+      <a href="Integrations.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v4a6 6 0 01-12 0z"/><path d="M12 18v4"/></svg><span style="flex-grow:1">My sales channels</span></a>
+      <div style="display:flex;align-items:center;padding:16px 16px 6px 16px"><span style="font-size:11px;font-weight:650;color:#8A89B0;letter-spacing:0.7px">SERVICES</span><span style="flex-grow:1"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8A89B0" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <a href="Pools.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0112 0"/><path d="M17 11a3 3 0 10-2-5.2"/><path d="M18 20a5 5 0 00-3-4.6"/></svg><span style="flex-grow:1">MOQ pools</span></a>
+      <a href="Brand.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7-7A2 2 0 013 12.2V5a2 2 0 012-2h7.2a2 2 0 011.4.6l7 7a2 2 0 010 2.8z"/><circle cx="8" cy="8" r="1.4"/></svg><span style="flex-grow:1">Make My Brand</span></a>
+      <a href="VisitChina.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M2 12h20"/><path d="M12 2a15 15 0 010 20a15 15 0 010-20z"/></svg><span style="flex-grow:1">Visit China</span></a>
+      <div style="display:flex;align-items:center;padding:16px 16px 6px 16px"><span style="font-size:11px;font-weight:650;color:#8A89B0;letter-spacing:0.7px">ACCOUNTS</span><span style="flex-grow:1"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8A89B0" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      <a href="Wallet.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M3 7a2 2 0 012-2h12a2 2 0 012 2"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13h3"/></svg><span style="flex-grow:1">Wallet</span></a>
+      <a href="Invoices.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span style="flex-grow:1">Invoices</span></a>
+      <a href="Subscription.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><path d="M12 2l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8L3.5 8.2l5.9-.9z"/></svg><span style="flex-grow:1">Plan</span></a>
+      <a href="Support.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M14.5 9.5L18 6M9.5 14.5L6 18M14.5 14.5L18 18M9.5 9.5L6 6"/></svg><span style="flex-grow:1">Support</span></a>
+      <div style="flex-grow:1"></div>
+      <a href="Settings.dc.html" style="display:flex;align-items:center;gap:10px;padding:9px 16px;color:#D6D6E6;border-left:3px solid transparent;padding-left:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A7C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 16px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-2.7 1.1V21a2 2 0 11-4 0v-.1A1.6 1.6 0 006.9 19l-.1.1A2 2 0 114 16.3l.1-.1A1.6 1.6 0 003 13.6H3a2 2 0 110-4h.1A1.6 1.6 0 004.2 7L4.1 6.9A2 2 0 116.9 4l.1.1A1.6 1.6 0 009.7 3V3a2 2 0 114 0v.1A1.6 1.6 0 0016.4 4l.1-.1A2 2 0 1119.3 6.7l-.1.1a1.6 1.6 0 001.1 2.7H21a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z"/></svg><span>Settings</span></a>
+      <div style="display:flex;align-items:center;gap:8px;padding:12px 16px 4px 16px;color:#8A89B0;font-size:12px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A89B0" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M11 18l-6-6 6-6"/><path d="M19 18l-6-6 6-6"/></svg><span>Collapse sidebar</span><span style="flex-grow:1"></span><span style="border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:0 5px;font-size:11px">Ctrl</span><span style="border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:0 5px;font-size:11px">B</span></div>
+    </aside>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+
+    <header style="display:flex;align-items:center;gap:16px;padding:10px 20px;background:#fff;border-bottom:1px solid #E5E7EB">
+          <div style="display:flex;align-items:center;gap:6px;font-weight:650;color:#16163F;white-space:nowrap">Customer portal<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16163F" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+          <a href="Search.dc.html" aria-label="Search" style="flex:1 1 320px;min-width:0;position:relative;display:flex;align-items:center;gap:8px;background:#F6F7F9;border:1px solid #E5E7EB;border-radius:9px;padding:8px 10px">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA1AE" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:0 0 15px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span style="flex-grow:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8A909C">Search orders, quotes, products, invoices&hellip; or type a command</span>
+            <span style="border:1px solid #D7D9E0;border-radius:5px;padding:0 5px;font-size:11px;color:#6B7280">Ctrl</span>
+            <span style="border:1px solid #D7D9E0;border-radius:5px;padding:0 5px;font-size:11px;color:#6B7280">K</span>
+          </a>
+          <a href="RFQ.dc.html" style="display:flex;align-items:center;gap:6px;background:#2F6FE4;color:#fff;border-radius:9px;padding:8px 13px;font-weight:600;white-space:nowrap">+ New<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+          <a href="Cart.dc.html" aria-label="Quote cart, 3 items" style="position:relative;display:flex;color:#6B7280"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.7a2 2 0 002-1.6L21 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg><span style="position:absolute;top:-6px;right:-7px;background:#2F6FE4;color:#fff;border-radius:999px;padding:0 5px;font-size:10px;font-weight:700">3</span></a>
+          <a href="Notifications.dc.html" aria-label="Notifications, 7 unread" style="position:relative;display:flex;color:#6B7280"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.5 21a2 2 0 003 0"/></svg><span style="position:absolute;top:-6px;right:-7px;background:#E0263C;color:#fff;border-radius:999px;padding:0 5px;font-size:10px;font-weight:700">7</span></a>
+          <div style="display:flex;align-items:center;gap:9px;white-space:nowrap"><span style="width:30px;height:30px;border-radius:999px;background:#E8F0FE;color:#1A4FA8;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">MR</span><span><span style="display:block;font-weight:650;color:#16163F;font-size:12px">Meridian Retail</span><span style="display:block;color:#6B7280;font-size:11px">Buyer</span></span></div>
+        </header>
+
+    <nav style="display:flex;align-items:flex-end;gap:4px;padding:10px 14px 0 14px;background:#1A1947;border-bottom:1px solid #0E0D2B;overflow:hidden">
+      <a href="Main.dc.html" style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-bottom:none;border-radius:9px 9px 0 0;color:#C9CEE4;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A7AECB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 14px"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;color:#7C85A8;font-size:13px">&#215;</span></a>
+      <a href="Catalogue.dc.html" style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-bottom:none;border-radius:9px 9px 0 0;color:#C9CEE4;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A7AECB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 14px"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>Sourcing<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;color:#7C85A8;font-size:13px">&#215;</span></a>
+      <a href="Quotes.dc.html" style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-bottom:none;border-radius:9px 9px 0 0;color:#C9CEE4;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A7AECB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 14px"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 15l2 2 4-4"/></svg>Quotes<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;color:#7C85A8;font-size:13px">&#215;</span></a>
+      <a href="Orders.dc.html" style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-bottom:none;border-radius:9px 9px 0 0;color:#C9CEE4;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A7AECB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 14px"><path d="M6 2l-2 5v13a2 2 0 002 2h12a2 2 0 002-2V7l-2-5z"/><path d="M4 7h16"/><path d="M15 11a3 3 0 01-6 0"/></svg>Orders<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;color:#7C85A8;font-size:13px">&#215;</span></a>
+      <a href="Wallet.dc.html" style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);border-bottom:none;border-radius:9px 9px 0 0;color:#C9CEE4;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A7AECB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 14px"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/><circle cx="17.5" cy="14.5" r="1.3"/></svg>Wallet<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;color:#7C85A8;font-size:13px">&#215;</span></a>
+      <a href="Warehouse.dc.html" style="display:flex;align-items:center;gap:7px;padding:9px 14px 10px 14px;margin-bottom:-1px;background:#fff;border-radius:9px 9px 0 0;box-shadow:inset 0 3px 0 0 #2F6FE4;color:#2F6FE4;font-weight:700;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2F6FE4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 14px"><path d="M3 21V9l9-5 9 5v12"/><rect x="7" y="13" width="10" height="8"/><path d="M7 17h10"/></svg>Warehouse<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;color:#9AA3B2;font-size:13px">&#215;</span></a>
+      <span style="flex-grow:1"></span>
+      <span style="display:flex;align-items:center;gap:5px;margin-bottom:8px;padding:5px 10px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:7px;color:#C9CEE4;font-size:12px;font-weight:600;white-space:nowrap">4 more</span>
+      <span style="display:flex;align-items:center;justify-content:center;margin-bottom:8px;width:26px;height:26px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:7px;color:#C9CEE4;font-size:15px;line-height:1">+</span>
+    </nav>
+
+    <a href="Octo.dc.html" aria-label="Ask Octo" style="position:fixed;right:20px;bottom:20px;z-index:50;display:flex;align-items:center;gap:10px;background:#14123B;color:#fff;border-radius:999px;padding:10px 16px 10px 12px;box-shadow:0 6px 20px -4px rgba(20,18,59,.35);font-weight:600"><span style="position:relative;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#2563EB"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z"/></svg><span style="position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:999px;background:#15803D;border:2px solid #14123B"></span></span><span>Ask Octo</span><span style="background:rgba(255,255,255,.14);border-radius:6px;padding:1px 6px;font-size:11px;font-weight:600">2</span></a>
+
+    <div style="padding:18px 24px 0 24px;display:flex;align-items:center;gap:12px">
+      <h1 style="margin:0;font-size:19px;line-height:28px;font-weight:700">My stock (3PL)</h1>
+      <span style="display:inline-flex;align-items:center;gap:6px;background:#DCFCE7;color:#166534;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap"><span style="width:6px;height:6px;border-radius:999px;background:#166534"></span>Foshan \u00b7 running 24/7</span>
+      <div style="flex-grow:1"></div>
+      <button type="button" style="background:#fff;color:#374151;border:1px solid #CBD2DC;border-radius:8px;padding:8px 13px;font:inherit;font-weight:600;cursor:pointer">Rate card</button>
+      <a href="Inbound.dc.html" style="display:inline-block;background:#2563EB;color:#fff;border-radius:8px;padding:8px 13px;font-weight:600">Book an inbound</a>
+    </div>
+    <div style="padding:6px 24px 0 24px;color:#6B7280">Your own stock stored and handled in Foshan, kept separate from Octopus stock, and shipped on your instruction.</div>
+
+    <div style="padding:16px 24px 28px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+
+        <div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:12px">
+          <div style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;padding:14px"><div style="color:#6B7280;font-size:12px">Units stored</div><div style="font-size:22px;font-weight:700;color:#1A174A;margin-top:3px;font-variant-numeric:tabular-nums">3,420</div></div>
+          <div style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;padding:14px"><div style="color:#6B7280;font-size:12px">Pallet spaces</div><div style="font-size:22px;font-weight:700;color:#1A174A;margin-top:3px;font-variant-numeric:tabular-nums">6.5</div></div>
+          <div style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;padding:14px"><div style="color:#6B7280;font-size:12px">Dispatched this month</div><div style="font-size:22px;font-weight:700;color:#1A174A;margin-top:3px;font-variant-numeric:tabular-nums">268</div></div>
+          <div style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;padding:14px"><div style="color:#6B7280;font-size:12px">Charges this month</div><div style="font-size:22px;font-weight:700;color:#1A174A;margin-top:3px;font-variant-numeric:tabular-nums">US$ 446.50</div></div>
+        </div>
+
+        <section style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:12px;padding:14px 16px 10px 16px">
+            <h2 style="margin:0;font-size:14px;font-weight:650">Your stock in Foshan</h2><div style="flex-grow:1"></div>
+            <span style="color:#6B7280;font-size:12px">Counted live. A cycle count ran 6 Dec.</span>
+          </div>
+          <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:860px">
+            <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Stock held on your behalf</caption>
+            <thead><tr style="background:#F8F9FB;text-align:left">
+              <th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px">SKU</th><th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px">Bin</th><th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;text-align:right">On hand</th>
+              <th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;text-align:right">Reserved</th><th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;text-align:right">Available</th>
+              <th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;text-align:right">Days held</th><th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px">Condition</th></tr></thead>
+            <tbody>
+              <sc-for list="{{stock}}" as="s" hint-placeholder-count="5">
+                <tr style="border-top:1px solid #EDF0F4;height:46px">
+                  <td style="padding:0 16px"><a href="Product.dc.html">{{s.name}}</a><div style="color:#6B7280;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">{{s.sku}}</div></td>
+                  <td style="padding:0 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px">{{s.bin}}</td>
+                  <td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">{{s.on}}</td>
+                  <td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums;color:#6B7280">{{s.res}}</td>
+                  <td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums;font-weight:650">{{s.av}}</td>
+                  <td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums;color:{{s.ageFg}}">{{s.age}}</td>
+                  <td style="padding:0 16px"><span style="display:inline-flex;align-items:center;gap:6px;background:{{s.bg}};color:{{s.fg}};border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap"><span style="width:6px;height:6px;border-radius:999px;background:{{s.fg}}"></span>{{s.cond}}</span></td>
+                </tr>
+              </sc-for>
+            </tbody></table></div>
+          <div style="padding:12px 16px;border-top:1px solid #E4E7EC;color:#6B7280;font-size:12px">Storage is charged per pallet per day from day 31. The first 30 days after inbound are free.</div>
+        </section>
+
+        <section style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;overflow:hidden">
+          <h2 style="margin:0;padding:14px 16px 10px 16px;font-size:14px;font-weight:650">Charges this month</h2>
+          <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:680px">
+            <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Handling and storage charges</caption>
+            <thead><tr style="background:#F8F9FB;text-align:left">
+              <th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px">Service</th><th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px">Rate</th><th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;text-align:right">Qty</th><th scope="col" style="padding:9px 16px;font-weight:650;color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;text-align:right">Amount</th></tr></thead>
+            <tbody>
+              <tr style="border-top:1px solid #EDF0F4;height:44px"><td style="padding:0 16px">Pick and pack, single unit</td><td style="padding:0 16px;color:#6B7280">US$ 0.65 / order</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">268</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">US$ 174.20</td></tr>
+              <tr style="border-top:1px solid #EDF0F4;height:44px"><td style="padding:0 16px">Storage, beyond 30 days</td><td style="padding:0 16px;color:#6B7280">US$ 0.95 / pallet / day</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">194</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">US$ 184.30</td></tr>
+              <tr style="border-top:1px solid #EDF0F4;height:44px"><td style="padding:0 16px">Extra label</td><td style="padding:0 16px;color:#6B7280">US$ 0.12 / unit</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">420</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">US$ 50.40</td></tr>
+              <tr style="border-top:1px solid #EDF0F4;height:44px"><td style="padding:0 16px">Special packing, printed sleeve</td><td style="padding:0 16px;color:#6B7280">US$ 0.14 / unit</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">190</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">US$ 26.60</td></tr>
+              <tr style="border-top:1px solid #EDF0F4;height:44px"><td style="padding:0 16px">Inbound receive and putaway</td><td style="padding:0 16px;color:#6B7280">US$ 11.00 / pallet</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">1</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">US$ 11.00</td></tr>
+            </tbody>
+            <tfoot><tr style="border-top:1px solid #E4E7EC;height:44px;font-weight:650"><td style="padding:0 16px" colspan="3">Billed to your wallet on 1 Jan</td><td style="padding:0 16px;text-align:right;font-variant-numeric:tabular-nums">US$ 446.50</td></tr></tfoot>
+          </table></div>
+        </section>
+
+        <section style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;overflow:hidden">
+          <h2 style="margin:0;padding:14px 16px 10px 16px;font-size:14px;font-weight:650">Inbound and outbound</h2>
+          <sc-for list="{{moves}}" as="m" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid #EDF0F4">
+              <span style="background:{{m.kbg}};color:{{m.kfg}};border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;letter-spacing:0.4px;flex:0 0 auto">{{m.kind}}</span>
+              <div style="min-width:0;flex-grow:1"><div style="font-weight:600">{{m.what}}</div><div style="color:#6B7280">{{m.detail}}</div></div>
+              <div style="color:#6B7280;white-space:nowrap">{{m.when}}</div>
+              <span style="display:inline-flex;align-items:center;gap:6px;background:{{m.bg}};color:{{m.fg}};border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap"><span style="width:6px;height:6px;border-radius:999px;background:{{m.fg}}"></span>{{m.state}}</span>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+
+      <div style="flex:1 1 300px;max-width:330px;min-width:0;display:flex;flex-direction:column;gap:16px">
+        <div style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;padding:16px">
+          <h2 style="margin:0 0 8px 0;font-size:14px;font-weight:650">Your stock stays yours</h2>
+          <div style="color:#6B7280">Goods you bought are held under your name and never mixed with Octopus-owned stock. You can pull them out, sell them through your own channels, or have us dropship them for you.</div>
+        </div>
+        <div style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;padding:16px">
+          <h2 style="margin:0 0 10px 0;font-size:14px;font-weight:650">Warehouse</h2>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#6B7280">Location</span><span>Foshan, Guangdong</span></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#6B7280">Hours</span><span>24/7</span></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#6B7280">Cut-off for same day</span><span>18:00 CST</span></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#6B7280">Carriers</span><span>4PX, YunExpress</span></div>
+        </div>
+        <div style="background:#fff;border-radius:10px;border:1px solid #E4E7EC;padding:16px;border-color:#F6C9CE">
+          <h2 style="margin:0 0 6px 0;font-size:14px;font-weight:650;color:#B91C1C">1 SKU is ageing</h2>
+          <div style="color:#6B7280">Linen storage box has been held 96 days. Storage is charged daily beyond 30, so it is costing more than it earns.</div>
+          <button type="button" style="background:#fff;color:#374151;border:1px solid #CBD2DC;border-radius:8px;padding:8px 13px;font:inherit;font-weight:600;cursor:pointer;width:100%;margin-top:10px">Plan a clearance</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return {
+      stock: [
+        { name:'Insulated bottle 750ml', sku:'OCT-DRK-0412', bin:'A-12-3', on:'1,840', res:'120', av:'1,720', age:'22', ageFg:'#374151', cond:'Good', bg:'#DCFCE7', fg:'#166534' },
+        { name:'Ceramic diffuser 180ml', sku:'OCT-HOM-0233', bin:'B-04-1', on:'96', res:'14', av:'82', age:'41', ageFg:'#854D0E', cond:'Good', bg:'#DCFCE7', fg:'#166534' },
+        { name:'Bamboo cutlery set', sku:'OCT-KIT-0188', bin:'A-07-2', on:'620', res:'60', av:'560', age:'18', ageFg:'#374151', cond:'Good', bg:'#DCFCE7', fg:'#166534' },
+        { name:'Linen storage box', sku:'OCT-HOM-0107', bin:'C-01-4', on:'41', res:'0', av:'41', age:'96', ageFg:'#B91C1C', cond:'Good', bg:'#DCFCE7', fg:'#166534' },
+        { name:'Stainless tumbler 450ml', sku:'OCT-DRK-0509', bin:'B-09-2', on:'823', res:'0', av:'823', age:'7', ageFg:'#374151', cond:'Quarantine', bg:'#FEF9C3', fg:'#854D0E' }
+      ],
+      moves: [
+        { kind:'OUT', kbg:'#DBEAFE', kfg:'#1D4ED8', what:'Dropship dispatch, 14 orders', detail:'Handover to 4PX \u00b7 manifest MF-20418', when:'Today 09:20', state:'Handed over', bg:'#DCFCE7', fg:'#166534' },
+        { kind:'IN', kbg:'#EDE9FE', kfg:'#6D28D9', what:'Inbound ASN-0912, 1 pallet', detail:'Stainless tumbler 450ml, 823 pcs \u00b7 2 short on count', when:'7 Dec', state:'Received, short', bg:'#FEF9C3', fg:'#854D0E' },
+        { kind:'OUT', kbg:'#DBEAFE', kfg:'#1D4ED8', what:'Bulk pick for OB-1042', detail:'80 cartons, printed sleeve, pack photos taken', when:'7 Dec', state:'Shipped', bg:'#DCFCE7', fg:'#166534' },
+        { kind:'RTN', kbg:'#FEE2E2', kfg:'#B91C1C', what:'Return RMA-0071', detail:'1 pc diffuser, cracked housing \u00b7 scrapped with photos', when:'4 Dec', state:'Closed', bg:'#F1F3F7', fg:'#3F3F46' },
+        { kind:'IN', kbg:'#EDE9FE', kfg:'#6D28D9', what:'Inbound ASN-0908, 2 pallets', detail:'Insulated bottle 750ml, 1,840 pcs', when:'29 Nov', state:'Put away', bg:'#DCFCE7', fg:'#166534' }
+      ]
+    }; }
+}
+</script>
+</body>
+</html>

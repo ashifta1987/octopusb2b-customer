@@ -12,7 +12,7 @@ Paste this whole file to Antigravity as the project brief. It is the single sour
 | **Live app** | https://octopusb2b-customer.vercel.app |
 | **Vercel project** | `octopusb2b-customer`, team `sanford1` (`prj_fIjFBylGtqK3W6d6wzXS8qAGxtO9`) |
 | **Supabase (mother DB)** | `qrawnqpxvtjmgncxmffu` · https://qrawnqpxvtjmgncxmffu.supabase.co · region ap-south-1 |
-| **Design — 54 screens** | https://claude.ai/artifact/KhtmCbxB4R1Ai7SgRtpnWf |
+| **Design — 54 screens** | `design/` in this repo — the HTML of every screen. See `design/README.md`. |
 | **Types** | `src/lib/database.types.ts` — 363 tables, 1,198 function signatures |
 
 Environment (already set in Vercel for production, preview and development):
@@ -121,6 +121,12 @@ Cookie sessions via `@supabase/ssr` so Server Components see the user. Never loc
 ---
 
 ## 5. UI/UX design system
+
+> **The 54 screen layouts are in `design/` in this repo.** This section gives the rules;
+> those files give the pixels. **Read the file for a screen before you build it** — it carries
+> the exact spacing, wording, table columns, chip states and link targets. Match the look, not
+> the markup: they are inline-styled artboards, you write Tailwind using the tokens below.
+> The sample rows inside them are mock data for the picture; the real data comes from §3.
 
 ### Type
 **Rubik**, 300–700. Base 13px / 20px line height. H1 19px/28px weight 700.
