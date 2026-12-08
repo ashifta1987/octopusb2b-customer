@@ -6,8 +6,8 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 const SWITCHER = [
-  { label: "Sourcing", href: "/catalogue", note: "Bulk · MOQ from 800 pcs · FOB" },
-  { label: "Dropship", href: "/dropship-catalogue", note: "In stock · minimum 1 pc · ex-warehouse" },
+  { label: "Sourcing", href: "/catalogue", note: "Made to order · MOQ and terms set by the factory" },
+  { label: "Dropship", href: "/dropship-catalogue", note: "Our own stock · from 1 pc · ex-warehouse" },
   { label: "Turnkey", href: "/turnkey", note: "Whole businesses · priced on enquiry" },
 ];
 
@@ -40,7 +40,7 @@ export default async function SourcingCatalogue() {
         <div>
           <h1 className="text-[22px] font-bold text-heading">Sourcing catalogue</h1>
           <p className="text-[13px] text-[#6B7280]">
-            Bulk production from verified China factories. MOQ from 800 pcs, FOB China.
+            Made to order by verified China factories. Each factory sets its own minimum and Incoterm — shown on every product.
           </p>
         </div>
         <span className="text-[12px] text-[#6B7280]">
@@ -85,7 +85,7 @@ export default async function SourcingCatalogue() {
                 <span className="text-[13px] font-bold text-heading">
                   {money(p.min_price_usd_cents, p.currency) ?? "Price on request"}
                 </span>
-                <span className="text-[11px] text-[#6B7280]">{p.incoterm ?? "FOB"}</span>
+                <span className="text-[11px] text-[#6B7280]">{p.incoterm ?? "—"}</span>
               </div>
             </div>
           </Link>

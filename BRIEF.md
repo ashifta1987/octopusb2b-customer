@@ -126,9 +126,9 @@ a fixed list, so tab and page can never disagree. Persist with `save_workspace_t
 - Octopus sells **as principal**, not as agent or marketplace
 - **Wallet prepayment only. No escrow.** Refundable to source, never cash
 - 30% advance / 70% before shipment; balance before the bill of lading
-- **FOB China** default (Incoterms 2020); DDP duty paid by the shipping partner inside the shipping price
-- Sourcing MOQ **from 800 pcs**; MOQ pools for less
-- **Dropship minimum order 1 piece**
+- **The Incoterm is per product, not a platform default.** Each factory quotes its own — today 199 live products are EXW and 72 are FOB. Read `products.incoterm` and show it. **Never default to FOB in the UI**; show "—" if it is null. DDP duty is paid by the shipping partner inside the shipping price.
+- **Sourcing MOQ is set by the factory, per product** (`products.moq`, today 1–3,000). There is no platform minimum. Nothing is held in stock — sourcing is made to order. MOQ pools exist for buyers who want less than a factory demands.
+- **Dropship is Octopus's own physical stock** in the China warehouse, so **1 piece is fine**. That is why the minimum differs: it is a stock position, not a rule.
 - Turnkey is **never** "from USD …" — price on enquiry
 - An order **cannot be cancelled once the factory has started** — the action disappears, it does not fail on click
 - Hong Kong law, HKIAC arbitration

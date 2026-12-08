@@ -29,7 +29,7 @@ export default async function Dashboard() {
         <Card
           title="Sourcing catalogue"
           value={products ?? 0}
-          note="Live products · MOQ from 800 pcs · FOB"
+          note="Made to order · MOQ and terms per factory"
           href="/catalogue"
         />
         <Card
@@ -41,7 +41,7 @@ export default async function Dashboard() {
         <Card
           title="Dropship catalogue"
           value="—"
-          note="In stock · minimum 1 pc · ex-warehouse"
+          note="Our own stock · from 1 pc · ex-warehouse"
           href="/dropship-catalogue"
         />
       </div>
