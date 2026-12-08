@@ -60,6 +60,7 @@ warehouse (`wh_*`), turnkey client projects (`tk_*`), wallet, cart.
 - **Shipping** `get_shipment_carriers`, `get_shipment_rates`, `quote_carrier_rates`, `create_b2b_shipment`, `get_public_dropship_tracking`
 - **Dropship store** `ds_dashboard`, `ds_listing_get/save`, `ds_pricing_save`, `ds_packing_get/save`, `ds_channels_page`, `ds_channel_settings_save`, `ds_import_add/list`, `list_my_dropship_requests`, `create_dropship_product_request`, `request_dropship_access`, `get_my_dropship_access_state`, `get_my_dropship_onboarding_state`
 - **Warehouse 3PL** `wh_portal_inventory`, `wh_portal_invoices`, `wh_portal_returns`, `wh_portal_proof`, `wh_portal_support`
+- **Visit China (turnkey trips)** `tk_request_trip`, `tk_trip_estimate`, `tk_confirm_trip`, `tk_cancel_trip`, `tk_complete_trip`, `tk_add_trip_passport`, `tk_delete_trip_passport`, `tk_passport_can_upload`, `tk_passport_file_visible`, `tk_passport_retention_days`
 - **Make My Brand** `create_brand_project`, `brand_project_history`
 - **Claims** `ds10_claim_open`, `ds10_reweigh_dispute`
 - **Account** `my_org_id`, `my_org_ids`, `my_account_team`, `my_active_sessions`, `my_notifications`, `submit_kyc`, `save_company_interests`, `save_company_bank_account`
@@ -133,6 +134,8 @@ a fixed list, so tab and page can never disagree. Persist with `save_workspace_t
 - **Turnkey terms and lead time are per project and per supplier.** One BOQ draws equipment from several suppliers: some hold ready stock, some build to order; some quote EXW, some FOB. Never label a BOQ subtotal, a project card or a quote with a single Incoterm. Show terms per line, summarise as "per supplier, see BOQ", and write lead time as an estimate ("About 55 days"), never a promise.
 - An order **cannot be cancelled once the factory has started** — the action disappears, it does not fail on click
 - Hong Kong law, HKIAC arbitration
+- **Visit China** is a priced turnkey service, read from `tk_services`: **US$ 399/day, 2 travellers included, US$ 99/day each extra**; visa letter US$ 49, car and driver US$ 100/day, airport pick-up US$ 39, hotel help free. Price with `tk_trip_estimate` — never hard-code these numbers; staff can set a different fee per project. Show the total as an estimate until the fee is approved.
+- **Passports are the most sensitive data in this app.** Private bucket, 60-second signed URLs, deletable on request, purged 30 days after the trip. Never render a passport in an `<img>` with a long-lived URL, never log the path, and always show the retention promise next to the upload.
 
 ## The 50 screens
 
@@ -143,7 +146,7 @@ Shipment · Shipping guide · Wallet · Top up · Refund · Invoices · Document
 Cancel plan · MOQ pools · Pool · My dropship store · Dropship order · New dropship request ·
 Warehouse · Inbound · My turnkey projects · New turnkey enquiry · Make My Brand ·
 New brand project · Integrations · Settings · Terms · Close account · Support · Help ·
-Octo · Buttons
+Octo · Buttons · **Visit China · Request a visit · Trip detail**
 
 Every catalogue page: **at least 4 cards per row, at least 6 rows**, and the three-way
 switcher at the top.

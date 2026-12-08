@@ -14,6 +14,13 @@ wire it to a clearly-marked stub, and add to this list. **Do not create tables f
 | 7 | Octo customer replies | session functions exist | reply path is `staff_assistant_reply` |
 | 8 | Customer plan / subscription | plan functions are dropship SaaS | not a general customer plan |
 
+## Added 9 Dec
+
+**Visit China** was missing from the design entirely — the backend has had it all along
+(`tk_trips`, `tk_trip_travellers`, `tk_trip_fees`, 18 `tk_*` trip functions, and a priced
+`visit_china` row in `tk_services`). Three screens now exist: Visit China, Request a visit,
+Trip detail.
+
 ## Open product questions
 
 - **Escrow vs wallet.** The design is wallet-only, no escrow. The database still has
