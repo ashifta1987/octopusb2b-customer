@@ -1,172 +1,270 @@
-# Octopus B2B Customer Portal — build brief
+# Octopus B2B — Customer Portal: build brief
 
-You are building a **satellite front end** for an existing, finished platform.
-There are 50 finished UI screens and a live production database.
+Paste this whole file to Antigravity as the project brief. It is the single source of truth.
 
-**The most important rule: the backend already exists and is complete.**
-Do not create a database. Do not create tables. Do not write migrations.
-Do not invent an API. It has ~363 tables, 217 applied migrations and 1,198
-functions. If a screen needs data and you cannot find the table or function
-for it, **stop and add it to `GAPS.md`**. Reporting a gap is correct;
-inventing a schema is not.
+---
 
-## Stack
+## 0. Links and access
 
-Next.js 16 (App Router), TypeScript, Tailwind v4, `@supabase/supabase-js` + `@supabase/ssr`.
+| What | Where |
+|---|---|
+| **Repository** | https://github.com/ashifta1987/octopusb2b-customer (private) |
+| **Live app** | https://octopusb2b-customer.vercel.app |
+| **Vercel project** | `octopusb2b-customer`, team `sanford1` (`prj_fIjFBylGtqK3W6d6wzXS8qAGxtO9`) |
+| **Supabase (mother DB)** | `qrawnqpxvtjmgncxmffu` · https://qrawnqpxvtjmgncxmffu.supabase.co · region ap-south-1 |
+| **Design — 54 screens** | https://claude.ai/artifact/KhtmCbxB4R1Ai7SgRtpnWf |
+| **Types** | `src/lib/database.types.ts` — 363 tables, 1,198 function signatures |
+
+Environment (already set in Vercel for production, preview and development):
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://qrawnqpxvtjmgncxmffu.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_FDDsjC-h7UxhWu0EGa2ymQ_JJzkqDac
+```
+
+---
+
+## 1. The one rule
+
+**The backend already exists and is complete.** 363 tables, 217 applied migrations, 1,198
+functions, RLS on everything, real data. Your job is the front end.
+
+Do not create a database. Do not create tables. Do not write migrations. Do not invent an API
+or a `/api` route that duplicates one. **Never add a service-role key** — it bypasses every
+security policy; needing it means you took a wrong turn.
+
+If a screen needs data you cannot find, **stop and add it to `GAPS.md`**. Reporting a gap is
+correct. Inventing a schema is not.
+
+---
+
+## 2. Stack
+
+Next.js 16 (App Router) · TypeScript · Tailwind v4 · `@supabase/supabase-js` + `@supabase/ssr`.
 Server Components for reads, Server Actions for writes. No Redux, Zustand or React Query.
 
-## Backend
+> Next.js **must stay ≥ 16.4**. CVE-2025-66478's advisory range reaches into 16.3.
 
-Supabase `qrawnqpxvtjmgncxmffu` (ap-south-1), `https://qrawnqpxvtjmgncxmffu.supabase.co`.
+---
 
-Use only `NEXT_PUBLIC_SUPABASE_ANON_KEY`. **Never use or ask for a service-role key** —
-it bypasses every security policy. Needing it means you took a wrong turn.
+## 3. Backend contract — three patterns
 
-### Three access patterns
+Using the wrong one is the main way this build goes wrong.
 
-**A — Public table read.** RLS already filters correctly for signed-out visitors.
+### A. Public table read — RLS already filters it
 
-| Table | RLS already enforces | Rows |
+| Table | RLS enforces | Live rows |
 |---|---|---|
 | `products` | live, not archived, supplier live | **271** |
 | `product_media`, `product_specs`, `price_tiers` | visible products only | 340 / 452 / 336 |
 | `categories` | active | 45 |
-| `turnkey_projects` | not archived · PK is `project_id`, **no `id`, no `slug`** | **300** |
+| `turnkey_projects` | not archived · **PK is `project_id`; no `id`, no `slug`** | **300** |
 | `pools` | open → completed | 3 |
 | `terms_versions` | published or superseded | 4 |
 
-**B — Org-scoped table read.** Signed in. RLS restricts rows to the user's organisations
-via `my_org_ids()`. **Do not add your own org filter — RLS already did, and a second
-filter hides rows wrongly.**
+### B. Org-scoped table read — signed in
 
-`orders`, `quotes`, `rfqs`, `rfq_lines`, `documents`, `addresses`, `notifications`,
-`tickets`, `shipments`, `proforma_invoices`, `pool_pledges`, `organizations`,
-`org_members`, `profiles`
+RLS restricts rows to the user's organisations via `my_org_ids()`.
+**Do not add your own org filter — RLS already did, and a second filter hides rows.**
 
-**C — Functions.** Everything else, and **every write**. All dropship (`ds_*`),
-warehouse (`wh_*`), turnkey client projects (`tk_*`), wallet, cart.
+`orders` · `quotes` · `rfqs` · `rfq_lines` · `documents` · `addresses` · `notifications` ·
+`tickets` · `shipments` · `proforma_invoices` · `pool_pledges` · `organizations` ·
+`org_members` · `profiles`
 
-### Functions by area
+### C. Functions — everything else, and every write
 
-- **Dropship catalogue** `get_dropship_catalogue`, `get_dropship_product`, `get_dropship_variant_stock`, `get_dropship_countries`, `get_dropship_quote`, `get_dropship_order_quote`
-- **Cart** `shop_cart_add`, `shop_cart_lines`, `shop_cart_update`, `shop_cart_remove`, `shop_cart_recheck`, `shop_cart_set_ship_to`, `shop_cart_save_for_later`
-- **Quote list / RFQ** `quote_list_add`, `quote_list_update`, `quote_list_update_details`, `quote_list_remove`, `quote_list_submit`, `shop_submit_rfq`, `submit_rfq`
-- **Browsing** `shop_record_view`, `shop_personal_picks`
-- **Orders** `create_dropship_store_order`, `ds_orders_page`, `ds_order_detail_events`, `ds_order_cancel`, `cancel_store_order`, `order_transition_allowed`, `order_incoterm_code`
-- **Payment** `create_payment_checkout`, `pay_service_proforma`, `submit_bank_transfer`, `confirm_bank_transfer`, `get_customer_credit_status`
-- **Wallet** `my_wallet_balance`, `my_wallet_summary`, `my_wallet_credit`, `request_topup`, `confirm_topup`
-- **Samples** `create_dropship_sample_order`, `list_my_dropship_sample_orders`
-- **Pools** `join_pool`, `confirm_pool_deposit`, `pool_unit_price`
-- **Shipping** `get_shipment_carriers`, `get_shipment_rates`, `quote_carrier_rates`, `create_b2b_shipment`, `get_public_dropship_tracking`
-- **Dropship store** `ds_dashboard`, `ds_listing_get/save`, `ds_pricing_save`, `ds_packing_get/save`, `ds_channels_page`, `ds_channel_settings_save`, `ds_import_add/list`, `list_my_dropship_requests`, `create_dropship_product_request`, `request_dropship_access`, `get_my_dropship_access_state`, `get_my_dropship_onboarding_state`
-- **Warehouse 3PL** `wh_portal_inventory`, `wh_portal_invoices`, `wh_portal_returns`, `wh_portal_proof`, `wh_portal_support`
-- **Visit China (turnkey trips)** `tk_request_trip`, `tk_trip_estimate`, `tk_confirm_trip`, `tk_cancel_trip`, `tk_complete_trip`, `tk_add_trip_passport`, `tk_delete_trip_passport`, `tk_passport_can_upload`, `tk_passport_file_visible`, `tk_passport_retention_days`
-- **Make My Brand** `create_brand_project`, `brand_project_history`
-- **Claims** `ds10_claim_open`, `ds10_reweigh_dispute`
-- **Account** `my_org_id`, `my_org_ids`, `my_account_team`, `my_active_sessions`, `my_notifications`, `submit_kyc`, `save_company_interests`, `save_company_bank_account`
-- **Support** `create_ticket`, `request_service`
-- **Octo** `start_assistant_session`, `log_assistant_open`, `assistant_feedback_set`, `set_assistant_opt_out`
-- **UI state** `save_workspace_tabs`, `save_ui_prefs`, `save_view` — **already exist, do not build your own**
+| Area | Functions |
+|---|---|
+| Dropship catalogue | `get_dropship_catalogue`, `get_dropship_product`, `get_dropship_variant_stock`, `get_dropship_countries`, `get_dropship_quote`, `get_dropship_order_quote` |
+| Cart | `shop_cart_add`, `shop_cart_lines`, `shop_cart_update`, `shop_cart_remove`, `shop_cart_recheck`, `shop_cart_set_ship_to`, `shop_cart_save_for_later` |
+| Quote list / RFQ | `quote_list_add`, `quote_list_update`, `quote_list_update_details`, `quote_list_remove`, `quote_list_submit`, `shop_submit_rfq`, `submit_rfq` |
+| Browsing | `shop_record_view`, `shop_personal_picks` |
+| Orders | `create_dropship_store_order`, `ds_orders_page`, `ds_order_detail_events`, `ds_order_cancel`, `cancel_store_order`, `order_transition_allowed`, `order_incoterm_code` |
+| Payment | `create_payment_checkout`, `pay_service_proforma`, `submit_bank_transfer`, `confirm_bank_transfer`, `get_customer_credit_status` |
+| Wallet | `my_wallet_balance`, `my_wallet_summary`, `my_wallet_credit`, `request_topup`, `confirm_topup` |
+| Samples | `create_dropship_sample_order`, `list_my_dropship_sample_orders` |
+| MOQ pools | `join_pool`, `confirm_pool_deposit`, `pool_unit_price` |
+| Shipping | `get_shipment_carriers`, `get_shipment_rates`, `quote_carrier_rates`, `create_b2b_shipment`, `get_public_dropship_tracking` |
+| Dropship store | `ds_dashboard`, `ds_listing_get/save`, `ds_pricing_save`, `ds_packing_get/save`, `ds_channels_page`, `ds_channel_settings_save`, `ds_import_add/list`, `list_my_dropship_requests`, `create_dropship_product_request`, `request_dropship_access`, `get_my_dropship_access_state`, `get_my_dropship_onboarding_state` |
+| 3PL stock | `wh_portal_inventory`, `wh_portal_invoices`, `wh_portal_returns`, `wh_portal_proof`, `wh_portal_support` |
+| Visit China | `tk_request_trip`, `tk_trip_estimate`, `tk_confirm_trip`, `tk_cancel_trip`, `tk_complete_trip`, `tk_add_trip_passport`, `tk_delete_trip_passport`, `tk_passport_can_upload`, `tk_passport_file_visible`, `tk_passport_retention_days` |
+| Make My Brand | `create_brand_project`, `brand_project_history` |
+| Claims | `ds10_claim_open`, `ds10_reweigh_dispute` |
+| Account | `my_org_id`, `my_org_ids`, `my_account_team`, `my_active_sessions`, `my_notifications`, `submit_kyc`, `save_company_interests`, `save_company_bank_account` |
+| Support | `create_ticket`, `request_service` |
+| Octo | `start_assistant_session`, `log_assistant_open`, `assistant_feedback_set`, `set_assistant_opt_out` |
+| UI state | `save_workspace_tabs`, `save_ui_prefs`, `save_view` — **already exist, do not build your own** |
 
-### Typing note
+### Typing
 
 The schema is large enough that supabase-js's select-string inference returns `never`.
 Name the shape with `Pick<Row<"table">, …>` in `src/lib/types.ts` and pass it to
-`.returns<T>()`. See `ProductCard` for the pattern. Type safety is kept.
+`.returns<T>()`. See `ProductCard`. Full type safety is kept — a wrong column still fails to
+compile. Regenerate types after any backend change: `npm run types`.
 
-## Authentication
+---
 
-Supabase Auth — Google plus email magic link. **Any individual may sign up with a
-personal Gmail address; a company is not required.** This is deliberate.
+## 4. Authentication
+
+Supabase Auth — **Google** and **email magic link**. Any individual may sign up with a
+personal Gmail address; **a company is not required**. This is deliberate.
 
 A user may belong to zero, one or several organisations (`my_org_ids()`).
 
-- **No organisation:** browse all three catalogues, read products, use Octo, read Terms
-  and Help. May not order, submit an RFQ, hold a wallet balance or see documents. Those
-  screens show a short "join or create a company" state — not an error.
+- **No organisation:** browse all three catalogues, open products, use Octo, read Terms and
+  Help. Cannot order, submit an RFQ, hold a wallet balance or see documents. Those screens
+  show a short "join or create a company" state — **not an error**.
 - **One or more:** full portal. Several → organisation switcher in the top bar.
 
-Cookie-based sessions via `@supabase/ssr` so Server Components see the user. Never localStorage.
+Cookie sessions via `@supabase/ssr` so Server Components see the user. Never localStorage.
 
-## Design — match the screens, do not redesign
+---
 
-Font **Rubik**.
+## 5. UI/UX design system
 
-| Token | Value |
-|---|---|
-| Sidebar / tab-strip navy | `#1A1947` |
-| Sidebar active | `#262559` |
-| Sidebar text / group | `#D6D6E6` / `#8A89B0` |
-| Heading | `#1A174A` |
-| Primary | `#2563EB`, hover `#1D4ED8` |
-| Page | `#F5F7FA` |
-| Card | `#FFFFFF`, radius 10, border `#E4E7EC` |
-| Danger | `#E0263C` |
+### Type
+**Rubik**, 300–700. Base 13px / 20px line height. H1 19px/28px weight 700.
+Section heading 14–15px weight 650. Small print 11–12px.
 
-Chips (rounded-full): green `#DCFCE7`/`#166534` · amber `#FEF9C3`/`#854D0E` ·
-red `#FEE2E2`/`#B91C1C` · blue `#DBEAFE`/`#1D4ED8` · grey `#F1F3F7`/`#3F3F46`
+### Colour
 
-Radii: cards 10 · controls 8 · buttons 6 · chips full.
-Motion: 150 ms transitions, row hover, visible focus ring, branded selection.
+| Token | Hex | Use |
+|---|---|---|
+| Navy | `#1A1947` | sidebar, tab strip, save bar |
+| Navy active | `#262559` | current sidebar item |
+| Sidebar text / group | `#D6D6E6` / `#8A89B0` | nav labels / group captions |
+| Heading | `#1A174A` | h1–h3, strong values |
+| Body | `#374151` | paragraphs, table cells |
+| Muted | `#6B7280` | captions, help text |
+| Primary | `#2563EB` | primary buttons, links, active tab |
+| Primary hover | `#1D4ED8` | |
+| Page | `#F5F7FA` | app background |
+| Card | `#FFFFFF` | surfaces |
+| Line | `#E4E7EC` | card borders, rules |
+| Control border | `#CBD2DC` | inputs, secondary buttons |
+| Danger | `#E0263C` | destructive |
 
-### Shell (already built — extend, don't replace)
+### Status chips — soft fill, strong text, fully rounded
 
-**Sidebar** 248 px navy, logo panel, line icons, groups:
-CATALOGUE (Sourcing · Dropship · Turnkey) · BUYING (Requests · Quotes · Orders) ·
-SERVICES (MOQ pools · My dropship store · Warehouse 3PL · My turnkey projects ·
-Make My Brand · Shipments · Integrations) · ACCOUNTS (Wallet · Invoices · Plan · Support)
+green `#DCFCE7`/`#166534` · amber `#FEF9C3`/`#854D0E` · red `#FEE2E2`/`#B91C1C` ·
+blue `#DBEAFE`/`#1D4ED8` · grey `#F1F3F7`/`#3F3F46`
 
-**Top bar** portal switcher, command search (→ /search, ⌘K), + New, cart, notifications, user.
+Each chip carries a 6px dot in the text colour before the label.
 
-**Tab strip** dark navy, browser-style, icon per tab. Five pinned tabs; a page outside
-them opens as a sixth. **The active tab is derived from the route** (`sectionFor()`), never
-a fixed list, so tab and page can never disagree. Persist with `save_workspace_tabs()`.
+### Shape and motion
+Radii: **cards 10 · controls 8 · buttons 6 · chips full**.
+Card shadow: none at rest; `0 1px 3px rgba(26,23,74,.12)` for a raised/active surface.
+Transitions 150 ms on background, border and colour. `tbody tr:hover` → `#FAFBFD`.
+`:focus-visible` → 2px `#2563EB` ring, 2px offset. `::selection` → `#DBEAFE` on `#1D4ED8`.
 
-## Commercial rules the UI must state correctly
+### Buttons — 9 intents × 4 appearances
+Solid / soft / outline / ghost. Heights 30 / 36 / 40. Lucide icons at 16px.
+The **Buttons** artboard is the reference sheet — build it as a live page at `/style/buttons`.
+
+### Layout
+Content max-width 760px for forms, full width for tables and catalogues.
+Page padding 18px 24px. Card padding 16px. Grid gap 16px. Two-column form = content + 320px aside.
+
+### Shell — three fixed parts on every screen except sign-in
+
+**Sidebar** — 248px, navy, logo on a white rounded panel at top, 16px line icon per item,
+8px radius on items, active item `#262559` with a 3px `#4A90E2` left bar. Groups:
+
+- **CATALOGUE** — Sourcing catalogue · Dropship catalogue · Turnkey catalogue
+- **BUYING** — Requests (4) · Quotes (3) · Orders
+- **MY BUSINESS** — My dropship store · My stock (3PL) · My turnkey projects · My shipments · My sales channels
+- **SERVICES** — MOQ pools · Make My Brand · Visit China
+- **ACCOUNTS** — Wallet · Invoices · Plan · Support
+
+> "My" marks pages holding the customer's own records. MOQ pools stays bare because most rows
+> are other buyers' pools; Make My Brand and Visit China are service names.
+
+**Top bar** — white, 1px bottom rule: portal label · command search (full width, opens
+`/search`, ⌘K hint) · "+ New" primary · cart with count · bell with count · user chip.
+
+**Tab strip** — navy, browser-style, icon per tab, 9px top radius. Active tab is a white card
+with a 3px `#2563EB` inset top edge; inactive tabs are `rgba(255,255,255,.09)` with a
+`rgba(255,255,255,.14)` border. **The active tab is derived from the route** via `sectionFor()`,
+never a fixed list, so tab and page can never disagree. Five pinned tabs; a page outside them
+opens as a sixth. Persist with `save_workspace_tabs()`.
+
+### Patterns
+- **Catalogue switcher** — a 3-column grid segmented control (equal thirds, never wraps),
+  `#EDF0F4` track with 4px padding, active cell white with a soft shadow. Sits directly under
+  the page heading, above the intro prose.
+- **Catalogue grid** — minimum 4 cards per row, minimum 6 rows. Square image, 2-line title
+  clamp, chips row, price and Incoterm on the baseline.
+- **Index tables** — 11px uppercase `#6B7280` headers on `#FAFBFC`, 12px row padding,
+  1px `#EEF0F4` row rule, row hover, right-aligned action column.
+- **Save bar** — navy strip at the top of a dirty form: "Unsaved changes", Discard, Save draft.
+- **Empty and no-company states** — one sentence plus one action, never a red error.
+
+---
+
+## 6. Commercial rules the UI must state correctly
 
 - Octopus sells **as principal**, not as agent or marketplace
-- **Wallet prepayment only. No escrow.** Refundable to source, never cash
+- **Wallet prepayment only. There is no escrow.** Refundable to source, never cash
 - 30% advance / 70% before shipment; balance before the bill of lading
-- **The Incoterm is per product, not a platform default.** Each factory quotes its own — today 199 live products are EXW and 72 are FOB. Read `products.incoterm` and show it. **Never default to FOB in the UI**; show "—" if it is null. DDP duty is paid by the shipping partner inside the shipping price.
-- **Sourcing MOQ is set by the factory, per product** (`products.moq`, today 1–3,000). There is no platform minimum. Nothing is held in stock — sourcing is made to order. MOQ pools exist for buyers who want less than a factory demands.
-- **Dropship is Octopus's own physical stock** in the China warehouse, so **1 piece is fine**. That is why the minimum differs: it is a stock position, not a rule.
+- **There is no platform Incoterm.** Each factory quotes its own — today **199 live products
+  are EXW, 72 are FOB**. Read `products.incoterm`; show "—" when null. **Never default to FOB.**
+- **There is no platform MOQ.** `products.moq` is set per product (today 1–3,000). Sourcing is
+  made to order and nothing is held in stock. MOQ pools serve buyers wanting less.
+- **Dropship allows 1 piece because Octopus owns the stock** in the Foshan warehouse. It is a
+  stock position, not an exception to a rule.
+- **Turnkey terms and lead time are per project and per supplier.** One BOQ draws from several
+  suppliers — some hold ready stock, some build to order; some quote EXW, some FOB. Never label
+  a BOQ subtotal, project card or quote with a single Incoterm. Lead time is an estimate
+  ("About 55 days"), never a promise.
 - Turnkey is **never** "from USD …" — price on enquiry
-- **Turnkey terms and lead time are per project and per supplier.** One BOQ draws equipment from several suppliers: some hold ready stock, some build to order; some quote EXW, some FOB. Never label a BOQ subtotal, a project card or a quote with a single Incoterm. Show terms per line, summarise as "per supplier, see BOQ", and write lead time as an estimate ("About 55 days"), never a promise.
-- An order **cannot be cancelled once the factory has started** — the action disappears, it does not fail on click
+- **Visit China** is priced from `tk_services`: US$ 399/day, 2 travellers included, US$ 99/day
+  each extra; visa letter US$ 49, car and driver US$ 100/day, airport pick-up US$ 39, hotel help
+  free. Price with `tk_trip_estimate` — never hard-code; staff may set a different fee.
+- **Passports are the most sensitive data in this app.** Private bucket, 60-second signed URLs,
+  deletable on request, purged 30 days after the trip. Never render one in an `<img>` with a
+  long-lived URL, never log the path, always show the retention promise beside the upload.
+- An order **cannot be cancelled once the factory has started** — the action disappears, it does
+  not fail on click
+- DDP duty is paid by the shipping partner, inside the shipping price
 - Hong Kong law, HKIAC arbitration
-- **Visit China** is a priced turnkey service, read from `tk_services`: **US$ 399/day, 2 travellers included, US$ 99/day each extra**; visa letter US$ 49, car and driver US$ 100/day, airport pick-up US$ 39, hotel help free. Price with `tk_trip_estimate` — never hard-code these numbers; staff can set a different fee per project. Show the total as an estimate until the fee is approved.
-- **Passports are the most sensitive data in this app.** Private bucket, 60-second signed URLs, deletable on request, purged 30 days after the trip. Never render a passport in an `<img>` with a long-lived URL, never log the path, and always show the retention promise next to the upload.
 
-## The 50 screens
+---
+
+## 7. The 54 screens
 
 Dashboard · Sign in · Search · Notifications · Sourcing catalogue · Dropship catalogue ·
-Turnkey catalogue · Product · Dropship product · Turnkey project · Sourcing · Cart · RFQ ·
-Requests · Quotes · Quote · Sample · Orders · Order · Pay · Cancel order · Claim ·
-Shipment · Shipping guide · Wallet · Top up · Refund · Invoices · Documents · Plan ·
-Cancel plan · MOQ pools · Pool · My dropship store · Dropship order · New dropship request ·
-Warehouse · Inbound · My turnkey projects · New turnkey enquiry · Make My Brand ·
-New brand project · Integrations · Settings · Terms · Close account · Support · Help ·
-Octo · Buttons · **Visit China · Request a visit · Trip detail**
+Turnkey catalogue · Product · Dropship product · Turnkey project · Request a product · Cart ·
+RFQ · Requests · Quotes · Quote · Sample · Orders · Order · Pay · Cancel order · Claim ·
+**My shipments** · Shipment · Shipping guide · Wallet · Top up · Refund · Invoices · Documents ·
+Plan · Cancel plan · MOQ pools · Pool · My dropship store · Dropship order · New dropship
+request · My stock (3PL) · Inbound · My turnkey projects · New turnkey enquiry · **Visit China** ·
+**Request a visit** · **Trip detail** · Make My Brand · New brand project · My sales channels ·
+Settings · Terms · Close account · Support · Help · Octo · Buttons
 
-Every catalogue page: **at least 4 cards per row, at least 6 rows**, and the three-way
-switcher at the top.
+---
 
-## Build order
+## 8. Build order
 
-Already done: shell, auth, dashboard, sourcing catalogue.
+Done already: shell, auth, dashboard, sourcing catalogue (live data).
 
-1. Dropship catalogue and Turnkey catalogue
-2. Product, Dropship product, Turnkey project
-3. Cart, RFQ, Requests, Quotes
-4. Orders, Pay, Wallet
-5. Services — pools, dropship store, warehouse, turnkey projects, brand, integrations
-6. Account — settings, invoices, documents, support, terms, Octo
+1. Dropship catalogue · Turnkey catalogue
+2. Product · Dropship product · Turnkey project
+3. Cart · RFQ · Requests · Quotes · Quote
+4. Orders · Order · Pay · Wallet · Top up
+5. My shipments · Shipment · Invoices · Documents
+6. MOQ pools · My dropship store · My stock (3PL) · My turnkey projects · Visit China · Make My Brand · My sales channels
+7. Settings · Terms · Support · Help · Octo
 
-## Done means
+Finish each stage working before starting the next. Report at every boundary.
 
-- A brand-new Gmail account signs up and reaches the screen without error
+---
+
+## 9. Definition of done, every stage
+
+- A brand-new Gmail account signs up and reaches the screen without an error
 - That account **cannot** see another organisation's data — test with two accounts, deliberately
-- Sidebar, active tab and page title always agree
-- No service-role key anywhere
+- Sidebar label, active tab and page `<h1>` all agree
+- No service-role key anywhere in the repo or the environment
 - No table created, no migration written
-- Anything missing is in `GAPS.md`
+- `npm audit` clean; Next ≥ 16.4
+- Anything missing is in `GAPS.md`, not invented
