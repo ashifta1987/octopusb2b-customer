@@ -29,6 +29,28 @@ Trip detail.
 - Turnkey BOQ lines have no per-line supplier or Incoterm column in the data model, so the
   "terms per supplier" wording in the UI has nothing to read from yet.
 
+## Decided 9 Dec
+
+- **Wallet only, no escrow.** Confirmed by Ashif.
+- **Quote cart reads `quote_list_items` directly.** No function needed; RLS and column grants
+  already do the work.
+
+## Blocking: paying for goods from the wallet
+
+There is no customer-callable function that charges the wallet for an **order** without creating
+an escrow hold:
+
+| Function | Charges wallet | Escrow hold | Works for orders |
+|---|---|---|---|
+| `pay_with_protection_wallet` | yes | **yes** | yes |
+| `pay_service_proforma(method => 'wallet')` | yes | no | **no** — raises `NOT_A_SERVICE_PROFORMA` if `order_id` is set |
+| `wallet_charge` | yes | no | service-role only, not callable from the app |
+| `create_payment_checkout` | no — external provider | no | yes |
+
+**Needed in the mother app:** a `pay_order_from_wallet(p_order, p_amount, p_idempotency_key)`
+that mirrors `pay_service_proforma`'s wallet branch but accepts an order proforma. Until then the
+Pay screen is a stub.
+
 ## Open product questions
 
 - **Escrow vs wallet.** The design is wallet-only, no escrow. The database still has

@@ -76,7 +76,14 @@ RLS restricts rows to the user's organisations via `my_org_ids()`.
 
 `orders` · `quotes` · `rfqs` · `rfq_lines` · `documents` · `addresses` · `notifications` ·
 `tickets` · `shipments` · `proforma_invoices` · `pool_pledges` · `organizations` ·
-`org_members` · `profiles`
+`org_members` · `profiles` · `quote_list_items`
+
+> **The quote cart is a direct read.** There is no `quote_list_get()`, and `shop_cart_lines()`
+> covers only `shop_cart_items` (Buy now), not the quote list. Reading `quote_list_items`
+> directly is correct and safe: RLS scopes it with `org_id IN my_org_ids()`, and `authenticated`
+> is granted every column except `added_by`. Join the product in one trip:
+> `.select("id, seq, quantity, notes, target_price_minor, customisation, saved_for_later, products(title, slug, image_url, unit, moq, incoterm)")`.
+> Writes still go through `quote_list_add/update/update_details/remove/submit`.
 
 ### C. Functions — everything else, and every write
 
@@ -225,7 +232,16 @@ opens as a sixth. Persist with `save_workspace_tabs()`.
 ## 6. Commercial rules the UI must state correctly
 
 - Octopus sells **as principal**, not as agent or marketplace
-- **Wallet prepayment only. There is no escrow.** Refundable to source, never cash
+- **Wallet prepayment only. There is no escrow.** Refundable to source, never cash.
+  **Decided 9 Dec.** But read this before building any payment screen: the backend has no
+  customer-callable way to pay for *goods* from the wallet without an escrow hold.
+  `pay_with_protection_wallet()` creates one (its arguments mirror `create_escrow_hold_internal`).
+  `pay_service_proforma(p_method => 'wallet')` charges the wallet with no hold, but it raises
+  `NOT_A_SERVICE_PROFORMA` when the document has an `order_id`, so it covers service fees
+  (turnkey, inspections, Visit China) and **not** order payments. `wallet_charge()` is
+  service-role only. Until a `pay_order_from_wallet()` exists, **build the Pay screen against a
+  stub and do not call either function.** Wallet, Top up, Invoices and Documents are unaffected
+  and can be built normally.
 - 30% advance / 70% before shipment; balance before the bill of lading
 - **There is no platform Incoterm.** Each factory quotes its own — today **199 live products
   are EXW, 72 are FOB**. Read `products.incoterm`; show "—" when null. **Never default to FOB.**
