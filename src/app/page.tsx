@@ -22,7 +22,7 @@ export default async function Dashboard() {
       <p className="mb-6 text-[13px] text-[#6B7280]">
         {signedIn
           ? "Live data from the Octopus B2B platform."
-          : "You are browsing signed out. Sign in to place orders and request quotes."}
+          : "You are browsing signed out. Sign in to request quotes and see dropship stock."}
       </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -50,7 +50,7 @@ export default async function Dashboard() {
         <div className="mt-6 rounded-card border border-line bg-white p-5">
           <p className="mb-3 text-[13px] text-[#374151]">
             Anyone can sign up with a personal email — a company is not required.
-            You can browse all three catalogues signed out.
+            You can browse the sourcing and turnkey catalogues signed out; the dropship catalogue needs a sign-in.
           </p>
           <Link
             href="/sign-in"

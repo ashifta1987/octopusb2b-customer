@@ -155,3 +155,18 @@ All new gaps are in `GAPS.md` under "Found during the overnight build".
    `/quotes`, `/cart`.
 3. With you watching, try one write: add to quote list, then remove it.
 4. Decide on dropship for anon, and on reading `quote_list_items`.
+
+## Follow-up, 9 Dec (after main 74b79f5)
+
+- Merged `origin/main` into this branch (brief: column grants, dropship sign-in, no carrier
+  names, no Buy now, wallet decision).
+- `/cart` now reads the quote list with the brief's one-trip select, plus `product_id` so the
+  price tiers can still be looked up:
+  `id, seq, product_id, quantity, notes, target_price_minor, customisation, saved_for_later, products(title, slug, image_url, unit, moq, incoterm)`.
+  The separate products lookup is gone; a line whose product is no longer visible shows
+  "Product no longer listed". Lines now show the product thumbnail.
+- Dashboard copy no longer promises signed-out browsing of all three catalogues.
+- Product page lists all six request paths from §6 (adds "Request private dropshipping") under
+  "Other ways to request it".
+- Checked all 16 routes: no `shop_cart_*` call, no checkout or Buy now button, no carrier name.
+- Decisions 1 and 3 above are now settled by the brief.

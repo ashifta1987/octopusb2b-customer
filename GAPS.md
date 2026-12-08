@@ -168,10 +168,8 @@ Format: screen · what is missing · what the UI does instead.
 
 ### Stage 3 — cart, RFQ, requests, quotes (UI only; no write was run)
 
-- **Quote cart · no read function.** There is `quote_list_add/update/update_details/remove/submit`
-  but nothing that lists the items. `/cart` reads the `quote_list_items` table directly
-  (org-scoped by RLS). That table is not in the brief's §3B list — confirm this is allowed,
-  or add a `quote_list_lines()` function.
+- ~~**Quote cart · no read function.**~~ Resolved 9 Dec: direct read of `quote_list_items` is
+  correct (BRIEF §3B). `/cart` now uses the brief's one-trip select with `products(...)` joined.
 - **Quote cart · `quote_list_submit` takes only destination, city and notes.** The design's
   "Delivery terms", "Needed by" and "Consolidate into one shipment" have no parameters. They
   are written into `p_notes` as plain lines. "Empty cart" has no bulk function; not built.

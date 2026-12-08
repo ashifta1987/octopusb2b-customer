@@ -5,19 +5,13 @@ import { Card } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { money } from "@/lib/status";
-import {
-  QUOTE_LIST_COLUMNS,
-  type PriceTier,
-  type ProductDetail,
-  type QuoteListItem,
-} from "@/lib/types";
+import { QUOTE_CART_COLUMNS, type PriceTier, type QuoteCartLine } from "@/lib/types";
 import Link from "next/link";
 import { removeLine } from "./actions";
 import { LineForm, SubmitForm } from "./client";
 
 export const dynamic = "force-dynamic";
 
-type ProductLite = Pick<ProductDetail, "id" | "slug" | "title" | "moq" | "unit" | "incoterm" | "min_price_usd_cents">;
 type TierLite = Pick<PriceTier, "min_qty" | "unit_price_usd_cents"> & { product_id: string };
 
 function tierPrice(tiers: TierLite[], qty: number): number | null {
@@ -38,14 +32,14 @@ export default async function CartPage() {
     );
   }
 
-  // quote_list_items is org-scoped by RLS. There is no list function for it,
-  // so it is read directly (decision to check — see NIGHT-REPORT.md).
+  // BRIEF §3B: the quote cart is a direct read. RLS scopes quote_list_items to
+  // my_org_ids() — no org filter here. The product is joined in the same trip.
   const { data: items, error } = await supabase
     .from("quote_list_items")
-    .select(QUOTE_LIST_COLUMNS)
+    .select(QUOTE_CART_COLUMNS)
     .eq("saved_for_later", false)
     .order("seq", { ascending: true })
-    .returns<QuoteListItem[]>();
+    .returns<QuoteCartLine[]>();
 
   if (error) {
     console.error("[cart] quote_list_items query failed:", error.message);
@@ -59,19 +53,14 @@ export default async function CartPage() {
 
   const lines = items ?? [];
   const ids = [...new Set(lines.map((l) => l.product_id))];
-  const [products, tiers, pastRfqs] = await Promise.all([
-    ids.length
-      ? supabase.from("products").select("id, slug, title, moq, unit, incoterm, min_price_usd_cents").in("id", ids).returns<ProductLite[]>()
-      : Promise.resolve({ data: [] as ProductLite[], error: null }),
+  const [tiers, pastRfqs] = await Promise.all([
     ids.length
       ? supabase.from("price_tiers").select("product_id, min_qty, unit_price_usd_cents").in("product_id", ids).returns<TierLite[]>()
       : Promise.resolve({ data: [] as TierLite[], error: null }),
     supabase.from("rfqs").select("destination_country").limit(50).returns<{ destination_country: string | null }[]>(),
   ]);
-  if (products.error) console.error("[cart] products lookup failed:", products.error.message);
   if (tiers.error) console.error("[cart] price_tiers lookup failed:", tiers.error.message);
 
-  const productBy = new Map((products.data ?? []).map((p) => [p.id, p]));
   const tiersBy = new Map<string, TierLite[]>();
   for (const t of tiers.data ?? []) tiersBy.set(t.product_id, [...(tiersBy.get(t.product_id) ?? []), t]);
   const countries = [...new Set((pastRfqs.data ?? []).map((r) => r.destination_country).filter((c): c is string => Boolean(c)))];
@@ -110,12 +99,19 @@ export default async function CartPage() {
           <div className="flex min-w-0 flex-col gap-4">
             <section className="rounded-card border border-line bg-white">
               {lines.map((l) => {
-                const p = productBy.get(l.product_id);
+                const p = l.products;
                 const unit = tierPrice(tiersBy.get(l.product_id) ?? [], l.quantity);
                 const below = p ? l.quantity < p.moq : false;
                 return (
                   <div key={l.id} className="border-b border-[#EEF0F4] p-4 last:border-0">
                     <div className="mb-3 flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 gap-3">
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-control border border-line bg-[#F1F3F7]">
+                          {p?.image_url && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.image_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                          )}
+                        </div>
                       <div className="min-w-0">
                         <Link
                           href={p ? `/product/${p.slug}` : "#"}
@@ -127,6 +123,7 @@ export default async function CartPage() {
                           {p ? `MOQ ${p.moq.toLocaleString()} ${p.unit} · ${p.incoterm ?? "Incoterm —"}` : "—"}
                           {below && <span className="ml-2 text-[#854D0E]">Below the factory minimum</span>}
                         </div>
+                      </div>
                       </div>
                       <div className="text-right">
                         <div className="text-[11px] text-[#6B7280]">At tier price</div>

@@ -242,8 +242,18 @@ export type QuoteListItem = Pick<
   Row<"quote_list_items">,
   "id" | "product_id" | "quantity" | "target_price_minor" | "customisation" | "notes" | "saved_for_later" | "seq"
 >;
-export const QUOTE_LIST_COLUMNS =
-  "id, product_id, quantity, target_price_minor, customisation, notes, saved_for_later, seq";
+/**
+ * Quote cart line with its product joined in one trip (BRIEF §3B).
+ * RLS scopes quote_list_items to my_org_ids(); `authenticated` has every
+ * column except added_by. `products` is null if the product is no longer
+ * visible (archived, supplier paused). `product_id` is added to the brief's
+ * select so the price tiers can be looked up.
+ */
+export type QuoteCartLine = QuoteListItem & {
+  products: Pick<Row<"products">, "title" | "slug" | "image_url" | "unit" | "moq" | "incoterm"> | null;
+};
+export const QUOTE_CART_COLUMNS =
+  "id, seq, product_id, quantity, notes, target_price_minor, customisation, saved_for_later, products(title, slug, image_url, unit, moq, incoterm)";
 
 export type PledgeRow = Pick<Row<"pool_pledges">, "id" | "pool_id" | "qty" | "status" | "joined_at">;
 export const PLEDGE_COLUMNS = "id, pool_id, qty, status, joined_at";
