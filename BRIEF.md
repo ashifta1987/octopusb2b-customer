@@ -13,6 +13,7 @@ Paste this whole file to Antigravity as the project brief. It is the single sour
 | **Vercel project** | `octopusb2b-customer`, team `sanford1` (`prj_fIjFBylGtqK3W6d6wzXS8qAGxtO9`) |
 | **Supabase (mother DB)** | `qrawnqpxvtjmgncxmffu` · https://qrawnqpxvtjmgncxmffu.supabase.co · region ap-south-1 |
 | **Design — 54 screens** | `design/` in this repo — the HTML of every screen. See `design/README.md`. |
+| **Model policy** | `MODELS.md` — which Antigravity model for which stage |
 | **Types** | `src/lib/database.types.ts` — 363 tables, 1,198 function signatures |
 
 Environment (already set in Vercel for production, preview and development):
