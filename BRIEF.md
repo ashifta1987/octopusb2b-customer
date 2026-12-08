@@ -54,13 +54,19 @@ Using the wrong one is the main way this build goes wrong.
 
 ### A. Public table read — RLS already filters it
 
+> **Never `select("*")`.** These tables use **column-level grants**: `anon` can read only 33 of
+> `products`' 58 columns, 7 of 10 on `product_media`, 9 of 10 on `categories`. The withheld ones
+> are deliberate white-label protection — `supplier_id`, `markup_pct`, `sell_price_mode`,
+> `factory_model`, `sku`, `item_id`, and the HS and moderation internals. Name every column you
+> select; a `*` fails for signed-out visitors.
+
 | Table | RLS enforces | Live rows |
 |---|---|---|
 | `products` | live, not archived, supplier live | **271** |
 | `product_media`, `product_specs`, `price_tiers` | visible products only | 340 / 452 / 336 |
 | `categories` | active | 45 |
 | `turnkey_projects` | not archived · **PK is `project_id`; no `id`, no `slug`** | **300** |
-| `pools` | open → completed | 3 |
+| `pools` | open → completed | 3 rows exist but **0 are visible to anon today** |
 | `terms_versions` | published or superseded | 4 |
 
 ### B. Org-scoped table read — signed in
@@ -73,6 +79,11 @@ RLS restricts rows to the user's organisations via `my_org_ids()`.
 `org_members` · `profiles`
 
 ### C. Functions — everything else, and every write
+
+> **The dropship catalogue needs a sign-in.** `get_dropship_catalogue`, `get_dropship_product`
+> and `get_dropship_variant_stock` are **not executable by `anon`**. Only the sourcing and
+> turnkey catalogues can be browsed signed out. Show a sign-in prompt on dropship, and do not
+> promise "browse all three catalogues signed out" anywhere.
 
 | Area | Functions |
 |---|---|
@@ -241,6 +252,9 @@ opens as a sixth. Persist with `save_workspace_tabs()`.
   and what their buyer paid in the customs record (`wh_shipment_customs`, declared value). Say what
   is held and why — "we hold it because customs needs the declared value" — never "we never see it".
   A false privacy promise is worse than no promise.
+- **Never name a carrier to a customer.** `whitelabel_blocked_terms` lists 4PX, YunExpress,
+  Yun Express, YunTrack and their Chinese names (云途, 递四方). Say "the carrier" or "our partner
+  network". Naming one tells a buyer who to go to directly.
 - Hong Kong law, HKIAC arbitration
 
 ---
