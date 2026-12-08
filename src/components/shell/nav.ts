@@ -1,0 +1,87 @@
+export type NavItem = { href: string; label: string; badge?: string };
+export type NavGroup = { group: string | null; items: NavItem[] };
+
+/** Sidebar structure — matches the customer design exactly. */
+export const NAV: NavGroup[] = [
+  { group: null, items: [{ href: "/", label: "Dashboard" }] },
+  {
+    group: "CATALOGUE",
+    items: [
+      { href: "/catalogue", label: "Sourcing catalogue" },
+      { href: "/dropship-catalogue", label: "Dropship catalogue" },
+      { href: "/turnkey", label: "Turnkey catalogue" },
+    ],
+  },
+  {
+    group: "BUYING",
+    items: [
+      { href: "/requests", label: "Requests", badge: "4" },
+      { href: "/quotes", label: "Quotes", badge: "3" },
+      { href: "/orders", label: "Orders" },
+    ],
+  },
+  {
+    group: "SERVICES",
+    items: [
+      { href: "/pools", label: "MOQ pools" },
+      { href: "/dropship", label: "My dropship store" },
+      { href: "/warehouse", label: "Warehouse (3PL)" },
+      { href: "/turnkey-projects", label: "My turnkey projects" },
+      { href: "/brand", label: "Make My Brand" },
+      { href: "/shipments", label: "Shipments" },
+      { href: "/integrations", label: "Integrations" },
+    ],
+  },
+  {
+    group: "ACCOUNTS",
+    items: [
+      { href: "/wallet", label: "Wallet" },
+      { href: "/invoices", label: "Invoices" },
+      { href: "/plan", label: "Plan" },
+      { href: "/support", label: "Support" },
+    ],
+  },
+];
+
+/** Which tab a route belongs to. The active tab must always match the page. */
+export const SECTION: Record<string, { label: string; href: string }> = {
+  "/": { label: "Dashboard", href: "/" },
+  "/search": { label: "Dashboard", href: "/" },
+  "/notifications": { label: "Dashboard", href: "/" },
+  "/catalogue": { label: "Sourcing", href: "/catalogue" },
+  "/product": { label: "Sourcing", href: "/catalogue" },
+  "/cart": { label: "Sourcing", href: "/catalogue" },
+  "/dropship-catalogue": { label: "Dropship", href: "/dropship-catalogue" },
+  "/turnkey": { label: "Turnkey", href: "/turnkey" },
+  "/requests": { label: "Requests", href: "/requests" },
+  "/quotes": { label: "Quotes", href: "/quotes" },
+  "/orders": { label: "Orders", href: "/orders" },
+  "/shipments": { label: "Shipments", href: "/shipments" },
+  "/wallet": { label: "Wallet", href: "/wallet" },
+  "/invoices": { label: "Invoices", href: "/invoices" },
+  "/plan": { label: "Plan", href: "/plan" },
+  "/pools": { label: "MOQ pools", href: "/pools" },
+  "/dropship": { label: "My store", href: "/dropship" },
+  "/warehouse": { label: "Warehouse", href: "/warehouse" },
+  "/turnkey-projects": { label: "My projects", href: "/turnkey-projects" },
+  "/brand": { label: "Make My Brand", href: "/brand" },
+  "/integrations": { label: "Integrations", href: "/integrations" },
+  "/settings": { label: "Settings", href: "/settings" },
+  "/support": { label: "Support", href: "/support" },
+};
+
+/** Five pinned tabs; a page outside them opens as a sixth. */
+export const PINNED = [
+  { label: "Dashboard", href: "/" },
+  { label: "Sourcing", href: "/catalogue" },
+  { label: "Quotes", href: "/quotes" },
+  { label: "Orders", href: "/orders" },
+  { label: "Wallet", href: "/wallet" },
+];
+
+export function sectionFor(pathname: string) {
+  const exact = SECTION[pathname];
+  if (exact) return exact;
+  const base = "/" + (pathname.split("/")[1] ?? "");
+  return SECTION[base] ?? SECTION["/"];
+}

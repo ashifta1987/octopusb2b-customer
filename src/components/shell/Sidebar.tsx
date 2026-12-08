@@ -1,0 +1,58 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { NAV } from "./nav";
+import { Icon } from "./Icon";
+
+export function Sidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside className="w-[248px] shrink-0 bg-navy text-side-text flex flex-col min-h-screen">
+      <div className="p-[14px]">
+        <div className="bg-white rounded-[10px] px-3 py-2.5 flex items-center justify-center">
+          <span className="font-bold text-navy text-[15px] tracking-tight">
+            OCTOPUS<span className="text-primary">B2B</span>
+          </span>
+        </div>
+      </div>
+
+      <nav className="px-2.5 pb-6 flex-1 overflow-y-auto">
+        {NAV.map((g, gi) => (
+          <div key={gi} className="mb-1">
+            {g.group && (
+              <div className="px-3 pt-4 pb-1.5 text-[10.5px] font-semibold tracking-[.09em] text-side-group">
+                {g.group}
+              </div>
+            )}
+            {g.items.map((it) => {
+              const on =
+                it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);
+              return (
+                <Link
+                  key={it.href}
+                  href={it.href}
+                  aria-current={on ? "page" : undefined}
+                  className={[
+                    "flex items-center gap-2.5 rounded-[8px] px-3 py-[7px] text-[13px]",
+                    on
+                      ? "bg-navy-active text-white font-semibold"
+                      : "text-side-text hover:bg-white/[.06]",
+                  ].join(" ")}
+                >
+                  <Icon name={it.label} color={on ? "#FFFFFF" : "#A7A6C8"} />
+                  <span className="flex-1 truncate">{it.label}</span>
+                  {it.badge && (
+                    <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-white">
+                      {it.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+    </aside>
+  );
+}
