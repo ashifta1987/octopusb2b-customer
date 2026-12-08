@@ -2,23 +2,21 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { money } from "@/lib/status";
 import { requestTopup, type TopupState } from "./actions";
-
-function usd(c: number) {
-  return `US$ ${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 export function TopupForm({
   initialAmount,
   reference,
   availableMinor,
-  live,
+  currency,
 }: {
   initialAmount: string;
   reference: string;
   availableMinor: number | null;
-  live: boolean;
+  currency: string;
 }) {
+  const usd = (c: number) => money(c, currency);
   const [state, action, pending] = useActionState<TopupState, FormData>(requestTopup, null);
   const [raw, setRaw] = useState(initialAmount);
   const amountMinor = Math.round((Number.parseFloat(raw.replace(/[^\d.]/g, "")) || 0) * 100);
@@ -46,7 +44,7 @@ export function TopupForm({
         <section className="rounded-card border border-line bg-white p-4">
           <h2 className="mb-3 text-[14px] font-[650] text-heading">How much</h2>
           <label htmlFor="amt" className="block text-[12px] font-semibold text-heading">
-            Amount (US$)
+            Amount ({currency})
           </label>
           <input
             id="amt"
@@ -58,7 +56,7 @@ export function TopupForm({
             placeholder="0.00"
             className="mt-1 h-9 w-48 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] tabular-nums"
           />
-          <p className="mt-1 text-[11px] text-[#6B7280]">The wallet is held in US dollars.</p>
+          <p className="mt-1 text-[11px] text-[#6B7280]">Minimum 1.00. Credited in {currency}, the wallet&apos;s currency.</p>
         </section>
 
         <section className="rounded-card border border-line bg-white p-4">
@@ -67,7 +65,7 @@ export function TopupForm({
             <label className="flex items-start gap-2 rounded-control border border-primary bg-[#EFF5FF] p-3">
               <input type="radio" name="method" value="bank_transfer" defaultChecked className="mt-1" />
               <span>
-                <span className="font-semibold text-heading">Bank transfer, USD</span>
+                <span className="font-semibold text-heading">Bank transfer</span>
                 <span className="block text-[12px] text-[#6B7280]">
                   No fee from us. Credited once finance confirms the money has arrived.
                 </span>
@@ -135,16 +133,13 @@ export function TopupForm({
           </div>
           <button
             type="submit"
-            disabled={pending || !live}
-            title={live ? undefined : "Online top-up requests are not switched on yet"}
+            disabled={pending}
             className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? "Recording…" : "Request top-up"}
           </button>
           <p className="mt-2 text-[12px] text-[#6B7280]">
-            {live
-              ? "Nothing is charged here. You send the transfer from your bank; we credit the wallet when it lands."
-              : "Online top-up requests are not switched on yet. Contact Support to top up."}
+            Nothing is charged here. You send the transfer from your bank; we credit the wallet when it lands.
           </p>
           {state && !state.ok && (
             <p role="status" className="mt-2 text-[12px] text-[#854D0E]">

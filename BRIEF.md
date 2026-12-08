@@ -101,7 +101,7 @@ RLS restricts rows to the user's organisations via `my_org_ids()`.
 | Browsing | `shop_record_view`, `shop_personal_picks` |
 | Orders | `create_dropship_store_order`, `ds_orders_page`, `ds_order_detail_events`, `ds_order_cancel`, `cancel_store_order`, `order_transition_allowed`, `order_incoterm_code` |
 | Payment | `create_payment_checkout`, `pay_service_proforma`, `submit_bank_transfer`, `confirm_bank_transfer`, `get_customer_credit_status` |
-| Wallet | `my_wallet_balance`, `my_wallet_summary`, `my_wallet_credit`, `request_topup`, `confirm_topup` |
+| Wallet | `my_wallet_balance`, `my_wallet_summary`, `my_wallet_credit`, `request_topup` |
 | Samples | `create_dropship_sample_order`, `list_my_dropship_sample_orders` |
 | MOQ pools | `join_pool`, `confirm_pool_deposit`, `pool_unit_price` |
 | Shipping | `get_shipment_carriers`, `get_shipment_rates`, `quote_carrier_rates`, `create_b2b_shipment`, `get_public_dropship_tracking` |

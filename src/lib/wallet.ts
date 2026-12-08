@@ -68,10 +68,13 @@ function readSummary(json: Json | null): { heldMinor: number | null; lines: Stat
   return { heldMinor, lines };
 }
 
-export async function loadWallet(supabase: Supabase, currency = "USD"): Promise<WalletView> {
+/** No currency is passed, so the functions use their own default (the platform
+ *  currency, as request_topup does). The currency shown comes back from
+ *  my_wallet_credit. */
+export async function loadWallet(supabase: Supabase): Promise<WalletView> {
   const [credit, balance, summary] = await Promise.all([
-    rpc(supabase, "my_wallet_credit", { p_currency: currency }),
-    rpc(supabase, "my_wallet_balance", { p_currency: currency }),
+    rpc(supabase, "my_wallet_credit", {}),
+    rpc(supabase, "my_wallet_balance", {}),
     rpc(supabase, "my_wallet_summary"),
   ]);
   if (credit.error) console.error("[wallet] my_wallet_credit failed:", credit.error.message);
@@ -81,7 +84,7 @@ export async function loadWallet(supabase: Supabase, currency = "USD"): Promise<
   const c = credit.data?.[0];
   const s = readSummary(summary.data);
   return {
-    currency: (c?.currency ?? currency).trim(),
+    currency: (c?.currency ?? "USD").trim(),
     balanceMinor: c?.balance_minor ?? balance.data ?? null,
     availableMinor: c?.available_minor ?? null,
     creditLimitMinor: c?.credit_limit_minor ?? null,

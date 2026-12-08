@@ -5,7 +5,6 @@ import { Breadcrumb } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { loadWallet } from "@/lib/wallet";
-import { TOPUP_AMOUNT_UNIT } from "@/lib/topup";
 import { TopupForm } from "./client";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +43,7 @@ export default async function TopupPage({ searchParams }: { searchParams: Promis
         initialAmount={amount}
         reference={reference}
         availableMinor={w.availableMinor ?? w.balanceMinor}
-        live={TOPUP_AMOUNT_UNIT !== null}
+        currency={w.currency}
       />
     </Shell>
   );
