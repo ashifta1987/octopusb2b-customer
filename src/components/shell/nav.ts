@@ -65,6 +65,7 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/shipments": { label: "My shipments", href: "/shipments" },
   "/wallet": { label: "Wallet", href: "/wallet" },
   "/invoices": { label: "Invoices", href: "/invoices" },
+  "/documents": { label: "Documents", href: "/documents" },
   "/plan": { label: "Plan", href: "/plan" },
   "/pools": { label: "MOQ pools", href: "/pools" },
   "/dropship": { label: "My store", href: "/dropship" },

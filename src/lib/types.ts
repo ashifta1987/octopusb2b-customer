@@ -140,6 +140,56 @@ export const TURNKEY_EQUIPMENT_COLUMNS =
 export type TurnkeySource = Pick<Row<"turnkey_project_sources">, "title" | "region_label" | "description" | "sort_order">;
 export const TURNKEY_SOURCE_COLUMNS = "title, region_label, description, sort_order";
 
+/* ---------------- Stage 5: org-scoped reads (RLS via my_org_ids) ---------------- */
+/* These tables are org-scoped. RLS already restricts rows to the viewer's
+   organisations — never add an org_id filter. Column grants for the
+   authenticated role could not be checked overnight (no test session). */
+
+export type ShipmentRow = Pick<
+  Row<"shipments">,
+  | "id"
+  | "code"
+  | "status"
+  | "eta"
+  | "order_id"
+  | "service_code"
+  | "tracking_no"
+  | "parcels"
+  | "weight_kg"
+  | "bl_release_state"
+  | "bl_released_at"
+  | "last_event_at"
+  | "created_at"
+>;
+export const SHIPMENT_COLUMNS =
+  "id, code, status, eta, order_id, service_code, tracking_no, parcels, weight_kg, bl_release_state, bl_released_at, last_event_at, created_at";
+
+export type OrderRef = Pick<Row<"orders">, "id" | "code" | "title" | "incoterm" | "quantity">;
+export const ORDER_REF_COLUMNS = "id, code, title, incoterm, quantity";
+
+export type DocumentRow = Pick<
+  Row<"documents">,
+  | "id"
+  | "number"
+  | "doc_type"
+  | "status"
+  | "created_at"
+  | "due_at"
+  | "amount_cents"
+  | "paid_cents"
+  | "currency"
+  | "order_id"
+  | "pdf_path"
+>;
+export const DOCUMENT_COLUMNS =
+  "id, number, doc_type, status, created_at, due_at, amount_cents, paid_cents, currency, order_id, pdf_path";
+
+export type OrgBilling = Pick<
+  Row<"organizations">,
+  "id" | "name" | "registration_no" | "city" | "country"
+>;
+export const ORG_BILLING_COLUMNS = "id, name, registration_no, city, country";
+
 /** Function return rows — RPCs are typed by the generated Functions map. */
 export type Functions = Database["public"]["Functions"];
 export type RpcRow<F extends Fn> = Functions[F]["Returns"] extends (infer R)[] ? R : never;

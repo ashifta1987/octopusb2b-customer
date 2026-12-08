@@ -109,3 +109,37 @@ Format: screen · what is missing · what the UI does instead.
 - **Turnkey project · revenue and payback.** `turnkey_packages.monthly_revenue_*` and
   `payback_months_*` exist but are not shown: they are projections, and showing them is a
   product decision.
+
+### Stage 5 — shipments, invoices, documents
+
+- **Org-scoped reads are untested.** No signed-in test session was available overnight, so
+  the column grants and RLS for the `authenticated` role on `shipments`, `documents`,
+  `orders` and `organizations` were not exercised. The selects name explicit columns. Check
+  with two accounts in the morning, as the brief's definition of done requires.
+- **My shipments · no route columns.** `shipments` has no origin, destination or mode
+  (sea/air), so the design's "Foshan → Jebel Ali" and "Sea · DDP" cannot be shown. The list
+  shows code, `service_code`, status, ETA and order. The design's "2 on the water" chip is not
+  built.
+- **Shipment · tracking is `tracking_events_public(p_shipment)` → Json.** The shape is not
+  typed; the reader accepts `tracking_events` column names. UNCONFIRMED. I did not read
+  `tracking_events` directly: it is not in the brief's list of tables to read, and the
+  public function is the one that applies customer-safe labels.
+- **Shipment · "What is in this shipment" (cartons, CBM, gross weight, part 1 of 2) and
+  "Share tracking"** have no backing column or customer function. Not built.
+  (`get_public_dropship_tracking(p_token)` exists for dropship tokens only.)
+- **Shipment · "Report an issue"** links to Support (`/support/new?shipment=`): sourcing
+  claims are gap #4 above.
+- **Documents and Invoices · no download path.** `documents.pdf_path` exists, but no bucket
+  name or signing function for customers was found. The PDF link is a greyed-out stub.
+  "Download all as ZIP", "Export CSV", "Download selected" and "Export list" are not built.
+- **Documents and Invoices · `doc_type` values unknown.** There is no enum. Tabs are grouped
+  by keyword (`src/lib/documents.ts`); invoices are the documents whose type matches
+  invoice / credit / proforma / receipt / debit. Confirm the real values.
+- **Invoices · status is derived.** Paid / Part paid / Overdue / Unpaid is computed from
+  `amount_cents`, `paid_cents` and `due_at`, falling back to `documents.status`. 3PL invoices
+  come from `wh_portal_invoices(p_org)` and are not merged in yet.
+- **Invoices · billing details.** `organizations` has no tax number or address column (only
+  `registration_no`, `city`, `country`), so the design's "TRN … Jebel Ali Free Zone" line shows
+  only what exists.
+- **Documents · "A document is kept for 7 years"** was left out: no retention rule was found to
+  back the promise.

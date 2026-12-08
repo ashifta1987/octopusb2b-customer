@@ -1,0 +1,62 @@
+import type { Tone } from "@/components/catalogue/parts";
+
+/** Human label + chip tone for status strings from the backend. */
+
+const SHIPMENT: Record<string, { label: string; tone: Tone; group: string }> = {
+  draft: { label: "Draft", tone: "grey", group: "booked" },
+  priced: { label: "Priced", tone: "grey", group: "booked" },
+  created: { label: "Booked", tone: "grey", group: "booked" },
+  label_ready: { label: "Booked", tone: "grey", group: "booked" },
+  picked_up: { label: "Collected", tone: "blue", group: "transit" },
+  in_transit: { label: "In transit", tone: "blue", group: "transit" },
+  out_for_delivery: { label: "Out for delivery", tone: "blue", group: "transit" },
+  delivered: { label: "Delivered", tone: "green", group: "delivered" },
+  exception: { label: "Needs attention", tone: "amber", group: "exception" },
+  returned: { label: "Returned", tone: "red", group: "exception" },
+};
+
+export const SHIPMENT_GROUPS = [
+  { key: "transit", label: "In transit" },
+  { key: "booked", label: "Booked" },
+  { key: "exception", label: "Needs attention" },
+  { key: "delivered", label: "Delivered" },
+] as const;
+
+export function shipmentStatus(s: string) {
+  return SHIPMENT[s] ?? { label: humanise(s), tone: "grey" as Tone, group: "other" };
+}
+
+export function shipmentStatusesFor(group: string) {
+  return Object.entries(SHIPMENT)
+    .filter(([, v]) => v.group === group)
+    .map(([k]) => k);
+}
+
+export function humanise(s: string | null | undefined) {
+  const t = (s ?? "").replace(/[_-]+/g, " ").trim();
+  return t ? t[0].toUpperCase() + t.slice(1) : "—";
+}
+
+/** Payment state of an invoice-like document, derived from amounts and due date. */
+export function invoiceState(d: {
+  amount_cents: number | null;
+  paid_cents: number;
+  due_at: string | null;
+  status: string | null;
+  doc_type: string;
+}): { label: string; tone: Tone } {
+  const s = (d.status ?? "").toLowerCase();
+  if (s === "void" || s === "voided" || s === "cancelled") return { label: "Void", tone: "grey" };
+  if (/credit/.test(d.doc_type)) return { label: humanise(d.status) === "—" ? "Credit" : humanise(d.status), tone: "blue" };
+  if (d.amount_cents != null && d.paid_cents >= d.amount_cents && d.amount_cents > 0) return { label: "Paid", tone: "green" };
+  if (d.due_at && new Date(d.due_at).getTime() < Date.now()) return { label: "Overdue", tone: "red" };
+  if (d.paid_cents > 0) return { label: "Part paid", tone: "amber" };
+  return { label: d.status ? humanise(d.status) : "Unpaid", tone: "amber" };
+}
+
+export function money(cents: number | null | undefined, currency: string | null | undefined) {
+  if (cents == null) return "—";
+  const c = (currency ?? "USD").trim();
+  const sym = c === "USD" ? "US$" : c;
+  return `${sym} ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
