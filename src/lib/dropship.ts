@@ -86,3 +86,107 @@ export function usd(cents: number) {
     maximumFractionDigits: 2,
   })}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* get_dropship_product → Json. Same caution as above: keys are the    */
+/* column names of dropship_products / dropship_variants /             */
+/* dropship_routes. UNCONFIRMED against a signed-in response.          */
+/* ------------------------------------------------------------------ */
+
+function str(v: Json | undefined): string | null {
+  return typeof v === "string" && v.trim() ? v : null;
+}
+function bool(v: Json | undefined): boolean | null {
+  return typeof v === "boolean" ? v : null;
+}
+function arr(v: Json | undefined): Obj[] {
+  return Array.isArray(v) ? v.filter(isObj) : [];
+}
+
+export type DsRoute = {
+  country: string;
+  method: string | null;
+  incoterm: string | null;
+  shippingCents: number | null;
+  landedCents: number | null;
+  daysMin: number | null;
+  daysMax: number | null;
+};
+
+export type DsVariant = {
+  id: string | null;
+  sku: string | null;
+  stock: number | null;
+  priceCents: number | null;
+  options: string | null;
+};
+
+export type DsProduct = {
+  title: string | null;
+  description: string | null;
+  images: string[];
+  modelNo: string | null;
+  sku: string | null;
+  hsCode: string | null;
+  origin: string | null;
+  minOrder: number | null;
+  hasBattery: boolean | null;
+  hasLiquid: boolean | null;
+  weightG: number | null;
+  stockStatus: string | null;
+  variants: DsVariant[];
+  routes: DsRoute[];
+};
+
+function optionsLabel(v: Json | undefined): string | null {
+  if (!isObj(v)) return null;
+  const parts = Object.entries(v)
+    .filter(([, x]) => typeof x === "string" || typeof x === "number")
+    .map(([k, x]) => `${k}: ${x}`);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+export function readRoutes(v: Json | undefined): DsRoute[] {
+  return arr(v)
+    .map((r) => ({
+      country: str(r.destination_country) ?? str(r.country) ?? "",
+      method: str(r.shipping_method) ?? str(r.method),
+      incoterm: str(r.incoterm),
+      shippingCents: num(r.est_shipping_cents),
+      landedCents: num(r.landed_price_cents),
+      daysMin: num(r.est_days_min),
+      daysMax: num(r.est_days_max),
+    }))
+    .filter((r) => r.country);
+}
+
+export function readDropshipProduct(json: Json | null): DsProduct | null {
+  // Some functions wrap the row: { product: {...} }. Accept either.
+  const root = isObj(json ?? undefined) ? (json as Obj) : null;
+  if (!root) return null;
+  const p = isObj(root.product) ? (root.product as Obj) : root;
+
+  const variantsRaw = arr(p.variants ?? root.variants);
+  return {
+    title: str(p.title),
+    description: str(p.description),
+    images: Array.isArray(p.images) ? p.images.filter((x): x is string => typeof x === "string") : [],
+    modelNo: str(p.model_no),
+    sku: str(p.octopus_sku),
+    hsCode: str(p.hs_code),
+    origin: str(p.origin_country),
+    minOrder: num(p.min_order_qty),
+    hasBattery: bool(p.has_battery),
+    hasLiquid: bool(p.has_liquid),
+    weightG: num(p.weight_g),
+    stockStatus: str(p.stock_status),
+    variants: variantsRaw.map((v) => ({
+      id: str(v.id),
+      sku: str(v.octopus_sku),
+      stock: num(v.stock_qty),
+      priceCents: num(v.price_cents),
+      options: optionsLabel(v.options),
+    })),
+    routes: readRoutes(p.routes ?? root.routes),
+  };
+}

@@ -73,3 +73,39 @@ Format: screen · what is missing · what the UI does instead.
 - **Turnkey catalogue · 26 overlapping categories.** e.g. "Construction & building" and
   "Construction & building materials"; "Light industry", "Light industry & manufacturing",
   "Light industry & factory". The tabs list them as stored. Data clean-up, not a front-end fix.
+
+### Stage 2 — product pages
+
+- **Anon has column-level grants, not table grants.** `select("*")` on `products`,
+  `product_media`, `categories`, `turnkey_packages`, `turnkey_equipment` returns `42501` for
+  signed-out visitors. Every select in `src/lib/types.ts` names only granted columns.
+  Not granted to anon on `products`: `supplier_id`, `sku`, `hs_code_status`,
+  `selling_points_raw`, `specification_raw`, `factory_model`, among others.
+- **Product · HS status.** The audit note above asks for `hs_code_status` beside a short code.
+  That column is not granted to anon. The page shows "Short code — to be confirmed for your
+  destination" when `hs_code` has fewer than 6 digits, without reading the status column.
+- **Product · design content with no column.** "In the box", "Certifications held",
+  "Sample: Free", the factory number ("OCT-1132"), "Factory video", "RFQ response within 24
+  working hours", and the numbered selling points (`selling_points_raw` is not granted).
+  Not built. The seller panel shows only what the brief confirms: Octopus as principal,
+  wallet, no escrow, origin country.
+- **Product · `shop_record_view` not called.** It is a write on every page view. Left out
+  so that no write ran overnight. Add it in the morning if wanted.
+- **Dropship product · `get_dropship_product` returns untyped Json.** Same reader approach as
+  the catalogue (`readDropshipProduct` in `src/lib/dropship.ts`): keys are the column names
+  of `dropship_products` / `dropship_variants` / `dropship_routes`. UNCONFIRMED.
+  "Processing" fee column, "Reserved", "Sold, 30 days", "Your retail", "Recent orders for
+  this product", "Stock runs out in about N days", "Unpublish" and "Push update to store"
+  are not built: they need a store listing context (stage 6, `ds_listing_get`,
+  `ds_orders_page`) or a field that is not in the product payload.
+- **Dropship product · margin preview is local only.** Saving the rule is `ds_pricing_save`
+  (stage 6).
+- **Turnkey project · no detail data today.** For anon, `turnkey_packages`,
+  `turnkey_equipment` and `turnkey_project_sources` return 0 rows, and `overview_md`,
+  `highlights`, `four_tests`, `earn`, `best_markets` are empty on the rows checked. The page
+  reads them all and shows calm placeholders. The design's "Built before 14 times", "What
+  your site needs" (power, water, drainage, ceiling, ventilation) and the "Save" button have
+  no column or function.
+- **Turnkey project · revenue and payback.** `turnkey_packages.monthly_revenue_*` and
+  `payback_months_*` exist but are not shown: they are projections, and showing them is a
+  product decision.

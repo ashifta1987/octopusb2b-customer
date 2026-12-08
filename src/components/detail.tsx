@@ -1,0 +1,138 @@
+import Link from "next/link";
+
+/** Small building blocks for detail pages (product, project, shipment, quote). */
+
+export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
+  return (
+    <nav aria-label="Breadcrumb" className="mb-3 text-[12px] text-[#6B7280]">
+      {items.map((it, i) => (
+        <span key={i}>
+          {i > 0 && <span className="mx-1.5">/</span>}
+          {it.href ? (
+            <Link href={it.href} className="hover:text-primary">
+              {it.label}
+            </Link>
+          ) : (
+            <span className="text-heading">{it.label}</span>
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+export function Card({
+  title,
+  aside,
+  id,
+  children,
+  className = "",
+}: {
+  title?: string;
+  aside?: React.ReactNode;
+  id?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section id={id} className={`rounded-card border border-line bg-white p-4 ${className}`}>
+      {(title || aside) && (
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          {title && <h2 className="text-[14px] font-[650] text-heading">{title}</h2>}
+          {aside && <div className="text-[12px] text-[#6B7280]">{aside}</div>}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** Label / value rows. Values that are null or empty render as "—". */
+export function Facts({
+  rows,
+  cols = 2,
+}: {
+  rows: { label: string; value: React.ReactNode | null | undefined }[];
+  cols?: 1 | 2 | 4;
+}) {
+  const grid = cols === 4 ? "grid-cols-4" : cols === 2 ? "grid-cols-2" : "grid-cols-1";
+  return (
+    <dl className={`grid ${grid} gap-x-4 gap-y-2.5`}>
+      {rows.map((r) => (
+        <div key={r.label} className="min-w-0">
+          <dt className="text-[11px] text-[#6B7280]">{r.label}</dt>
+          <dd className="text-[13px] font-semibold text-heading break-words">
+            {r.value === null || r.value === undefined || r.value === "" ? "—" : r.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Index table per BRIEF §5: 11px uppercase headers on #FAFBFC, 12px row padding. */
+export function Table({
+  head,
+  children,
+  caption,
+}: {
+  head: { label: string; align?: "right" }[];
+  children: React.ReactNode;
+  caption?: string;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-card border border-line bg-white">
+      <table className="w-full border-collapse text-[13px] text-[#374151]">
+        {caption && <caption className="sr-only">{caption}</caption>}
+        <thead>
+          <tr className="bg-[#FAFBFC]">
+            {head.map((h, i) => (
+              <th
+                key={i}
+                scope="col"
+                className={`border-b border-line px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280] ${
+                  h.align === "right" ? "text-right" : "text-left"
+                }`}
+              >
+                {h.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="[&>tr]:border-b [&>tr]:border-[#EEF0F4] [&>tr:last-child]:border-0 [&_td]:px-3 [&_td]:py-3">
+          {children}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Muted({ children }: { children: React.ReactNode }) {
+  return <p className="text-[12px] leading-5 text-[#6B7280]">{children}</p>;
+}
+
+/** Plain-text rendering of a markdown field: paragraphs only, no HTML injection. */
+export function PlainText({ text }: { text: string }) {
+  return (
+    <div className="space-y-2 text-[13px] leading-5 text-[#374151]">
+      {text
+        .split(/\n{2,}/)
+        .map((p) => p.replace(/[#*_`>]/g, "").trim())
+        .filter(Boolean)
+        .map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
+    </div>
+  );
+}
+
+export function usdCents(cents: number) {
+  return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function formatDate(iso: string | null | undefined) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
