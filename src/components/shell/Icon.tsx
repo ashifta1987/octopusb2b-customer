@@ -13,18 +13,20 @@ const P: Record<string, string> = {
   "MOQ pools": "M3 20a6 6 0 0112 0M17 11a3 3 0 10-2-5.2M18 20a5 5 0 00-3-4.6",
   "My dropship store": "M3 7h18v13H3zM8 7V5a4 4 0 018 0v2M3 11h18",
   "My store": "M3 7h18v13H3zM8 7V5a4 4 0 018 0v2M3 11h18",
-  "Warehouse (3PL)": "M3 21V9l9-5 9 5v12M7 13h10v8H7zM7 17h10",
-  Warehouse: "M3 21V9l9-5 9 5v12M7 13h10v8H7zM7 17h10",
+  "My stock (3PL)": "M3 21V9l9-5 9 5v12M7 13h10v8H7zM7 17h10",
+  "My stock": "M3 21V9l9-5 9 5v12M7 13h10v8H7zM7 17h10",
   "My turnkey projects": "M3 4h18v16H3zM3 10h18M10 10v10M14 14h4",
   "My projects": "M3 4h18v16H3zM3 10h18M10 10v10M14 14h4",
   "Make My Brand":
     "M20.6 13.4L13 21a2 2 0 01-2.8 0l-7-7A2 2 0 012.6 12V5a2 2 0 012-2h7a2 2 0 011.4.6l7.6 7.6a2 2 0 010 2.8z",
-  Shipments: "M1 6h14v11H1zM15 9h4l3 3.5V17h-7z",
-  Integrations: "M3 3h7v7H3zM14 14h7v7h-7zM10 6.5h2.5a1.5 1.5 0 011.5 1.5V14",
+  "My shipments": "M1 6h14v11H1zM15 9h4l3 3.5V17h-7z",
+  "My sales channels": "M3 3h7v7H3zM14 14h7v7h-7zM10 6.5h2.5a1.5 1.5 0 011.5 1.5V14",
   Wallet: "M2.5 6h19v13h-19zM2.5 10h19",
   Invoices: "M6 2h9l4 4v16l-3-2-3 2-3-2-3 2zM9 9h7M9 13h7M9 17h4",
   Plan: "M12 2l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.1 6.1 20.2l1.2-6.6L2.5 9l6.6-.9z",
   Support: "M9.2 9a3 3 0 015.6 1c0 2-2.8 2.4-2.8 4M12 17.5h.01",
+  "My channels": "M3 3h7v7H3zM14 14h7v7h-7zM10 6.5h2.5a1.5 1.5 0 011.5 1.5V14",
+  "Visit China": "M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18z",
   Settings: "M12 9a3 3 0 100 6 3 3 0 000-6z",
 };
 
@@ -32,6 +34,7 @@ const CIRCLE: Record<string, [number, number, number]> = {
   "MOQ pools": [9, 8, 3.2],
   Support: [12, 12, 9],
   Settings: [12, 12, 9],
+  "Visit China": [12, 12, 9],
 };
 
 export function Icon({
