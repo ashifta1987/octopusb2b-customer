@@ -201,3 +201,34 @@ Format: screen · what is missing · what the UI does instead.
   (only `brand_project_history(p_id)`), so the "Make My Brand" tab is not built. "Chase"
   (no reply in 48 hours) has no function. RFQ rows link to the Quotes list filtered by that RFQ,
   because there is no RFQ detail screen in the design.
+
+### Stage 4, unblocked part — Wallet and Top up (no write was run)
+
+- **`request_topup` · unit of `p_amount` unknown.** The sibling `submit_bank_transfer` takes
+  `p_amount_cents` and `wallet_topups` stores `amount_cents`, but `request_topup` takes plain
+  `p_amount`. Guessing wrong is a 100× error, so the Top up form ships **switched off**:
+  `TOPUP_AMOUNT_UNIT = null` in `src/lib/topup.ts`. Set it to `"major"` or `"minor"` after
+  reading the function, and the form goes live. Accepted `p_method` values are also
+  unconfirmed (the form sends `bank_transfer`).
+- **`confirm_topup` is not wired to the customer app.** It marks a top-up as received, and
+  `p_provider_event` reads like a payment-provider callback. On a customer button it could
+  let a buyer credit their own wallet without paying, unless the function refuses non-staff
+  callers. Check the function's guard before anyone wires it.
+- **Top up · card and local transfer.** Card needs the provider checkout
+  (`create_payment_checkout`, not in scope), and local-currency transfer has no path. Both are
+  shown disabled. The design's "2.9% gateway fee" is not shown: nothing in the data sets it,
+  and fees are never hard-coded. Auto top-up has no function.
+- **Top up · bank details.** No customer-readable remittance details were found, so the
+  confirmation shows only the reference to put on the transfer.
+- **Top up · currency.** `request_topup` has no currency parameter; the form is USD only.
+- **Wallet · `my_wallet_summary` returns Json.** The page reads a held/committed figure and
+  statement lines from it only if the keys exist. UNCONFIRMED. If it carries neither,
+  "Committed" shows "—" and the statement shows an empty state.
+- **Wallet · which organisation.** `my_wallet_*` take no org argument, so a user in several
+  organisations sees whichever wallet the backend picks (`my_org_id()`). This needs the org
+  switcher.
+- **Wallet · "Due on orders"** is total − paid on orders in `pi_issued`, `deposit_pending` or
+  `balance_pending`, per currency.
+- **Wallet · refunds** go to Support (gap #2: refunds are staff-only).
+- **Pay an order · stub at `/pay`.** It calls no function (see "Blocking: paying for goods
+  from the wallet" above). The Invoices "Pay from wallet" link stays and now opens `/wallet`.
