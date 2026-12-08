@@ -32,13 +32,17 @@ export default async function SourcingCatalogue() {
     .limit(24)
     .returns<ProductCard[]>();
 
+  // Database errors go to the server log, never to the customer: the raw message
+  // leaks column and policy names.
+  if (error) console.error("[catalogue] products query failed:", error.message);
+
   return (
     <Shell>
       <Switcher active="Sourcing" />
 
       <div className="mb-4 flex items-end justify-between">
         <div>
-          <h1 className="text-[22px] font-bold text-heading">Sourcing catalogue</h1>
+          <h1 className="text-[19px] leading-7 font-bold text-heading">Sourcing catalogue</h1>
           <p className="text-[13px] text-[#6B7280]">
             Made to order by verified China factories. Each factory sets its own minimum and Incoterm — shown on every product.
           </p>
@@ -49,8 +53,17 @@ export default async function SourcingCatalogue() {
       </div>
 
       {error && (
-        <div className="rounded-card border border-line bg-white p-5 text-[13px] text-danger">
-          Could not load the catalogue: {error.message}
+        <div className="rounded-card border border-line bg-white p-5">
+          <p className="text-[13px] font-semibold text-heading">
+            The catalogue could not be loaded just now.
+          </p>
+          <p className="mt-1 text-[13px] text-[#6B7280]">
+            Nothing is wrong with your account. Refresh the page, or{" "}
+            <Link href="/support" className="text-primary">
+              tell us
+            </Link>{" "}
+            if it keeps happening.
+          </p>
         </div>
       )}
 

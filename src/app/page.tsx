@@ -18,7 +18,7 @@ export default async function Dashboard() {
 
   return (
     <Shell>
-      <h1 className="mb-1 text-[22px] font-bold text-heading">Dashboard</h1>
+      <h1 className="mb-1 text-[19px] leading-7 font-bold text-heading">Dashboard</h1>
       <p className="mb-6 text-[13px] text-[#6B7280]">
         {signedIn
           ? "Live data from the Octopus B2B platform."

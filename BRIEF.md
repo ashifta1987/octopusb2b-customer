@@ -205,6 +205,9 @@ opens as a sixth. Persist with `save_workspace_tabs()`.
   1px `#EEF0F4` row rule, row hover, right-aligned action column.
 - **Save bar** — navy strip at the top of a dirty form: "Unsaved changes", Discard, Save draft.
 - **Empty and no-company states** — one sentence plus one action, never a red error.
+- **Errors** — `console.error` the real message server-side; show the customer a calm sentence
+  and a way forward. **Never render a database error string**: it leaks column and policy names,
+  and it tells the customer nothing they can act on.
 
 ---
 
