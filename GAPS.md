@@ -37,3 +37,39 @@ Trip detail.
   Blocks the payment screens.
 - **Turnkey read path.** `turnkey_projects` holds 300 live rows and is publicly readable.
   Its primary key is `project_id`, not `id`, and there is no `slug` column.
+
+## Found during the overnight build (build/overnight branch)
+
+Format: screen · what is missing · what the UI does instead.
+
+### Stage 1 — catalogues
+
+- **Dropship catalogue · RPC refuses anon.** `get_dropship_catalogue` and
+  `get_dropship_countries` return `42501 permission denied` for the anon role. Signed-out
+  visitors see a "sign in to see dropship stock" state. The dashboard copy "You can browse all
+  three catalogues signed out" is therefore wrong for dropship. Either grant the read to anon,
+  or change the copy. *Product decision.*
+- **Dropship catalogue · `variants` / `routes` are untyped Json.** The card needs a goods price
+  and units on hand. `src/lib/dropship.ts` reads only `price_cents` and `stock_qty` from each
+  variant and shows "Price on the product page" if they are absent. **The shape has not been
+  checked against a signed-in response** — verify in the morning with a real account
+  (read-only). `cost_cents` is never read.
+- **Dropship catalogue · `p_page` base unknown.** Code passes 1 for the first page. If the
+  function is 0-based, page 1 will show the second page. Page size assumed 24 (the design's
+  "24 of 212 / Page 1 of 9").
+- **Dropship catalogue · design filters with no backing parameter.** The tabs "On your store",
+  "Your own stock", "New this month", "Low stock", "Out of stock"; the chips "Under US$ 5",
+  "No battery or liquid"; and the Sort select. `get_dropship_catalogue` only takes
+  `p_country, p_category, p_search, p_page`. Built: "All ready to ship", search, Ships-to.
+- **Dropship catalogue · `images[]` may be storage paths.** Only full `https://` URLs are
+  rendered; anything else shows the placeholder.
+- **Turnkey catalogue · `hero_image_path` has no known bucket.** Values look like
+  `turnkey/catalogue/1-robotic-cafe.jpg`; not found in `product-media`. Cards show the
+  category in the picture slot, as the design's placeholder does.
+- **Turnkey catalogue · data is thin.** On all 300 rows `lead_time_days`, `floor_area_m2` and
+  `starting_budget_usd` are null today, so cards say "Lead time quoted per project". The
+  design's chips ("Octopus Verified Factory", "Flagship", "Fleet", "New") have no column;
+  only `is_starter_pick` is shown ("Starter pick"). "Installation included" filter has no column.
+- **Turnkey catalogue · 26 overlapping categories.** e.g. "Construction & building" and
+  "Construction & building materials"; "Light industry", "Light industry & manufacturing",
+  "Light industry & factory". The tabs list them as stored. Data clean-up, not a front-end fix.

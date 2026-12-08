@@ -10,7 +10,7 @@ export default async function Dashboard() {
   const [{ count: products }, { count: turnkey }, { data: user }] =
     await Promise.all([
       supabase.from("products").select("id", { count: "exact", head: true }),
-      supabase.from("turnkey_projects").select("id", { count: "exact", head: true }),
+      supabase.from("turnkey_projects").select("project_id", { count: "exact", head: true }),
       supabase.auth.getUser(),
     ]);
 

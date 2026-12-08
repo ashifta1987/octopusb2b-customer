@@ -1,0 +1,223 @@
+import Link from "next/link";
+
+/** Shared pieces of the three catalogue pages (sourcing, dropship, turnkey). */
+
+const CATALOGUES = [
+  { key: "sourcing", label: "Sourcing catalogue", href: "/catalogue", note: "Made to order · factory sets MOQ and terms" },
+  { key: "dropship", label: "Dropship catalogue", href: "/dropship-catalogue", note: "Our own stock · from 1 pc · ex-warehouse" },
+  { key: "turnkey", label: "Turnkey catalogue", href: "/turnkey", note: "Whole businesses · priced on enquiry" },
+] as const;
+
+export type CatalogueKey = (typeof CATALOGUES)[number]["key"];
+
+/** 3-column segmented control: equal thirds, never wraps. Sits directly under the h1. */
+export function CatalogueSwitcher({ active }: { active: CatalogueKey }) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Catalogues"
+      className="grid grid-cols-3 gap-1 rounded-card border border-[#DDE3EC] bg-[#EDF0F4] p-1"
+    >
+      {CATALOGUES.map((c) => {
+        const on = c.key === active;
+        return (
+          <Link
+            key={c.key}
+            href={c.href}
+            role="tab"
+            aria-selected={on}
+            aria-current={on ? "page" : undefined}
+            className={[
+              "flex min-w-0 flex-col gap-0.5 rounded-control px-3.5 py-[9px]",
+              on ? "bg-white shadow-[0_1px_3px_rgba(26,23,74,.12)]" : "hover:bg-white/60",
+            ].join(" ")}
+          >
+            <span
+              className={[
+                "truncate text-[13px]",
+                on ? "font-bold text-primary" : "font-semibold text-[#44536B]",
+              ].join(" ")}
+            >
+              {c.label}
+            </span>
+            <span className="truncate text-[11px] text-[#6B7280]">{c.note}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+const TONES = {
+  green: { box: "bg-[#DCFCE7] text-[#166534]", dot: "bg-[#166534]" },
+  amber: { box: "bg-[#FEF9C3] text-[#854D0E]", dot: "bg-[#854D0E]" },
+  red: { box: "bg-[#FEE2E2] text-[#B91C1C]", dot: "bg-[#B91C1C]" },
+  blue: { box: "bg-[#DBEAFE] text-[#1D4ED8]", dot: "bg-[#1D4ED8]" },
+  grey: { box: "bg-[#F1F3F7] text-[#3F3F46]", dot: "bg-[#3F3F46]" },
+} as const;
+
+export type Tone = keyof typeof TONES;
+
+/** Status chip: soft fill, strong text, fully rounded, 6px dot in the text colour. */
+export function Chip({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 self-start rounded-full px-[9px] py-[3px] text-[11px] font-semibold ${TONES[tone].box}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${TONES[tone].dot}`} />
+      {children}
+    </span>
+  );
+}
+
+/** Underlined filter tabs under the switcher. */
+export function FilterTabs({
+  tabs,
+}: {
+  tabs: { label: string; href: string; count?: number; on: boolean }[];
+}) {
+  return (
+    <nav className="mt-3.5 flex gap-0.5 overflow-x-auto border-b border-line">
+      {tabs.map((t) => (
+        <Link
+          key={t.href}
+          href={t.href}
+          aria-current={t.on ? "page" : undefined}
+          className={[
+            "-mb-px whitespace-nowrap px-[13px] py-[9px] text-[13px]",
+            t.on
+              ? "border-b-2 border-primary font-[650] text-heading"
+              : "text-[#6B7280] hover:text-heading",
+          ].join(" ")}
+        >
+          {t.label}
+          {t.count != null && (
+            <span className="ml-1 font-normal text-[#6B7280]">{t.count.toLocaleString()}</span>
+          )}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+const BTN_SECONDARY =
+  "inline-flex h-9 items-center whitespace-nowrap rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-[#374151] hover:bg-[#F8F9FB]";
+const BTN_PRIMARY =
+  "inline-flex h-9 items-center whitespace-nowrap rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover";
+
+export function ButtonLink({
+  href,
+  primary,
+  children,
+}: {
+  href: string;
+  primary?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link href={href} className={primary ? BTN_PRIMARY : BTN_SECONDARY}>
+      {children}
+    </Link>
+  );
+}
+
+export const buttonClass = { primary: BTN_PRIMARY, secondary: BTN_SECONDARY };
+
+/** Previous / Page n of m / Next. Links keep the other search params. */
+export function Pager({
+  page,
+  pages,
+  hrefFor,
+}: {
+  page: number;
+  pages: number;
+  hrefFor: (page: number) => string;
+}) {
+  const disabled =
+    "inline-flex h-9 items-center rounded-button border border-line bg-[#F8F9FB] px-[13px] text-[13px] font-semibold text-[#9AA3AF]";
+  return (
+    <div className="flex items-center gap-2.5">
+      {page > 1 ? (
+        <Link href={hrefFor(page - 1)} className={BTN_SECONDARY}>
+          Previous
+        </Link>
+      ) : (
+        <span aria-disabled className={disabled}>
+          Previous
+        </span>
+      )}
+      <span className="text-[12px] text-[#6B7280]">
+        Page {page} of {Math.max(pages, 1)}
+      </span>
+      {page < pages ? (
+        <Link href={hrefFor(page + 1)} className={BTN_SECONDARY}>
+          Next
+        </Link>
+      ) : (
+        <span aria-disabled className={disabled}>
+          Next
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Shown when a database read fails. The real error goes to the server log. */
+export function LoadFailed({ what }: { what: string }) {
+  return (
+    <div className="mt-4 rounded-card border border-line bg-white p-4">
+      <p className="text-[13px] font-semibold text-heading">{what} could not be loaded just now.</p>
+      <p className="mt-1 text-[13px] text-[#6B7280]">
+        Nothing is wrong with your account. Refresh the page, or{" "}
+        <Link href="/support" className="text-primary">
+          tell us
+        </Link>{" "}
+        if it keeps happening.
+      </p>
+    </div>
+  );
+}
+
+/** One sentence plus one action — for empty and signed-out states. Never an error. */
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body?: string;
+  action?: { label: string; href: string };
+}) {
+  return (
+    <div className="mt-4 rounded-card border border-line bg-white p-4">
+      <p className="text-[13px] font-semibold text-heading">{title}</p>
+      {body && <p className="mt-1 text-[13px] text-[#6B7280]">{body}</p>}
+      {action && (
+        <div className="mt-3">
+          <ButtonLink href={action.href} primary>
+            {action.label}
+          </ButtonLink>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Build "/path?a=1&b=2", dropping empty values. */
+export function withParams(path: string, params: Record<string, string | number | undefined>) {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== "" && v !== null) sp.set(k, String(v));
+  }
+  const s = sp.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+export function firstParam(v: string | string[] | undefined): string | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+export function pageParam(v: string | string[] | undefined): number {
+  const n = Number.parseInt(firstParam(v) ?? "1", 10);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}

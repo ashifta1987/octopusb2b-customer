@@ -1,0 +1,246 @@
+import { Shell } from "@/components/shell/Shell";
+import {
+  ButtonLink,
+  CatalogueSwitcher,
+  Chip,
+  EmptyState,
+  FilterTabs,
+  LoadFailed,
+  Pager,
+  buttonClass,
+  firstParam,
+  pageParam,
+  withParams,
+} from "@/components/catalogue/parts";
+import { createClient } from "@/lib/supabase/server";
+import { TURNKEY_CARD_COLUMNS, type TurnkeyCard } from "@/lib/types";
+import Link from "next/link";
+
+export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 24;
+const PATH = "/turnkey";
+
+const SORTS = {
+  rank: { label: "Most asked for" },
+  fastest: { label: "Fastest to open" },
+  footprint: { label: "Smallest footprint" },
+} as const;
+type SortKey = keyof typeof SORTS;
+
+type Search = { [key: string]: string | string[] | undefined };
+
+/** Strip characters that carry meaning in a PostgREST `or=` filter. */
+function cleanSearch(q: string) {
+  return q.replace(/[,()*%\\:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+
+export default async function TurnkeyCatalogue({
+  searchParams,
+}: {
+  searchParams: Promise<Search>;
+}) {
+  const sp = await searchParams;
+  const category = firstParam(sp.category) ?? "";
+  const q = cleanSearch(firstParam(sp.q) ?? "");
+  const sortParam = firstParam(sp.sort) ?? "rank";
+  const sort: SortKey = sortParam in SORTS ? (sortParam as SortKey) : "rank";
+  const page = pageParam(sp.page);
+
+  const supabase = await createClient();
+
+  // Public read. RLS already restricts turnkey_projects to rows that are not
+  // archived. Do not add a status filter here.
+  const categoriesQuery = supabase
+    .from("turnkey_projects")
+    .select("category")
+    .returns<Pick<TurnkeyCard, "category">[]>();
+
+  let list = supabase
+    .from("turnkey_projects")
+    .select(TURNKEY_CARD_COLUMNS, { count: "exact" });
+  if (category) list = list.eq("category", category);
+  if (q) list = list.or(`title.ilike.*${q}*,short_reason.ilike.*${q}*,category.ilike.*${q}*`);
+  if (sort === "fastest") list = list.order("lead_time_days", { ascending: true, nullsFirst: false });
+  if (sort === "footprint") list = list.order("floor_area_m2", { ascending: true, nullsFirst: false });
+  list = list.order("sort_rank", { ascending: true }).order("project_id", { ascending: true });
+
+  const from = (page - 1) * PAGE_SIZE;
+  const [cats, res] = await Promise.all([
+    categoriesQuery,
+    list.range(from, from + PAGE_SIZE - 1).returns<TurnkeyCard[]>(),
+  ]);
+
+  if (cats.error) console.error("[turnkey] category counts failed:", cats.error.message);
+  if (res.error) console.error("[turnkey] turnkey_projects query failed:", res.error.message);
+
+  const counts = new Map<string, number>();
+  for (const r of cats.data ?? []) counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
+  const allCount = cats.data?.length ?? 0;
+  const categories = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+  const projects = res.data ?? [];
+  const total = res.count ?? 0;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  const keep = { category, q, sort: sort === "rank" ? undefined : sort };
+  const hrefFor = (p: number) => withParams(PATH, { ...keep, page: p > 1 ? p : undefined });
+
+  return (
+    <Shell>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[19px] leading-7 font-bold text-heading">Turnkey catalogue</h1>
+        <div className="grow" />
+        <ButtonLink href="/turnkey-projects">My projects</ButtonLink>
+        <ButtonLink href="/turnkey-projects/new" primary>
+          Start an enquiry
+        </ButtonLink>
+      </div>
+      <div className="mt-3">
+        <CatalogueSwitcher active="turnkey" />
+      </div>
+      <p className="mt-1.5 text-[13px] text-[#6B7280]">
+        {allCount > 0 && <>{allCount.toLocaleString()} </>}complete businesses we have built and shipped:
+        layout, equipment, bill of quantities, production, consolidated shipment and installation. One
+        quote, one contract, one invoice.
+      </p>
+
+      <FilterTabs
+        tabs={[
+          {
+            label: "All projects",
+            href: withParams(PATH, { q, sort: keep.sort }),
+            count: allCount,
+            on: !category,
+          },
+          ...categories.map(([name, n]) => ({
+            label: name,
+            href: withParams(PATH, { category: name, q, sort: keep.sort }),
+            count: n,
+            on: category === name,
+          })),
+        ]}
+      />
+
+      <form action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
+        {category && <input type="hidden" name="category" value={category} />}
+        <label htmlFor="tq" className="sr-only">
+          Search projects
+        </label>
+        <input
+          id="tq"
+          name="q"
+          type="search"
+          defaultValue={q}
+          placeholder="Search a business type or equipment"
+          className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+        />
+        <label htmlFor="ts" className="text-[12px] text-[#6B7280]">
+          Sort
+        </label>
+        <select
+          id="ts"
+          name="sort"
+          defaultValue={sort}
+          className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+        >
+          {(Object.keys(SORTS) as SortKey[]).map((k) => (
+            <option key={k} value={k}>
+              {SORTS[k].label}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className={buttonClass.secondary}>
+          Search
+        </button>
+        {(q || category) && (
+          <Link href={PATH} className="text-[12px] font-semibold text-primary">
+            Clear all
+          </Link>
+        )}
+      </form>
+
+      <p className="mt-2 text-[12px] text-[#6B7280]">
+        {projects.length} of {total.toLocaleString()} projects · every project is priced on your own
+        layout, power and water, after the survey
+      </p>
+
+      {res.error ? (
+        <LoadFailed what="The turnkey catalogue" />
+      ) : projects.length === 0 ? (
+        <EmptyState
+          title={q ? `No project matches “${q}”.` : "No projects in this category yet."}
+          body="Send us your floor plan and what you want to open — we will scope it with you."
+          action={{ label: "Start an enquiry", href: "/turnkey-projects/new" }}
+        />
+      ) : (
+        <div className="mt-4 grid grid-cols-4 gap-3.5">
+          {projects.map((p) => (
+            <TurnkeyCardView key={p.project_id} p={p} />
+          ))}
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-3.5 pb-3">
+        <div className="flex min-w-0 flex-[1_1_420px] flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4">
+          <div className="min-w-0 grow">
+            <div className="text-[13px] font-[650] text-heading">Building something not on this list?</div>
+            <div className="text-[13px] text-[#6B7280]">
+              Send your floor plan and what you want to open. We survey, draw the layout and come back with a
+              bill of quantities.
+            </div>
+          </div>
+          <ButtonLink href="/turnkey-projects/new" primary>
+            Start an enquiry
+          </ButtonLink>
+        </div>
+        <Pager page={page} pages={pages} hrefFor={hrefFor} />
+      </div>
+    </Shell>
+  );
+}
+
+function TurnkeyCardView({ p }: { p: TurnkeyCard }) {
+  const href = `${PATH}/${encodeURIComponent(p.project_id)}`;
+  const meta = [p.category, p.floor_area_m2 ? `${p.floor_area_m2.toLocaleString()} sqm` : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <article className="flex flex-col overflow-hidden rounded-card border border-line bg-white">
+      {/* hero_image_path is a storage path with no known public bucket yet (GAPS.md),
+          so the picture slot shows the category, as in the design. */}
+      <div className="flex aspect-[4/3] items-center justify-center bg-[#F1F3F7] px-3 text-center text-[12px] text-[#6B7280]">
+        {p.category}
+      </div>
+      <div className="flex grow flex-col px-3.5 py-3">
+        {p.is_starter_pick && <Chip tone="green">Starter pick</Chip>}
+        <h3 className={`${p.is_starter_pick ? "mt-2" : ""} line-clamp-2 text-[13px] leading-[18px] font-[650]`}>
+          <Link href={href} className="text-heading hover:text-primary">
+            {p.title}
+          </Link>
+        </h3>
+        <div className="mt-[3px] text-[11px] text-[#6B7280]">{meta}</div>
+        {p.short_reason && (
+          <div className="mt-1.5 line-clamp-2 text-[11px] text-[#6B7280]">{p.short_reason}</div>
+        )}
+        <div className="grow" />
+        {/* Turnkey is never "from USD …". Terms and lead time vary by supplier. */}
+        <div className="mt-2.5 text-[13px] font-[650] text-heading">Price on enquiry</div>
+        <div className="mt-0.5 text-[11px] text-[#6B7280]">
+          {p.lead_time_days ? `About ${p.lead_time_days} days` : "Lead time quoted per project"}
+        </div>
+        <div className="mt-2.5 flex gap-[7px]">
+          <Link
+            href={withParams("/turnkey-projects/new", { project_id: p.project_id })}
+            className="grow rounded-control border border-[#CBD2DC] bg-white px-2.5 py-1.5 text-center text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
+          >
+            Enquire
+          </Link>
+          <Link href={href} className="px-2 py-1.5 text-[12px] font-semibold text-primary">
+            View
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
