@@ -1,0 +1,246 @@
+import { Shell } from "@/components/shell/Shell";
+import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, type Tone, firstParam, withParams } from "@/components/catalogue/parts";
+import { Table, formatDate } from "@/components/detail";
+import { NoCompanyState, SignInState } from "@/components/states";
+import { getViewer } from "@/lib/viewer";
+import { rpc } from "@/lib/rpc";
+import { humanise, pledgeStatus, rfqStatus } from "@/lib/status";
+import {
+  PLEDGE_COLUMNS,
+  POOL_REF_COLUMNS,
+  RFQ_COLUMNS,
+  type PledgeRow,
+  type PoolRef,
+  type RfqRow,
+} from "@/lib/types";
+import Link from "next/link";
+
+export const dynamic = "force-dynamic";
+
+type Search = { [key: string]: string | string[] | undefined };
+
+type Item = {
+  key: string;
+  ref: string;
+  path: "rfq" | "pool" | "sample" | "dropship";
+  product: string;
+  sent: string | null;
+  status: { label: string; tone: Tone };
+  who: string;
+  href: string;
+  cta: string;
+};
+
+const PATHS = [
+  { key: "rfq", label: "RFQ" },
+  { key: "pool", label: "MOQ pool" },
+  { key: "sample", label: "Samples" },
+  { key: "dropship", label: "Dropship" },
+] as const;
+const PATH_LABEL: Record<Item["path"], string> = { rfq: "RFQ, bulk", pool: "MOQ pool", sample: "Sample", dropship: "Dropship" };
+
+export default async function RequestsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const sp = await searchParams;
+  const path = firstParam(sp.path) ?? "";
+  const q = (firstParam(sp.q) ?? "").trim().toLowerCase();
+  const { supabase, user, orgIds } = await getViewer();
+
+  return (
+    <Shell>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[19px] leading-7 font-bold text-heading">Requests</h1>
+        <div className="grow" />
+        <ButtonLink href="/rfq" primary>
+          New request
+        </ButtonLink>
+      </div>
+      {!user ? (
+        <SignInState what="your requests" />
+      ) : orgIds.length === 0 ? (
+        <NoCompanyState what="Requests" />
+      ) : (
+        <List supabase={supabase} path={path} q={q} />
+      )}
+    </Shell>
+  );
+}
+
+async function List({
+  supabase,
+  path,
+  q,
+}: {
+  supabase: Awaited<ReturnType<typeof getViewer>>["supabase"];
+  path: string;
+  q: string;
+}) {
+  // rfqs and pool_pledges are org-scoped tables (RLS). Samples and dropship
+  // requests come from their own list functions.
+  const [rfqs, pledges, samples, dsReqs] = await Promise.all([
+    supabase.from("rfqs").select(RFQ_COLUMNS).order("created_at", { ascending: false }).limit(200).returns<RfqRow[]>(),
+    supabase.from("pool_pledges").select(PLEDGE_COLUMNS).order("joined_at", { ascending: false }).limit(100).returns<PledgeRow[]>(),
+    rpc(supabase, "list_my_dropship_sample_orders", {}),
+    rpc(supabase, "list_my_dropship_requests"),
+  ]);
+  for (const [n, r] of [["rfqs", rfqs], ["pool_pledges", pledges], ["list_my_dropship_sample_orders", samples], ["list_my_dropship_requests", dsReqs]] as const) {
+    if (r.error) console.error(`[requests] ${n} failed:`, r.error.message);
+  }
+  if (rfqs.error && pledges.error && samples.error && dsReqs.error) return <LoadFailed what="Your requests" />;
+
+  // Pool titles: pools is public, products is public.
+  const poolIds = [...new Set((pledges.data ?? []).map((p) => p.pool_id))];
+  const pools = poolIds.length
+    ? await supabase.from("pools").select(POOL_REF_COLUMNS).in("id", poolIds).returns<PoolRef[]>()
+    : { data: [] as PoolRef[], error: null };
+  if (pools.error) console.error("[requests] pools lookup failed:", pools.error.message);
+  const productIds = [...new Set((pools.data ?? []).map((p) => p.product_id))];
+  const titles = productIds.length
+    ? await supabase.from("products").select("id, title").in("id", productIds).returns<{ id: string; title: string }[]>()
+    : { data: [] as { id: string; title: string }[], error: null };
+  const poolById = new Map((pools.data ?? []).map((p) => [p.id, p]));
+  const titleById = new Map((titles.data ?? []).map((p) => [p.id, p.title]));
+
+  const items: Item[] = [
+    ...(rfqs.data ?? []).map((r): Item => {
+      const st = rfqStatus(r.status);
+      return {
+        key: `rfq-${r.id}`,
+        ref: r.code,
+        path: "rfq",
+        product: r.title,
+        sent: r.created_at,
+        status: st,
+        who: st.who,
+        href: withParams("/quotes", { rfq: r.code }),
+        cta: r.status === "quoted" ? "Review quote" : "Open",
+      };
+    }),
+    ...(pledges.data ?? []).map((p): Item => {
+      const pool = poolById.get(p.pool_id);
+      const pct = pool && pool.target_qty > 0 ? Math.round((pool.filled_qty / pool.target_qty) * 100) : null;
+      const st = pledgeStatus(p.status);
+      return {
+        key: `pool-${p.id}`,
+        ref: pool?.code ?? "Pool",
+        path: "pool",
+        product: (pool && titleById.get(pool.product_id)) ?? "—",
+        sent: p.joined_at,
+        status: pct != null && p.status === "pending" ? { label: `${pct}% filled`, tone: "amber" } : st,
+        who: "Other buyers",
+        href: pool ? `/pools/${encodeURIComponent(pool.code)}` : "/pools",
+        cta: "View pool",
+      };
+    }),
+    ...(samples.data ?? []).map((s): Item => ({
+      key: `smp-${s.store_order_id}`,
+      ref: s.order_number,
+      path: "sample",
+      product: s.title_snapshot,
+      sent: s.created_at,
+      status: { label: humanise(s.merchant_status), tone: s.delivered_at ? "green" : "blue" },
+      who: s.delivered_at ? "—" : "Courier",
+      href: `/dropship/orders/${encodeURIComponent(s.order_number)}`,
+      cta: s.tracking_no ? "Track" : "Open",
+    })),
+    ...(dsReqs.data ?? []).map((d): Item => ({
+      key: `drp-${d.rfq_id}`,
+      ref: d.rfq_code,
+      path: "dropship",
+      product: d.title,
+      sent: d.created_at,
+      status: { label: d.merchant_label || humanise(d.merchant_status), tone: "blue" },
+      who: "—",
+      href: "/dropship",
+      cta: "Open",
+    })),
+  ].sort((a, b) => (b.sent ?? "").localeCompare(a.sent ?? ""));
+
+  const counts = new Map<string, number>();
+  for (const i of items) counts.set(i.path, (counts.get(i.path) ?? 0) + 1);
+  const rows = items
+    .filter((i) => !path || i.path === path)
+    .filter((i) => !q || i.ref.toLowerCase().includes(q) || i.product.toLowerCase().includes(q));
+
+  return (
+    <>
+      <FilterTabs
+        tabs={[
+          { label: "All", href: withParams("/requests", { q: q || undefined }), count: items.length, on: !path },
+          ...PATHS.map((p) => ({
+            label: p.label,
+            href: withParams("/requests", { path: p.key, q: q || undefined }),
+            count: counts.get(p.key) ?? 0,
+            on: path === p.key,
+          })),
+        ]}
+      />
+      <form action="/requests" className="mt-3.5 flex items-center gap-2">
+        {path && <input type="hidden" name="path" value={path} />}
+        <label htmlFor="rs" className="sr-only">
+          Search requests
+        </label>
+        <input
+          id="rs"
+          name="q"
+          type="search"
+          defaultValue={q}
+          placeholder="Search reference or product"
+          className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+        />
+        {q && (
+          <Link href={withParams("/requests", { path: path || undefined })} className="text-[12px] font-semibold text-primary">
+            Clear
+          </Link>
+        )}
+      </form>
+
+      <div className="mt-4">
+        {rows.length === 0 ? (
+          <EmptyState
+            title={q || path ? "No requests match." : "No requests yet."}
+            body="Ask for a quote on any catalogue product, or describe something we do not list."
+            action={{ label: "New request", href: "/rfq" }}
+          />
+        ) : (
+          <Table
+            caption="Your requests, newest first"
+            head={[
+              { label: "Reference" },
+              { label: "Path" },
+              { label: "Product" },
+              { label: "Sent" },
+              { label: "Status" },
+              { label: "Waiting on" },
+              { label: "", align: "right" },
+            ]}
+          >
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>
+                  <Link href={r.href} className="font-semibold text-primary">
+                    {r.ref}
+                  </Link>
+                </td>
+                <td>{PATH_LABEL[r.path]}</td>
+                <td className="max-w-[280px] truncate">{r.product}</td>
+                <td>{formatDate(r.sent) ?? "—"}</td>
+                <td>
+                  <Chip tone={r.status.tone}>{r.status.label}</Chip>
+                </td>
+                <td>{r.who}</td>
+                <td className="text-right">
+                  <Link href={r.href} className="font-semibold text-primary">
+                    {r.cta}
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        <p className="mt-3 text-[12px] text-[#6B7280]">
+          Showing {rows.length} of {items.length}. Make My Brand requests appear under Make My Brand.
+        </p>
+      </div>
+    </>
+  );
+}

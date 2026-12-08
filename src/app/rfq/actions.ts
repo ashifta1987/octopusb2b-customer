@@ -1,0 +1,71 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { rpc } from "@/lib/rpc";
+
+export type ActionState = { ok: boolean; message: string; field?: string } | null;
+
+/*
+ * Send an RFQ. BRIEF §3C: shop_submit_rfq (catalogue product) or submit_rfq
+ * (something not in the catalogue). WRITE — wired, NOT exercised overnight.
+ */
+export async function sendRfq(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const product = String(form.get("product_id") ?? "").trim();
+  const title = String(form.get("title") ?? "").trim();
+  const qty = Number.parseInt(String(form.get("qty") ?? "").replace(/[^\d]/g, ""), 10);
+  const targetRaw = String(form.get("target") ?? "").replace(/[^\d.]/g, "");
+  const target = targetRaw ? Math.round(Number.parseFloat(targetRaw) * 100) : undefined;
+  const spec = String(form.get("spec") ?? "").trim().slice(0, 4000);
+  const country = String(form.get("country") ?? "").trim();
+  const city = String(form.get("city") ?? "").trim();
+  const incoterm = String(form.get("incoterm") ?? "").trim();
+  const neededBy = String(form.get("needed_by") ?? "").trim();
+  const idem = String(form.get("idem") ?? "") || randomUUID();
+
+  if (!product && !title) return { ok: false, message: "Say what you need.", field: "title" };
+  if (!(qty >= 1)) return { ok: false, message: "Enter a quantity of at least 1.", field: "qty" };
+  if (!country) return { ok: false, message: "Choose a destination country.", field: "country" };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "Sign in to send an RFQ." };
+
+  const { error } = product
+    ? await rpc(supabase, "shop_submit_rfq", {
+        p_product: product,
+        p_quantity: qty,
+        p_destination_country: country,
+        p_idem: idem,
+        ...(city ? { p_destination_city: city } : {}),
+        ...(incoterm ? { p_incoterm: incoterm } : {}),
+        ...(target ? { p_target_price_cents: target } : {}),
+        ...(spec ? { p_customisation: [spec] } : {}),
+        ...(neededBy ? { p_notes: `Needed by: ${neededBy}` } : {}),
+      })
+    : await rpc(supabase, "submit_rfq", {
+        p_title: title,
+        p_details: spec || title,
+        p_quantity: qty,
+        p_destination_country: country,
+        p_idem: idem,
+        ...(city ? { p_destination_city: city } : {}),
+        ...(incoterm ? { p_incoterm: incoterm } : {}),
+        ...(target ? { p_target_price_cents: target } : {}),
+        ...(neededBy ? { p_needed_by: neededBy } : {}),
+      });
+
+  if (error) {
+    console.error("[rfq] submit failed:", error.message);
+    return {
+      ok: false,
+      message: "We could not send your RFQ just now. Nothing was sent. If you have not joined a company yet, do that first.",
+    };
+  }
+  revalidatePath("/requests");
+  redirect("/requests?path=rfq");
+}

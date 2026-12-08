@@ -60,3 +60,48 @@ export function money(cents: number | null | undefined, currency: string | null 
   const sym = c === "USD" ? "US$" : c;
   return `${sym} ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+const RFQ: Record<string, { label: string; tone: Tone; who: string }> = {
+  draft: { label: "Draft", tone: "grey", who: "You" },
+  submitted: { label: "Sent", tone: "blue", who: "Octopus sourcing" },
+  assigned: { label: "Assigned", tone: "blue", who: "Octopus sourcing" },
+  quoting: { label: "Quoting", tone: "blue", who: "Octopus sourcing" },
+  quoted: { label: "Quote ready", tone: "green", who: "You" },
+  accepted: { label: "Accepted", tone: "green", who: "—" },
+  expired: { label: "Expired", tone: "red", who: "—" },
+  cancelled: { label: "Cancelled", tone: "grey", who: "—" },
+};
+export function rfqStatus(s: string) {
+  return RFQ[s] ?? { label: humanise(s), tone: "grey" as Tone, who: "—" };
+}
+
+const QUOTE: Record<string, { label: string; tone: Tone; group: string }> = {
+  draft: { label: "Draft", tone: "grey", group: "other" },
+  sent: { label: "Awaiting you", tone: "amber", group: "awaiting" },
+  viewed: { label: "Awaiting you", tone: "amber", group: "awaiting" },
+  approved: { label: "Accepted", tone: "green", group: "accepted" },
+  rejected: { label: "Declined", tone: "grey", group: "declined" },
+  expired: { label: "Expired", tone: "red", group: "expired" },
+  superseded: { label: "Superseded", tone: "grey", group: "declined" },
+};
+export function quoteStatus(s: string, validUntil?: string | null) {
+  const base = QUOTE[s] ?? { label: humanise(s), tone: "grey" as Tone, group: "other" };
+  // A quote past its validity date reads as expired even before the backend flips it.
+  if (base.group === "awaiting" && validUntil && new Date(validUntil).getTime() < Date.now()) {
+    return { label: "Expired", tone: "red" as Tone, group: "expired" };
+  }
+  return base;
+}
+
+const PLEDGE: Record<string, { label: string; tone: Tone }> = {
+  pending: { label: "Deposit due", tone: "amber" },
+  paid: { label: "Deposit paid", tone: "blue" },
+  confirmed: { label: "Confirmed", tone: "green" },
+  shipped: { label: "Shipped", tone: "blue" },
+  delivered: { label: "Delivered", tone: "green" },
+  withdrawn: { label: "Withdrawn", tone: "grey" },
+  defaulted: { label: "Lapsed", tone: "red" },
+};
+export function pledgeStatus(s: string) {
+  return PLEDGE[s] ?? { label: humanise(s), tone: "grey" as Tone };
+}

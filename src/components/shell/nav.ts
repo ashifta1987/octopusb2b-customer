@@ -60,6 +60,7 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/dropship-catalogue": { label: "Dropship", href: "/dropship-catalogue" },
   "/turnkey": { label: "Turnkey", href: "/turnkey" },
   "/requests": { label: "Requests", href: "/requests" },
+  "/rfq": { label: "Requests", href: "/requests" },
   "/quotes": { label: "Quotes", href: "/quotes" },
   "/orders": { label: "Orders", href: "/orders" },
   "/shipments": { label: "My shipments", href: "/shipments" },

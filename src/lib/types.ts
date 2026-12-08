@@ -190,6 +190,67 @@ export type OrgBilling = Pick<
 >;
 export const ORG_BILLING_COLUMNS = "id, name, registration_no, city, country";
 
+/* ---------------- Stage 3: buying (org-scoped) ---------------- */
+
+export type RfqRow = Pick<
+  Row<"rfqs">,
+  | "id"
+  | "code"
+  | "title"
+  | "status"
+  | "quantity"
+  | "unit"
+  | "target_price_cents"
+  | "currency"
+  | "incoterm"
+  | "destination_city"
+  | "destination_country"
+  | "needed_by"
+  | "created_at"
+  | "product_id"
+>;
+export const RFQ_COLUMNS =
+  "id, code, title, status, quantity, unit, target_price_cents, currency, incoterm, destination_city, destination_country, needed_by, created_at, product_id";
+
+export type QuoteRow = Pick<
+  Row<"quotes">,
+  | "id"
+  | "code"
+  | "rfq_id"
+  | "status"
+  | "quantity"
+  | "unit_price_cents"
+  | "shipping_cents"
+  | "currency"
+  | "incoterm"
+  | "lead_time_days"
+  | "moq"
+  | "notes"
+  | "valid_until"
+  | "created_at"
+>;
+export const QUOTE_COLUMNS =
+  "id, code, rfq_id, status, quantity, unit_price_cents, shipping_cents, currency, incoterm, lead_time_days, moq, notes, valid_until, created_at";
+
+export type QuoteFactory = Pick<
+  Database["public"]["Views"]["quote_factory"]["Row"],
+  "quote_id" | "country" | "province" | "verified"
+>;
+export const QUOTE_FACTORY_COLUMNS = "quote_id, country, province, verified";
+
+export type QuoteListItem = Pick<
+  Row<"quote_list_items">,
+  "id" | "product_id" | "quantity" | "target_price_minor" | "customisation" | "notes" | "saved_for_later" | "seq"
+>;
+export const QUOTE_LIST_COLUMNS =
+  "id, product_id, quantity, target_price_minor, customisation, notes, saved_for_later, seq";
+
+export type PledgeRow = Pick<Row<"pool_pledges">, "id" | "pool_id" | "qty" | "status" | "joined_at">;
+export const PLEDGE_COLUMNS = "id, pool_id, qty, status, joined_at";
+
+export type PoolRef = Pick<Row<"pools">, "id" | "code" | "product_id" | "filled_qty" | "target_qty" | "status">;
+export const POOL_REF_COLUMNS = "id, code, product_id, filled_qty, target_qty, status";
+
 /** Function return rows — RPCs are typed by the generated Functions map. */
 export type Functions = Database["public"]["Functions"];
 export type RpcRow<F extends Fn> = Functions[F]["Returns"] extends (infer R)[] ? R : never;

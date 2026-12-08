@@ -143,3 +143,41 @@ Format: screen · what is missing · what the UI does instead.
   only what exists.
 - **Documents · "A document is kept for 7 years"** was left out: no retention rule was found to
   back the promise.
+
+### Stage 3 — cart, RFQ, requests, quotes (UI only; no write was run)
+
+- **Quote cart · no read function.** There is `quote_list_add/update/update_details/remove/submit`
+  but nothing that lists the items. `/cart` reads the `quote_list_items` table directly
+  (org-scoped by RLS). That table is not in the brief's §3B list — confirm this is allowed,
+  or add a `quote_list_lines()` function.
+- **Quote cart · `quote_list_submit` takes only destination, city and notes.** The design's
+  "Delivery terms", "Needed by" and "Consolidate into one shipment" have no parameters. They
+  are written into `p_notes` as plain lines. "Empty cart" has no bulk function; not built.
+- **Quote cart vs shop cart.** `shop_cart_*` (samples, stock, pools, brand, services, with
+  deposits) is a different cart from the quote list. The top-bar cart icon and the design's
+  "Quote cart" are the quote list. The shop cart has no screen yet and touches payment
+  (stage 4 territory).
+- **RFQ · no attachments, no drafts.** Neither `shop_submit_rfq` nor `submit_rfq` takes files,
+  and there is no RFQ draft function. The save bar's "Save draft" is a disabled stub; "Discard"
+  works (it resets the form). "Preview" is not built.
+- **RFQ · destination country list.** There is no customer list of sourcing destinations
+  (`get_dropship_countries` is dropship-only). The field is free text with suggestions from the
+  organisation's past RFQs. The format `p_destination_country` expects (ISO-2 or name) is
+  unconfirmed.
+- **RFQ · Incoterm options.** "As the factory quotes" (no `p_incoterm`) or "DDP". The design
+  offered "Ex-warehouse, Foshan", which is a dropship term, not a sourcing one.
+- **Quote · no accept and no counter-offer function.** The only customer quote function is
+  `reject_quote` (wired to "Decline"). `pp_accept_quote` is for pools. "Accept and create
+  order" is a disabled stub, and Counter-offer points to Support. Accepting creates an order and
+  a PI, so it belongs with the blocked stage 4 decision.
+- **Quote · "History" timeline and "Wallet balance / Top up US$ N".** There is no quote events
+  table. The wallet balance was left out on purpose: `my_wallet_balance` is stage 4, which you
+  asked me not to start.
+- **Quotes · tabs.** The design's "Countered" tab has no `quote_status` value. Built:
+  Awaiting you (sent, viewed), Accepted (approved), Declined (rejected, superseded), Expired
+  (expired, or past `valid_until`). Pool, turnkey and brand quotes live in other tables
+  (`tk_client_quotes`, …) and are not merged in.
+- **Requests · Make My Brand rows.** There is no customer list function for brand projects
+  (only `brand_project_history(p_id)`), so the "Make My Brand" tab is not built. "Chase"
+  (no reply in 48 hours) has no function. RFQ rows link to the Quotes list filtered by that RFQ,
+  because there is no RFQ detail screen in the design.
