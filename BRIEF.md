@@ -130,6 +130,7 @@ a fixed list, so tab and page can never disagree. Persist with `save_workspace_t
 - **Sourcing MOQ is set by the factory, per product** (`products.moq`, today 1–3,000). There is no platform minimum. Nothing is held in stock — sourcing is made to order. MOQ pools exist for buyers who want less than a factory demands.
 - **Dropship is Octopus's own physical stock** in the China warehouse, so **1 piece is fine**. That is why the minimum differs: it is a stock position, not a rule.
 - Turnkey is **never** "from USD …" — price on enquiry
+- **Turnkey terms and lead time are per project and per supplier.** One BOQ draws equipment from several suppliers: some hold ready stock, some build to order; some quote EXW, some FOB. Never label a BOQ subtotal, a project card or a quote with a single Incoterm. Show terms per line, summarise as "per supplier, see BOQ", and write lead time as an estimate ("About 55 days"), never a promise.
 - An order **cannot be cancelled once the factory has started** — the action disappears, it does not fail on click
 - Hong Kong law, HKIAC arbitration
 
