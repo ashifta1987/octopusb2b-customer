@@ -95,7 +95,8 @@ RLS restricts rows to the user's organisations via `my_org_ids()`.
 | Area | Functions |
 |---|---|
 | Dropship catalogue | `get_dropship_catalogue`, `get_dropship_product`, `get_dropship_variant_stock`, `get_dropship_countries`, `get_dropship_quote`, `get_dropship_order_quote` |
-| Cart | `shop_cart_add`, `shop_cart_lines`, `shop_cart_update`, `shop_cart_remove`, `shop_cart_recheck`, `shop_cart_set_ship_to`, `shop_cart_save_for_later` |
+| Quote list (the "cart") | read `quote_list_items` directly; write with `quote_list_add`, `quote_list_update`, `quote_list_update_details`, `quote_list_remove`, `quote_list_submit` |
+| ~~Buy now cart~~ | **Not used.** `shop_cart_*` and `shop_cart_items` are the fixed-price "Buy now" path. **Octopus has no Buy now.** Do not call any `shop_cart_*` function. |
 | Quote list / RFQ | `quote_list_add`, `quote_list_update`, `quote_list_update_details`, `quote_list_remove`, `quote_list_submit`, `shop_submit_rfq`, `submit_rfq` |
 | Browsing | `shop_record_view`, `shop_personal_picks` |
 | Orders | `create_dropship_store_order`, `ds_orders_page`, `ds_order_detail_events`, `ds_order_cancel`, `cancel_store_order`, `order_transition_allowed`, `order_incoterm_code` |
@@ -232,6 +233,11 @@ opens as a sixth. Persist with `save_workspace_tabs()`.
 ## 6. Commercial rules the UI must state correctly
 
 - Octopus sells **as principal**, not as agent or marketplace
+- **Nothing is bought at a listed price. Every path is a request.** The six routes off a product
+  are: apply for RFQ (bulk) · request private dropshipping · request an MOQ pool · order a sample ·
+  request Make My Brand · request dropshipping. Catalogue prices are a starting tier, never a
+  checkout price. The "cart" is a **quote list**: items are gathered and submitted as one RFQ, not
+  paid for. There is no checkout button anywhere in this app.
 - **Wallet prepayment only. There is no escrow.** Refundable to source, never cash.
   **Decided 9 Dec.** But read this before building any payment screen: the backend has no
   customer-callable way to pay for *goods* from the wallet without an escrow hold.
