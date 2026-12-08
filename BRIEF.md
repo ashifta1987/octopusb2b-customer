@@ -226,6 +226,11 @@ opens as a sixth. Persist with `save_workspace_tabs()`.
 - An order **cannot be cancelled once the factory has started** — the action disappears, it does
   not fail on click
 - DDP duty is paid by the shipping partner, inside the shipping price
+- **Never tell a user Octopus cannot see data the database stores.** The merchant's retail price
+  lives in `dropship_listing_variants.price_minor`, their pricing rule in `dropship_pricing_rules`,
+  and what their buyer paid in the customs record (`wh_shipment_customs`, declared value). Say what
+  is held and why — "we hold it because customs needs the declared value" — never "we never see it".
+  A false privacy promise is worse than no promise.
 - Hong Kong law, HKIAC arbitration
 
 ---

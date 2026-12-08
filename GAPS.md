@@ -21,6 +21,14 @@ wire it to a clearly-marked stub, and add to this list. **Do not create tables f
 `visit_china` row in `tk_services`). Three screens now exist: Visit China, Request a visit,
 Trip detail.
 
+## Audit notes, 9 Dec
+
+- `products.hs_code` is 4 digits on some products (e.g. 3307). Most destinations want 6–8.
+  The backend tracks this (`hs_code_status`, `ds_hs_short_codes_report`), so the product page
+  should show the status beside a short code rather than presenting it as final. Not yet built.
+- Turnkey BOQ lines have no per-line supplier or Incoterm column in the data model, so the
+  "terms per supplier" wording in the UI has nothing to read from yet.
+
 ## Open product questions
 
 - **Escrow vs wallet.** The design is wallet-only, no escrow. The database still has
