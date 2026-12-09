@@ -1,4 +1,5 @@
-export type NavItem = { href: string; label: string; badge?: string };
+/** `badge` names a live count in NavCounts — never a literal number. */
+export type NavItem = { href: string; label: string; badge?: "requests" | "quotes" };
 export type NavGroup = { group: string | null; items: NavItem[] };
 
 /** Sidebar structure — matches the customer design exactly. */
@@ -15,8 +16,8 @@ export const NAV: NavGroup[] = [
   {
     group: "BUYING",
     items: [
-      { href: "/requests", label: "Requests", badge: "4" },
-      { href: "/quotes", label: "Quotes", badge: "3" },
+      { href: "/requests", label: "Requests", badge: "requests" },
+      { href: "/quotes", label: "Quotes", badge: "quotes" },
       { href: "/orders", label: "Orders" },
     ],
   },

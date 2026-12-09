@@ -36,7 +36,7 @@ export function TopBar({
         href="/rfq"
         className="whitespace-nowrap rounded-[9px] bg-primary px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-primary-hover"
       >
-        + New
+        Request a quote
       </Link>
 
       <Link href="/cart" aria-label="Quote cart" className="text-[#6B7280]">

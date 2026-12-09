@@ -17,6 +17,7 @@ import { TURNKEY_CARD_COLUMNS, type TurnkeyCard } from "@/lib/types";
 import Image from "next/image";
 import { publicMediaUrl } from "@/lib/media";
 import { getTurnkeyFacets } from "@/lib/public-data";
+import { groupCategories, storedForLabel } from "@/lib/turnkey-categories";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -52,11 +53,15 @@ export default async function TurnkeyCatalogue({
 
   const supabase = await createClient();
 
+  // Tab headings fold the overlapping stored categories together, so a tab
+  // filters on every stored value under it rather than one exact string.
+  const facets = await getTurnkeyFacets();
+  const groups = groupCategories(facets.categories);
 
   let list = supabase
     .from("turnkey_projects")
     .select(TURNKEY_CARD_COLUMNS, { count: "exact" });
-  if (category) list = list.eq("category", category);
+  if (category) list = list.in("category", storedForLabel(category, groups));
   if (q) list = list.or(`title.ilike.*${q}*,short_reason.ilike.*${q}*,category.ilike.*${q}*`);
   if (sort === "fastest") list = list.order("lead_time_days", { ascending: true, nullsFirst: false });
   if (sort === "footprint") list = list.order("floor_area_m2", { ascending: true, nullsFirst: false });
@@ -66,14 +71,11 @@ export default async function TurnkeyCatalogue({
   // The tab counts are the same for every visitor, so they come from the
   // shared cache. Reading them per request meant pulling the category of
   // every project on every page load.
-  const [facets, res] = await Promise.all([
-    getTurnkeyFacets(),
-    list.range(from, from + PAGE_SIZE - 1).returns<TurnkeyCard[]>(),
-  ]);
+  const res = await list.range(from, from + PAGE_SIZE - 1).returns<TurnkeyCard[]>();
 
   if (res.error) console.error("[turnkey] turnkey_projects query failed:", res.error.message);
 
-  const { categories, total: allCount } = facets;
+  const allCount = facets.total;
 
   const projects = res.data ?? [];
   const total = res.count ?? 0;
@@ -95,9 +97,10 @@ export default async function TurnkeyCatalogue({
         <CatalogueSwitcher active="turnkey" />
       </div>
       <p className="mt-1.5 text-[13px] text-[#6B7280]">
-        {allCount > 0 && <>{allCount.toLocaleString()} </>}complete businesses we have built and shipped:
+        {allCount > 0 && <>{allCount.toLocaleString()} </>}turnkey project options you can order as one job:
         layout, equipment, bill of quantities, production, consolidated shipment and installation. One
-        quote, one contract, one invoice.
+        quote, one contract, one invoice. These are the designs we can build — ask us for the sites already
+        installed in a line you are weighing up.
       </p>
 
       <FilterTabs
@@ -108,11 +111,11 @@ export default async function TurnkeyCatalogue({
             count: allCount,
             on: !category,
           },
-          ...categories.map(([name, n]) => ({
-            label: name,
-            href: withParams(PATH, { category: name, q, sort: keep.sort }),
-            count: n,
-            on: category === name,
+          ...groups.map((g) => ({
+            label: g.label,
+            href: withParams(PATH, { category: g.label, q, sort: keep.sort }),
+            count: g.count,
+            on: category.toLowerCase() === g.label.toLowerCase(),
           })),
         ]}
       />

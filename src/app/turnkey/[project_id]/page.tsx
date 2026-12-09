@@ -16,6 +16,7 @@ import Image from "next/image";
 import { publicMediaUrl } from "@/lib/media";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PAY } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -270,9 +271,9 @@ export default async function TurnkeyProjectPage({
           <aside className="rounded-card border border-line bg-[#FAFBFC] p-4">
             <h3 className="text-[14px] font-[650] text-heading">How it is paid</h3>
             <p className="mt-1.5 text-[13px] leading-5 text-[#374151]">
-              Same as a bulk order: 30% from your wallet locks the production slot, 70% before shipment, after QC
-              passes and before the bill of lading. Octopus is the seller, the contract is under Hong Kong law, and
-              there is no escrow: you pay Octopus from your wallet balance.
+              Same as a bulk order: {PAY.termsLine} Octopus is the seller and the contract is under Hong Kong law.
+              {" "}
+              {PAY.confirmNote}
             </p>
           </aside>
         </div>

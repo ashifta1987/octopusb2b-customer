@@ -35,7 +35,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <h1 className="text-[19px] leading-7 font-bold text-heading">Orders</h1>
         <div className="grow" />
         <ButtonLink href="/rfq" primary>
-          New request
+          Request a quote
         </ButtonLink>
       </div>
       {!user ? (

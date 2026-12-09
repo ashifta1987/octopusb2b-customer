@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV } from "./nav";
+import type { NavCounts } from "@/lib/counts";
 import { Icon } from "./Icon";
 
-export function Sidebar() {
+/** `counts` is omitted where there is nobody to count for, such as sign-in. */
+export function Sidebar({ counts = { requests: null, quotes: null } }: { counts?: NavCounts }) {
   const pathname = usePathname();
 
   return (
@@ -55,11 +57,17 @@ export function Sidebar() {
                 >
                   <Icon name={it.label} color={on ? "#FFFFFF" : "#A8A7C2"} />
                   <span className="flex-1 truncate">{it.label}</span>
-                  {it.badge && (
-                    <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-white">
-                      {it.badge}
+                  {/* Drawn only when the count is known and non-zero: a badge is
+                      a call to act, so a 0 or an unknown shows nothing at all. */}
+                  {it.badge && counts[it.badge] ? (
+                    <span
+                      title={`${counts[it.badge]} waiting on you`}
+                      aria-label={`${counts[it.badge]} waiting on you`}
+                      className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-white"
+                    >
+                      {counts[it.badge]}
                     </span>
-                  )}
+                  ) : null}
                 </Link>
               );
             })}
