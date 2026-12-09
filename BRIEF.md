@@ -179,6 +179,27 @@ a positive integer of at most 7 digits. Wrong SKU raises `UNKNOWN_SKU`, bad quan
 **Accepting a quote** is `approve_quote(p_quote, p_terms_version)`. It creates an order and a
 proforma, so it stays unwired until the order-payment gap is closed.
 
+**Passport storage path — confirmed.** `turnkey-passports/<project_id>/<trip_id>/<filename>`.
+The storage policy calls `tk_passport_can_upload(foldername[1], foldername[2])`, so the first
+two folders must be the project id and the trip id, in that order. Upload is refused unless the
+trip is `requested` or `confirmed`, the project is `open`, and the caller is the project's
+customer. Reads go through `tk_passport_file_visible(name)`, which matches the stored
+`file_path` — so register with `tk_add_trip_passport` using the exact same path you uploaded.
+
+**The 24 direct reads are all safe — none need removing.** Every table has RLS enabled with a
+policy. The five views carry their protection differently:
+
+| View | How it is protected |
+|---|---|
+| `assistant_session_mine_view` | `security_invoker = true` **and** filters `org_id IN my_org_ids()` |
+| `pool_pledge_mine_view` | `security_invoker = true`, so `pool_pledges`' own RLS applies |
+| `pool_public_view` | runs as owner **by design** — shows pledge activity to everyone but reveals `buyer_code` only when the row is yours |
+| `pool_public_events` | runs as owner by design — rewrites `BUYER-123` to "A buyer" |
+| `quote_factory` | runs as owner but filters itself: `rfq_in_my_org(q.rfq_id) OR can('requests','view')`, and exposes only verified / country / province, never the supplier's name |
+
+> **Caution:** the last three run as their owner, so their `WHERE` clause is the *only* thing
+> protecting them. Changing one silently removes that protection. Do not edit these views.
+
 ## 4. Authentication
 
 Supabase Auth — **Google** and **email magic link**. Any individual may sign up with a
