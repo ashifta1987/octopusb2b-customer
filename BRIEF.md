@@ -200,6 +200,52 @@ policy. The five views carry their protection differently:
 > **Caution:** the last three run as their owner, so their `WHERE` clause is the *only* thing
 > protecting them. Changing one silently removes that protection. Do not edit these views.
 
+## 3c. The untyped-JSON keys — read from the function source, not guessed
+
+**`my_wallet_summary()`** → `available_cents`, `on_hold_cents`, `pending_transfers_cents`,
+and per hold: `held`, `partially_released`, `reference`.
+**"Committed" is `on_hold_cents`.**
+
+**`ds_dashboard()`** → `wallet` { `wallet_cents`, `available_cents`, `held_cents`,
+`waiting_cents`, `waiting_orders`, `to_pay` } · `store` { `shop_domain`, `status`,
+`last_sync_at`, `needs_reconnect` } · `plan` { `plan_trial`, `grace`, `grace_ends_at` } ·
+`recent_orders` · `attention` [ { `kind`, `message`, `href`, `count` } ] ·
+`sync` { `failed_pushes`, `push_failed`, `rate_unmapped`, `rate_name` } ·
+`low`, `margin`, `cost_up`, `last_order_at`, `dropship_status`.
+
+**`wh_portal_inventory()`** → `skus` [ { `sku`, `name`, `barcode`, `on_hand`, `reserved`,
+`available`, `incoming`, `days_cover`, `shipped_30d`, `image_path`, `weight_g`,
+`has_battery`, `has_liquid`, `status`, `warehouse`, `warehouse_code` } ] · `totals` ·
+`by_warehouse`. Incoming statuses: `submitted`, `booked`, `arrived`, `checking`, `pending`.
+
+**`ds_order_detail_events()`** → `kind`, `title`, `body`, `amount_cents`.
+
+**`ds_channels_page()`** → `connections` [ { `platform`, `shop`, `store_url`, `status`,
+`connected_at`, `last_sync_at`, `last_error`, `sync_stock`, `sync_prices`, `send_tracking`,
+`cancel_on_store_cancel`, `settings` } ] · `waitlist` · `stores_used` · `stores_limit` ·
+`plan_name` · `billing_enabled`.
+
+**`tk_trip_estimate()`** → `lines` [ { `code`, `label`, `qty`, `unit_cents`, `total_cents` } ] ·
+`list_cents` · `days` · `travellers` · `included_travellers`.
+Line codes: `visit_china`, `extra_traveller`, `visa_letter`, `car_driver`, `airport_pickup`,
+`hotel_help`.
+
+**`tk_request_trip()`** → `trip`, `code`, `seq`, `project_id`, `start_on`, `end_on`, `days`,
+`travellers`, `visa_letters`, `car_days`, `airport_pickups`, `hotel_help`, `list_cents`,
+`requested`.
+
+**`my_account_team()`** → `team` [ { `staff_user_id`, `name`, `title`, `email`, `phone`,
+`office`, `hours`, `out_of_office`, `assigned_at` } ].
+
+### Two value lists that were guessed
+
+**Business type** (`complete_onboarding`, free text, no constraint). The values already in use
+are **`Manufacturer`**, **`Retailer / e-commerce`**, **`Owner / director`**. Use those so the
+back office sees one vocabulary; add others only with Ashif's say-so.
+
+**`save_company_interests(p_services text[])`** takes exactly:
+`sourcing`, `dropship`, `3pl`, `pools`, `brand`, `turnkey`.
+
 ## 4. Authentication
 
 Supabase Auth — **Google** and **email magic link**. Any individual may sign up with a
