@@ -242,8 +242,6 @@ Deno.serve(async (req) => {
     );
   }
 
-  // Yuan to the dollar. Required once any lane quotes in CNY, which this
-  // RMB-billed account does.
   // The base URL must be a web address. Checked before any use and NEVER
   // echoed: if a secret was pasted into this field by mistake, `new URL()`
   // would put that value into its error text, and from there into this
