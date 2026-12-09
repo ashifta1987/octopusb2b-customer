@@ -32,16 +32,18 @@
  *      which leaves a proposal for a human to approve with
  *      `approve_rate_card_import`. These numbers decide what merchants are
  *      charged; nothing here goes live on its own.
- *   3. ONE CURRENCY, DECLARED. The YunExpress account is billed in RMB, so
- *      quotes come back in CNY while `shipping_rate_cards` stores US cents.
- *      Converting at a rate nobody chose would bake an invisible FX guess into
- *      merchant pricing, so the rate is an explicit setting:
- *      YUNEXPRESS_CNY_PER_USD, read as "yuan to the dollar" (e.g. 7.10).
- *      A CNY quote with no rate set aborts the run. So does a rate outside a
- *      sane band — a slipped decimal is the difference between a 10% margin
- *      and selling every parcel at a tenth of cost. Any currency that is
- *      neither USD nor CNY aborts too. The rate used is stamped on the import
- *      so you can always see what a card was priced at.
+ *   3. ONE CURRENCY, ONE RATE, SET IN ADMIN. The YunExpress account is billed
+ *      in RMB, so quotes come back in CNY while `shipping_rate_cards` stores
+ *      US cents. The conversion uses the platform's *approved* rate — the
+ *      newest `fx_rates` row with source 'manual' and effective_from in the
+ *      past, which is what Admin → Currency sets through `set_fx_rate()` with
+ *      step-up and an audit entry. Deliberately NOT a secret of this
+ *      function's own: finance changes the rate in one place and this follows,
+ *      rather than the two drifting apart silently. Reference rates (the daily
+ *      comparison job) are ignored — billing never uses those. No approved
+ *      rate, or one outside a sane band, aborts the run; so does any currency
+ *      that is neither USD nor CNY. The rate used is stamped on the import so
+ *      you can always see what a card was priced at.
  *   4. FOLD FUEL IN, SET THE SURCHARGE TO ZERO. TotalFee already contains
  *      FuelFee, registration and sundry fees. Fitting against TotalFee and
  *      also setting fuel_surcharge_bp would charge fuel twice.
@@ -50,6 +52,8 @@
  *   YUNEXPRESS_BASE_URL          the ADDR the business manager gave you
  *   YUNEXPRESS_CUSTOMER_NUMBER   customer number
  *   YUNEXPRESS_API_SECRET        ApiSecret
+ * The CNY/USD rate is NOT a secret here: it comes from fx_rates, set in
+ * Admin → Currency, so finance owns it in one place.
  * Auth is `Authorization: Basic base64("<customer>&<secret>")` (spec 1.3/1.4).
  *
  * Invoke with {"dry_run": true} to see what it would propose without writing anything.
@@ -240,26 +244,37 @@ Deno.serve(async (req) => {
 
   // Yuan to the dollar. Required once any lane quotes in CNY, which this
   // RMB-billed account does.
-  const rateRaw = Deno.env.get("YUNEXPRESS_CNY_PER_USD")?.trim();
-  // Strict format on purpose: parseFloat("7,10") is 7, a 1.4% error that
-  // nothing downstream would ever flag. A comma decimal is rejected, not read.
-  const rateWellFormed = rateRaw != null && /^\d+(\.\d+)?$/.test(rateRaw);
-  const cnyPerUsd = rateWellFormed ? Number.parseFloat(rateRaw!) : null;
-  if (rateRaw && (!rateWellFormed || cnyPerUsd! < CNY_PER_USD_MIN || cnyPerUsd! > CNY_PER_USD_MAX)) {
-    return Response.json(
-      {
-        ok: false,
-        error: "FX_RATE_IMPLAUSIBLE",
-        message: `YUNEXPRESS_CNY_PER_USD is "${rateRaw}". Expected yuan to the dollar, between ${CNY_PER_USD_MIN} and ${CNY_PER_USD_MAX} (e.g. 7.10). Nothing was quoted — a slipped decimal here misprices every lane.`,
-      },
-      { status: 400 },
-    );
-  }
-
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  // The approved rate, as Admin → Currency set it. 'manual' only: a
+  // 'reference' row is the daily comparison and billing never uses it.
+  const { data: fxRows, error: fxErr } = await supabase
+    .from("fx_rates")
+    .select("rate, effective_from")
+    .eq("source", "manual")
+    .lte("effective_from", new Date().toISOString())
+    .order("effective_from", { ascending: false })
+    .limit(1);
+  if (fxErr) {
+    return Response.json(
+      { ok: false, error: "FX_READ_FAILED", message: `Could not read the approved rate: ${fxErr.message}` },
+      { status: 500 },
+    );
+  }
+  const cnyPerUsd = fxRows?.[0] ? Number(fxRows[0].rate) : null;
+  if (cnyPerUsd != null && (!Number.isFinite(cnyPerUsd) || cnyPerUsd < CNY_PER_USD_MIN || cnyPerUsd > CNY_PER_USD_MAX)) {
+    return Response.json(
+      {
+        ok: false,
+        error: "FX_RATE_IMPLAUSIBLE",
+        message: `The approved rate is ${cnyPerUsd} CNY per USD, outside the sane band of ${CNY_PER_USD_MIN} to ${CNY_PER_USD_MAX}. Fix it on Admin → Currency before syncing — a slipped decimal here misprices every lane.`,
+      },
+      { status: 400 },
+    );
+  }
 
   // Which lanes to sync: the countries this platform says it supports.
   let countries = payload.countries?.map((c) => c.toUpperCase());
@@ -310,7 +325,7 @@ Deno.serve(async (req) => {
                 error: currency === "CNY" || currency === "RMB" ? "FX_RATE_MISSING" : "CURRENCY_UNSUPPORTED",
                 message:
                   currency === "CNY" || currency === "RMB"
-                    ? `${country} service ${code} quoted in ${currency}, and YUNEXPRESS_CNY_PER_USD is not set. Set it to the yuan-to-the-dollar rate you price at (e.g. 7.10) and run again. Nothing was saved.`
+                    ? `${country} service ${code} quoted in ${currency}, and no approved exchange rate is set. Set one on Admin → Currency (CNY per USD) and run again. Nothing was saved.`
                     : `${country} service ${code} quoted in ${currency}, which this sync cannot convert. Nothing was saved.`,
               },
               { status: 400 },
@@ -439,7 +454,9 @@ Deno.serve(async (req) => {
     p_note:
       payload.note ??
       `Fitted from ${SAMPLE_WEIGHTS_G.length} sampled weights per lane on ${new Date().toISOString().slice(0, 10)}. Fuel is inside base/per-100g; fuel_surcharge_bp is 0.${
-        cnyPerUsd != null ? ` Converted from CNY at ${cnyPerUsd} yuan to the dollar — re-run when that rate moves.` : ""
+        cnyPerUsd != null
+          ? ` Converted from CNY at the approved rate of ${cnyPerUsd} yuan to the dollar — re-run after finance changes it on Admin → Currency.`
+          : ""
       }`,
     p_submit: true,
   });
