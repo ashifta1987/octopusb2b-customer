@@ -3,41 +3,25 @@ import { ButtonLink, Chip, LoadFailed, withParams } from "@/components/catalogue
 import { Breadcrumb, Card, Facts, Muted, formatDate } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
-import { rpc } from "@/lib/rpc";
 import { orderRefs } from "@/lib/orders";
 import { humanise, shipmentStatus } from "@/lib/status";
 import { DOCUMENT_COLUMNS, SHIPMENT_COLUMNS, type DocumentRow, type ShipmentRow } from "@/lib/types";
-import type { Json } from "@/lib/database.types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-type Event = { when: string | null; title: string; where: string | null };
-
 /**
- * tracking_events_public(p_shipment) returns Json. It is the customer-safe
- * view of tracking_events (public labels, no partner branding). The inner
- * shape is not in the generated types; this reader accepts the column names
- * of tracking_events plus a few obvious alternatives. UNCONFIRMED.
+ * A tracking timeline entry.
+ *
+ * The database shape is confirmed from tracking_events_public(p_shipment),
+ * which returns a jsonb array of { status, description, location, occurred_at }
+ * — `description` is the customer-safe label, `location` is always null. That
+ * function is revoked from the authenticated role by design (migration 279),
+ * so nothing populates this list yet; it is kept so the reader can be written
+ * straight away once the mother app exposes an org-checked equivalent.
  */
-function readEvents(json: Json | null): Event[] {
-  const list = Array.isArray(json)
-    ? json
-    : json && typeof json === "object" && !Array.isArray(json) && Array.isArray((json as { events?: Json }).events)
-      ? ((json as { events: Json[] }).events)
-      : [];
-  return list
-    .filter((e): e is { [k: string]: Json | undefined } => typeof e === "object" && e !== null && !Array.isArray(e))
-    .map((e) => {
-      const s = (k: string) => (typeof e[k] === "string" && (e[k] as string).trim() ? (e[k] as string) : null);
-      return {
-        when: s("occurred_at") ?? s("at") ?? s("when"),
-        title: s("label") ?? s("title") ?? humanise(s("status")),
-        where: s("location") ?? s("description") ?? s("where"),
-      };
-    });
-}
+type Event = { when: string | null; title: string };
 
 function when(iso: string | null) {
   if (!iso) return "—";
@@ -81,8 +65,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
   }
   if (!s) notFound();
 
-  const [events, docs, orders] = await Promise.all([
-    rpc(supabase, "tracking_events_public", { p_shipment: s.id }),
+  const [docs, orders] = await Promise.all([
     s.order_id
       ? supabase
           .from("documents")
@@ -93,12 +76,18 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
       : Promise.resolve({ data: [] as DocumentRow[], error: null }),
     orderRefs(supabase, [s.order_id], "shipment"),
   ]);
-  if (events.error) console.error("[shipment] tracking_events_public failed:", events.error.message);
   if (docs.error) console.error("[shipment] documents query failed:", docs.error.message);
 
   const st = shipmentStatus(s.status);
   const order = s.order_id ? orders.get(s.order_id) : undefined;
-  const timeline = readEvents(events.data);
+  /* No tracking timeline yet. tracking_events_public() is revoked from the
+     authenticated role on purpose (migration 279, "public tracking fail
+     closed") and is only reachable from inside other definer functions, and
+     the one wrapper that calls it serves the public buyer page keyed by
+     tracking_token — not a signed-in merchant's own shipment. Calling it here
+     always failed with "permission denied for function". The mother app needs
+     a customer-callable reader, org-checked, before this can come back. */
+  const timeline: Event[] = [];
   const blReleased = s.bl_release_state === "released" || Boolean(s.bl_released_at);
 
   return (
@@ -131,10 +120,11 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
               Carrier shown as Octopus Logistics. No partner branding appears on this page or in the emails your
               customers get.
             </p>
-            {events.error ? (
-              <Muted>Tracking could not be loaded just now. Refresh the page in a minute.</Muted>
-            ) : timeline.length === 0 ? (
-              <Muted>No tracking events yet. They appear once the carrier scans the shipment.</Muted>
+            {timeline.length === 0 ? (
+              <Muted>
+                Scan-by-scan tracking is not switched on in the portal yet. The status and dates above are current, and
+                the tracking number works on the carrier&apos;s own page.
+              </Muted>
             ) : (
               <ol className="relative ml-1 border-l border-[#C9D6EE]">
                 {timeline.map((e, i) => (
@@ -144,7 +134,6 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
                     />
                     <div className="text-[11px] text-[#6B7280]">{when(e.when)}</div>
                     <div className={`text-[13px] text-heading ${i === 0 ? "font-semibold" : ""}`}>{e.title}</div>
-                    {e.where && <div className="text-[12px] text-[#6B7280]">{e.where}</div>}
                   </li>
                 ))}
               </ol>

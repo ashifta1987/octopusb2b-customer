@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 type Asn = Pick<
   Database["public"]["Tables"]["wh_asns"]["Row"],
-  "id" | "code" | "status" | "expected_date" | "received_at" | "pallets" | "cartons" | "warehouse_code" | "client_note" | "created_at"
+  "id" | "code" | "status" | "expected_date" | "received_at" | "pallets" | "cartons" | "warehouse_code" | "created_at"
 >;
 
 export default async function WarehousePage() {
@@ -43,7 +43,7 @@ export default async function WarehousePage() {
     orgId ? rpc(supabase, "wh_portal_inventory", { p_org: orgId }) : Promise.resolve({ data: null, error: null }),
     supabase
       .from("wh_asns")
-      .select("id, code, status, expected_date, received_at, pallets, cartons, warehouse_code, client_note, created_at")
+      .select("id, code, status, expected_date, received_at, pallets, cartons, warehouse_code, created_at")
       .order("created_at", { ascending: false })
       .limit(20)
       .returns<Asn[]>(),

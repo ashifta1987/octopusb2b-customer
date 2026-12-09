@@ -7,15 +7,7 @@ import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { humanise, money } from "@/lib/status";
 import { retentionText } from "@/lib/passports";
-import {
-  TRAVELLER_COLUMNS,
-  TRIP_COLUMNS,
-  TRIP_FEE_COLUMNS,
-  type Traveller,
-  type Trip,
-  type TripFee,
-  tripTone,
-} from "@/lib/trips";
+import { TRAVELLER_COLUMNS, TRIP_COLUMNS, TRIP_FEE_COLUMNS, tripLabel, tripTone, type Traveller, type Trip, type TripFee } from "@/lib/trips";
 import { notFound } from "next/navigation";
 import { deletePassport } from "./actions";
 import { PassportUpload, PassportView } from "./client";
@@ -47,8 +39,8 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   }
   if (!trip) notFound();
 
-  const [label, travellers, fees, canUpload, project, retention] = await Promise.all([
-    rpc(supabase, "tk_trip_label", { p_trip: trip.id }),
+  const label = tripLabel(trip); // formatted here, not via tk_trip_label()
+  const [travellers, fees, canUpload, project, retention] = await Promise.all([
     // file_path is never selected — see src/lib/trips.ts.
     supabase.from("tk_trip_travellers").select(TRAVELLER_COLUMNS).eq("trip_id", trip.id).order("position", { ascending: true }).returns<Traveller[]>(),
     supabase.from("tk_trip_fees").select(TRIP_FEE_COLUMNS).eq("trip_id", trip.id).order("version", { ascending: false }).returns<TripFee[]>(),
@@ -60,7 +52,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   if (travellers.error) console.error("[trip] tk_trip_travellers failed:", travellers.error.message);
   if (fees.error) console.error("[trip] tk_trip_fees failed:", fees.error.message);
 
-  const title = label.data ?? `Trip ${trip.seq}`;
+  const title = label || `Trip ${trip.seq}`;
   const agreed = (fees.data ?? []).find((f) => /approv|active|accept/i.test(f.status));
   const pending = (fees.data ?? []).find((f) => /propos|pending|await/i.test(f.status));
   const extra = Math.max(0, trip.travellers - trip.included_travellers);
@@ -119,7 +111,6 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
         }
       >
         <Card title="Itinerary">
-          {trip.guide_name && <p className="mb-2 text-[13px] text-[#374151]">Your guide is {trip.guide_name}.</p>}
           {trip.itinerary ? (
             <PlainText text={trip.itinerary} />
           ) : (

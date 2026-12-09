@@ -6,7 +6,7 @@ import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { humanise, money } from "@/lib/status";
 import { retentionText } from "@/lib/passports";
-import { SERVICE_COLUMNS, TRIP_COLUMNS, type Service, type Trip, tripTone } from "@/lib/trips";
+import { SERVICE_COLUMNS, TRIP_COLUMNS, type Service, type Trip, tripLabel, tripTone } from "@/lib/trips";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -35,13 +35,8 @@ export default async function VisitChinaPage() {
   if (trips.error) console.error("[visit-china] tk_trips failed:", trips.error.message);
   if (services.error) console.error("[visit-china] tk_services failed:", services.error.message);
 
-  const labels = new Map<string, string>();
-  await Promise.all(
-    (trips.data ?? []).map(async (t) => {
-      const { data } = await rpc(supabase, "tk_trip_label", { p_trip: t.id });
-      if (data) labels.set(t.id, data);
-    }),
-  );
+  // Formatted here, not through tk_trip_label(): see tripLabel() in lib/trips.
+  const labels = new Map<string, string>((trips.data ?? []).map((t) => [t.id, tripLabel(t)]));
 
   // Published rates, read from tk_services. Shown as "from"; the fee for a
   // trip comes from tk_trip_estimate and is confirmed per project by staff.

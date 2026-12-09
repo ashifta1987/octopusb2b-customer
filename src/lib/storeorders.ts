@@ -25,10 +25,11 @@ export type StoreOrder = Pick<
   | "created_at"
   | "delivered_at"
   | "cancelled_at"
-  | "hold_reason"
 >;
+/* hold_reason is NOT selected: no grant for the authenticated role, and
+   nothing rendered it. One ungranted column fails the whole query. */
 export const STORE_ORDER_COLUMNS =
-  "id, order_number, external_order_name, channel, kind, merchant_status, destination_country, buyer_name, shipping_method, shipping_address, incoterm, product_cents, processing_cents, shipping_cents, total_cents, buyer_currency, created_at, delivered_at, cancelled_at, hold_reason";
+  "id, order_number, external_order_name, channel, kind, merchant_status, destination_country, buyer_name, shipping_method, shipping_address, incoterm, product_cents, processing_cents, shipping_cents, total_cents, buyer_currency, created_at, delivered_at, cancelled_at";
 
 export type StoreOrderItem = Pick<
   T["store_order_items"]["Row"],
