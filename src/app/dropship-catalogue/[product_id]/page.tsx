@@ -1,15 +1,21 @@
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, LoadFailed, buttonClass, firstParam } from "@/components/catalogue/parts";
+import { ButtonLink, Chip, LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, PlainText, Table, usdCents } from "@/components/detail";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { readDropshipProduct } from "@/lib/dropship";
 import { countryName } from "@/lib/countries";
+import { quoteCountries, type FreightPriced } from "@/lib/dropship-freight";
 import { MarginPreview, PushButton } from "./client";
 
 export const dynamic = "force-dynamic";
+
+/** A figure the backend did not supply is a dash, never a zero. */
+function cents(v: number | null): string {
+  return v != null ? usdCents(v) : "—";
+}
 
 type Search = { [key: string]: string | string[] | undefined };
 
@@ -40,9 +46,13 @@ export default async function DropshipProductPage({
 
   const { data: countries, error: cErr } = await rpc(supabase, "get_dropship_countries");
   if (cErr) console.error("[dropship-product] get_dropship_countries failed:", cErr.message);
+  // Every market the merchant has, not only the ones with a live route. A
+  // market with no rate card is shown and labelled, because hiding it is how
+  // the page ended up looking like AE was the only country Octopus serves.
+  const markets = (countries ?? []).map((c) => c.country);
   const served = (countries ?? []).filter((c) => c.has_active_routes);
   const wanted = firstParam(sp.country);
-  const country = served.find((c) => c.country === wanted)?.country ?? served[0]?.country;
+  const country = served.find((c) => c.country === wanted)?.country ?? served[0]?.country ?? markets[0];
 
   const { data, error } = country
     ? await rpc(supabase, "get_dropship_product", { p_country: country, p_product_id: id })
@@ -64,9 +74,6 @@ export default async function DropshipProductPage({
   const onHand = p.variants.reduce<number | null>((sum, v) => (v.stock == null ? sum : (sum ?? 0) + v.stock), null);
   const price = p.variants.map((v) => v.priceCents).filter((n): n is number => n != null);
   const unitCents = price.length ? Math.min(...price) : null;
-  const landed = p.routes
-    .filter((r): r is typeof r & { landedCents: number } => r.landedCents != null)
-    .map((r) => ({ country: countryName(r.country), landedCents: r.landedCents }));
   // The audit of 9 Dec found a landed price shown beside a blank goods price,
   // blank freight and a blank on-hand figure — enough for a merchant to price
   // a listing off a number with no parts. A landed figure is only presented as
@@ -78,9 +85,17 @@ export default async function DropshipProductPage({
         ? true
         : null;
   const priceComplete = unitCents != null;
-  const breakdownComplete =
-    priceComplete && p.routes.length > 0 && p.routes.every((r) => r.shippingCents != null && r.landedCents != null);
   const askHref = `/support/new?dropship_product=${encodeURIComponent(id)}`;
+
+  // One quote per market, cheapest service each, so the merchant sees the
+  // markets side by side instead of one at a time behind a Show button.
+  const quoteVariant = p.variants.find((v) => v.priceCents != null && v.id) ?? p.variants.find((v) => v.id);
+  const freight = quoteVariant?.id ? await quoteCountries(supabase, quoteVariant.id, markets) : [];
+  const pricedFreight = freight.filter((f): f is FreightPriced => f.ok);
+  const unpricedFreight = freight.filter((f) => !f.ok);
+  const landed = pricedFreight
+    .filter((f): f is FreightPriced & { totalCents: number } => f.totalCents != null)
+    .map((f) => ({ country: countryName(f.country), landedCents: f.totalCents }));
 
   const restricted = [
     p.hasBattery != null ? `Battery, ${p.hasBattery ? "yes" : "no"}` : null,
@@ -190,72 +205,91 @@ export default async function DropshipProductPage({
           </div>
 
           <section>
-            <div className="mb-2 flex items-end justify-between gap-3">
+            <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-[14px] font-[650] text-heading">Routes and price split</h2>
+                <h2 className="text-[14px] font-[650] text-heading">Freight and landed cost, by market</h2>
                 <p className="text-[12px] text-[#6B7280]">
-                  What one piece costs you, landed at your buyer&apos;s door. The minimum order is 1 pc, so these are
-                  the real numbers on a single sale.
+                  What one piece costs you, landed at your buyer&apos;s door, in every country you sell to. The
+                  minimum order is 1 pc, so these are the real numbers on a single sale. Goods, processing and
+                  shipping are shown apart so you can price each market yourself.
                 </p>
               </div>
-              <form className="flex items-center gap-2">
-                <label htmlFor="pc" className="text-[12px] text-[#6B7280]">
-                  Ships to
-                </label>
-                <select
-                  id="pc"
-                  name="country"
-                  defaultValue={country}
-                  className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2 text-[13px]"
-                >
-                  {served.map((c) => (
-                    <option key={c.country} value={c.country}>
-                      {countryName(c.country)}
-                    </option>
-                  ))}
-                </select>
-                <button type="submit" className={buttonClass.secondary}>
-                  Show
-                </button>
-              </form>
+              <ButtonLink href="/dropship/markets">Change your countries</ButtonLink>
             </div>
             <div id="routes">
-              {p.routes.length > 0 ? (
+              {freight.length > 0 ? (
                 <Table
-                  caption="Landed cost per destination"
+                  caption="One piece, landed at your buyer's door"
                   head={[
                     { label: "Country" },
-                    { label: "Method" },
+                    { label: "Service" },
+                    { label: "Goods", align: "right" },
+                    { label: "Processing", align: "right" },
                     { label: "Shipping", align: "right" },
                     { label: "Landed", align: "right" },
                     { label: "Transit" },
                   ]}
                 >
-                  {p.routes.map((r, i) => (
-                    <tr key={`${r.country}-${r.method}-${i}`}>
-                      <td className="font-semibold text-heading">{countryName(r.country)}</td>
-                      <td>{r.method ?? "—"}</td>
-                      <td className="text-right tabular-nums">{r.shippingCents != null ? usdCents(r.shippingCents) : "—"}</td>
-                      <td className="text-right font-semibold text-heading tabular-nums">
-                        {r.landedCents != null ? usdCents(r.landedCents) : "—"}
-                      </td>
-                      <td>
-                        {r.daysMin != null && r.daysMax != null ? `${r.daysMin} to ${r.daysMax} days` : "—"}
-                      </td>
-                    </tr>
-                  ))}
+                  {freight.map((f) =>
+                    f.ok ? (
+                      <tr key={`${f.country}-${f.method}`}>
+                        <td className="font-semibold text-heading">{countryName(f.country)}</td>
+                        <td className="capitalize">{f.method}</td>
+                        <td className="text-right tabular-nums">{cents(f.productCents)}</td>
+                        <td className="text-right tabular-nums">{cents(f.processingCents)}</td>
+                        <td className="text-right tabular-nums">{cents(f.shippingCents)}</td>
+                        <td className="text-right font-semibold text-heading tabular-nums">{cents(f.totalCents)}</td>
+                        <td>{f.daysMin != null && f.daysMax != null ? `${f.daysMin} to ${f.daysMax} days` : "—"}</td>
+                      </tr>
+                    ) : (
+                      <tr key={`${f.country}-unpriced`}>
+                        <td className="font-semibold text-heading">{countryName(f.country)}</td>
+                        <td colSpan={6} className="text-[#6B7280]">
+                          {f.reason === "no_rate" ? (
+                            <>
+                              No carrier rate loaded for this country yet, so there is no landed cost to price
+                              from.{" "}
+                              <Link href={askHref} className="font-semibold text-primary">
+                                Ask us to add it
+                              </Link>
+                            </>
+                          ) : (
+                            <>This lane could not be quoted just now. {f.message}</>
+                          )}
+                        </td>
+                      </tr>
+                    ),
+                  )}
                 </Table>
               ) : (
-                <Muted>No open route for this destination yet.</Muted>
+                <Muted>
+                  No selling country set for your account yet. Choose your markets to see freight and landed cost.
+                </Muted>
               )}
             </div>
-            {p.routes.length > 0 && !breakdownComplete && (
+            {unpricedFreight.length > 0 && pricedFreight.length > 0 && (
               <p className="mt-2 rounded-card border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[12px] leading-5 text-[#854D0E]">
-                Part of this split is not published yet{!priceComplete && ", including the goods price"}. Do not price a
-                listing off the landed figure until the goods price and the freight behind it are both shown —{" "}
-                <Link href={askHref} className="font-semibold text-primary">
-                  ask us for the full breakdown
-                </Link>
+                {unpricedFreight.length} of your {freight.length} markets has no carrier rate loaded yet. Price a
+                listing only in the markets priced above — the others have no landed cost behind them.
+              </p>
+            )}
+            {pricedFreight.length > 0 && pricedFreight.some((f) => f.remoteAreaFeeMayApply) && (
+              <p className="mt-2 text-[12px] text-[#6B7280]">
+                A remote-area fee applies on some postcodes in these lanes. It depends on the buyer&apos;s address, so
+                it is added at the order, never guessed here.
+              </p>
+            )}
+            {pricedFreight.length > 0 && (
+              <p className="mt-2 text-[12px] text-[#6B7280]">
+                Shipping is billed on{" "}
+                {pricedFreight[0].billedWeightG != null ? `${pricedFreight[0].billedWeightG} g` : "the billed weight"}
+                {pricedFreight[0].actualWeightG != null && pricedFreight[0].volumetricWeightG != null && (
+                  <>
+                    {" "}
+                    — the greater of {pricedFreight[0].actualWeightG} g actual and{" "}
+                    {pricedFreight[0].volumetricWeightG} g volumetric
+                  </>
+                )}
                 .
               </p>
             )}
@@ -265,7 +299,7 @@ export default async function DropshipProductPage({
             </p>
           </section>
 
-          {landed.length > 0 && breakdownComplete && (
+          {landed.length > 0 && (
             <Card title="Your margin, by market">
               <p className="mb-3 text-[12px] text-[#6B7280]">
                 A preview only. When you save a pricing rule in My dropship store, the rule and the prices pushed to

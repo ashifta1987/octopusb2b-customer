@@ -434,3 +434,52 @@ the code, and the RFQ datalist keeps the stored value with a spelled-out label.
 3. **Catalogue data** — one dropship fan says "5 speeds" in its title and "6
    speeds" in its description; `turnkey_projects.category` still holds the 26
    overlapping strings the grouping above papers over. Both are column edits.
+
+## Dropship freight and markets, 10 Dec
+
+**What was actually wrong.** The portal looked as though Octopus shipped to one
+country. It does not: `site_settings['dropship.supported_countries']` lists 14
+(AE, SA, GB, US, DE, FR, NL, AU, CA, SG, KW, QA, BH, OM), and
+`set_dropship_markets` has always let a merchant set their own, refusing only
+when an account manager has locked them — and nothing is locked. Two things hid
+that. The portal never offered the control, so every merchant sat on the AE row
+staff had assigned. And `shipping_rate_cards` holds **one row** — YunExpress
+Economy, AE, with-battery — so even a merchant who added a country would have
+had nothing to price with.
+
+**Markets are now the merchant's.** `/dropship/markets` lists the supported
+countries from `site_settings` and saves through `set_dropship_markets`. A
+locked account gets a read-only panel naming its account manager's decision
+instead of a form. `MARKETS_LOCKED`, `MARKET_UNSUPPORTED` and `MARKETS_EMPTY`
+come back as sentences.
+
+**Freight is compared, not stepped through.** The product page quoted one
+country at a time behind a Show button, because `get_dropship_product` takes a
+single `p_country`. `src/lib/dropship-freight.ts` now quotes every market
+through `get_dropship_quote`, cheapest service each, and the page shows goods,
+processing, shipping, landed and transit side by side — the split the design
+board asks for. It also drops the old filter that hid any market without an
+active route: a market with no rate card is listed and labelled
+(`{ok:false, code:"NO_RATE_SET"}`), because hiding it is what made AE look like
+the only destination.
+
+Two rules that file keeps, and must keep: it never reads `shipping_cost_cents`
+or `shipping_markup_pct` — `get_dropship_order_quote` adds those for staff only,
+and they are Octopus's carrier cost and margin — and it never fills a missing
+figure with a zero.
+
+### Still needed
+
+1. **The YunExpress rate card.** One lane is loaded out of 14 countries. The
+   rates are Ashif's negotiated contract rates and cannot be derived or guessed:
+   a wrong row makes merchants price listings below cost. Load path already
+   exists: `preview_shipping_rate_card_import` → `save_rate_card_import` →
+   `approve_rate_card_import`, or `publish_shipping_rate_card` per lane. Per
+   country and service it needs base price, per-100 g price, weight step, max
+   weight, transit days, fuel surcharge, volumetric divisor, remote-area fee and
+   the battery / liquid / magnet / powder flags. Staging first, then production.
+2. **Country of dispatch (origin).** Asked for, and not modelled anywhere:
+   `shipping_rate_cards` and `dropship_routes` carry a destination only, and
+   every lane is Foshan-out. Letting a merchant choose Foshan vs Dubai needs an
+   origin column on both, rates per origin, and a stock-by-warehouse check
+   before an origin can be offered. Phase 2, after the rate cards land.

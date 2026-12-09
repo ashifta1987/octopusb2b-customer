@@ -25,6 +25,7 @@ export const NAV: NavGroup[] = [
     group: "MY BUSINESS",
     items: [
       { href: "/dropship", label: "My dropship store" },
+      { href: "/dropship/markets", label: "Selling countries" },
       { href: "/warehouse", label: "My stock (3PL)" },
       { href: "/turnkey-projects", label: "My turnkey projects" },
       { href: "/shipments", label: "My shipments" },
@@ -72,6 +73,7 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/plan": { label: "Plan", href: "/plan" },
   "/pools": { label: "MOQ pools", href: "/pools" },
   "/dropship": { label: "My store", href: "/dropship" },
+  "/dropship/markets": { label: "My store", href: "/dropship" },
   "/warehouse": { label: "My stock", href: "/warehouse" },
   "/turnkey-projects": { label: "My projects", href: "/turnkey-projects" },
   "/brand": { label: "Make My Brand", href: "/brand" },
