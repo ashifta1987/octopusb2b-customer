@@ -10,14 +10,22 @@ export function Sidebar() {
   return (
     <aside className="w-[248px] shrink-0 bg-navy text-side-text flex flex-col min-h-screen">
       <div className="p-[14px]">
-        <div className="bg-white rounded-[10px] px-3 py-2.5">
+        {/* The logo is the way home. prefetch={false} so clicking it while
+            already on the dashboard refetches rather than replaying a cached
+            copy — the "refresh" behaviour people expect of a logo. */}
+        <Link
+          href="/"
+          prefetch={false}
+          aria-label="Octopus B2B — go to the dashboard"
+          className="block rounded-[10px] bg-white px-3 py-2.5 hover:brightness-95"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/octopus-b2b-logo.jpg"
             alt="Octopus B2B — Global Sourcing, Simplified"
             className="block h-auto w-full"
           />
-        </div>
+        </Link>
       </div>
 
       <nav className="px-2.5 pb-6 flex-1 overflow-y-auto">

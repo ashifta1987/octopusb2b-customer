@@ -1,8 +1,16 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
 
-export function TopBar({ email }: { email?: string | null }) {
-  const initials = email ? email.slice(0, 2).toUpperCase() : "—";
+export function TopBar({
+  email,
+  avatar,
+  name,
+}: {
+  email?: string | null;
+  avatar?: string | null;
+  name?: string | null;
+}) {
+  const initials = (name ?? email)?.slice(0, 2).toUpperCase() ?? "—";
   return (
     <header className="flex items-center gap-4 border-b border-line bg-white px-5 py-2.5">
       <div className="whitespace-nowrap text-[13px] font-semibold text-heading">
@@ -45,11 +53,27 @@ export function TopBar({ email }: { email?: string | null }) {
       </Link>
 
       <div className="flex items-center gap-2 whitespace-nowrap">
-        <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#E8F0FE] text-[11px] font-bold text-[#1A4FA8]">
-          {initials}
-        </span>
+        {avatar ? (
+          /* Google's CDN refuses hotlinks that carry a referrer, so it is
+             stripped. A plain img, not next/image: this is a third-party
+             avatar, there is nothing to optimise, and routing it through the
+             image optimiser would bill every page view for it. */
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatar}
+            alt=""
+            referrerPolicy="no-referrer"
+            width={30}
+            height={30}
+            className="h-[30px] w-[30px] shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#E8F0FE] text-[11px] font-bold text-[#1A4FA8]">
+            {initials}
+          </span>
+        )}
         <span className="text-[12px] leading-tight">
-          <span className="block font-semibold text-heading">{email ?? "Not signed in"}</span>
+          <span className="block font-semibold text-heading">{name ?? email ?? "Not signed in"}</span>
           <span className="block text-[11px] text-[#6B7280]">Buyer</span>
         </span>
         {email ? (
