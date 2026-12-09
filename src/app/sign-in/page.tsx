@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function SignIn() {
@@ -7,6 +7,17 @@ export default function SignIn() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /* /auth/callback redirects here with ?error=… when a sign-in cannot be
+     completed — most often because the redirect URL is not on the Supabase
+     project's allow-list. Without this the page looked identical to a fresh
+     visit, so a failed Google sign-in gave no clue at all. Read from
+     window.location rather than useSearchParams: this page is prerendered and
+     useSearchParams would force it behind a Suspense boundary. */
+  useEffect(() => {
+    const e = new URLSearchParams(window.location.search).get("error");
+    if (e) setError(e === "no_code" ? "That sign-in link has expired. Please try again." : e);
+  }, []);
 
   const redirectTo =
     typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : undefined;
