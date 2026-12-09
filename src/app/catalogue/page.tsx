@@ -30,11 +30,38 @@ const SORTS = {
 } as const;
 type SortKey = keyof typeof SORTS;
 
+/* Thresholds picked from the catalogue itself: MOQ runs 1–3,000 with a median
+   of 100, lead time 0–45 days with a median of 15. "MOQ under 3,000" would
+   match everything, so it is not offered. */
+const MOQ_STEPS = [50, 100, 500, 1000] as const;
+const LEAD_STEPS = [7, 15, 30, 45] as const;
+
+function numParam(raw: string | undefined, allowed: readonly number[]): number | undefined {
+  const n = Number(raw);
+  return Number.isFinite(n) && allowed.includes(n) ? n : undefined;
+}
+
 type Search = { [key: string]: string | string[] | undefined };
 
 /** Strip characters that carry meaning in a PostgREST `or=` filter. */
 function cleanSearch(q: string) {
   return q.replace(/[,()*%\\:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+
+/** An active filter, with the × removing just that one. */
+function FilterChip({ label, href }: { label: string; href: string }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1.5 rounded-full border border-[#CBD2DC] bg-white px-2.5 py-1 text-[12px] text-[#374151] hover:border-primary"
+    >
+      {label}
+      <span aria-hidden="true" className="text-[13px] text-[#9AA3AF]">
+        ×
+      </span>
+      <span className="sr-only">Remove this filter</span>
+    </Link>
+  );
 }
 
 export default async function SourcingCatalogue({ searchParams }: { searchParams: Promise<Search> }) {
@@ -44,6 +71,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   const sortParam = firstParam(sp.sort) ?? "best";
   const sort: SortKey = sortParam in SORTS ? (sortParam as SortKey) : "best";
   const page = pageParam(sp.page);
+  const moqMax = numParam(firstParam(sp.moq), MOQ_STEPS);
+  const leadMax = numParam(firstParam(sp.lead), LEAD_STEPS);
 
   const supabase = await createClient();
 
@@ -52,6 +81,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   let list = supabase.from("products").select(PRODUCT_CARD_COLUMNS, { count: "exact" });
   if (category) list = list.eq("category_id", category);
   if (q) list = list.or(`title.ilike.*${q}*,slug.ilike.*${q}*`);
+  if (moqMax) list = list.lte("moq", moqMax);
+  if (leadMax) list = list.lte("lead_time_days", leadMax);
 
   if (sort === "price") list = list.order("min_price_usd_cents", { ascending: true, nullsFirst: false });
   else if (sort === "moq") list = list.order("moq", { ascending: true, nullsFirst: false });
@@ -86,7 +117,14 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
     .sort((a, b) => b[1] - a[1] || (nameOf.get(a[0]) ?? "").localeCompare(nameOf.get(b[0]) ?? ""))
     .slice(0, 8);
 
-  const keep = { category, q, sort: sort === "best" ? undefined : sort };
+  const keep = {
+    category,
+    q,
+    sort: sort === "best" ? undefined : sort,
+    moq: moqMax,
+    lead: leadMax,
+  };
+  const anyFilter = Boolean(q || category || moqMax || leadMax);
   const hrefFor = (p: number) => withParams(PATH, { ...keep, page: p > 1 ? p : undefined });
 
   return (
@@ -113,13 +151,13 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         tabs={[
           {
             label: "All products",
-            href: withParams(PATH, { q, sort: keep.sort }),
+            href: withParams(PATH, { q, sort: keep.sort, moq: moqMax, lead: leadMax }),
             count: allCount,
             on: !category,
           },
           ...categories.map(([id, n]) => ({
             label: nameOf.get(id) ?? "",
-            href: withParams(PATH, { category: id, q, sort: keep.sort }),
+            href: withParams(PATH, { category: id, q, sort: keep.sort, moq: moqMax, lead: leadMax }),
             count: n,
             on: category === id,
           })),
@@ -154,15 +192,74 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
             </option>
           ))}
         </select>
+        <label htmlFor="cm" className="text-[12px] text-[#6B7280]">
+          MOQ
+        </label>
+        <select
+          id="cm"
+          name="moq"
+          defaultValue={moqMax ?? ""}
+          className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+        >
+          <option value="">Any</option>
+          {MOQ_STEPS.map((n) => (
+            <option key={n} value={n}>
+              under {n.toLocaleString()}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="cl" className="text-[12px] text-[#6B7280]">
+          Lead time
+        </label>
+        <select
+          id="cl"
+          name="lead"
+          defaultValue={leadMax ?? ""}
+          className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+        >
+          <option value="">Any</option>
+          {LEAD_STEPS.map((n) => (
+            <option key={n} value={n}>
+              under {n} days
+            </option>
+          ))}
+        </select>
         <button type="submit" className={buttonClass.secondary}>
           Search
         </button>
-        {(q || category) && (
+      </form>
+
+      {anyFilter && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {category && (
+            <FilterChip
+              label={`Category: ${nameOf.get(category) ?? "selected"}`}
+              href={withParams(PATH, { q, sort: keep.sort, moq: moqMax, lead: leadMax })}
+            />
+          )}
+          {moqMax && (
+            <FilterChip
+              label={`MOQ under ${moqMax.toLocaleString()}`}
+              href={withParams(PATH, { category, q, sort: keep.sort, lead: leadMax })}
+            />
+          )}
+          {leadMax && (
+            <FilterChip
+              label={`Lead time under ${leadMax} days`}
+              href={withParams(PATH, { category, q, sort: keep.sort, moq: moqMax })}
+            />
+          )}
+          {q && (
+            <FilterChip
+              label={`“${q}”`}
+              href={withParams(PATH, { category, sort: keep.sort, moq: moqMax, lead: leadMax })}
+            />
+          )}
           <Link href={PATH} className="text-[12px] font-semibold text-primary">
             Clear all
           </Link>
-        )}
-      </form>
+        </div>
+      )}
 
       <p className="mt-2 text-[12px] text-[#6B7280]">
         {products.length} of {total.toLocaleString()} products · prices are a starting tier and firm up on the quote
@@ -172,7 +269,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         <LoadFailed what="The catalogue" />
       ) : products.length === 0 ? (
         <EmptyState
-          title={q ? `No product matches “${q}”.` : "No products in this category yet."}
+          title={q ? `No product matches “${q}”.` : anyFilter ? "Nothing matches these filters." : "No products in this category yet."}
           body="Tell us what you are looking for and we will quote it against up to three factories."
           action={{ label: "Send an RFQ", href: "/rfq" }}
         />
