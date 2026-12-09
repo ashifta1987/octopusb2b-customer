@@ -45,3 +45,44 @@ export const getCatalogueFacets = unstable_cache(
   ["catalogue-facets"],
   { revalidate: 300, tags: ["catalogue"] },
 );
+
+/**
+ * Turnkey category names and their counts, for the catalogue tabs. The same
+ * for everyone, so it is cached rather than read per visitor: drawing the
+ * tabs was pulling the category of all 300 projects on every page load.
+ */
+export const getTurnkeyFacets = unstable_cache(
+  async () => {
+    const supabase = publicClient();
+    const { data, error } = await supabase
+      .from("turnkey_projects")
+      .select("category")
+      .returns<{ category: string }[]>();
+    if (error) console.error("[facets] turnkey categories failed:", error.message);
+
+    const counts = new Map<string, number>();
+    for (const r of data ?? []) counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
+    return {
+      categories: [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+      total: data?.length ?? 0,
+    };
+  },
+  ["turnkey-facets"],
+  { revalidate: 300, tags: ["turnkey"] },
+);
+
+/** Headline catalogue sizes for the dashboard cards. Public and identical for everyone. */
+export const getHomeCounts = unstable_cache(
+  async () => {
+    const supabase = publicClient();
+    const [p, t] = await Promise.all([
+      supabase.from("products").select("id", { count: "exact", head: true }),
+      supabase.from("turnkey_projects").select("project_id", { count: "exact", head: true }),
+    ]);
+    if (p.error) console.error("[facets] product count failed:", p.error.message);
+    if (t.error) console.error("[facets] turnkey count failed:", t.error.message);
+    return { products: p.count ?? 0, turnkey: t.count ?? 0 };
+  },
+  ["home-counts"],
+  { revalidate: 300, tags: ["catalogue", "turnkey"] },
+);

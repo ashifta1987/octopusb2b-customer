@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { TURNKEY_CARD_COLUMNS, type TurnkeyCard } from "@/lib/types";
 import Image from "next/image";
 import { publicMediaUrl } from "@/lib/media";
+import { getTurnkeyFacets } from "@/lib/public-data";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -51,12 +52,6 @@ export default async function TurnkeyCatalogue({
 
   const supabase = await createClient();
 
-  // Public read. RLS already restricts turnkey_projects to rows that are not
-  // archived. Do not add a status filter here.
-  const categoriesQuery = supabase
-    .from("turnkey_projects")
-    .select("category")
-    .returns<Pick<TurnkeyCard, "category">[]>();
 
   let list = supabase
     .from("turnkey_projects")
@@ -68,18 +63,17 @@ export default async function TurnkeyCatalogue({
   list = list.order("sort_rank", { ascending: true }).order("project_id", { ascending: true });
 
   const from = (page - 1) * PAGE_SIZE;
-  const [cats, res] = await Promise.all([
-    categoriesQuery,
+  // The tab counts are the same for every visitor, so they come from the
+  // shared cache. Reading them per request meant pulling the category of
+  // every project on every page load.
+  const [facets, res] = await Promise.all([
+    getTurnkeyFacets(),
     list.range(from, from + PAGE_SIZE - 1).returns<TurnkeyCard[]>(),
   ]);
 
-  if (cats.error) console.error("[turnkey] category counts failed:", cats.error.message);
   if (res.error) console.error("[turnkey] turnkey_projects query failed:", res.error.message);
 
-  const counts = new Map<string, number>();
-  for (const r of cats.data ?? []) counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
-  const allCount = cats.data?.length ?? 0;
-  const categories = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const { categories, total: allCount } = facets;
 
   const projects = res.data ?? [];
   const total = res.count ?? 0;

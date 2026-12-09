@@ -1,20 +1,16 @@
 import { Shell } from "@/components/shell/Shell";
-import { createClient } from "@/lib/supabase/server";
+import { getHomeCounts } from "@/lib/public-data";
+import { getUser } from "@/lib/viewer";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
-  const supabase = await createClient();
+  // getUser() is the memoised one, so this shares the single auth call the
+  // shell already makes for this request instead of adding a second.
+  const [{ products, turnkey }, user] = await Promise.all([getHomeCounts(), getUser()]);
 
-  const [{ count: products }, { count: turnkey }, { data: user }] =
-    await Promise.all([
-      supabase.from("products").select("id", { count: "exact", head: true }),
-      supabase.from("turnkey_projects").select("project_id", { count: "exact", head: true }),
-      supabase.auth.getUser(),
-    ]);
-
-  const signedIn = Boolean(user?.user);
+  const signedIn = Boolean(user);
 
   return (
     <Shell>
