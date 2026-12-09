@@ -1,0 +1,90 @@
+import { Shell } from "@/components/shell/Shell";
+import { ButtonLink, firstParam } from "@/components/catalogue/parts";
+import { Breadcrumb, Card, PageHead, TwoCol } from "@/components/detail";
+import { ActionForm, Field, area, field } from "@/components/forms";
+import { gateState } from "@/components/states";
+import { getViewer } from "@/lib/viewer";
+import { openTicket } from "../actions";
+
+export const dynamic = "force-dynamic";
+
+type Search = { [key: string]: string | string[] | undefined };
+
+/** Pre-fill from the page that sent the customer here (shipment, quote, trip…). */
+function context(sp: Search) {
+  const pairs: [string, string][] = [
+    ["shipment", "Shipment"],
+    ["quote", "Quote"],
+    ["trip", "Trip"],
+    ["store_order", "Store order"],
+  ];
+  for (const [k, label] of pairs) {
+    const v = firstParam(sp[k]);
+    if (v) return { subject: `${label} ${v}`, body: `About ${label.toLowerCase()} ${v}:\n\n`, category: k === "quote" ? "sourcing" : "order" };
+  }
+  const topic = firstParam(sp.topic);
+  if (topic === "channel") return { subject: "Connect a sales channel", body: "Store address:\n\n", category: "dropship" };
+  if (topic === "terms") return { subject: "Question about the terms", body: "", category: "general" };
+  return { subject: "", body: "", category: "general" };
+}
+
+export default async function NewTicketPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const sp = await searchParams;
+  const { user, orgIds } = await getViewer();
+  const crumbs = [{ label: "Support", href: "/support" }, { label: "New ticket" }];
+  const gate = gateState(user, orgIds, "the support form", "Support tickets");
+  if (gate)
+    return (
+      <Shell>
+        <Breadcrumb items={crumbs} />
+        <PageHead title="New ticket" />
+        {gate}
+      </Shell>
+    );
+  const pre = context(sp);
+
+  return (
+    <Shell>
+      <Breadcrumb items={crumbs} />
+      <PageHead title="New ticket" actions={<ButtonLink href="/support">Back</ButtonLink>} />
+      <TwoCol
+        aside={
+          <Card title="Faster with Octo">
+            <p className="text-[12px] leading-5 text-[#6B7280]">Order status and documents are often quicker to get from Octo.</p>
+            <div className="mt-2">
+              <ButtonLink href="/octo">Open Octo</ButtonLink>
+            </div>
+          </Card>
+        }
+      >
+        <Card>
+          <ActionForm action={openTicket} submit="Open ticket">
+            <div className="grid max-w-[760px] grid-cols-2 gap-3">
+              <div className="col-span-2">
+                <Field label="Subject">
+                  <input name="subject" required defaultValue={pre.subject} className={field} />
+                </Field>
+              </div>
+              <Field label="About">
+                <select name="category" defaultValue={pre.category} className={field}>
+                  <option value="order">An order or shipment</option>
+                  <option value="payment">A payment, invoice or the wallet</option>
+                  <option value="sourcing">A quote or sourcing request</option>
+                  <option value="dropship">Dropship or my store</option>
+                  <option value="warehouse">My stock in the warehouse</option>
+                  <option value="general">Something else</option>
+                </select>
+              </Field>
+              <div className="col-span-2">
+                <Field label="What happened">
+                  <textarea name="body" required rows={6} defaultValue={pre.body} className={area} />
+                </Field>
+              </div>
+            </div>
+            <p className="mt-2 text-[12px] text-[#6B7280]">File attachments are not available here yet; a person will ask for them if needed.</p>
+          </ActionForm>
+        </Card>
+      </TwoCol>
+    </Shell>
+  );
+}

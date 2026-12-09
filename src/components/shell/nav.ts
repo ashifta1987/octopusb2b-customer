@@ -78,6 +78,10 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/visit-china": { label: "Visit China", href: "/visit-china" },
   "/settings": { label: "Settings", href: "/settings" },
   "/support": { label: "Support", href: "/support" },
+  "/help": { label: "Support", href: "/support" },
+  "/terms": { label: "Settings", href: "/settings" },
+  "/octo": { label: "Octo", href: "/octo" },
+  "/style": { label: "Buttons", href: "/style/buttons" },
 };
 
 /** Five pinned tabs; a page outside them opens as a sixth. */

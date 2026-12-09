@@ -286,3 +286,33 @@ Format: screen · what is missing · what the UI does instead.
 - **Correction to stage 3:** `approve_quote(p_quote, p_terms_version)` **does exist** — I missed
   it by searching for "accept". It is probably the customer accept path. Not wired: it creates
   an order and a PI, and you held stage 4. Decide before wiring.
+
+### Stage 7 — settings, terms, close account, support, help, Octo, search, notifications, buttons (no write run)
+
+- **Join or create a company · no function.** There is no create-organisation or join-organisation
+  function. Every "join or create a company" state points to `/settings`, which for a user with no
+  organisation offers a company-details form wired to `submit_kyc`. Whether `submit_kyc` creates an
+  organisation is unknown. Joining an existing company needs an invite from its owner; no customer
+  invite function was found (only `ds_team_invite*` for dropship).
+- **Settings · editing.** Company details, team invites, addresses and notification preferences are
+  read-only: no customer update functions for them were found (`save_ui_prefs` exists but
+  notification preferences have no defined key). `save_company_interests` and
+  `save_company_bank_account(p Json)` are not wired.
+- **Terms · shape confirmed.** `terms_versions.sections` is a list of `{ no, title, body }` (read as
+  anon). The page renders only what is stored; no legal wording is written in the app. The
+  published general terms (v1.1) currently hold a single placeholder section, "Terms being
+  updated". Accepting terms has no customer function (gap #5).
+- **Close account** is a read-only checklist with a disabled button (gap #1). The design's record-
+  retention periods are not shown.
+- **Support · `create_ticket` categories** are not enumerated; the form sends guessed values
+  (`order`, `payment`, `sourcing`, `dropship`, `warehouse`, `general`). No ticket thread view or
+  customer reply function was found; attachments not built.
+- **Octo · sending a message** is a disabled stub (gap #7). New chat (`start_assistant_session`),
+  thumbs-up (`assistant_feedback_set`) and the history opt-out (`set_assistant_opt_out`) are wired.
+  `log_assistant_open` is not called: it is a write on every page view.
+- **Search** (gap #6) is assembled from plain reads: products by title (public), and orders,
+  quotes and documents by code when signed in with a company. No search function.
+- **Notifications · mark as read.** Only staff functions exist (`staff_notifications_mark_read`).
+  "Needs you" tab not built (no field). Notification links are followed only when relative.
+- **Buttons page** uses inline SVG icons: no icon package (Lucide) is installed, and adding one was
+  out of scope overnight.

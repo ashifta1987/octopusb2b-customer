@@ -1,0 +1,215 @@
+import { Shell } from "@/components/shell/Shell";
+import { ButtonLink, Chip } from "@/components/catalogue/parts";
+import { Card, KV, Muted, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
+import { ActionForm, Field, field } from "@/components/forms";
+import { SignInState } from "@/components/states";
+import { getViewer } from "@/lib/viewer";
+import { rpc } from "@/lib/rpc";
+import { humanise } from "@/lib/status";
+import { readAccountTeam } from "@/lib/untyped";
+import type { Database } from "@/lib/database.types";
+import Link from "next/link";
+import { submitCompany } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+type T = Database["public"]["Tables"];
+type Org = Pick<T["organizations"]["Row"], "id" | "name" | "registration_no" | "city" | "country" | "website" | "business_type" | "kyc_status" | "created_at">;
+type Member = Pick<T["org_members"]["Row"], "org_id" | "user_id" | "member_role" | "created_at">;
+type Person = Pick<T["profiles"]["Row"], "id" | "full_name" | "email">;
+type Address = Pick<T["addresses"]["Row"], "id" | "label" | "line1" | "line2" | "city" | "region" | "postal_code" | "country" | "is_default">;
+
+const SECTIONS = [
+  ["#company", "Company"],
+  ["#team", "Team"],
+  ["#addresses", "Addresses"],
+  ["#security", "Security"],
+  ["/terms", "Terms"],
+  ["/settings/close-account", "Close account"],
+];
+
+export default async function SettingsPage() {
+  const { supabase, user, orgIds } = await getViewer();
+  if (!user)
+    return (
+      <Shell>
+        <PageHead title="Settings" />
+        <SignInState what="your settings" />
+      </Shell>
+    );
+
+  // organizations, org_members, profiles and addresses are org-scoped (BRIEF §3B).
+  const [orgs, members, addresses, sessions, team, me] = await Promise.all([
+    supabase.from("organizations").select("id, name, registration_no, city, country, website, business_type, kyc_status, created_at").returns<Org[]>(),
+    supabase.from("org_members").select("org_id, user_id, member_role, created_at").returns<Member[]>(),
+    supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<Address[]>(),
+    rpc(supabase, "my_active_sessions"),
+    rpc(supabase, "my_account_team"),
+    supabase.from("profiles").select("id, full_name, email").eq("id", user.id).maybeSingle().returns<Person | null>(),
+  ]);
+  for (const [n, r] of [["organizations", orgs], ["org_members", members], ["addresses", addresses], ["my_active_sessions", sessions], ["my_account_team", team]] as const) {
+    if (r.error) console.error(`[settings] ${n} failed:`, r.error.message);
+  }
+  const userIds = [...new Set((members.data ?? []).map((m) => m.user_id))];
+  const people = userIds.length
+    ? await supabase.from("profiles").select("id, full_name, email").in("id", userIds).returns<Person[]>()
+    : { data: [] as Person[], error: null };
+  const personBy = new Map((people.data ?? []).map((p) => [p.id, p]));
+  const org = (orgs.data ?? [])[0];
+  const managers = readAccountTeam(team.data);
+
+  return (
+    <Shell>
+      <PageHead title="Settings" />
+      <nav className="mt-3 flex gap-0.5 border-b border-line">
+        {SECTIONS.map(([h, l]) => (
+          <Link key={h} href={h} className="px-[13px] py-[9px] text-[13px] text-[#6B7280] hover:text-heading">
+            {l}
+          </Link>
+        ))}
+      </nav>
+      <TwoCol
+        aside={
+          <>
+            <Card title="Account">
+              <KV
+                rows={[
+                  ["Signed in as", me.data?.email ?? user.email ?? "—"],
+                  ["Customer since", formatDate(org?.created_at) ?? "—"],
+                  ["Verification", org ? humanise(org.kyc_status) : "—"],
+                ]}
+              />
+            </Card>
+            <Card title="Your account team">
+              {managers.length === 0 ? (
+                <Muted>Your account manager is shown here once one is assigned.</Muted>
+              ) : (
+                <ul className="space-y-1.5 text-[13px]">
+                  {managers.map((m, i) => (
+                    <li key={i}>
+                      <span className="font-semibold text-heading">{m.name ?? "—"}</span>
+                      {m.role && <span className="text-[#6B7280]"> · {humanise(m.role)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </>
+        }
+      >
+        <section id="company" className="scroll-mt-4">
+          <Card title="Company">
+            {orgIds.length === 0 ? (
+              <>
+                <p className="mb-3 text-[13px] text-[#374151]">
+                  You are not part of a company account yet. To join an existing company, ask its owner to invite you. To set
+                  up your own, submit your company details — they appear on proforma invoices, commercial invoices and
+                  customs paperwork.
+                </p>
+                <ActionForm action={submitCompany} submit="Submit company details">
+                  <div className="grid max-w-[760px] grid-cols-2 gap-3">
+                    <Field label="Registered name">
+                      <input name="company" required className={field} />
+                    </Field>
+                    <Field label="Registration number">
+                      <input name="reg_no" required className={field} />
+                    </Field>
+                    <div className="col-span-2">
+                      <Field label="Registered address">
+                        <input name="address" required className={field} />
+                      </Field>
+                    </div>
+                    <Field label="Contact name">
+                      <input name="contact" required defaultValue={me.data?.full_name ?? ""} className={field} />
+                    </Field>
+                    <Field label="Email">
+                      <input name="email" type="email" required defaultValue={me.data?.email ?? user.email ?? ""} className={field} />
+                    </Field>
+                    <Field label="Phone">
+                      <input name="phone" type="tel" className={field} />
+                    </Field>
+                  </div>
+                </ActionForm>
+              </>
+            ) : (
+              <>
+                <p className="mb-3 text-[12px] text-[#6B7280]">
+                  This is what appears on your invoices and customs paperwork. Get it wrong and a shipment can be held. To
+                  change it, ask Support — editing is not available here yet.
+                </p>
+                {(orgs.data ?? []).map((o) => (
+                  <div key={o.id} className="mb-3 last:mb-0">
+                    <KV
+                      rows={[
+                        ["Registered name", o.name],
+                        ["Registration number", o.registration_no ?? "—"],
+                        ["Location", [o.city, o.country].filter(Boolean).join(", ") || "—"],
+                        ["Website", o.website ?? "—"],
+                        ["Verification", <Chip key="k" tone={o.kyc_status === "verified" ? "green" : "amber"}>{humanise(o.kyc_status)}</Chip>],
+                      ]}
+                    />
+                  </div>
+                ))}
+              </>
+            )}
+          </Card>
+        </section>
+
+        <section id="team" className="scroll-mt-4">
+          <Card title="Team">
+            {(members.data ?? []).length === 0 ? (
+              <Muted>No team members to show.</Muted>
+            ) : (
+              <Table caption="People with access to this account" head={[{ label: "Person" }, { label: "Role" }, { label: "Since" }]}>
+                {(members.data ?? []).map((m) => {
+                  const p = personBy.get(m.user_id);
+                  return (
+                    <tr key={`${m.org_id}-${m.user_id}`}>
+                      <td>
+                        <div className="font-semibold text-heading">{p?.full_name ?? "—"}</div>
+                        <div className="text-[11px] text-[#6B7280]">{p?.email ?? ""}</div>
+                      </td>
+                      <td>{humanise(m.member_role)}</td>
+                      <td>{formatDate(m.created_at) ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            )}
+            <p className="mt-2 text-[12px] text-[#6B7280]">Inviting people is not available here yet; ask Support.</p>
+          </Card>
+        </section>
+
+        <section id="addresses" className="scroll-mt-4">
+          <Card title="Addresses">
+            {(addresses.data ?? []).length === 0 ? (
+              <Muted>No addresses saved yet.</Muted>
+            ) : (
+              <ul className="space-y-3 text-[13px]">
+                {(addresses.data ?? []).map((a) => (
+                  <li key={a.id}>
+                    <div className="font-semibold text-heading">
+                      {a.label ?? "Address"} {a.is_default && <Chip tone="blue">Default</Chip>}
+                    </div>
+                    <div className="text-[#374151]">
+                      {[a.line1, a.line2, [a.city, a.region, a.postal_code].filter(Boolean).join(", "), a.country].filter(Boolean).join(" · ")}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
+
+        <section id="security" className="scroll-mt-4">
+          <Card title="Security">
+            <KV rows={[["Active sessions", typeof sessions.data === "number" ? String(sessions.data) : "—"]]} />
+            <div className="mt-3">
+              <ButtonLink href="/settings/close-account">Close account</ButtonLink>
+            </div>
+          </Card>
+        </section>
+      </TwoCol>
+    </Shell>
+  );
+}

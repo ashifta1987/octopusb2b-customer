@@ -172,25 +172,26 @@ export function readTripRequestId(json: Json | null) {
   return isObj(json) ? pickStr(json, G6_TRIP_REQUEST.id) : null;
 }
 
-/* ---- G7 terms_versions.sections ------------------------------------------- */
-export const G7_TERMS_SECTIONS = {
-  list: ["sections", "items"],
-  heading: ["heading", "title", "name"],
-  body: ["body", "text", "content", "markdown", "md"],
-};
+/* ---- terms_versions.sections — CONFIRMED, not a guess ---------------------
+ * Read as anon on 9 Dec (terms_versions is public): a list of
+ * { no: number, title: string, body: string }.
+ */
 export function readTermsSections(json: Json | null) {
-  const g = G7_TERMS_SECTIONS;
-  return pickList(json, g.list).map((s) => ({ heading: pickStr(s, g.heading), body: pickStr(s, g.body) }));
+  return pickList(json, []).map((s) => ({
+    no: pickNum(s, ["no"]),
+    heading: pickStr(s, ["title"]),
+    body: pickStr(s, ["body"]),
+  }));
 }
 
-/* ---- G8 my_account_team() ------------------------------------------------- */
-export const G8_ACCOUNT_TEAM = {
+/* ---- G7 my_account_team() ------------------------------------------------- */
+export const G7_ACCOUNT_TEAM = {
   list: ["team", "members", "people"],
   name: ["full_name", "name"],
   role: ["role", "title"],
   email: ["email"],
 };
 export function readAccountTeam(json: Json | null) {
-  const g = G8_ACCOUNT_TEAM;
+  const g = G7_ACCOUNT_TEAM;
   return pickList(json, g.list).map((p) => ({ name: pickStr(p, g.name), role: pickStr(p, g.role), email: pickStr(p, g.email) }));
 }
