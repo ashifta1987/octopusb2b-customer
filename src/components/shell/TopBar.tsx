@@ -24,7 +24,7 @@ export function TopBar({ email }: { email?: string | null }) {
       </Link>
 
       <Link
-        href="/requests/new"
+        href="/rfq"
         className="whitespace-nowrap rounded-[9px] bg-primary px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-primary-hover"
       >
         + New

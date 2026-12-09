@@ -320,9 +320,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <section id="shipping" className="mt-6">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[15px] font-[650] text-heading">International shipping terms</h2>
-          <Link href="/shipping" className="text-[12px] font-semibold text-primary">
-            Read the full shipping and duties guide →
-          </Link>
         </div>
         <div className="grid grid-cols-4 gap-3">
           {TERMS.map((t) => {

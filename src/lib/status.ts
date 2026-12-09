@@ -105,3 +105,47 @@ const PLEDGE: Record<string, { label: string; tone: Tone }> = {
 export function pledgeStatus(s: string) {
   return PLEDGE[s] ?? { label: humanise(s), tone: "grey" as Tone };
 }
+
+/** The fourteen order_status values, grouped the way the Orders screen reads
+ *  them. Every value has a home: a disputed order must never hide inside
+ *  "Closed", so it gets a tab of its own. */
+const ORDER_GROUP: Record<string, string> = {
+  pi_issued: "awaiting_payment",
+  deposit_pending: "awaiting_payment",
+  balance_pending: "awaiting_payment",
+  deposit_paid: "in_production",
+  confirmed: "in_production",
+  in_production: "in_production",
+  qc: "in_production",
+  balance_paid: "in_production",
+  ready_to_ship: "in_production",
+  shipped: "in_transit",
+  delivered: "closed",
+  closed: "closed",
+  cancelled: "closed",
+  disputed: "disputed",
+};
+
+export const ORDER_TABS = [
+  { key: "all", label: "All" },
+  { key: "awaiting_payment", label: "Awaiting payment" },
+  { key: "in_production", label: "In production" },
+  { key: "in_transit", label: "In transit" },
+  { key: "closed", label: "Closed" },
+  { key: "disputed", label: "Disputed" },
+] as const;
+
+export function orderStatus(s: string) {
+  const group = ORDER_GROUP[s] ?? "in_production";
+  const tone =
+    s === "disputed"
+      ? ("red" as const)
+      : s === "cancelled"
+        ? ("grey" as const)
+        : group === "awaiting_payment"
+          ? ("amber" as const)
+          : group === "closed"
+            ? ("green" as const)
+            : ("blue" as const);
+  return { group, tone, label: humanise(s) };
+}

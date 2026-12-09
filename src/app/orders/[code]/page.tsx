@@ -1,0 +1,187 @@
+import { Shell } from "@/components/shell/Shell";
+import { Chip, ButtonLink, LoadFailed } from "@/components/catalogue/parts";
+import { Breadcrumb, Card, Facts, KV, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
+import { NoCompanyState, SignInState } from "@/components/states";
+import { getViewer } from "@/lib/viewer";
+import { humanise, invoiceState, money, orderStatus, shipmentStatus } from "@/lib/status";
+import {
+  DOCUMENT_COLUMNS,
+  ORDER_COLUMNS,
+  SHIPMENT_COLUMNS,
+  type DocumentRow,
+  type OrderRow,
+  type ShipmentRow,
+} from "@/lib/types";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+export const dynamic = "force-dynamic";
+
+export default async function OrderPage({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  const { supabase, user, orgIds } = await getViewer();
+
+  if (!user)
+    return (
+      <Shell>
+        <PageHead title="Order" />
+        <SignInState what="this order" />
+      </Shell>
+    );
+  if (orgIds.length === 0)
+    return (
+      <Shell>
+        <PageHead title="Order" />
+        <NoCompanyState what="Orders" />
+      </Shell>
+    );
+
+  // Org-scoped by RLS: a code from another organisation simply returns nothing.
+  const { data, error } = await supabase
+    .from("orders")
+    .select(ORDER_COLUMNS)
+    .eq("code", decodeURIComponent(code))
+    .limit(1)
+    .returns<OrderRow[]>();
+
+  if (error) {
+    console.error("[order] query failed:", error.message);
+    return (
+      <Shell>
+        <PageHead title="Order" />
+        <LoadFailed what="This order" />
+      </Shell>
+    );
+  }
+
+  const order = data?.[0];
+  if (!order) notFound();
+
+  const [docs, shipments] = await Promise.all([
+    supabase
+      .from("documents")
+      .select(DOCUMENT_COLUMNS)
+      .eq("order_id", order.id)
+      .order("created_at", { ascending: false })
+      .returns<DocumentRow[]>(),
+    supabase
+      .from("shipments")
+      .select(SHIPMENT_COLUMNS)
+      .eq("order_id", order.id)
+      .order("created_at", { ascending: false })
+      .returns<ShipmentRow[]>(),
+  ]);
+  if (docs.error) console.error("[order] documents failed:", docs.error.message);
+  if (shipments.error) console.error("[order] shipments failed:", shipments.error.message);
+
+  const st = orderStatus(order.status);
+  const owed = Math.max(0, order.total_cents - order.paid_cents);
+
+  return (
+    <Shell>
+      <Breadcrumb items={[{ label: "Orders", href: "/orders" }, { label: order.code }]} />
+      <PageHead
+        title={order.code}
+        chips={<Chip tone={st.tone}>{st.label}</Chip>}
+        actions={
+          owed > 0 ? (
+            <ButtonLink href="/pay" primary>
+              Pay {money(owed, order.currency)}
+            </ButtonLink>
+          ) : undefined
+        }
+      />
+
+      <TwoCol
+        aside={
+          <>
+            <Card title="Money">
+              <KV
+                rows={[
+                  ["Goods and shipping", money(order.total_cents, order.currency)],
+                  ["Paid so far", money(order.paid_cents, order.currency)],
+                  ["Outstanding", owed === 0 ? "Nothing" : money(owed, order.currency)],
+                  ["Deposit", money(order.deposit_cents, order.currency)],
+                  ["Balance due", formatDate(order.balance_due_at) ?? "—"],
+                ]}
+              />
+              {owed > 0 && (
+                <p className="mt-3 text-[12px] text-[#6B7280]">
+                  The order moves to the next stage once the money clears.
+                </p>
+              )}
+            </Card>
+            <Card title="Shipments">
+              {(shipments.data ?? []).length === 0 ? (
+                <p className="text-[13px] text-[#6B7280]">No shipment yet. One appears when the goods leave.</p>
+              ) : (
+                <ul className="space-y-2 text-[13px]">
+                  {(shipments.data ?? []).map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-2">
+                      <Link href={`/shipments/${encodeURIComponent(s.code)}`} className="font-semibold text-primary">
+                        {s.code}
+                      </Link>
+                      <Chip tone={shipmentStatus(s.status).tone}>{shipmentStatus(s.status).label}</Chip>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </>
+        }
+      >
+        <Card title={order.title}>
+          <Facts
+            cols={4}
+            rows={[
+              { label: "Quantity", value: order.quantity.toLocaleString() },
+              { label: "Unit price", value: money(order.unit_price_cents, order.currency) },
+              { label: "Incoterm", value: order.incoterm },
+              { label: "Stage", value: st.label },
+              { label: "Placed", value: formatDate(order.created_at) },
+              { label: "Delivered", value: formatDate(order.delivered_at) },
+            ]}
+          />
+          <p className="mt-3 text-[12px] text-[#6B7280]">
+            Incoterm and lead time are the ones the quoting factory gave on this order. They are not a platform-wide
+            default and can differ on your next order.
+          </p>
+        </Card>
+
+        <Card title="Documents" aside={<Link href="/documents" className="text-primary">All documents</Link>}>
+          {(docs.data ?? []).length === 0 ? (
+            <p className="text-[13px] text-[#6B7280]">
+              No document on this order yet. Proformas and invoices appear here as they are issued.
+            </p>
+          ) : (
+            <Table
+              caption="Documents on this order"
+              head={[
+                { label: "Document" },
+                { label: "Type" },
+                { label: "State" },
+                { label: "Due" },
+                { label: "Amount", align: "right" },
+              ]}
+            >
+              {(docs.data ?? []).map((d) => {
+                const state = invoiceState(d);
+                return (
+                  <tr key={d.id}>
+                    <td className="font-semibold text-heading">{d.number ?? "—"}</td>
+                    <td>{humanise(d.doc_type)}</td>
+                    <td>
+                      <Chip tone={state.tone}>{state.label}</Chip>
+                    </td>
+                    <td>{formatDate(d.due_at) ?? "—"}</td>
+                    <td className="text-right tabular-nums">{money(d.amount_cents, d.currency)}</td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )}
+        </Card>
+      </TwoCol>
+    </Shell>
+  );
+}

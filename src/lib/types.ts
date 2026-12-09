@@ -267,3 +267,50 @@ export type RpcRow<F extends Fn> = Functions[F]["Returns"] extends (infer R)[] ?
 
 export type DropshipCatalogueRow = RpcRow<"get_dropship_catalogue">;
 export type DropshipCountry = RpcRow<"get_dropship_countries">;
+
+/* ---- Orders list ------------------------------------------------------ */
+
+export type OrderRow = Pick<
+  Row<"orders">,
+  | "id"
+  | "code"
+  | "title"
+  | "status"
+  | "quantity"
+  | "incoterm"
+  | "unit_price_cents"
+  | "total_cents"
+  | "paid_cents"
+  | "deposit_cents"
+  | "currency"
+  | "created_at"
+  | "balance_due_at"
+  | "delivered_at"
+>;
+export const ORDER_COLUMNS =
+  "id, code, title, status, quantity, incoterm, unit_price_cents, total_cents, paid_cents, deposit_cents, currency, created_at, balance_due_at, delivered_at";
+
+/* ---- Plan ------------------------------------------------------------- */
+
+export type SaasPlan = Pick<
+  Row<"saas_plans">,
+  "code" | "service" | "name" | "description" | "billing_interval" | "price_cents" | "currency" | "sort_order"
+>;
+export const SAAS_PLAN_COLUMNS =
+  "code, service, name, description, billing_interval, price_cents, currency, sort_order";
+
+export type SaasSubscription = Pick<
+  Row<"saas_subscriptions">,
+  | "id"
+  | "plan_code"
+  | "status"
+  | "payment_option"
+  | "current_period_start"
+  | "current_period_end"
+  | "cancel_at_period_end"
+  | "suspended_at"
+  | "cancelled_at"
+  | "created_at"
+>;
+export const SAAS_SUBSCRIPTION_COLUMNS =
+  "id, plan_code, status, payment_option, current_period_start, current_period_end, cancel_at_period_end, suspended_at, cancelled_at, created_at";
