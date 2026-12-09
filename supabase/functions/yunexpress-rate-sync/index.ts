@@ -32,9 +32,16 @@
  *      which leaves a proposal for a human to approve with
  *      `approve_rate_card_import`. These numbers decide what merchants are
  *      charged; nothing here goes live on its own.
- *   3. USD OR NOTHING. The quote carries a Currency. If a lane answers in any
- *      other currency the run aborts rather than storing CNY figures in a
- *      column named cents — that error is a silent ~7x mispricing.
+ *   3. ONE CURRENCY, DECLARED. The YunExpress account is billed in RMB, so
+ *      quotes come back in CNY while `shipping_rate_cards` stores US cents.
+ *      Converting at a rate nobody chose would bake an invisible FX guess into
+ *      merchant pricing, so the rate is an explicit setting:
+ *      YUNEXPRESS_CNY_PER_USD, read as "yuan to the dollar" (e.g. 7.10).
+ *      A CNY quote with no rate set aborts the run. So does a rate outside a
+ *      sane band — a slipped decimal is the difference between a 10% margin
+ *      and selling every parcel at a tenth of cost. Any currency that is
+ *      neither USD nor CNY aborts too. The rate used is stamped on the import
+ *      so you can always see what a card was priced at.
  *   4. FOLD FUEL IN, SET THE SURCHARGE TO ZERO. TotalFee already contains
  *      FuelFee, registration and sundry fees. Fitting against TotalFee and
  *      also setting fuel_surcharge_bp would charge fuel twice.
@@ -64,6 +71,10 @@ const TOLERANCE_FRACTION = 0.01;
 const BOX = { Length: 1, Width: 1, Height: 1 };
 
 const CARRIER = "yunexpress";
+
+/** Plausible yuan-to-the-dollar band. Outside this, assume a typo, not a rate. */
+const CNY_PER_USD_MIN = 3;
+const CNY_PER_USD_MAX = 15;
 
 /** PackageType from the spec: 1 = with electricity, 0 = general cargo. */
 const PACKAGE_TYPES = [
@@ -104,6 +115,22 @@ function authHeader(customer: string, secret: string): string {
 }
 
 /** Steps the backend will bill: ceil(weight / step_g), matching the SQL. */
+/**
+ * Quoted amount → US cents.
+ *
+ * `cnyPerUsd` is yuan to the dollar, so USD = CNY / rate. Returns null when a
+ * CNY quote arrives with no rate configured, which the caller turns into an
+ * aborted run rather than a guess.
+ */
+function toUsdCents(amount: number, currency: string, cnyPerUsd: number | null): number | null {
+  if (currency === "USD") return Math.round(amount * 100);
+  if (currency === "CNY" || currency === "RMB") {
+    if (cnyPerUsd == null) return null;
+    return Math.round((amount / cnyPerUsd) * 100);
+  }
+  return null;
+}
+
 function stepsFor(weightG: number, stepG: number): number {
   return Math.ceil(weightG / stepG);
 }
@@ -211,6 +238,24 @@ Deno.serve(async (req) => {
     );
   }
 
+  // Yuan to the dollar. Required once any lane quotes in CNY, which this
+  // RMB-billed account does.
+  const rateRaw = Deno.env.get("YUNEXPRESS_CNY_PER_USD")?.trim();
+  // Strict format on purpose: parseFloat("7,10") is 7, a 1.4% error that
+  // nothing downstream would ever flag. A comma decimal is rejected, not read.
+  const rateWellFormed = rateRaw != null && /^\d+(\.\d+)?$/.test(rateRaw);
+  const cnyPerUsd = rateWellFormed ? Number.parseFloat(rateRaw!) : null;
+  if (rateRaw && (!rateWellFormed || cnyPerUsd! < CNY_PER_USD_MIN || cnyPerUsd! > CNY_PER_USD_MAX)) {
+    return Response.json(
+      {
+        ok: false,
+        error: "FX_RATE_IMPLAUSIBLE",
+        message: `YUNEXPRESS_CNY_PER_USD is "${rateRaw}". Expected yuan to the dollar, between ${CNY_PER_USD_MIN} and ${CNY_PER_USD_MAX} (e.g. 7.10). Nothing was quoted — a slipped decimal here misprices every lane.`,
+      },
+      { status: 400 },
+    );
+  }
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -256,13 +301,17 @@ Deno.serve(async (req) => {
           const total = typeof q.TotalFee === "number" ? q.TotalFee : null;
           if (!code || total == null) continue;
 
-          const currency = (q.Currency ?? "USD").toUpperCase();
-          if (currency !== "USD") {
+          const currency = (q.Currency ?? "").toUpperCase() || (cnyPerUsd != null ? "CNY" : "USD");
+          const totalCents = toUsdCents(total, currency, cnyPerUsd);
+          if (totalCents == null) {
             return Response.json(
               {
                 ok: false,
-                error: "CURRENCY_NOT_USD",
-                message: `${country} service ${code} quoted in ${currency}. shipping_rate_cards stores US cents, so this run was stopped rather than storing ${currency} as cents. Decide the FX handling first.`,
+                error: currency === "CNY" || currency === "RMB" ? "FX_RATE_MISSING" : "CURRENCY_UNSUPPORTED",
+                message:
+                  currency === "CNY" || currency === "RMB"
+                    ? `${country} service ${code} quoted in ${currency}, and YUNEXPRESS_CNY_PER_USD is not set. Set it to the yuan-to-the-dollar rate you price at (e.g. 7.10) and run again. Nothing was saved.`
+                    : `${country} service ${code} quoted in ${currency}, which this sync cannot convert. Nothing was saved.`,
               },
               { status: 400 },
             );
@@ -270,7 +319,7 @@ Deno.serve(async (req) => {
 
           const entry = byService.get(code) ?? { q, samples: [] };
           entry.q = q;
-          entry.samples.push({ steps: stepsFor(weightG, 100), totalCents: Math.round(total * 100) });
+          entry.samples.push({ steps: stepsFor(weightG, 100), totalCents });
           byService.set(code, entry);
         }
       }
@@ -352,6 +401,7 @@ Deno.serve(async (req) => {
     ok: true,
     dry_run: dryRun,
     countries: countries.length,
+    cny_per_usd: cnyPerUsd,
     rows_fitted: rows.length,
     lanes_rejected: rejected.length,
     rejected,
@@ -378,13 +428,19 @@ Deno.serve(async (req) => {
     p_replace_keys: [...new Set(rows.map((r) => `${r.carrier_code}|${r.method}|${r.country}`))],
     p_source: "yunexpress-api",
     p_file_name: null,
-    p_column_map: { derived_from: "GetPriceTrial", sample_weights_g: SAMPLE_WEIGHTS_G },
+    p_column_map: {
+      derived_from: "GetPriceTrial",
+      sample_weights_g: SAMPLE_WEIGHTS_G,
+      cny_per_usd: cnyPerUsd,
+    },
     p_rows: rows,
     p_errors: rejected,
     p_rows_in_file: rows.length,
     p_note:
       payload.note ??
-      `Fitted from ${SAMPLE_WEIGHTS_G.length} sampled weights per lane on ${new Date().toISOString().slice(0, 10)}. Fuel is inside base/per-100g; fuel_surcharge_bp is 0.`,
+      `Fitted from ${SAMPLE_WEIGHTS_G.length} sampled weights per lane on ${new Date().toISOString().slice(0, 10)}. Fuel is inside base/per-100g; fuel_surcharge_bp is 0.${
+        cnyPerUsd != null ? ` Converted from CNY at ${cnyPerUsd} yuan to the dollar — re-run when that rate moves.` : ""
+      }`,
     p_submit: true,
   });
 
