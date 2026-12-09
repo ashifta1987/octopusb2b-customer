@@ -40,15 +40,17 @@ export default async function SettingsPage() {
     );
 
   // organizations, org_members, profiles and addresses are org-scoped (BRIEF §3B).
-  const [orgs, members, addresses, sessions, team, me] = await Promise.all([
+  const [orgs, members, addresses, sessions, team, me, interests] = await Promise.all([
     supabase.from("organizations").select("id, name, registration_no, city, country, website, business_type, kyc_status, created_at").returns<Org[]>(),
     supabase.from("org_members").select("org_id, user_id, member_role, created_at").returns<Member[]>(),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<Address[]>(),
     rpc(supabase, "my_active_sessions"),
     rpc(supabase, "my_account_team"),
     supabase.from("profiles").select("id, full_name, email").eq("id", user.id).maybeSingle().returns<Person | null>(),
+    // company_interests: direct read approved (BRIEF §3d — RLS on, one policy).
+    supabase.from("company_interests").select("service").returns<{ service: string }[]>(),
   ]);
-  for (const [n, r] of [["organizations", orgs], ["org_members", members], ["addresses", addresses], ["my_active_sessions", sessions], ["my_account_team", team]] as const) {
+  for (const [n, r] of [["organizations", orgs], ["org_members", members], ["addresses", addresses], ["my_active_sessions", sessions], ["my_account_team", team], ["company_interests", interests]] as const) {
     if (r.error) console.error(`[settings] ${n} failed:`, r.error.message);
   }
   const userIds = [...new Set((members.data ?? []).map((m) => m.user_id))];
@@ -58,6 +60,7 @@ export default async function SettingsPage() {
   const personBy = new Map((people.data ?? []).map((p) => [p.id, p]));
   const org = (orgs.data ?? [])[0];
   const managers = readAccountTeam(team.data);
+  const saved = new Set((interests.data ?? []).map((i) => i.service));
 
   return (
     <Shell>
@@ -188,7 +191,7 @@ export default async function SettingsPage() {
                     ["turnkey", "Turnkey projects"],
                   ].map(([v, l]) => (
                     <label key={v} className="flex items-center gap-2">
-                      <input type="checkbox" name="services" value={v} /> {l}
+                      <input type="checkbox" name="services" value={v} defaultChecked={saved.has(v)} /> {l}
                     </label>
                   ))}
                 </div>

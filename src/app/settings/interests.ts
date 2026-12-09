@@ -10,10 +10,9 @@ const SERVICES = ["sourcing", "dropship", "3pl", "pools", "brand", "turnkey"] as
 
 /**
  * save_company_interests(p_services) — WRITE, wired, not exercised.
- * There is no read function for the saved list and company_interests is not
- * one of the approved direct reads, so the form cannot pre-tick what is
- * already saved. Saving is treated as replacing the list, and at least one
- * service is required so a blank form can never wipe it.
+ * The form is pre-ticked from company_interests (direct read approved, BRIEF
+ * §3d). Saving is treated as replacing the list, and at least one service is
+ * required so a blank form can never wipe it.
  */
 export async function saveInterests(_prev: FormState, form: FormData): Promise<FormState> {
   const picked = form.getAll("services").map(String).filter((v): v is (typeof SERVICES)[number] => (SERVICES as readonly string[]).includes(v));

@@ -5,6 +5,7 @@ import { ActionForm, Field, area, field } from "@/components/forms";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { openTicket } from "../actions";
+import { TICKET_CATEGORIES, TICKET_PRIORITIES } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -67,12 +68,20 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
               </div>
               <Field label="About">
                 <select name="category" defaultValue={pre.category} className={field}>
-                  <option value="order">An order or shipment</option>
-                  <option value="payment">A payment, invoice or the wallet</option>
-                  <option value="sourcing">A quote or sourcing request</option>
-                  <option value="dropship">Dropship or my store</option>
-                  <option value="warehouse">My stock in the warehouse</option>
-                  <option value="general">Something else</option>
+                  {TICKET_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="How urgent" help="Sets the response time">
+                <select name="priority" defaultValue="normal" className={field}>
+                  {TICKET_PRIORITIES.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label} ({p.sla})
+                    </option>
+                  ))}
                 </select>
               </Field>
               <div className="col-span-2">

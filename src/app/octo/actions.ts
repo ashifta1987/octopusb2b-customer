@@ -9,7 +9,7 @@ import type { FormState } from "@/components/forms";
 /** start_assistant_session — WRITE (creates a session). Only on "New chat". Not exercised. */
 export async function newChat(): Promise<void> {
   const supabase = await createClient();
-  const { data, error } = await rpc(supabase, "start_assistant_session", { p_channel: "portal", p_page: "/octo" });
+  const { data, error } = await rpc(supabase, "start_assistant_session", { p_channel: "drawer", p_page: "/octo" });
   if (error || !data) {
     console.error("[octo] start_assistant_session failed:", error?.message);
     redirect("/octo?error=1");

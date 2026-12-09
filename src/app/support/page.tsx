@@ -110,12 +110,13 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
             ) : rows.length === 0 ? (
               <EmptyState title="No tickets in this list." action={{ label: "Open a ticket", href: "/support/new" }} />
             ) : (
-              <Table caption="Your support tickets" head={[{ label: "Ticket" }, { label: "Subject" }, { label: "About" }, { label: "Updated" }, { label: "Status" }]}>
+              <Table caption="Your support tickets" head={[{ label: "Ticket" }, { label: "Subject" }, { label: "About" }, { label: "Priority" }, { label: "Updated" }, { label: "Status" }]}>
                 {rows.map((t) => (
                   <tr key={t.id}>
                     <td className="font-mono text-[12px] font-semibold text-heading">{t.code}</td>
                     <td className="max-w-[320px] truncate">{t.subject}</td>
                     <td>{humanise(t.category)}</td>
+                    <td>{humanise(t.priority)}</td>
                     <td>{formatDate(t.updated_at) ?? "—"}</td>
                     <td>
                       <Chip tone={TONE[t.status] ?? "grey"}>{humanise(t.status)}</Chip>

@@ -94,6 +94,13 @@ export default async function WalletPage() {
         </div>
 
         <div className="flex flex-col gap-4">
+          {w.reference && (
+            <Card title="Wallet reference">
+              <div className="font-mono text-[13px] font-semibold text-heading">{w.reference}</div>
+              <p className="mt-1 text-[12px] text-[#6B7280]">Quote this on bank transfers and when you contact us about the wallet.</p>
+            </Card>
+          )}
+
           <Card title="Top up">
             <p className="text-[12px] leading-5 text-[#6B7280]">
               {shortfall > 0

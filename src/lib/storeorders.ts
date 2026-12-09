@@ -53,10 +53,3 @@ export function storeOrderStatus(s: string): { label: string; tone: Tone } {
   if (/hold|stock|exception|fail|problem/.test(v)) return { label: humanise(s), tone: "red" };
   return { label: humanise(s), tone: "amber" };
 }
-
-/**
- * Cancel is offered only while the order has clearly not started (BRIEF §6:
- * the action disappears, it does not fail on click). GUESS: these
- * merchant_status values mean "not started"; any other value hides the button.
- */
-export const DS_CANCELLABLE_STATUSES = ["received", "new", "pending", "awaiting_payment", "awaiting_stock", "on_hold"];

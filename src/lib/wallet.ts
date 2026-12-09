@@ -7,11 +7,14 @@ import { rpc } from "@/lib/rpc";
  * my_wallet_credit — all read-only. The wallet is prepayment credit; there is
  * no escrow (BRIEF §6, decided 9 Dec).
  *
- * my_wallet_credit is typed. my_wallet_summary returns Json whose keys are
- * CONFIRMED from the function source (BRIEF §3c): available_cents,
- * on_hold_cents ("Committed"), pending_transfers_cents, plus a per-hold list
- * (held, partially_released, reference) whose container key §3c does not
- * name — so the per-hold list is not rendered rather than guessed.
+ * my_wallet_credit is typed. my_wallet_summary returns Json with exactly four
+ * keys, CONFIRMED from the function source (BRIEF §3c/§3d): reference,
+ * available_cents, on_hold_cents ("Committed") and pending_transfers_cents.
+ * There is no per-hold list.
+ *
+ * NOTE (GAPS.md): on_hold_cents = wallet_holds (open) PLUS escrow_holds
+ * (held, partially_released, disputed). "Committed" therefore includes escrow
+ * and must be revisited when the escrow path is retired.
  */
 
 type Supabase = Awaited<ReturnType<typeof getViewer>>["supabase"];
@@ -29,6 +32,8 @@ export type WalletView = {
   heldMinor: number | null;
   /** my_wallet_summary.pending_transfers_cents — top-ups not yet confirmed. */
   pendingTransfersMinor: number | null;
+  /** my_wallet_summary.reference — the wallet's payment reference. */
+  reference: string | null;
   /** True when at least one read failed — the page says so calmly. */
   partial: boolean;
 };
@@ -39,6 +44,7 @@ function readSummary(json: Json | null) {
     availableMinor: num(o.available_cents),
     heldMinor: num(o.on_hold_cents),
     pendingTransfersMinor: num(o.pending_transfers_cents),
+    reference: typeof o.reference === "string" && o.reference.trim() ? o.reference : null,
   };
 }
 
@@ -64,6 +70,7 @@ export async function loadWallet(supabase: Supabase): Promise<WalletView> {
     creditLimitMinor: c?.credit_limit_minor ?? null,
     heldMinor: s.heldMinor,
     pendingTransfersMinor: s.pendingTransfersMinor,
+    reference: s.reference,
     partial: Boolean(credit.error || balance.error || summary.error),
   };
 }

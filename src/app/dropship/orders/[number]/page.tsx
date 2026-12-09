@@ -8,7 +8,6 @@ import { rpc } from "@/lib/rpc";
 import { humanise, money } from "@/lib/status";
 import { isObj, pickStr, readDsOrderEvents } from "@/lib/untyped";
 import {
-  DS_CANCELLABLE_STATUSES,
   STORE_ORDER_COLUMNS,
   STORE_ORDER_ITEM_COLUMNS,
   type StoreOrder,
@@ -27,16 +26,27 @@ function when(iso: string | null) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-/** store_orders.shipping_address is Json. GUESS (G9): line1/address1, line2, city, region, postal_code, phone. */
+/**
+ * store_orders.shipping_address is Json. BRIEF §3d: store_orders has no rows
+ * yet; ds_order_intake_core names only `name`, `phone` and `country` — the rest
+ * comes from the channel payload and is unknowable until a real order exists.
+ * Rendered defensively: a missing key is simply not shown.
+ */
 function address(json: StoreOrder["shipping_address"]) {
-  if (!isObj(json)) return [];
-  return [
-    pickStr(json, ["line1", "address1", "address_line1", "street"]),
-    pickStr(json, ["line2", "address2", "address_line2"]),
-    [pickStr(json, ["city"]), pickStr(json, ["region", "state", "province"]), pickStr(json, ["postal_code", "zip", "postcode"])]
-      .filter(Boolean)
-      .join(", "),
-  ].filter((x): x is string => Boolean(x));
+  if (!isObj(json)) return { name: null, phone: null, country: null, lines: [] as string[] };
+  return {
+    name: pickStr(json, ["name"]),
+    phone: pickStr(json, ["phone"]),
+    country: pickStr(json, ["country"]),
+    // Not confirmed — best effort only:
+    lines: [
+      pickStr(json, ["line1", "address1", "address_line1", "street"]),
+      pickStr(json, ["line2", "address2", "address_line2"]),
+      [pickStr(json, ["city"]), pickStr(json, ["region", "state", "province"]), pickStr(json, ["postal_code", "zip", "postcode"])]
+        .filter(Boolean)
+        .join(", "),
+    ].filter((x): x is string => Boolean(x)),
+  };
 }
 
 export default async function DropshipOrderPage({ params }: { params: Promise<{ number: string }> }) {
@@ -86,7 +96,10 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
   const buyerPaid = lines.every((l) => l.buyer_unit_price_cents != null)
     ? lines.reduce((s, l) => s + (l.buyer_unit_price_cents ?? 0) * l.qty, 0)
     : null;
-  const cancellable = !o.cancelled_at && DS_CANCELLABLE_STATUSES.includes(o.merchant_status.toLowerCase());
+  // BRIEF §3d: Cancel is offered on every live order; ds_order_cancel decides
+  // and its refusal is shown. Only an already-cancelled order hides it.
+  const cancellable = !o.cancelled_at;
+  const addr = address(o.shipping_address);
 
   return (
     <Shell>
@@ -192,13 +205,14 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
           <div className="grid grid-cols-2 gap-4 text-[13px]">
             <div>
               <div className="text-[11px] text-[#6B7280]">Buyer</div>
-              <div className="font-semibold text-heading">{o.buyer_name}</div>
-              {address(o.shipping_address).map((l) => (
+              <div className="font-semibold text-heading">{o.buyer_name || addr.name || "—"}</div>
+              {addr.lines.map((l) => (
                 <div key={l} className="text-[#374151]">
                   {l}
                 </div>
               ))}
-              <div className="text-[#374151]">{o.destination_country}</div>
+              <div className="text-[#374151]">{o.destination_country || addr.country || "—"}</div>
+              {addr.phone && <div className="text-[#374151]">{addr.phone}</div>}
             </div>
             <div>
               <div className="text-[11px] text-[#6B7280]">From your store</div>
@@ -217,7 +231,10 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
         <Card title="Something wrong with this one?">
           {cancellable ? (
             <>
-              <p className="mb-3 text-[12px] text-[#6B7280]">It has not left the warehouse yet, so it can still be stopped.</p>
+              <p className="mb-3 text-[12px] text-[#6B7280]">
+                Before dispatch it can usually still be stopped. If the warehouse has already started, you will be told, and it
+                becomes a claim.
+              </p>
               <ActionForm action={cancelDropshipOrder} submit="Cancel this order">
                 <input type="hidden" name="id" value={o.id} />
                 <input type="hidden" name="number" value={o.order_number} />
@@ -229,7 +246,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
             </>
           ) : (
             <p className="text-[12px] text-[#6B7280]">
-              Once the warehouse has started, it becomes a claim.{" "}
+              This order is cancelled.{" "}
               <Link href={`/support/new?store_order=${encodeURIComponent(o.order_number)}`} className="font-semibold text-primary">
                 Ask Support
               </Link>

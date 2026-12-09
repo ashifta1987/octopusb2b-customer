@@ -458,3 +458,33 @@ The fallback lists are gone: each reader now names one key per field.
 - The `my_wallet_summary` per-hold list container key.
 - USD assumed where there is no currency key or column.
 - Dropship cancellable statuses, volume bands, ticket categories, and `p_channel = "portal"`.
+
+## Part 5 — §3d applied (9 Dec, 11:45)
+
+No write was executed. Build passed; one commit, pushed.
+
+- **Octo:** `p_channel` is now `drawer` (I had guessed `portal`, which was wrong).
+- **Tickets:**
+  - The form now asks how urgent, using only `urgent`, `high`, `normal` (the default) and `low`,
+    with the 2h / 8h / 24h / 48h response shown. The server rejects anything else, so an unknown
+    value can't silently get 24h.
+  - The categories are a fixed list in `src/lib/tickets.ts` (`order`, `payment`, `sourcing`,
+    `dropship`, `warehouse`, `general`), also checked on the server. Add to the list; don't rename.
+  - The ticket list shows priority.
+- **Wallet:**
+  - The reader takes exactly the four keys. `reference` is now shown as "Wallet reference".
+  - No per-hold list — confirmed that nothing is missing.
+  - The code and GAPS.md both note that `on_hold_cents` includes escrow.
+- **USD** confirmed; no change needed.
+- **`company_interests`** is read and the six boxes are pre-ticked from it.
+- **Dropship orders:**
+  - Cancel is offered on every order that isn't already cancelled. My guessed status list is
+    deleted.
+  - If `ds_order_cancel` refuses, the customer sees its refusal: a business code like
+    `ORDER_NOT_CANCELLABLE` becomes "Order not cancellable", and a message in the function's
+    JSON is shown as is. A raw database error is still never shown.
+- **Shipping address:** reads the confirmed `name`, `phone` and `country`. The address lines
+  stay best-effort, and a missing key is simply not shown.
+
+**Open guesses now:** only the two that §3d says can't be answered until `store_orders` has
+rows — the address line keys and the cancellable statuses. Both now fail safe.

@@ -341,3 +341,19 @@ type uses the three values in the database; `save_company_interests` is wired wi
 Still open: `store_orders.shipping_address` keys (not covered by §3c); the per-hold list in
 `my_wallet_summary` (its container key is not named, so it is not rendered); reading
 `company_interests` to pre-tick saved services (not an approved direct read).
+
+## Resolved 9 Dec (BRIEF §3d) and one standing note
+
+- Octo channel is `drawer` (was `portal`). Ticket priority is limited to `urgent`, `high`,
+  `normal`, `low` (sla_policies; an unknown value would silently get 24h). Category is the app's
+  fixed list in `src/lib/tickets.ts`. USD confirmed. `my_wallet_summary` has exactly four keys and
+  no per-hold list. `company_interests` read approved; the services form is pre-ticked.
+- **Unknowable until `store_orders` has rows:** the `shipping_address` key shape beyond `name`,
+  `phone`, `country`, and which statuses allow cancel. The address renders defensively; Cancel is
+  offered on every non-cancelled order and `ds_order_cancel`'s refusal is shown.
+
+> **Revisit when escrow is retired — "Committed" includes escrow.** `my_wallet_summary.on_hold_cents`
+> is `wallet_holds` (status `open`) **plus** `escrow_holds` (`held`, `partially_released`,
+> `disputed`). The Wallet page labels it "Committed" and shows the sum as is. When the escrow path
+> goes, that sum should change too, or the number will silently include holds that no longer
+> belong to the wallet model.
