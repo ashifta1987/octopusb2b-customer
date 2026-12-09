@@ -136,6 +136,49 @@ compile. Regenerate types after any backend change: `npm run types`.
 
 ---
 
+
+## 3b. Answers to the five things the build had to guess (9 Dec)
+
+**Storage buckets** — all private unless noted:
+`turnkey-passports` (passports) · `brand-logos` (Make My Brand artwork) · `kyc` ·
+`documents` · `request-files` · `tickets` · `transfer-slips` · `turnkey-drawings` ·
+`turnkey-documents` · `turnkey-inspections` · `ds-claims` · `wh-*` (warehouse).
+Public: `product-media`, `dropship-media`, `site-media`, `banners`.
+
+**Creating a company exists.** `complete_onboarding(p_full_name, p_company, p_country,
+p_phone, p_business_type, p_city)` — callable by any signed-in user. It writes the profile,
+and if the user has no organisation it creates one, makes them `owner`, and opens the wallet
+and receivable accounts. Returns the org id. **This is the "join or create a company" action.**
+Called again by a user who already has an organisation, it updates that organisation instead.
+
+**`create_brand_project(p jsonb)`** — the payload:
+```jsonc
+{
+  "product_id": "uuid",        // or "product_link": "https://…" — one is required
+  "brand_name": "string",      // required, max 120 chars
+  "artwork_route": "send_ready" | "design_for_me" | "logo_only",   // required
+  "logo_paths": ["<org_id>/filename.png"],   // EVERY path must start with the org id
+  "needed_by": "2026-02-01"    // optional date, may not be in the past
+}
+```
+Upload logos to the `brand-logos` bucket under `<org_id>/`. A path that doesn't start with
+the org id raises `BAD_LOGO_PATH`.
+
+**`wh_create_asn` is not a JSON blob** — it takes eight typed arguments:
+`(p_org uuid, p_warehouse text, p_expected_date date, p_cartons int, p_pallets int,
+p_lines jsonb, p_note text, p_source text default 'client')`.
+For a customer booking an inbound: pass their own `p_org`, leave `p_warehouse` null to use
+their preferred warehouse, and leave `p_source` at its default. Lines are:
+```jsonc
+[{ "sku_id": "<wh_client_skus.id>", "qty": 120 }]
+```
+`sku_id` must be an **active** `wh_client_skus` row belonging to that org, and `qty` must be
+a positive integer of at most 7 digits. Wrong SKU raises `UNKNOWN_SKU`, bad quantity
+`INVALID_QTY`.
+
+**Accepting a quote** is `approve_quote(p_quote, p_terms_version)`. It creates an order and a
+proforma, so it stays unwired until the order-payment gap is closed.
+
 ## 4. Authentication
 
 Supabase Auth — **Google** and **email magic link**. Any individual may sign up with a
