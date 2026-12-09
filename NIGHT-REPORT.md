@@ -170,3 +170,155 @@ All new gaps are in `GAPS.md` under "Found during the overnight build".
   "Other ways to request it".
 - Checked all 16 routes: no `shop_cart_*` call, no checkout or Buy now button, no carrier name.
 - Decisions 1 and 3 above are now settled by the brief.
+
+---
+
+# Night report, part 2 — stages 6 and 7 (9 Dec)
+
+Branch `build/overnight`. Commits since part 1:
+
+| Commit | What |
+|---|---|
+| `146112e`, `3f6da5f` | Wallet and Top up; top-up live in cents; `confirm_topup` removed |
+| `5d07056` | Dropship: the no-organisation state says "join or create a company" |
+| merges | `main`: logo, Rubik → Inter, brief table fix |
+| `b1c7d5a` | Stage 6 — 15 screens |
+| `9261960` | Stage 7 — 9 screens |
+
+Pay an order was not built: `/pay` is still the stub, and no wallet or payment function is called
+anywhere. `npm run build` passed before every commit. `npm audit`: 0 vulnerabilities.
+
+## Safety
+
+- **No write was executed.** Every new write is a Server Action that runs only on submit. I
+  submitted nothing.
+- The only database calls I made were anon reads of public tables: `terms_versions`, which
+  confirmed the `sections` shape.
+- **Not called anywhere:** `shop_cart_*`, `confirm_topup`, `confirm_pool_deposit`,
+  `pay_with_protection_wallet`, `pay_service_proforma`, `wallet_charge`, `open_pool`,
+  `approve_quote`, `log_assistant_open`, `shop_record_view`.
+- **Passports:**
+  - `tk_trip_travellers.file_path` is never selected, so the path never reaches the server
+    page, the browser or a log.
+  - No passport is rendered at all, and viewing and upload are stubs because the private bucket
+    name is unconfirmed.
+  - The retention promise uses `tk_passport_retention_days()`, never a literal.
+  - Delete discards the function's return value and logs no error detail.
+- **Visit China:** no fee is hard-coded.
+  - The request screen prices only with `tk_trip_estimate`.
+  - The landing page lists `tk_services` rows as "from" prices.
+  - The trip page uses the trip's own stored cents and the approved `tk_trip_fees` amount.
+- No carrier names appear in the app. Grep is clean.
+
+## Writes shipped switched off (payload shape guessed)
+
+`src/lib/guarded.ts`. The form is built and the call wired; the action refuses until you set
+the flag.
+
+| Function | Guessed payload | Screen |
+|---|---|---|
+| `wh_create_asn(p_lines)` | `[{ item_id, expected_qty, cartons }]` | `/warehouse/inbound` |
+| `create_brand_project(p)` | `{ product_id \| product_link, quantity, brand_name, packaging, colours, note }` | `/brand/new` |
+
+## Writes wired normally (typed arguments; unknown *values* listed)
+
+- `join_pool(p_pool, p_qty)`
+- `ds_order_cancel(p_id, p_reason)`
+  - Shown only for `merchant_status` in `received`, `new`, `pending`, `awaiting_payment`,
+    `awaiting_stock`, `on_hold`. **Guess.**
+- `create_dropship_product_request`
+  - `p_monthly_volume_band` values `1-50`, `50-150`, `150-300`, `300+`. **Guess.**
+  - Stock owner, platform, store and packing go into `p_notes`.
+- `tk_submit_enquiry` — all nine arguments are required.
+  - Unknown floor area is sent as `0`.
+  - "Something else" sends `p_catalogue_project = ""`.
+  - Delivery terms, power and water go into `p_plan`.
+- `tk_request_trip` and the read `tk_trip_estimate`.
+- `tk_delete_trip_passport(p_id)`.
+- `create_ticket` — `p_category` values `order`, `payment`, `sourcing`, `dropship`,
+  `warehouse`, `general`. **Guess.**
+- `submit_kyc` — unknown whether it creates an organisation.
+- `start_assistant_session(p_channel: "portal", p_page: "/octo")` — `p_channel` value is a
+  **guess**.
+- `assistant_feedback_set`, `set_assistant_opt_out`.
+
+## Untyped JSON guesses, stages 6–7 — every key
+
+Readers are in `src/lib/untyped.ts`. Each tries the keys in order, and shows "—" or an empty
+state if none match. This is the fifth set you asked me not to bury; it sits alongside the
+four from part 1.
+
+| # | Source | Field → keys tried |
+|---|---|---|
+| G1 | `ds_dashboard()` | products live → `products_live`, `live_products`, `listings_live`, `live_count` · orders today → `orders_today`, `today_orders` · awaiting dispatch → `awaiting_dispatch`, `to_dispatch`, `open_orders` · low stock → `low_stock`, `low_stock_count` · private units → `private_units`, `own_stock_units`, `private_stock_units` |
+| G2 | `wh_portal_inventory(p_org)` | list → `items`, `stock`, `inventory`, `rows` (or a bare array) · item id → `item_id`, `id` · name → `name`, `title`, `item_name`, `product_title` · sku → `sku`, `item_sku`, `octopus_sku` · bin → `bin`, `bin_code`, `location` · on hand → `on_hand`, `qty_on_hand`, `on_hand_qty`, `qty` · reserved → `reserved`, `qty_reserved`, `reserved_qty` · available → `available`, `qty_available`, `available_qty` · days held → `days_held`, `age_days`, `days` · condition → `condition`, `status`, `stock_status` |
+| G3 | `ds_order_detail_events(p_so)` | list → `events`, `items`, `timeline` · at → `created_at`, `at`, `occurred_at` · title → `title`, `label`, `kind` · body → `body`, `detail`, `description` |
+| G4 | `ds_channels_page()` | channels → `channels`, `connections`, `items` · name → `name`, `label`, `platform`, `channel` · status → `status`, `state` · store → `store_url`, `shop_domain`, `store_address`, `domain` · last sync → `last_sync_at`, `synced_at`, `last_synced_at` · log → `log`, `sync_log`, `recent` · log at → `created_at`, `at` · log what → `message`, `what`, `event`, `kind` · log result → `result`, `status`, `ok` |
+| G5 | `tk_trip_estimate(...)` | total → `total_cents`, `estimate_cents`, `total_minor`, `list_cents` · currency → `currency` (default USD) · days → `days` · lines → `lines`, `items`, `breakdown` · line label → `label`, `name`, `description` · line amount → `amount_cents`, `total_cents`, `cents`. **No total found → the screen says "confirmed by the trip desk", never a number.** |
+| G6 | `tk_request_trip(...)` return | trip id → bare string, or `trip_id`, `id` (used only to redirect) |
+| G7 | `my_account_team()` | list → `team`, `members`, `people` · name → `full_name`, `name` · role → `role`, `title` · email → `email` |
+| G8 | `store_orders.shipping_address` (typed `Json`) | line 1 → `line1`, `address1`, `address_line1`, `street` · line 2 → `line2`, `address2`, `address_line2` · city → `city` · region → `region`, `state`, `province` · postcode → `postal_code`, `zip`, `postcode` |
+| — | `terms_versions.sections` | **Confirmed, not a guess:** `[{ no, title, body }]` |
+
+## Other value guesses (not JSON, but unverified)
+
+- **Currency assumed USD**, because these tables have no currency column:
+  - `store_orders.total_cents`, `processing_cents`, `shipping_cents`
+  - `store_order_items` cents
+  - `tk_trips` cents
+- **`tk_services` row** is looked up by `code = "visit_china"`; the rates shown are that row's
+  `group_code`.
+- **`tk_trip_fees.status` matching:**
+  - agreed fee ⇐ status matches `approv|active|accept`
+  - proposed fee ⇐ status matches `propos|pending|await`
+- **The trip page's line breakdown** is my arithmetic on the trip's stored rates. The total it
+  shows is the stored `list_cents`, or the approved fee. The two could differ if the backend
+  prices differently.
+- **Status chips** for `merchant_status`, brand `status`, trip `status` and ASN `status` are
+  coloured by keyword. The text is always the stored value.
+
+## Decisions to check (stages 6–7)
+
+1. **Direct reads of RLS-scoped tables with no list function**, chosen over untyped JSON
+   functions where both exist:
+   - Tables: `store_orders`, `store_order_items`, `dropship_listings`, `wh_asns`,
+     `tk_client_projects`, `tk_stages`, `tk_client_quotes`, `tk_client_quote_lines`,
+     `tk_trips`, `tk_trip_travellers`, `tk_trip_fees`, `tk_services`, `brand_projects`,
+     `assistant_messages`, `tickets`.
+   - Views: `pool_pledge_mine_view`, `pool_public_view`, `pool_public_events`,
+     `assistant_session_mine_view`.
+   - I preferred the typed tables over `ds_orders_page` and `wh_list_asns`, which return
+     untyped JSON.
+2. **A Visit China trip needs a turnkey project** (`p_project`). Users without one are sent to
+   start an enquiry.
+3. **Dropship pages for signed-in users with no organisation** show "join or create a
+   company" (per your note that dropship is on for all 7 organisations).
+4. **Copy left out because nothing backs it:**
+   - response-time promises (24 h, 4 h, same day)
+   - record-retention periods (7 years)
+   - "Built before N times"
+   - turnkey revenue and payback figures
+   - the design's legal clause text (mock)
+5. **The Buttons page uses inline SVGs**, because no icon package is installed.
+
+## Correction to part 1
+
+**`approve_quote(p_quote, p_terms_version)` exists.** In stage 3 I said there was no
+customer function to accept a quote, because I searched for "accept" and missed it. It is
+probably the customer accept path, and `api_approve_quote` is its API twin. It is still not
+wired: accepting creates an order and a PI, which sits with the payment decision. Tell me when
+to wire it.
+
+## Where BRIEF.md was wrong or silent (stages 6–7)
+
+- **No customer function to create or join an organisation**, though the brief's no-company
+  state promises "join or create a company".
+- **The brief lists no read path** for turnkey projects, trips, brand jobs, store orders or ASNs.
+- **The published general terms (v1.1) contain only a "Terms being updated" placeholder.**
+  `/terms` shows exactly that.
+- **No customer mark-as-read for notifications**, and no customer reply for tickets or Octo.
+
+## Still not verified (unchanged)
+
+Nothing has been run signed in, and nothing has been looked at in a browser. Chrome remote
+debugging was off. The two-account test is still to do, now across about 40 routes.
