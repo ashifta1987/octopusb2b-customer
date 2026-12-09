@@ -246,6 +246,30 @@ back office sees one vocabulary; add others only with Ashif's say-so.
 **`save_company_interests(p_services text[])`** takes exactly:
 `sourcing`, `dropship`, `3pl`, `pools`, `brand`, `turnkey`.
 
+### 3d. The last small guesses
+
+| Guess | Answer |
+|---|---|
+| USD where no currency column | **Correct.** `current_platform_currency()` returns `USD`. |
+| Octo channel `"portal"` | **Wrong — it is `drawer`.** That is the only value in `assistant_sessions.channel`. |
+| Ticket priority | Must be one of `urgent` (2h), `high` (8h), `normal` (24h), `low` (48h) — they come from `sla_policies`. An unknown value silently falls back to a 24h SLA. |
+| Ticket category | Free text, no constraint. Pick a short list and keep it stable. |
+| Per-hold list in `my_wallet_summary` | **It does not exist.** The function returns exactly four keys: `reference`, `available_cents`, `on_hold_cents`, `pending_transfers_cents`. Nothing was missing. |
+| `company_interests` direct read | **Approved.** RLS on, one policy, 12 columns granted to `authenticated`. Pre-tick the saved services. |
+
+**Note on `on_hold_cents`:** it is `wallet_holds` (status `open`) **plus** `escrow_holds`
+(`held`, `partially_released`, `disputed`). So "Committed" silently includes escrow. Once the
+escrow path is retired, that sum should be revisited.
+
+**Two cannot be answered yet, and that is the honest answer:**
+
+- **`store_orders.shipping_address` keys.** `store_orders` has **zero rows**, and
+  `ds_order_intake_core` only names `name`, `phone` and `country` directly — the rest comes
+  from the channel payload. The shape is not knowable until a real store order exists. Keep
+  rendering it defensively: a missing key shows "—", never a wrong value.
+- **Which dropship order statuses allow Cancel.** Same reason — nothing to exercise it against.
+  Show Cancel and let `ds_order_cancel` refuse; surface its error rather than pre-judging.
+
 ## 4. Authentication
 
 Supabase Auth — **Google** and **email magic link**. Any individual may sign up with a
