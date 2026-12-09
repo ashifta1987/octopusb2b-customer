@@ -244,6 +244,39 @@ Deno.serve(async (req) => {
 
   // Yuan to the dollar. Required once any lane quotes in CNY, which this
   // RMB-billed account does.
+  // The base URL must be a web address. Checked before any use and NEVER
+  // echoed: if a secret was pasted into this field by mistake, `new URL()`
+  // would put that value into its error text, and from there into this
+  // response and the import's error list.
+  let baseOk = false;
+  try {
+    const u = new URL(baseUrl);
+    baseOk = (u.protocol === "http:" || u.protocol === "https:") && u.hostname.includes(".");
+  } catch {
+    baseOk = false;
+  }
+  if (!baseOk) {
+    return Response.json(
+      {
+        ok: false,
+        error: "BASE_URL_INVALID",
+        message:
+          "YUNEXPRESS_BASE_URL is not a web address (it should start with http:// or https://). Its value is not shown here on purpose. Nothing was called.",
+      },
+      { status: 400 },
+    );
+  }
+  if (baseUrl.trim() === secret.trim()) {
+    return Response.json(
+      {
+        ok: false,
+        error: "SECRETS_IDENTICAL",
+        message: "YUNEXPRESS_BASE_URL and YUNEXPRESS_API_SECRET hold the same value — one was pasted into the wrong field. Nothing was called.",
+      },
+      { status: 400 },
+    );
+  }
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
