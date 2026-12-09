@@ -323,13 +323,13 @@ Format: screen · what is missing · what the UI does instead.
   "join or create a company" state links there. `submit_kyc` is no longer used.
 - **Passport upload and view** → bucket `turnkey-passports`, live. Upload goes from the browser
   under the user's session; view is a 60-second signed URL opened in a new tab; delete removes the
-  row and then the stored object. **Path layout is still a guess:**
-  `<project_id>/<trip_id>/<traveller_id>.<ext>` (§3b names the bucket, not the layout). If the
-  storage policy disagrees, the upload is refused and nothing is stored.
+  row and then the stored object. Path layout confirmed 9 Dec:
+  `<project_id>/<trip_id>/<filename>` (the app uses `<traveller_id>.<ext>` as the filename).
 - **`wh_create_asn`** → live with the §3b shape (`p_warehouse` null, `p_lines` `[{ sku_id, qty }]`,
   SKUs from active `wh_client_skus`). `UNKNOWN_SKU` / `INVALID_QTY` handled.
 - **`create_brand_project`** → live with the §3b payload; logos upload to
   `brand-logos/<org_id>/…`. Placement, run quantity and colours were removed from the form: the
   payload has no keys for them. `BAD_LOGO_PATH` handled.
-- **Direct-read approval is conditional on RLS** — see NIGHT-REPORT part 3. I could not confirm it
-  with the access I have; `docs/rls-check.sql` is the read-only query to run.
+- **Direct reads — all 24 confirmed safe** (BRIEF §3b, 9 Dec): every table has RLS with a policy;
+  the five views are protected. `pool_public_view`, `pool_public_events` and `quote_factory` run as
+  owner and rely on their own `WHERE` clause — do not edit them.

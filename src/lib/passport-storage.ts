@@ -5,10 +5,13 @@
  *    never an <img> with a long-lived URL.
  *  - Paths are never logged, rendered or put in an error message.
  *
- * PATH CONVENTION — GUESS: `<project_id>/<trip_id>/<traveller_id>.<ext>`.
- * The brief names the bucket but not the path layout. The storage policy
- * (tk_passport_file_visible) decides; if this layout is wrong the upload is
- * refused and nothing is stored. Listed in NIGHT-REPORT.
+ * PATH — CONFIRMED (BRIEF §3b, 9 Dec): `<project_id>/<trip_id>/<filename>`.
+ * The storage policy calls tk_passport_can_upload(foldername[1], foldername[2]),
+ * so the first two folders must be the project id then the trip id. Upload is
+ * refused unless the trip is requested or confirmed, the project is open and
+ * the caller is the project's customer. Reads go through
+ * tk_passport_file_visible(name), which matches the stored file_path — so the
+ * exact uploaded path is what tk_add_trip_passport registers.
  */
 export const PASSPORT_BUCKET = "turnkey-passports";
 export const PASSPORT_URL_SECONDS = 60;

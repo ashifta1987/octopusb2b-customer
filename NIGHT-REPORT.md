@@ -395,3 +395,25 @@ for views the definition and `security_invoker`.
   - G1–G8 from part 2.
   - The passport path layout.
   - The `p_business_type` values.
+
+## Part 3 follow-up (9 Dec, 11:30)
+
+- **RLS: confirmed by you.** All 24 direct reads are safe (§3b). Nothing removed, and none of
+  the views were touched.
+  - Do not edit `pool_public_view`, `pool_public_events` or `quote_factory`: they run as their
+    owner, so their `WHERE` clause is their only protection.
+  - The pool page shows "You" or "Buyer in <country>" from `pool_public_view` and never renders
+    `buyer_code`.
+  - The quote page reads only `verified`, `country` and `province` from `quote_factory`.
+- **Passport path: confirmed** as `<project_id>/<trip_id>/<filename>`. The code already used that
+  layout, with filename `<traveller_id>.<ext>`, and registers the exact uploaded path. The upload
+  control is hidden ("Uploads closed") when `tk_passport_can_upload` says no.
+- **Guesses still open:**
+  - G1–G8 (part 2).
+  - `p_business_type` values for `complete_onboarding`.
+  - The value guesses listed in part 2:
+    - USD for currency-less tables
+    - dropship cancellable statuses
+    - volume bands
+    - ticket categories
+    - `p_channel = "portal"`
