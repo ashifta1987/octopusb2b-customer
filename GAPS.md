@@ -470,49 +470,15 @@ figure with a zero.
 
 ### Still needed
 
-1. **The YunExpress rate card.** One lane is loaded out of 14 countries. The
-   rates are Ashif's negotiated contract rates and cannot be derived or guessed:
-   a wrong row makes merchants price listings below cost. Load path already
-   exists: `preview_shipping_rate_card_import` → `save_rate_card_import` →
-   `approve_rate_card_import`, or `publish_shipping_rate_card` per lane. Per
-   country and service it needs base price, per-100 g price, weight step, max
-   weight, transit days, fuel surcharge, volumetric divisor, remote-area fee and
-   the battery / liquid / magnet / powder flags. Staging first, then production.
+1. **The YunExpress rate cards.** One lane is loaded out of 14 countries. They
+   come from the admin app, not from this portal: `lib/logistics/rate-card-sync.ts`
+   (octopusb2b PR #31) quotes YunExpress's live OpenAPI through the existing
+   carrier adapter every Monday, fits a card per lane, and records it for a
+   person to propose and a second person to approve. Its migration
+   (`20261101000352_rate_card_sync_runs.sql`) must be applied before the first
+   run. This portal only reads the cards that result.
 2. **Country of dispatch (origin).** Asked for, and not modelled anywhere:
    `shipping_rate_cards` and `dropship_routes` carry a destination only, and
    every lane is Foshan-out. Letting a merchant choose Foshan vs Dubai needs an
    origin column on both, rates per origin, and a stock-by-warehouse check
    before an origin can be offered. Phase 2, after the rate cards land.
-
-### YunExpress rate sync (10 Dec)
-
-`supabase/functions/yunexpress-rate-sync/index.ts`, deployed to
-octopus-b2b-staging.
-
-The carrier API has no rate-card download. Its only pricing call is spec 2.4,
-`GET {ADDR}/api/Freight/GetPriceTrial?CountryCode=&Weight=&PackageType=`,
-which answers "what does this parcel cost". `shipping_rate_cards` stores a
-formula. So the sync quotes five weights per lane (100 g to 2 kg), fits
-`base + per-100g` by least squares, then checks the fit back against every
-sample and **rejects** any lane it cannot reproduce. That guard is the point:
-YunExpress usually prices first-weight-plus-additional, which is exactly this
-shape, but a banded lane fitted as a line is wrong in the middle and nothing
-would announce it — merchants would just sell under cost. Verified against
-synthetic lanes: a true base-plus-step lane is recovered exactly, a banded one
-is refused.
-
-Four rules in the file, all load-bearing: sample then verify; propose through
-`save_rate_card_import` and never publish (a human runs
-`approve_rate_card_import`); abort the run on any non-USD quote rather than
-store CNY in a cents column; fold fuel into base/per-100g and set
-`fuel_surcharge_bp` to 0, because `TotalFee` already contains it.
-
-Known limits. The table is keyed `carrier|method|country`, so a lane holds one
-row — where a battery and a general service map to the same method the dearer
-is kept, since underpricing a battery parcel is the costly error. Service
-names map to economy/standard/express by keyword in `methodFor()`; an
-unrecognised name is reported, not guessed.
-
-Not yet runnable: `YUNEXPRESS_BASE_URL`, `YUNEXPRESS_CUSTOMER_NUMBER` and
-`YUNEXPRESS_API_SECRET` must be set as function secrets. Until then it answers
-`NOT_CONFIGURED` and calls nothing.
