@@ -253,7 +253,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 { t: "Request an MOQ pool", tag: "Below MOQ", tone: "amber", href: "/pools", sub: "Factory price by sharing a run with other buyers" },
                 { t: "Request Make My Brand", tag: "OEM / logo", tone: "blue", href: `/brand/new?product=${product.id}`, sub: "Logo, box and manual produced with the run" },
                 { t: "Request private dropshipping", tag: "Your own stock", tone: "blue", href: `/dropship/new?product=${product.id}&private=1`, sub: "Your own stock in our warehouse, sold only by you" },
-                { t: "Request dropshipping", tag: "From 1 pc", tone: "blue", href: `/dropship/new?product=${product.id}`, sub: "White-label from Foshan, no stock of your own" },
+                { t: "Request dropshipping", tag: "We hold the stock", tone: "blue", href: `/dropship/new?product=${product.id}`, sub: "White-label from Foshan, no stock of your own" },
               ].map((p) => (
                 <Link
                   key={p.t}
