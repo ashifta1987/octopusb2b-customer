@@ -51,6 +51,14 @@ an escrow hold:
 that mirrors `pay_service_proforma`'s wallet branch but accepts an order proforma. Until then the
 Pay screen is a stub.
 
+## Answered 9 Dec — wallet
+
+- **`request_topup` is in cents.** `p_amount` → `wallet_topups.amount_cents`, minimum 100.
+- **`confirm_topup` is staff-only**, and permanently out of scope for the customer app.
+- **Multi-organisation wallets are unresolved.** The wallet functions take no org argument;
+  `request_topup` uses `my_org_id()` (singular). A user in several organisations gets whichever
+  one that returns. Needs an organisation switcher, and possibly an org-aware wallet function.
+
 ## Open product questions
 
 - **Escrow vs wallet.** The design is wallet-only, no escrow. The database still has

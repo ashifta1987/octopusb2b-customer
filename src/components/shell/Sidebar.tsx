@@ -10,10 +10,13 @@ export function Sidebar() {
   return (
     <aside className="w-[248px] shrink-0 bg-navy text-side-text flex flex-col min-h-screen">
       <div className="p-[14px]">
-        <div className="bg-white rounded-[10px] px-3 py-2.5 flex items-center justify-center">
-          <span className="font-bold text-navy text-[15px] tracking-tight">
-            OCTOPUS<span className="text-primary">B2B</span>
-          </span>
+        <div className="bg-white rounded-[10px] px-3 py-2.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/octopus-b2b-logo.jpg"
+            alt="Octopus B2B — Global Sourcing, Simplified"
+            className="block h-auto w-full"
+          />
         </div>
       </div>
 

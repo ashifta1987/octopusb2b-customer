@@ -102,6 +102,17 @@ RLS restricts rows to the user's organisations via `my_org_ids()`.
 | Orders | `create_dropship_store_order`, `ds_orders_page`, `ds_order_detail_events`, `ds_order_cancel`, `cancel_store_order`, `order_transition_allowed`, `order_incoterm_code` |
 | Payment | `create_payment_checkout`, `pay_service_proforma`, `submit_bank_transfer`, `confirm_bank_transfer`, `get_customer_credit_status` |
 | Wallet | `my_wallet_balance`, `my_wallet_summary`, `my_wallet_credit`, `request_topup` |
+
+> **`request_topup(p_amount, p_method, p_reference)` takes CENTS.** The function inserts
+> `p_amount` straight into `wallet_topups.amount_cents`, and rejects anything below `100`
+> — a US$ 1.00 floor. Set `TOPUP_AMOUNT_UNIT = "minor"`. There is no currency argument:
+> it uses `current_platform_currency()`. It also needs the `wallet_enabled` setting on and
+> the user to be in an organisation, or it raises `WALLET_DISABLED` / `NO_ORG`. `p_method`
+> is stored without validation — use `bank_transfer`, to match `submit_bank_transfer`.
+>
+> **`confirm_topup` must never appear in this app.** It requires `can('wallet','approve')`
+> plus step-up auth, or `service_role`. A customer calling it only ever gets `FORBIDDEN`.
+> Crediting a wallet is a back-office or payment-webhook action, not a customer one.
 | Samples | `create_dropship_sample_order`, `list_my_dropship_sample_orders` |
 | MOQ pools | `join_pool`, `confirm_pool_deposit`, `pool_unit_price` |
 | Shipping | `get_shipment_carriers`, `get_shipment_rates`, `quote_carrier_rates`, `create_b2b_shipment`, `get_public_dropship_tracking` |
@@ -149,7 +160,10 @@ Cookie sessions via `@supabase/ssr` so Server Components see the user. Never loc
 > The sample rows inside them are mock data for the picture; the real data comes from §3.
 
 ### Type
-**Rubik**, 300–700. Base 13px / 20px line height. H1 19px/28px weight 700.
+
+> **Logo:** `public/octopus-b2b-logo.jpg` — the real wordmark, on a white panel inside the navy
+> sidebar. Never render the brand as text.
+**Rubik**, 300–700, everywhere. (The design boards were originally drawn in Inter; corrected 9 Dec to match the live site, the back office and this app.) Base 13px / 20px line height. H1 19px/28px weight 700.
 Section heading 14–15px weight 650. Small print 11–12px.
 
 ### Colour
