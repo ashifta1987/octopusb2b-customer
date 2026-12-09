@@ -28,6 +28,7 @@ const P: Record<string, string> = {
   "My channels": "M3 3h7v7H3zM14 14h7v7h-7zM10 6.5h2.5a1.5 1.5 0 011.5 1.5V14",
   "Visit China": "M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18z",
   Settings: "M12 9a3 3 0 100 6 3 3 0 000-6z",
+  "Selling countries": "M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18z",
 };
 
 const CIRCLE: Record<string, [number, number, number]> = {
@@ -35,6 +36,7 @@ const CIRCLE: Record<string, [number, number, number]> = {
   Support: [12, 12, 9],
   Settings: [12, 12, 9],
   "Visit China": [12, 12, 9],
+  "Selling countries": [12, 12, 9],
 };
 
 export function Icon({
