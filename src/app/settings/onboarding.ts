@@ -25,7 +25,10 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
   if (!v.p_company) return { ok: false, message: "Add your company's registered name — it goes on your invoices." };
   if (!v.p_country) return { ok: false, message: "Add the country your company is registered in." };
   if (!v.p_phone) return { ok: false, message: "Add a phone number." };
-  if (!v.p_business_type) return { ok: false, message: "Choose the kind of business." };
+  // The values already in the database (BRIEF §3c). Nothing else is sent.
+  if (!["Manufacturer", "Retailer / e-commerce", "Owner / director"].includes(v.p_business_type)) {
+    return { ok: false, message: "Choose the kind of business." };
+  }
 
   const supabase = await createClient();
   const {

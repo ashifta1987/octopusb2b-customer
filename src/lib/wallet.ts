@@ -7,9 +7,11 @@ import { rpc } from "@/lib/rpc";
  * my_wallet_credit — all read-only. The wallet is prepayment credit; there is
  * no escrow (BRIEF §6, decided 9 Dec).
  *
- * my_wallet_credit is fully typed. my_wallet_summary returns Json; the reader
- * below only picks out a held/committed figure and a list of statement lines
- * if they are present, and never invents a number. UNCONFIRMED shape.
+ * my_wallet_credit is typed. my_wallet_summary returns Json whose keys are
+ * CONFIRMED from the function source (BRIEF §3c): available_cents,
+ * on_hold_cents ("Committed"), pending_transfers_cents, plus a per-hold list
+ * (held, partially_released, reference) whose container key §3c does not
+ * name — so the per-hold list is not rendered rather than guessed.
  */
 
 type Supabase = Awaited<ReturnType<typeof getViewer>>["supabase"];
@@ -17,55 +19,27 @@ type Obj = { [k: string]: Json | undefined };
 
 const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const num = (v: Json | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const str = (v: Json | undefined) => (typeof v === "string" && v.trim() ? v : null);
-
-export type StatementLine = {
-  at: string | null;
-  ref: string | null;
-  detail: string | null;
-  inMinor: number | null;
-  outMinor: number | null;
-  balanceMinor: number | null;
-};
 
 export type WalletView = {
   currency: string;
   balanceMinor: number | null;
   availableMinor: number | null;
   creditLimitMinor: number | null;
+  /** my_wallet_summary.on_hold_cents — shown as "Committed". */
   heldMinor: number | null;
-  lines: StatementLine[];
+  /** my_wallet_summary.pending_transfers_cents — top-ups not yet confirmed. */
+  pendingTransfersMinor: number | null;
   /** True when at least one read failed — the page says so calmly. */
   partial: boolean;
 };
 
-function firstNum(o: Obj, keys: string[]) {
-  for (const k of keys) {
-    const n = num(o[k]);
-    if (n != null) return n;
-  }
-  return null;
-}
-
-function readSummary(json: Json | null): { heldMinor: number | null; lines: StatementLine[] } {
-  if (!isObj(json ?? undefined)) return { heldMinor: null, lines: [] };
-  const o = json as Obj;
-  const heldMinor = firstNum(o, ["held_minor", "holds_minor", "committed_minor", "held_cents", "holds_cents"]);
-  const rawLines = [o.lines, o.entries, o.statement, o.transactions, o.recent].find(Array.isArray) as Json[] | undefined;
-  const lines = (rawLines ?? []).filter(isObj).map((l) => {
-    const credit = firstNum(l, ["credit_minor", "credit_cents", "in_minor"]);
-    const debit = firstNum(l, ["debit_minor", "debit_cents", "out_minor"]);
-    const amount = firstNum(l, ["amount_minor", "amount_cents"]);
-    return {
-      at: str(l.created_at) ?? str(l.at) ?? str(l.date),
-      ref: str(l.reference) ?? str(l.ref) ?? str(l.code),
-      detail: str(l.memo) ?? str(l.detail) ?? str(l.description),
-      inMinor: credit ?? (amount != null && amount > 0 ? amount : null),
-      outMinor: debit ?? (amount != null && amount < 0 ? -amount : null),
-      balanceMinor: firstNum(l, ["balance_minor", "balance_cents", "running_balance_minor"]),
-    };
-  });
-  return { heldMinor, lines };
+function readSummary(json: Json | null) {
+  const o = isObj(json ?? undefined) ? (json as Obj) : {};
+  return {
+    availableMinor: num(o.available_cents),
+    heldMinor: num(o.on_hold_cents),
+    pendingTransfersMinor: num(o.pending_transfers_cents),
+  };
 }
 
 /** No currency is passed, so the functions use their own default (the platform
@@ -86,10 +60,10 @@ export async function loadWallet(supabase: Supabase): Promise<WalletView> {
   return {
     currency: (c?.currency ?? "USD").trim(),
     balanceMinor: c?.balance_minor ?? balance.data ?? null,
-    availableMinor: c?.available_minor ?? null,
+    availableMinor: c?.available_minor ?? s.availableMinor,
     creditLimitMinor: c?.credit_limit_minor ?? null,
     heldMinor: s.heldMinor,
-    lines: s.lines,
+    pendingTransfersMinor: s.pendingTransfersMinor,
     partial: Boolean(credit.error || balance.error || summary.error),
   };
 }

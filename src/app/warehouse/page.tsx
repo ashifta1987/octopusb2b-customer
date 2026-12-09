@@ -37,7 +37,7 @@ export default async function WarehousePage() {
   const { data: orgId, error: orgErr } = await rpc(supabase, "my_org_id");
   if (orgErr) console.error("[warehouse] my_org_id failed:", orgErr.message);
 
-  // wh_portal_inventory returns Json (guessed keys, G2). ASNs are read from
+  // wh_portal_inventory returns Json (keys confirmed, BRIEF §3c). ASNs are read from
   // wh_asns, which RLS scopes to the organisation (decision in NIGHT-REPORT).
   const [inv, asns] = await Promise.all([
     orgId ? rpc(supabase, "wh_portal_inventory", { p_org: orgId }) : Promise.resolve({ data: null, error: null }),
@@ -53,7 +53,7 @@ export default async function WarehousePage() {
 
   const stock = readWhInventory(inv.data);
   const units = stock.reduce<number | null>((s, r) => (r.onHand == null ? s : (s ?? 0) + r.onHand), null);
-  const ageing = stock.filter((r) => (r.daysHeld ?? 0) > 30);
+  const incoming = stock.reduce<number | null>((s, r) => (r.incoming == null ? s : (s ?? 0) + r.incoming), null);
 
   return (
     <Shell>
@@ -82,7 +82,7 @@ export default async function WarehousePage() {
         <div className="grid grid-cols-3 gap-3">
           <Stat label="Units stored" value={units != null ? units.toLocaleString() : "—"} />
           <Stat label="SKUs" value={stock.length || "—"} />
-          <Stat label="Held over 30 days" value={stock.length ? ageing.length : "—"} sub="Storage is charged beyond the free period" />
+          <Stat label="Incoming" value={incoming != null ? incoming.toLocaleString() : "—"} sub="Booked, arrived or being checked" />
         </div>
 
         <section>
@@ -100,12 +100,12 @@ export default async function WarehousePage() {
               caption="Stock held on your behalf"
               head={[
                 { label: "SKU" },
-                { label: "Bin" },
                 { label: "On hand", align: "right" },
                 { label: "Reserved", align: "right" },
                 { label: "Available", align: "right" },
-                { label: "Days held", align: "right" },
-                { label: "Condition" },
+                { label: "Incoming", align: "right" },
+                { label: "Days of cover", align: "right" },
+                { label: "Status" },
               ]}
             >
               {stock.map((r, i) => (
@@ -114,12 +114,12 @@ export default async function WarehousePage() {
                     <div className="font-semibold text-heading">{r.name ?? "—"}</div>
                     <div className="font-mono text-[11px] text-[#6B7280]">{r.sku ?? ""}</div>
                   </td>
-                  <td>{r.bin ?? "—"}</td>
                   <td className="text-right tabular-nums">{r.onHand?.toLocaleString() ?? "—"}</td>
                   <td className="text-right tabular-nums">{r.reserved?.toLocaleString() ?? "—"}</td>
                   <td className="text-right tabular-nums">{r.available?.toLocaleString() ?? "—"}</td>
-                  <td className={`text-right tabular-nums ${(r.daysHeld ?? 0) > 60 ? "text-[#B91C1C]" : ""}`}>{r.daysHeld ?? "—"}</td>
-                  <td>{r.condition ? <Chip tone={/good|ok|avail/i.test(r.condition) ? "green" : "amber"}>{humanise(r.condition)}</Chip> : "—"}</td>
+                  <td className="text-right tabular-nums">{r.incoming?.toLocaleString() ?? "—"}</td>
+                  <td className={`text-right tabular-nums ${r.daysCover != null && r.daysCover < 10 ? "text-[#B91C1C]" : ""}`}>{r.daysCover ?? "—"}</td>
+                  <td>{r.status ? <Chip tone={/active|good|ok/i.test(r.status) ? "green" : "amber"}>{humanise(r.status)}</Chip> : "—"}</td>
                 </tr>
               ))}
             </Table>

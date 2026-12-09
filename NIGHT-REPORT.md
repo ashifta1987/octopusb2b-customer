@@ -417,3 +417,44 @@ for views the definition and `security_invoker`.
     - volume bands
     - ticket categories
     - `p_channel = "portal"`
+
+## Part 4 — §3c keys applied (9 Dec, 11:40)
+
+No write was executed. Build passed; one commit, pushed.
+
+### Which readers were wrong
+
+| Reader | Verdict | What was wrong → what it reads now |
+|---|---|---|
+| `my_wallet_summary` | **Wrong** | "Committed" tried `held_minor` / `holds_minor` / `committed_minor` / `held_cents` / `holds_cents`, so it always showed "—". It now reads **`on_hold_cents`**. The "statement lines" I looked for don't exist, so that table is gone; the wallet now points to Documents for the statement. Also added `available_cents` (as a fallback for Available) and `pending_transfers_cents`. |
+| `ds_dashboard` (G1) | **Wrong, all five keys** | `products_live`, `orders_today`, `awaiting_dispatch`, `low_stock` and `private_units` don't exist. It now shows products on store (from `dropship_listings`), `wallet.waiting_orders` / `waiting_cents`, `low`, `sync.failed_pushes`, the `store` block (domain, status, last sync, needs reconnect) and the `attention` list (relative links only). |
+| `wh_portal_inventory` (G2) | **Wrong** | The list key is **`skus`**, not `items` / `stock` / `inventory` / `rows`, so the stock table was always empty. `bin` and `days_held` don't exist. Condition now comes from `status`, and the columns are on hand, reserved, available, **incoming**, **days of cover** and status. |
+| `ds_order_detail_events` (G3) | **Partly wrong** | The payload has no timestamp, so my `created_at` / `at` / `occurred_at` were never there. `title` and `body` were right. It now also shows `amount_cents`. |
+| `ds_channels_page` (G4) | **Mostly right** | `connections`, `status`, `store_url` and `last_sync_at` matched, and `platform` was matched via a fallback key. The sync log I looked for doesn't exist, so that section is removed. Added `shop`, `last_error`, the sync flags, and stores used of limit. |
+| `tk_trip_estimate` (G5) | **Right** | `list_cents`, `lines[].label`, `lines[].total_cents` and `days` matched, two of them via fallback keys. Fallbacks removed. There is still no currency key, so USD is assumed. |
+| `tk_request_trip` (G6) | **Wrong** | The id key is **`trip`**, not `trip_id` / `id`, so the redirect to the new trip after a request would never have happened. Fixed. |
+| `my_account_team` (G7) | **Right** | `team`, `name`, `title` (via fallback) and `email` matched. Added `phone`, `office`, `hours` and `out_of_office`. |
+| `store_orders.shipping_address` (G8) | Still a guess | Not covered by §3c. |
+
+The fallback lists are gone: each reader now names one key per field.
+
+### Value lists
+
+- **Business type** (`complete_onboarding`): now only **Manufacturer**, **Retailer /
+  e-commerce** and **Owner / director**. The server also rejects anything else. My six invented
+  values are removed.
+- **`save_company_interests`**: wired on `/settings#interests` with `sourcing`, `dropship`,
+  `3pl`, `pools`, `brand`, `turnkey`.
+  - There is no function to read back what's saved, and `company_interests` is not an approved
+    direct read, so the boxes can't be pre-ticked.
+  - The form says saving replaces the list, and requires at least one tick so a blank save
+    can't wipe it.
+  - If you approve reading `company_interests` (`service` where `org_id` in the user's orgs),
+    I'll pre-tick the boxes.
+
+### Still unconfirmed
+
+- G8 shipping-address keys.
+- The `my_wallet_summary` per-hold list container key.
+- USD assumed where there is no currency key or column.
+- Dropship cancellable statuses, volume bands, ticket categories, and `p_channel = "portal"`.

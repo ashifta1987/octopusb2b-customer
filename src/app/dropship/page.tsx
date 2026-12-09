@@ -1,10 +1,10 @@
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
-import { Card, KV, PageHead, Stat, Table, TwoCol, formatDate } from "@/components/detail";
+import { Card, PageHead, Stat, Table, TwoCol, formatDate } from "@/components/detail";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
-import { money } from "@/lib/status";
+import { humanise, money } from "@/lib/status";
 import { readDsDashboard } from "@/lib/untyped";
 import {
   LISTING_COLUMNS,
@@ -44,7 +44,7 @@ export default async function DropshipStorePage() {
     );
   }
 
-  // ds_dashboard is Json (guessed keys, G1). Orders and listings are read from
+  // ds_dashboard is Json (keys confirmed, BRIEF §3c). Orders and listings are read from
   // their tables, which RLS scopes to the organisation (decision in NIGHT-REPORT).
   const [dash, orders, listings] = await Promise.all([
     rpc(supabase, "ds_dashboard"),
@@ -73,21 +73,42 @@ export default async function DropshipStorePage() {
       <TwoCol
         aside={
           <>
-            <Card title="Sales channels">
-              <p className="text-[12px] leading-5 text-[#6B7280]">
-                Connect your store and products, orders and tracking sync both ways.
-              </p>
+            <Card title="Connected store">
+              {d.store.shopDomain ? (
+                <>
+                  <div className="text-[13px] font-semibold text-heading">{d.store.shopDomain}</div>
+                  <div className="text-[12px] text-[#6B7280]">
+                    {d.store.status ? humanise(d.store.status) : "—"}
+                    {d.store.lastSyncAt && ` · synced ${formatDate(d.store.lastSyncAt)}`}
+                  </div>
+                  {d.store.needsReconnect && (
+                    <p className="mt-2 text-[12px] text-[#B91C1C]">The store connection needs to be reconnected.</p>
+                  )}
+                </>
+              ) : (
+                <p className="text-[12px] leading-5 text-[#6B7280]">
+                  Connect your store and products, orders and tracking sync both ways.
+                </p>
+              )}
               <div className="mt-2">
                 <ButtonLink href="/integrations">My sales channels</ButtonLink>
               </div>
             </Card>
+            {d.attention.length > 0 && (
+              <Card title="Needs your attention">
+                <ul className="space-y-1.5 text-[13px]">
+                  {d.attention.map((a, i) => {
+                    const href = a.href && a.href.startsWith("/") && !a.href.startsWith("//") ? a.href : null;
+                    const text = `${a.message ?? humanise(a.kind)}${a.count != null ? ` (${a.count})` : ""}`;
+                    return <li key={i}>{href ? <Link href={href} className="text-primary">{text}</Link> : <span className="text-heading">{text}</span>}</li>;
+                  })}
+                </ul>
+              </Card>
+            )}
             <Card title="Private stock">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 Stock you bought yourself and we store for you, kept separate from Octopus-owned stock.
               </p>
-              <div className="mt-2">
-                <KV rows={[["Your units stored", d.privateUnits != null ? d.privateUnits.toLocaleString() : "—"]]} />
-              </div>
               <div className="mt-2">
                 <Link href="/warehouse" className="text-[12px] font-semibold text-primary">
                   My stock (3PL)
@@ -98,10 +119,10 @@ export default async function DropshipStorePage() {
         }
       >
         <div className="grid grid-cols-4 gap-3">
-          <Stat label="Products live" value={d.productsLive ?? listings.data?.length ?? "—"} />
-          <Stat label="Orders today" value={d.ordersToday} />
-          <Stat label="Awaiting dispatch" value={d.awaitingDispatch} />
-          <Stat label="Low stock" value={d.lowStock} />
+          <Stat label="Products on your store" value={listings.error ? "—" : listings.data?.length ?? 0} />
+          <Stat label="Orders waiting on wallet" value={d.waitingOrders} sub={d.waitingCents != null ? money(d.waitingCents, "USD") : undefined} />
+          <Stat label="Low stock" value={d.low} />
+          <Stat label="Failed pushes" value={d.failedPushes} />
         </div>
 
         <section>

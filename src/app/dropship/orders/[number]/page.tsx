@@ -141,11 +141,13 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
               {timeline.map((e, i) => (
                 <li key={i} className="relative pb-3 pl-5 last:pb-0">
                   <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary" />
-                  <div className="text-[13px] text-heading">{e.title ? humanise(e.title) : "Update"}</div>
-                  <div className="text-[11px] text-[#6B7280]">
-                    {when(e.at)}
-                    {e.body && ` · ${e.body}`}
-                  </div>
+                  <div className="text-[13px] text-heading">{e.title ?? (e.kind ? humanise(e.kind) : "Update")}</div>
+                  {(e.body || e.amountCents != null) && (
+                    <div className="text-[11px] text-[#6B7280]">
+                      {e.body}
+                      {e.amountCents != null && `${e.body ? " · " : ""}${money(e.amountCents, "USD")}`}
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>

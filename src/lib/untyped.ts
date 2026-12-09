@@ -1,197 +1,181 @@
 import type { Json } from "@/lib/database.types";
 
 /**
- * Readers for functions that return untyped Json (stage 6 and 7).
+ * Readers for functions that return untyped Json.
  *
- * EVERY key below is a guess. The generated types say only `Json`, and no
- * signed-in response has been seen. Each reader:
- *   - tries a short list of plausible keys, taken from the column names of the
- *     table the function most likely reads;
- *   - returns null / [] when nothing matches, so the page shows "—" or an
- *     empty state, never an invented number.
+ * Keys are CONFIRMED from the function source (BRIEF §3c, 9 Dec) — no
+ * fallback lists. A missing key reads as null / [] so the page shows "—" or an
+ * empty state, never an invented number.
  *
- * The full list of guessed keys is copied into NIGHT-REPORT.md
- * ("Untyped JSON guesses, stage 6–7"). Keep the two in step.
+ * The one reader still built on a guess is the shipping-address reader in
+ * src/app/dropship/orders/[number]/page.tsx (store_orders.shipping_address
+ * is a typed Json column, not covered by §3c).
  */
 
 export type Obj = { [k: string]: Json | undefined };
 
 export const isObj = (v: Json | undefined | null): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const num = (v: Json | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const str = (v: Json | undefined) => (typeof v === "string" && v.trim() ? v : null);
+const bool = (v: Json | undefined) => (typeof v === "boolean" ? v : null);
+const obj = (v: Json | undefined): Obj => (isObj(v) ? v : {});
+const list = (v: Json | undefined): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
-export function pickNum(o: Obj, keys: string[]): number | null {
-  for (const k of keys) {
-    const v = o[k];
-    if (typeof v === "number" && Number.isFinite(v)) return v;
-  }
-  return null;
-}
+/** Generic helpers kept for the shipping-address reader. */
 export function pickStr(o: Obj, keys: string[]): string | null {
   for (const k of keys) {
-    const v = o[k];
-    if (typeof v === "string" && v.trim()) return v;
+    const v = str(o[k]);
+    if (v) return v;
   }
   return null;
 }
-export function pickBool(o: Obj, keys: string[]): boolean | null {
+export function pickNum(o: Obj, keys: string[]): number | null {
   for (const k of keys) {
-    const v = o[k];
-    if (typeof v === "boolean") return v;
+    const v = num(o[k]);
+    if (v != null) return v;
   }
   return null;
 }
-/** First array found under any of `keys`, or the value itself if it is an array. */
-export function pickList(v: Json | null | undefined, keys: string[]): Obj[] {
-  if (Array.isArray(v)) return v.filter(isObj);
-  if (!isObj(v)) return [];
-  for (const k of keys) {
-    const x = v[k];
-    if (Array.isArray(x)) return x.filter(isObj);
-  }
-  return [];
-}
 
-/* ---- G1 ds_dashboard() ---------------------------------------------------- */
-export const G1_DS_DASHBOARD = {
-  productsLive: ["products_live", "live_products", "listings_live", "live_count"],
-  ordersToday: ["orders_today", "today_orders"],
-  awaitingDispatch: ["awaiting_dispatch", "to_dispatch", "open_orders"],
-  lowStock: ["low_stock", "low_stock_count"],
-  privateUnits: ["private_units", "own_stock_units", "private_stock_units"],
-};
-export function readDsDashboard(json: Json | null) {
-  const o = isObj(json) ? json : {};
-  return {
-    productsLive: pickNum(o, G1_DS_DASHBOARD.productsLive),
-    ordersToday: pickNum(o, G1_DS_DASHBOARD.ordersToday),
-    awaitingDispatch: pickNum(o, G1_DS_DASHBOARD.awaitingDispatch),
-    lowStock: pickNum(o, G1_DS_DASHBOARD.lowStock),
-    privateUnits: pickNum(o, G1_DS_DASHBOARD.privateUnits),
-  };
-}
-
-/* ---- G2 wh_portal_inventory(p_org) ---------------------------------------- */
-export const G2_WH_INVENTORY = {
-  list: ["items", "stock", "inventory", "rows"],
-  itemId: ["item_id", "id"],
-  name: ["name", "title", "item_name", "product_title"],
-  sku: ["sku", "item_sku", "octopus_sku"],
-  bin: ["bin", "bin_code", "location"],
-  onHand: ["on_hand", "qty_on_hand", "on_hand_qty", "qty"],
-  reserved: ["reserved", "qty_reserved", "reserved_qty"],
-  available: ["available", "qty_available", "available_qty"],
-  daysHeld: ["days_held", "age_days", "days"],
-  condition: ["condition", "status", "stock_status"],
-};
-export function readWhInventory(json: Json | null) {
-  const g = G2_WH_INVENTORY;
-  return pickList(json, g.list).map((r) => ({
-    itemId: pickStr(r, g.itemId),
-    name: pickStr(r, g.name),
-    sku: pickStr(r, g.sku),
-    bin: pickStr(r, g.bin),
-    onHand: pickNum(r, g.onHand),
-    reserved: pickNum(r, g.reserved),
-    available: pickNum(r, g.available),
-    daysHeld: pickNum(r, g.daysHeld),
-    condition: pickStr(r, g.condition),
-  }));
-}
-
-/* ---- G3 ds_order_detail_events(p_so) -------------------------------------- */
-export const G3_DS_ORDER_EVENTS = {
-  list: ["events", "items", "timeline"],
-  at: ["created_at", "at", "occurred_at"],
-  title: ["title", "label", "kind"],
-  body: ["body", "detail", "description"],
-};
-export function readDsOrderEvents(json: Json | null) {
-  const g = G3_DS_ORDER_EVENTS;
-  return pickList(json, g.list).map((e) => ({
-    at: pickStr(e, g.at),
-    title: pickStr(e, g.title),
-    body: pickStr(e, g.body),
-  }));
-}
-
-/* ---- G4 ds_channels_page() ------------------------------------------------ */
-export const G4_DS_CHANNELS = {
-  list: ["channels", "connections", "items"],
-  name: ["name", "label", "platform", "channel"],
-  channel: ["channel", "platform", "code"],
-  status: ["status", "state"],
-  store: ["store_url", "shop_domain", "store_address", "domain"],
-  lastSync: ["last_sync_at", "synced_at", "last_synced_at"],
-  log: ["log", "sync_log", "recent"],
-  logAt: ["created_at", "at"],
-  logWhat: ["message", "what", "event", "kind"],
-  logResult: ["result", "status", "ok"],
-};
-export function readDsChannels(json: Json | null) {
-  const g = G4_DS_CHANNELS;
-  return {
-    channels: pickList(json, g.list).map((c) => ({
-      name: pickStr(c, g.name),
-      channel: pickStr(c, g.channel),
-      status: pickStr(c, g.status),
-      store: pickStr(c, g.store),
-      lastSync: pickStr(c, g.lastSync),
-    })),
-    log: pickList(json, g.log).map((l) => ({
-      at: pickStr(l, g.logAt),
-      channel: pickStr(l, g.channel),
-      what: pickStr(l, g.logWhat),
-      result: pickStr(l, g.logResult) ?? (pickBool(l, ["ok"]) == null ? null : pickBool(l, ["ok"]) ? "ok" : "failed"),
-    })),
-  };
-}
-
-/* ---- G5 tk_trip_estimate(...) --------------------------------------------- */
-export const G5_TRIP_ESTIMATE = {
-  total: ["total_cents", "estimate_cents", "total_minor", "list_cents"],
-  currency: ["currency"],
-  lines: ["lines", "items", "breakdown"],
-  label: ["label", "name", "description"],
-  amount: ["amount_cents", "total_cents", "cents"],
-  days: ["days"],
-};
-export function readTripEstimate(json: Json | null) {
-  const g = G5_TRIP_ESTIMATE;
-  const o = isObj(json) ? json : {};
-  return {
-    totalCents: pickNum(o, g.total),
-    currency: pickStr(o, g.currency) ?? "USD",
-    days: pickNum(o, g.days),
-    lines: pickList(json, g.lines).map((l) => ({ label: pickStr(l, g.label), amountCents: pickNum(l, g.amount) })),
-  };
-}
-
-/* ---- G6 tk_request_trip(...) return --------------------------------------- */
-export const G6_TRIP_REQUEST = { id: ["trip_id", "id"] };
-export function readTripRequestId(json: Json | null) {
-  if (typeof json === "string") return json;
-  return isObj(json) ? pickStr(json, G6_TRIP_REQUEST.id) : null;
-}
-
-/* ---- terms_versions.sections — CONFIRMED, not a guess ---------------------
- * Read as anon on 9 Dec (terms_versions is public): a list of
- * { no: number, title: string, body: string }.
+/* ---- ds_dashboard() -------------------------------------------------------
+ * wallet { wallet_cents, available_cents, held_cents, waiting_cents,
+ *          waiting_orders, to_pay } · store { shop_domain, status,
+ * last_sync_at, needs_reconnect } · plan { plan_trial, grace, grace_ends_at }
+ * · recent_orders · attention [ { kind, message, href, count } ] · sync {
+ * failed_pushes, push_failed, rate_unmapped, rate_name } · low, margin,
+ * cost_up, last_order_at, dropship_status
  */
-export function readTermsSections(json: Json | null) {
-  return pickList(json, []).map((s) => ({
-    no: pickNum(s, ["no"]),
-    heading: pickStr(s, ["title"]),
-    body: pickStr(s, ["body"]),
+export function readDsDashboard(json: Json | null) {
+  const o = obj(json ?? undefined);
+  const wallet = obj(o.wallet);
+  const store = obj(o.store);
+  const sync = obj(o.sync);
+  // `low` is listed without a type; accept a count or a list.
+  const low = Array.isArray(o.low) ? o.low.length : num(o.low);
+  return {
+    waitingOrders: num(wallet.waiting_orders),
+    waitingCents: num(wallet.waiting_cents),
+    walletAvailableCents: num(wallet.available_cents),
+    low,
+    lastOrderAt: str(o.last_order_at),
+    dropshipStatus: str(o.dropship_status),
+    store: {
+      shopDomain: str(store.shop_domain),
+      status: str(store.status),
+      lastSyncAt: str(store.last_sync_at),
+      needsReconnect: bool(store.needs_reconnect) ?? false,
+    },
+    failedPushes: num(sync.failed_pushes),
+    attention: list(o.attention).map((a) => ({
+      kind: str(a.kind),
+      message: str(a.message),
+      href: str(a.href),
+      count: num(a.count),
+    })),
+  };
+}
+
+/* ---- wh_portal_inventory(p_org) -------------------------------------------
+ * skus [ { sku, name, barcode, on_hand, reserved, available, incoming,
+ *          days_cover, shipped_30d, image_path, weight_g, has_battery,
+ *          has_liquid, status, warehouse, warehouse_code } ] · totals ·
+ * by_warehouse
+ */
+export function readWhInventory(json: Json | null) {
+  return list(obj(json ?? undefined).skus).map((r) => ({
+    sku: str(r.sku),
+    name: str(r.name),
+    onHand: num(r.on_hand),
+    reserved: num(r.reserved),
+    available: num(r.available),
+    incoming: num(r.incoming),
+    daysCover: num(r.days_cover),
+    shipped30d: num(r.shipped_30d),
+    status: str(r.status),
+    warehouse: str(r.warehouse),
+    hasBattery: bool(r.has_battery),
+    hasLiquid: bool(r.has_liquid),
   }));
 }
 
-/* ---- G7 my_account_team() ------------------------------------------------- */
-export const G7_ACCOUNT_TEAM = {
-  list: ["team", "members", "people"],
-  name: ["full_name", "name"],
-  role: ["role", "title"],
-  email: ["email"],
-};
+/* ---- ds_order_detail_events(p_so) → [ { kind, title, body, amount_cents } ]
+ * No timestamp in the payload. */
+export function readDsOrderEvents(json: Json | null) {
+  return list(json ?? undefined).map((e) => ({
+    kind: str(e.kind),
+    title: str(e.title),
+    body: str(e.body),
+    amountCents: num(e.amount_cents),
+  }));
+}
+
+/* ---- ds_channels_page() ---------------------------------------------------
+ * connections [ { platform, shop, store_url, status, connected_at,
+ *   last_sync_at, last_error, sync_stock, sync_prices, send_tracking,
+ *   cancel_on_store_cancel, settings } ] · waitlist · stores_used ·
+ * stores_limit · plan_name · billing_enabled
+ */
+export function readDsChannels(json: Json | null) {
+  const o = obj(json ?? undefined);
+  return {
+    connections: list(o.connections).map((c) => ({
+      platform: str(c.platform),
+      shop: str(c.shop),
+      storeUrl: str(c.store_url),
+      status: str(c.status),
+      connectedAt: str(c.connected_at),
+      lastSyncAt: str(c.last_sync_at),
+      lastError: str(c.last_error),
+      syncStock: bool(c.sync_stock),
+      syncPrices: bool(c.sync_prices),
+      sendTracking: bool(c.send_tracking),
+    })),
+    storesUsed: num(o.stores_used),
+    storesLimit: num(o.stores_limit),
+    planName: str(o.plan_name),
+  };
+}
+
+/* ---- tk_trip_estimate(...) ------------------------------------------------
+ * lines [ { code, label, qty, unit_cents, total_cents } ] · list_cents · days
+ * · travellers · included_travellers. No currency key: USD is assumed.
+ */
+export function readTripEstimate(json: Json | null) {
+  const o = obj(json ?? undefined);
+  return {
+    totalCents: num(o.list_cents),
+    currency: "USD",
+    days: num(o.days),
+    lines: list(o.lines).map((l) => ({
+      code: str(l.code),
+      label: str(l.label),
+      qty: num(l.qty),
+      unitCents: num(l.unit_cents),
+      amountCents: num(l.total_cents),
+    })),
+  };
+}
+
+/* ---- tk_request_trip(...) → { trip, code, seq, project_id, … } ----------- */
+export function readTripRequestId(json: Json | null) {
+  return str(obj(json ?? undefined).trip);
+}
+
+/* ---- terms_versions.sections → [ { no, title, body } ] (confirmed) ------- */
+export function readTermsSections(json: Json | null) {
+  return list(json ?? undefined).map((s) => ({ no: num(s.no), heading: str(s.title), body: str(s.body) }));
+}
+
+/* ---- my_account_team() → team [ { staff_user_id, name, title, email, phone,
+ *      office, hours, out_of_office, assigned_at } ] ------------------------ */
 export function readAccountTeam(json: Json | null) {
-  const g = G7_ACCOUNT_TEAM;
-  return pickList(json, g.list).map((p) => ({ name: pickStr(p, g.name), role: pickStr(p, g.role), email: pickStr(p, g.email) }));
+  return list(obj(json ?? undefined).team).map((p) => ({
+    name: str(p.name),
+    title: str(p.title),
+    email: str(p.email),
+    phone: str(p.phone),
+    office: str(p.office),
+    hours: str(p.hours),
+    outOfOffice: bool(p.out_of_office) ?? false,
+  }));
 }

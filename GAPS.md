@@ -333,3 +333,11 @@ Format: screen · what is missing · what the UI does instead.
 - **Direct reads — all 24 confirmed safe** (BRIEF §3b, 9 Dec): every table has RLS with a policy;
   the five views are protected. `pool_public_view`, `pool_public_events` and `quote_factory` run as
   owner and rely on their own `WHERE` clause — do not edit them.
+
+## Resolved 9 Dec (BRIEF §3c) — untyped JSON keys
+
+All readers now use only the confirmed keys (`src/lib/untyped.ts`, `src/lib/wallet.ts`). Business
+type uses the three values in the database; `save_company_interests` is wired with its six values.
+Still open: `store_orders.shipping_address` keys (not covered by §3c); the per-hold list in
+`my_wallet_summary` (its container key is not named, so it is not rendered); reading
+`company_interests` to pre-tick saved services (not an approved direct read).

@@ -10,6 +10,7 @@ import { readAccountTeam } from "@/lib/untyped";
 import type { Database } from "@/lib/database.types";
 import Link from "next/link";
 import { completeOnboarding } from "./onboarding";
+import { saveInterests } from "./interests";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +89,14 @@ export default async function SettingsPage() {
                   {managers.map((m, i) => (
                     <li key={i}>
                       <span className="font-semibold text-heading">{m.name ?? "—"}</span>
-                      {m.role && <span className="text-[#6B7280]"> · {humanise(m.role)}</span>}
+                      {m.title && <span className="text-[#6B7280]"> · {m.title}</span>}
+                      {m.outOfOffice && <span className="text-[#854D0E]"> · out of office</span>}
+                      {(m.email || m.phone) && (
+                        <span className="block text-[12px] text-[#6B7280]">{[m.email, m.phone].filter(Boolean).join(" · ")}</span>
+                      )}
+                      {(m.office || m.hours) && (
+                        <span className="block text-[11px] text-[#6B7280]">{[m.office, m.hours].filter(Boolean).join(" · ")}</span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -130,12 +138,10 @@ export default async function SettingsPage() {
                         <option value="" disabled>
                           Choose one
                         </option>
-                        <option value="retailer">Retailer</option>
-                        <option value="wholesaler">Wholesaler or distributor</option>
-                        <option value="ecommerce">Online seller</option>
-                        <option value="brand">Brand owner</option>
-                        <option value="hospitality">Hospitality or food service</option>
-                        <option value="other">Something else</option>
+                        {/* The values already in the database (BRIEF §3c). Add others only with Ashif's say-so. */}
+                        <option value="Manufacturer">Manufacturer</option>
+                        <option value="Retailer / e-commerce">Retailer / e-commerce</option>
+                        <option value="Owner / director">Owner / director</option>
                       </select>
                     </Field>
                   </div>
@@ -164,6 +170,32 @@ export default async function SettingsPage() {
             )}
           </Card>
         </section>
+
+        {orgIds.length > 0 && (
+          <section id="interests" className="scroll-mt-4">
+            <Card title="Services you use">
+              <p className="mb-3 text-[12px] text-[#6B7280]">
+                Tells your account team what to keep you posted on. Saving replaces the list, so tick every service you use.
+              </p>
+              <ActionForm action={saveInterests} submit="Save services">
+                <div className="grid max-w-[560px] grid-cols-2 gap-2 text-[13px]">
+                  {[
+                    ["sourcing", "Sourcing (made to order)"],
+                    ["dropship", "Dropship"],
+                    ["3pl", "Warehouse (3PL)"],
+                    ["pools", "MOQ pools"],
+                    ["brand", "Make My Brand"],
+                    ["turnkey", "Turnkey projects"],
+                  ].map(([v, l]) => (
+                    <label key={v} className="flex items-center gap-2">
+                      <input type="checkbox" name="services" value={v} /> {l}
+                    </label>
+                  ))}
+                </div>
+              </ActionForm>
+            </Card>
+          </section>
+        )}
 
         <section id="team" className="scroll-mt-4">
           <Card title="Team">

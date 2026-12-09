@@ -1,6 +1,6 @@
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
-import { Card, Muted, Table, formatDate } from "@/components/detail";
+import { Card } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { money } from "@/lib/status";
@@ -59,7 +59,7 @@ export default async function WalletPage() {
             <Card>
               <div className="text-[11px] text-[#6B7280]">Committed</div>
               <div className="text-[19px] font-bold text-heading tabular-nums">{money(w.heldMinor, cur)}</div>
-              <div className="text-[11px] text-[#6B7280]">Held against pools and open commitments</div>
+              <div className="text-[11px] text-[#6B7280]">On hold for pools and open commitments</div>
             </Card>
             <Card>
               <div className="text-[11px] text-[#6B7280]">Due on orders</div>
@@ -77,37 +77,19 @@ export default async function WalletPage() {
             came from — never as cash.
           </p>
 
-          <section>
-            <h2 className="mb-2 text-[14px] font-[650] text-heading">Statement</h2>
-            {w.lines.length === 0 ? (
-              <Muted>
-                No statement lines to show yet. Top-ups, holds and payments appear here as they happen; your full
-                statement is under Documents.
-              </Muted>
-            ) : (
-              <Table
-                caption="Wallet statement, newest first"
-                head={[
-                  { label: "Date" },
-                  { label: "Reference" },
-                  { label: "Detail" },
-                  { label: "In", align: "right" },
-                  { label: "Out", align: "right" },
-                  { label: "Balance", align: "right" },
-                ]}
-              >
-                {w.lines.map((l, i) => (
-                  <tr key={i}>
-                    <td>{formatDate(l.at) ?? "—"}</td>
-                    <td className="font-mono text-[12px]">{l.ref ?? "—"}</td>
-                    <td>{l.detail ?? "—"}</td>
-                    <td className="text-right tabular-nums text-[#166534]">{l.inMinor != null ? money(l.inMinor, cur) : ""}</td>
-                    <td className="text-right tabular-nums">{l.outMinor != null ? money(l.outMinor, cur) : ""}</td>
-                    <td className="text-right tabular-nums">{l.balanceMinor != null ? money(l.balanceMinor, cur) : "—"}</td>
-                  </tr>
-                ))}
-              </Table>
-            )}
+          <section className="rounded-card border border-line bg-white p-4">
+            <h2 className="mb-1 text-[14px] font-[650] text-heading">Statement</h2>
+            <p className="text-[12px] text-[#6B7280]">
+              {w.pendingTransfersMinor != null && w.pendingTransfersMinor > 0
+                ? `${money(w.pendingTransfersMinor, cur)} of top-ups are waiting for finance to confirm receipt. `
+                : ""}
+              Your full wallet statement is issued under Documents.
+            </p>
+            <div className="mt-2">
+              <Link href="/documents" className="text-[12px] font-semibold text-primary">
+                Open Documents
+              </Link>
+            </div>
           </section>
         </div>
 

@@ -29,10 +29,10 @@ export default async function IntegrationsPage() {
   const gate = gateState(user, orgIds, "your sales channels", "Sales channels");
   if (gate) return <Shell>{head}{gate}</Shell>;
 
-  // ds_channels_page returns Json (guessed keys, G4).
+  // ds_channels_page returns Json (keys confirmed, BRIEF §3c).
   const { data, error } = await rpc(supabase, "ds_channels_page");
   if (error) console.error("[integrations] ds_channels_page failed:", error.message);
-  const { channels, log } = readDsChannels(data);
+  const { connections, storesUsed, storesLimit, planName } = readDsChannels(data);
 
   return (
     <Shell>
@@ -59,38 +59,37 @@ export default async function IntegrationsPage() {
         ) : (
           <>
             <section>
-              <h2 className="mb-2 text-[14px] font-[650] text-heading">Sales channels</h2>
-              {channels.length === 0 ? (
+              <div className="mb-2 flex items-baseline justify-between">
+                <h2 className="text-[14px] font-[650] text-heading">Sales channels</h2>
+                {storesUsed != null && storesLimit != null && (
+                  <span className="text-[12px] text-[#6B7280]">
+                    {storesUsed} of {storesLimit} stores{planName ? ` on ${planName}` : ""}
+                  </span>
+                )}
+              </div>
+              {connections.length === 0 ? (
                 <EmptyState
                   title="No channels connected yet."
                   body="Connect your store and products, orders and tracking sync both ways."
                   action={{ label: "Ask Support to connect", href: "/support/new?topic=channel" }}
                 />
               ) : (
-                <Table caption="Connected sales channels" head={[{ label: "Channel" }, { label: "Store" }, { label: "Status" }, { label: "Last sync" }]}>
-                  {channels.map((c, i) => (
+                <Table
+                  caption="Connected sales channels"
+                  head={[{ label: "Channel" }, { label: "Store" }, { label: "Status" }, { label: "Syncs" }, { label: "Last sync" }]}
+                >
+                  {connections.map((c, i) => (
                     <tr key={i}>
-                      <td className="font-semibold text-heading">{c.name ? humanise(c.name) : "—"}</td>
-                      <td>{c.store ?? "—"}</td>
+                      <td className="font-semibold text-heading">{c.platform ? humanise(c.platform) : "—"}</td>
+                      <td>
+                        {c.storeUrl ?? c.shop ?? "—"}
+                        {c.lastError && <div className="text-[11px] text-[#B91C1C]">Last error: {c.lastError}</div>}
+                      </td>
                       <td>{c.status ? <Chip tone={/connect|active|ok|healthy/i.test(c.status) ? "green" : "amber"}>{humanise(c.status)}</Chip> : "—"}</td>
-                      <td>{when(c.lastSync)}</td>
-                    </tr>
-                  ))}
-                </Table>
-              )}
-            </section>
-            <section>
-              <h2 className="mb-2 text-[14px] font-[650] text-heading">Recent sync activity</h2>
-              {log.length === 0 ? (
-                <p className="text-[12px] text-[#6B7280]">No sync activity to show.</p>
-              ) : (
-                <Table caption="Sync events between Octopus and your channels" head={[{ label: "When" }, { label: "Channel" }, { label: "What" }, { label: "Result" }]}>
-                  {log.map((l, i) => (
-                    <tr key={i}>
-                      <td>{when(l.at)}</td>
-                      <td>{l.channel ? humanise(l.channel) : "—"}</td>
-                      <td>{l.what ?? "—"}</td>
-                      <td>{l.result ? <Chip tone={/ok|success|done/i.test(l.result) ? "green" : "red"}>{humanise(l.result)}</Chip> : "—"}</td>
+                      <td className="text-[12px]">
+                        {[c.syncStock && "stock", c.syncPrices && "prices", c.sendTracking && "tracking"].filter(Boolean).join(", ") || "—"}
+                      </td>
+                      <td>{when(c.lastSyncAt)}</td>
                     </tr>
                   ))}
                 </Table>
