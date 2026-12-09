@@ -37,13 +37,15 @@ export function Sidebar() {
                   href={it.href}
                   aria-current={on ? "page" : undefined}
                   className={[
-                    "flex items-center gap-2.5 rounded-[8px] px-3 py-[7px] text-[13px]",
+                    // The 3px accent bar is on every item, transparent when
+                    // inactive, so the label never shifts sideways.
+                    "flex items-center gap-2.5 rounded-[8px] border-l-[3px] py-[7px] pr-3 pl-[13px] text-[13px]",
                     on
-                      ? "bg-navy-active text-white font-semibold"
-                      : "text-side-text hover:bg-white/[.06]",
+                      ? "border-[#4A90E2] bg-navy-active text-white font-semibold"
+                      : "border-transparent text-side-text hover:bg-white/[.06]",
                   ].join(" ")}
                 >
-                  <Icon name={it.label} color={on ? "#FFFFFF" : "#A7A6C8"} />
+                  <Icon name={it.label} color={on ? "#FFFFFF" : "#A8A7C2"} />
                   <span className="flex-1 truncate">{it.label}</span>
                   {it.badge && (
                     <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-white">
