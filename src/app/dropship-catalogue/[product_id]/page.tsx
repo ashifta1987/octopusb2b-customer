@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed, buttonClass, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, PlainText, Table, usdCents } from "@/components/detail";
@@ -5,6 +6,7 @@ import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { readDropshipProduct } from "@/lib/dropship";
+import { countryName } from "@/lib/countries";
 import { MarginPreview, PushButton } from "./client";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +66,22 @@ export default async function DropshipProductPage({
   const unitCents = price.length ? Math.min(...price) : null;
   const landed = p.routes
     .filter((r): r is typeof r & { landedCents: number } => r.landedCents != null)
-    .map((r) => ({ country: r.country, landedCents: r.landedCents }));
+    .map((r) => ({ country: countryName(r.country), landedCents: r.landedCents }));
+  // The audit of 9 Dec found a landed price shown beside a blank goods price,
+  // blank freight and a blank on-hand figure — enough for a merchant to price
+  // a listing off a number with no parts. A landed figure is only presented as
+  // usable when the goods price and the route's shipping are both there.
+  const available =
+    p.stockStatus === "out_of_stock" || p.stockStatus === "out"
+      ? false
+      : p.stockStatus === "in_stock" || p.stockStatus === "low_stock" || p.stockStatus === "low"
+        ? true
+        : null;
+  const priceComplete = unitCents != null;
+  const breakdownComplete =
+    priceComplete && p.routes.length > 0 && p.routes.every((r) => r.shippingCents != null && r.landedCents != null);
+  const askHref = `/support/new?dropship_product=${encodeURIComponent(id)}`;
+
   const restricted = [
     p.hasBattery != null ? `Battery, ${p.hasBattery ? "yes" : "no"}` : null,
     p.hasLiquid != null ? `Liquid, ${p.hasLiquid ? "yes" : "no"}` : null,
@@ -81,7 +98,13 @@ export default async function DropshipProductPage({
         <Chip tone="grey">Octopus stock</Chip>
         <div className="grow" />
         <ButtonLink href="/dropship-catalogue">Back</ButtonLink>
-        <PushButton productId={id} />
+        {available === true && priceComplete ? (
+          <PushButton productId={id} />
+        ) : (
+          <ButtonLink href={askHref} primary>
+            {!priceComplete ? "Request pricing" : available === false ? "Ask us to restock" : "Check availability"}
+          </ButtonLink>
+        )}
       </div>
 
       <div className="mt-4 grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
@@ -139,13 +162,29 @@ export default async function DropshipProductPage({
             <Card>
               <div className="text-[11px] text-[#6B7280]">On hand, Foshan</div>
               <div className="text-[19px] font-bold text-heading tabular-nums">
-                {onHand != null ? onHand.toLocaleString() : "—"}
+                {onHand != null ? onHand.toLocaleString() : available === false ? "0" : "—"}
+              </div>
+              <div className="text-[11px] text-[#6B7280]">
+                {available === false
+                  ? "Out of stock today"
+                  : onHand != null
+                    ? "Across every variant of this product"
+                    : "Not published for this product"}
               </div>
             </Card>
             <Card>
               <div className="text-[11px] text-[#6B7280]">Goods price, ex-warehouse</div>
               <div className="text-[19px] font-bold text-heading tabular-nums">
                 {unitCents != null ? usdCents(unitCents) : "—"}
+              </div>
+              <div className="text-[11px] text-[#6B7280]">
+                {unitCents != null ? (
+                  "Before shipping and duty"
+                ) : (
+                  <Link href={askHref} className="font-semibold text-primary">
+                    Not published — request pricing
+                  </Link>
+                )}
               </div>
             </Card>
           </div>
@@ -171,7 +210,7 @@ export default async function DropshipProductPage({
                 >
                   {served.map((c) => (
                     <option key={c.country} value={c.country}>
-                      {c.country}
+                      {countryName(c.country)}
                     </option>
                   ))}
                 </select>
@@ -194,7 +233,7 @@ export default async function DropshipProductPage({
                 >
                   {p.routes.map((r, i) => (
                     <tr key={`${r.country}-${r.method}-${i}`}>
-                      <td className="font-semibold text-heading">{r.country}</td>
+                      <td className="font-semibold text-heading">{countryName(r.country)}</td>
                       <td>{r.method ?? "—"}</td>
                       <td className="text-right tabular-nums">{r.shippingCents != null ? usdCents(r.shippingCents) : "—"}</td>
                       <td className="text-right font-semibold text-heading tabular-nums">
@@ -210,13 +249,23 @@ export default async function DropshipProductPage({
                 <Muted>No open route for this destination yet.</Muted>
               )}
             </div>
+            {p.routes.length > 0 && !breakdownComplete && (
+              <p className="mt-2 rounded-card border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[12px] leading-5 text-[#854D0E]">
+                Part of this split is not published yet{!priceComplete && ", including the goods price"}. Do not price a
+                listing off the landed figure until the goods price and the freight behind it are both shown —{" "}
+                <Link href={askHref} className="font-semibold text-primary">
+                  ask us for the full breakdown
+                </Link>
+                .
+              </p>
+            )}
             <p className="mt-2 text-[12px] text-[#6B7280]">
               Duty and import tax are paid by our shipping partner and are inside the shipping price. Rates follow the
               carrier rate card in force; when it changes you see the new landed cost before it reaches your pricing.
             </p>
           </section>
 
-          {landed.length > 0 && (
+          {landed.length > 0 && breakdownComplete && (
             <Card title="Your margin, by market">
               <p className="mb-3 text-[12px] text-[#6B7280]">
                 A preview only. When you save a pricing rule in My dropship store, the rule and the prices pushed to

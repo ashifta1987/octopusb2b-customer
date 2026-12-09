@@ -5,6 +5,7 @@ import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { money } from "@/lib/status";
 import { loadDueOnOrders, loadWallet } from "@/lib/wallet";
+import { PAY, REFUND, WALLET_TOP_UP } from "@/lib/payments";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -33,10 +34,12 @@ export default async function WalletPage() {
         <h1 className="text-[19px] leading-7 font-bold text-heading">Wallet</h1>
         <div className="grow" />
         <ButtonLink href="/documents">Download statement</ButtonLink>
-        <ButtonLink href="/refund">Request a refund</ButtonLink>
-        <ButtonLink href="/wallet/top-up" primary>
-          Top up
-        </ButtonLink>
+        <ButtonLink href={REFUND.href}>{REFUND.cta}</ButtonLink>
+        {WALLET_TOP_UP && (
+          <ButtonLink href="/wallet/top-up" primary>
+            Top up
+          </ButtonLink>
+        )}
       </div>
 
       {w.partial && (
@@ -73,9 +76,8 @@ export default async function WalletPage() {
           </div>
 
           <p className="text-[13px] text-[#6B7280]">
-            The wallet is prepayment credit. It pays for orders, samples and pool commitments. It is not an escrow
-            account and no third party holds it. It is not withdrawable, except as a refund to the account the money
-            came from — never as cash.
+            The wallet is prepayment credit for orders, samples and pool commitments. It is not an escrow account
+            and no third party holds it. {REFUND.outOfWallet}
           </p>
 
           <section className="rounded-card border border-line bg-white p-4">
@@ -108,6 +110,9 @@ export default async function WalletPage() {
                 ? `Orders waiting for payment need ${money(shortfall, cur)} more than your available balance.`
                 : "Add credit by bank transfer. It shows here once finance confirms receipt."}
             </p>
+            <p className="mt-1.5 text-[12px] leading-5 text-[#6B7280]">
+              {PAY.topUpMeaning}
+            </p>
             <div className="mt-3">
               <ButtonLink href={shortfall > 0 ? `/wallet/top-up?amount=${(shortfall / 100).toFixed(2)}` : "/wallet/top-up"} primary>
                 Top up wallet
@@ -116,23 +121,19 @@ export default async function WalletPage() {
           </Card>
 
           <Card title="Paying an order">
-            <p className="text-[12px] leading-5 text-[#6B7280]">
-              Paying an order&apos;s advance or balance from the wallet is not available in the portal yet.
-            </p>
+            <p className="text-[12px] leading-5 text-[#6B7280]">{PAY.unavailableShort}</p>
             <div className="mt-2">
-              <Link href="/pay" className="text-[12px] font-semibold text-primary">
-                Why →
+              <Link href={PAY.href} className="text-[12px] font-semibold text-primary">
+                {PAY.cta} →
               </Link>
             </div>
           </Card>
 
           <Card title="Refunds">
-            <p className="text-[12px] leading-5 text-[#6B7280]">
-              A refund goes back to the account the money came from. Ask through Support and finance approves it.
-            </p>
+            <p className="text-[12px] leading-5 text-[#6B7280]">{REFUND.how}</p>
             <div className="mt-2">
-              <Link href="/support" className="text-[12px] font-semibold text-primary">
-                Request a refund
+              <Link href={REFUND.href} className="text-[12px] font-semibold text-primary">
+                {REFUND.cta} &rarr;
               </Link>
             </div>
           </Card>

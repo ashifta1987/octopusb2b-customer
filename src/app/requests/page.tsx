@@ -42,6 +42,7 @@ const PATH_LABEL: Record<Item["path"], string> = { rfq: "RFQ, bulk", pool: "MOQ 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const path = firstParam(sp.path) ?? "";
+  const needsYou = firstParam(sp.need) === "1";
   const q = (firstParam(sp.q) ?? "").trim().toLowerCase();
   const { supabase, user, orgIds } = await getViewer();
 
@@ -51,7 +52,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         <h1 className="text-[19px] leading-7 font-bold text-heading">Requests</h1>
         <div className="grow" />
         <ButtonLink href="/rfq" primary>
-          New request
+          Request a quote
         </ButtonLink>
       </div>
       {!user ? (
@@ -59,7 +60,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       ) : orgIds.length === 0 ? (
         <NoCompanyState what="Requests" />
       ) : (
-        <List supabase={supabase} path={path} q={q} />
+        <List supabase={supabase} path={path} q={q} needsYou={needsYou} />
       )}
     </Shell>
   );
@@ -69,10 +70,13 @@ async function List({
   supabase,
   path,
   q,
+  needsYou,
 }: {
   supabase: Awaited<ReturnType<typeof getViewer>>["supabase"];
   path: string;
   q: string;
+  /** The sidebar badge counts exactly this list. */
+  needsYou: boolean;
 }) {
   // rfqs and pool_pledges are org-scoped tables (RLS). Samples and dropship
   // requests come from their own list functions.
@@ -157,7 +161,10 @@ async function List({
 
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i.path, (counts.get(i.path) ?? 0) + 1);
+  // "Waiting on you" is what the sidebar badge counts, so it has a tab here.
+  const needsYouCount = items.filter((i) => i.who === "You").length;
   const rows = items
+    .filter((i) => !needsYou || i.who === "You")
     .filter((i) => !path || i.path === path)
     .filter((i) => !q || i.ref.toLowerCase().includes(q) || i.product.toLowerCase().includes(q));
 
@@ -165,17 +172,24 @@ async function List({
     <>
       <FilterTabs
         tabs={[
-          { label: "All", href: withParams("/requests", { q: q || undefined }), count: items.length, on: !path },
+          { label: "All", href: withParams("/requests", { q: q || undefined }), count: items.length, on: !path && !needsYou },
+          {
+            label: "Needs you",
+            href: withParams("/requests", { need: "1", q: q || undefined }),
+            count: needsYouCount,
+            on: needsYou,
+          },
           ...PATHS.map((p) => ({
             label: p.label,
             href: withParams("/requests", { path: p.key, q: q || undefined }),
             count: counts.get(p.key) ?? 0,
-            on: path === p.key,
+            on: path === p.key && !needsYou,
           })),
         ]}
       />
       <form action="/requests" className="mt-3.5 flex items-center gap-2">
         {path && <input type="hidden" name="path" value={path} />}
+        {needsYou && <input type="hidden" name="need" value="1" />}
         <label htmlFor="rs" className="sr-only">
           Search requests
         </label>
@@ -197,9 +211,9 @@ async function List({
       <div className="mt-4">
         {rows.length === 0 ? (
           <EmptyState
-            title={q || path ? "No requests match." : "No requests yet."}
+            title={needsYou ? "Nothing is waiting on you." : q || path ? "No requests match." : "No requests yet."}
             body="Ask for a quote on any catalogue product, or describe something we do not list."
-            action={{ label: "New request", href: "/rfq" }}
+            action={{ label: "Request a quote", href: "/rfq" }}
           />
         ) : (
           <Table

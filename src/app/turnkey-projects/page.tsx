@@ -6,6 +6,7 @@ import { getViewer } from "@/lib/viewer";
 import { humanise, money } from "@/lib/status";
 import type { Database } from "@/lib/database.types";
 import Link from "next/link";
+import { PAY } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -108,8 +109,8 @@ export default async function TurnkeyProjectsPage() {
             </Card>
             <Card title="How it is paid">
               <p className="text-[12px] leading-5 text-[#6B7280]">
-                Approve the bill of quantities and the quote follows. Accepting it issues the PI, and 30% from your wallet
-                locks the production slot. 70% before shipment. No escrow.
+                Approve the bill of quantities and the quote follows. Accepting it issues the proforma invoice:{" "}
+                {PAY.termsLine} {PAY.confirmNote}
               </p>
             </Card>
             <Card title="Visit the factories">

@@ -131,9 +131,9 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Sourcing catalogue</h1>
         <div className="grow" />
-        <ButtonLink href="/cart">Quote list</ButtonLink>
+        <ButtonLink href="/cart">Quote cart</ButtonLink>
         <ButtonLink href="/rfq" primary>
-          New RFQ
+          Request a quote
         </ButtonLink>
       </div>
 
@@ -270,7 +270,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         <EmptyState
           title={q ? `No product matches “${q}”.` : anyFilter ? "Nothing matches these filters." : "No products in this category yet."}
           body="Tell us what you are looking for and we will quote it against up to three factories."
-          action={{ label: "Send an RFQ", href: "/rfq" }}
+          action={{ label: "Request a quote", href: "/rfq" }}
         />
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">

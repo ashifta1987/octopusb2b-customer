@@ -5,6 +5,7 @@ import { ActionForm, Field, area, field } from "@/components/forms";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { requestRefund } from "./actions";
+import { REFUND } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +16,7 @@ export default async function RefundPage() {
     <Shell>
       <PageHead title="Request a refund" actions={<ButtonLink href="/wallet">Wallet</ButtonLink>} />
       <Intro>
-        Money comes back to your Octopus wallet, against the invoice it was paid on, and a credit note is issued for
-        it. From the wallet you can spend it on the next order or withdraw it to the account it came from.
+        {REFUND.how} {REFUND.outOfWallet}
       </Intro>
       {!user ? (
         <SignInState what="a refund" />
@@ -26,9 +26,8 @@ export default async function RefundPage() {
         <div className="mt-4 max-w-[760px] flex flex-col gap-4">
           <Card title="What to tell us">
             <p className="text-[13px] text-[#6B7280]">
-              A refund is reviewed by the Octopus finance team before anything moves — it is not issued from this
-              page. Give the invoice or order it relates to and what went wrong, and you will get a reference and a
-              reply in Support.
+              Nothing is refunded from this page. Give the invoice or order it relates to, what went wrong and the
+              amount you are asking for. Your request opens a ticket under Support, and finance replies there.
             </p>
           </Card>
 

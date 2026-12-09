@@ -2,6 +2,7 @@ import { Shell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
 import { Card, Intro, PageHead, TwoCol } from "@/components/detail";
 import Link from "next/link";
+import { PAY } from "@/lib/payments";
 
 /**
  * Help — static answers. Every answer restates a rule from BRIEF.md §6; the
@@ -37,7 +38,7 @@ const FAQ: { id: string; q: string; a: React.ReactNode }[] = [
   {
     id: "payment",
     q: "How does payment work?",
-    a: "30% advance locks the production slot; 70% is due before shipment, after QC passes, and the bill of lading is released once the balance clears.",
+    a: `${PAY.termsLine} The bill of lading is released once the balance clears. ${PAY.confirmNote}`,
   },
   {
     id: "seller",

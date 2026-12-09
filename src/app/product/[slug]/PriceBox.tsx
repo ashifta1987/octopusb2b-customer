@@ -106,14 +106,14 @@ export function PriceBox({
             href={`/rfq?product=${encodeURIComponent(productId)}&qty=${qty || moq}`}
             className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover"
           >
-            Apply for RFQ
+            Request a quote
           </Link>
           <button
             type="submit"
             disabled={pending}
             className="inline-flex h-9 items-center rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-[#374151] hover:bg-[#F8F9FB] disabled:opacity-60"
           >
-            {pending ? "Adding…" : "Add to multi-product quote list"}
+            {pending ? "Adding…" : "Add to quote cart"}
           </button>
           {qty < moq && (
             <Link href="/pools" className="text-[12px] font-semibold text-primary">
@@ -126,7 +126,7 @@ export function PriceBox({
             {state.message}{" "}
             {state.ok && (
               <Link href="/cart" className="font-semibold text-primary">
-                View quote list
+                View quote cart
               </Link>
             )}
           </p>

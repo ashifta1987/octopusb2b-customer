@@ -9,6 +9,7 @@ import { QUOTE_CART_COLUMNS, type PriceTier, type QuoteCartLine } from "@/lib/ty
 import Link from "next/link";
 import { removeLine } from "./actions";
 import { LineForm, SubmitForm } from "./client";
+import { ADVANCE_PERCENT, PAY } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -174,9 +175,9 @@ export default async function CartPage() {
                   <span className="text-heading">quoted</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#6B7280]">30% to lock</span>
+                  <span className="text-[#6B7280]">{PAY.advanceLabel}</span>
                   <span className="font-semibold text-heading tabular-nums">
-                    {priced ? money(Math.round(indicative * 0.3), "USD") : "—"}
+                    {priced ? money(Math.round((indicative * ADVANCE_PERCENT) / 100), "USD") : "—"}
                   </span>
                 </div>
               </div>

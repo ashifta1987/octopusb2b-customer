@@ -59,6 +59,28 @@ export function imageUrl(row: DropshipCatalogueRow): string | null {
   return first && /^https:\/\//.test(first) ? first : null;
 }
 
+/**
+ * Is this product orderable right now?
+ *
+ * The audit of 9 Dec found an out-of-stock item sitting under a "ready to
+ * ship" tab with a "Push to store" button: a merchant could publish a listing
+ * for stock that does not exist. `null` means the backend did not say, which
+ * is treated as "do not promise" rather than as available.
+ */
+export function inStock(row: DropshipCatalogueRow): boolean | null {
+  switch (row.stock_status) {
+    case "in_stock":
+    case "low_stock":
+    case "low":
+      return true;
+    case "out_of_stock":
+    case "out":
+      return false;
+    default:
+      return null;
+  }
+}
+
 export function stockChip(row: DropshipCatalogueRow): { tone: Tone; label: string } {
   if (row.only_for_you) return { tone: "blue", label: "Your stock" };
   switch (row.stock_status) {

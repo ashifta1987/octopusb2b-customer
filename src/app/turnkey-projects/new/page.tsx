@@ -6,6 +6,7 @@ import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import Link from "next/link";
 import { submitEnquiry } from "./actions";
+import { PAY } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
             </Card>
             <Card title="How it is paid">
               <p className="text-[12px] leading-5 text-[#6B7280]">
-                Like a bulk order: 30% to lock the production slot, 70% before shipment, after QC passes. Terms and lead
+                Like a bulk order: {PAY.termsLine} Terms and lead
                 time are per supplier; lead times are estimates.
               </p>
             </Card>

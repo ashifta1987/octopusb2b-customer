@@ -23,6 +23,16 @@ function context(sp: Search) {
     const v = firstParam(sp[k]);
     if (v) return { subject: `${label} ${v}`, body: `About ${label.toLowerCase()} ${v}:\n\n`, category: k === "quote" ? "sourcing" : "order" };
   }
+  // Sent here by the dropship catalogue when a price or a stock figure is not
+  // published, so the ticket says which product without the buyer retyping it.
+  const dsProduct = firstParam(sp.dropship_product);
+  if (dsProduct)
+    return {
+      subject: "Dropship product — pricing and availability",
+      body: `About dropship product ${dsProduct}:\n\nWhat I need (price, freight, or when it is back in stock):\n\n`,
+      category: "dropship",
+    };
+
   const topic = firstParam(sp.topic);
   if (topic === "channel") return { subject: "Connect a sales channel", body: "Store address:\n\n", category: "dropship" };
   if (topic === "terms") return { subject: "Question about the terms", body: "", category: "general" };

@@ -17,7 +17,8 @@ import { getViewer } from "@/lib/viewer";
 import { DropshipNoCompanyState } from "@/components/states";
 import { rpc } from "@/lib/rpc";
 import type { DropshipCatalogueRow, DropshipCountry } from "@/lib/types";
-import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
+import { imageUrl, inStock, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
+import { countryName } from "@/lib/countries";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -130,7 +131,7 @@ async function Catalogue({
   return (
     <>
       <FilterTabs
-        tabs={[{ label: "All ready to ship", href: withParams(PATH, { country }), count: total, on: true }]}
+        tabs={[{ label: "All dropship stock", href: withParams(PATH, { country }), count: total, on: true }]}
       />
 
       <form action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
@@ -156,7 +157,7 @@ async function Catalogue({
         >
           {served.map((c) => (
             <option key={c.country} value={c.country}>
-              {c.country}
+              {countryName(c.country)}
             </option>
           ))}
         </select>
@@ -172,7 +173,8 @@ async function Catalogue({
 
       <p className="mt-2 text-[12px] text-[#6B7280]">
         {rows.length} of {total.toLocaleString()} · prices are goods only, ex-warehouse · shipping is
-        added per order by the route your buyer picks
+        added per order by the route your buyer picks · availability is shown per product, and the list
+        includes items that are out of stock today
       </p>
 
       {error ? (
@@ -216,6 +218,11 @@ function DropshipCard({ p }: { p: DropshipCatalogueRow }) {
   const price = unitPriceCents(p);
   const stock = onHand(p);
   const img = imageUrl(p);
+  const available = inStock(p);
+  // Pushing a listing to a store is offered only when there is stock behind it
+  // AND a goods price to price it from. Anything else sends the buyer to ask.
+  const canPush = available === true && price != null;
+  const ask = `/support/new?dropship_product=${encodeURIComponent(p.product_id)}`;
 
   return (
     <article className="flex flex-col overflow-hidden rounded-card border border-line bg-white">
@@ -237,26 +244,40 @@ function DropshipCard({ p }: { p: DropshipCatalogueRow }) {
         <div className="mt-[3px] font-mono text-[11px] text-[#6B7280]">{sku(p)}</div>
         <div className="grow" />
         <div className="mt-2.5 text-[15px] font-bold text-heading tabular-nums">
+          {/* A genuine US$ 0.00 is shown as such; only an absent price reads as unpriced. */}
           {price != null ? (
             <>
               {usd(price)}{" "}
               <span className="text-[11px] font-normal text-[#6B7280]">/ pc, ex-warehouse</span>
             </>
           ) : (
-            <span className="text-[13px] font-[650]">Price on the product page</span>
+            <span className="text-[13px] font-[650] text-[#6B7280]">Price not published</span>
           )}
         </div>
         <div className="mt-0.5 text-[11px] text-[#6B7280]">
-          Minimum order {p.min_order_qty.toLocaleString()} pc
-          {stock != null && <> · {stock.toLocaleString()} on hand</>}
+          Minimum order {p.min_order_qty.toLocaleString()} pc ·{" "}
+          {stock != null
+            ? `${stock.toLocaleString()} on hand`
+            : available === false
+              ? "none on hand"
+              : "on-hand quantity not published"}
         </div>
         <div className="mt-2.5 flex gap-[7px]">
-          <Link
-            href={href}
-            className="grow rounded-control bg-primary px-2.5 py-1.5 text-center text-[12px] font-semibold text-white hover:bg-primary-hover"
-          >
-            Push to store
-          </Link>
+          {canPush ? (
+            <Link
+              href={href}
+              className="grow rounded-control bg-primary px-2.5 py-1.5 text-center text-[12px] font-semibold text-white hover:bg-primary-hover"
+            >
+              Push to store
+            </Link>
+          ) : (
+            <Link
+              href={price == null ? ask : available === false ? ask : href}
+              className="grow rounded-control border border-[#CBD2DC] bg-white px-2.5 py-1.5 text-center text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
+            >
+              {price == null ? "Request pricing" : available === false ? "Ask us to restock" : "Check availability"}
+            </Link>
+          )}
           <Link href={`${href}#routes`} className="px-2 py-1.5 text-[12px] font-semibold text-primary">
             Routes
           </Link>

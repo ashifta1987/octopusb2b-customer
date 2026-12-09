@@ -8,6 +8,7 @@ import { isInvoiceType } from "@/lib/documents";
 import { humanise, invoiceState, money } from "@/lib/status";
 import { DOCUMENT_COLUMNS, ORG_BILLING_COLUMNS, type DocumentRow, type OrgBilling } from "@/lib/types";
 import Link from "next/link";
+import { PAY } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -179,9 +180,10 @@ async function Body({
               <span className="font-semibold text-heading tabular-nums">{lines(dueSoon)}</span>
             </div>
           </div>
+          <p className="mt-3 text-[12px] leading-5 text-[#6B7280]">{PAY.unavailableShort}</p>
           <div className="mt-3">
-            <ButtonLink href="/wallet" primary>
-              Pay from wallet
+            <ButtonLink href={PAY.href} primary>
+              {PAY.cta}
             </ButtonLink>
           </div>
         </Card>

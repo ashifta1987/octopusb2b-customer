@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { sendRfq, type ActionState } from "./actions";
+import { ADVANCE_PERCENT, PAY } from "@/lib/payments";
+import { countryNameWithCode } from "@/lib/countries";
 
 type Product = {
   id: string;
@@ -88,6 +90,7 @@ export function RfqForm({
           {pending ? "Sending…" : "Send RFQ"}
         </button>
       </div>
+      <p className="mt-1.5 text-[12px] text-[#6B7280]">{PAY.rfqCost}</p>
       {state && !state.ok && (
         <p role="alert" className="mt-2 text-[13px] text-[#854D0E]">
           {state.message}
@@ -164,7 +167,12 @@ export function RfqForm({
                 <span className={label}>Attachments</span>
                 {/* STUB: neither RFQ function takes files. See GAPS.md. */}
                 <div className={help}>
-                  File upload is not available on RFQs yet. Send drawings or artwork through Support after you submit.
+                  Drawings and artwork cannot be attached to an RFQ yet. Describe the spec above, send the RFQ, then
+                  attach the files to a Support ticket quoting the RFQ reference — sourcing picks them up from there
+                  before quoting.{" "}
+                  <Link href="/support/new" className="font-semibold text-primary">
+                    Open a ticket
+                  </Link>
                 </div>
               </div>
             </div>
@@ -184,9 +192,12 @@ export function RfqForm({
                   Country
                 </label>
                 <input id="country" name="country" list="rfq-countries" required placeholder="e.g. AE" className={`${input} mt-1`} />
+                {/* The value stays exactly as stored on past RFQs; only the label
+                    spells it out, so "AE" is recognisable without changing what
+                    is submitted. */}
                 <datalist id="rfq-countries">
                   {countries.map((c) => (
-                    <option key={c} value={c} />
+                    <option key={c} value={c} label={countryNameWithCode(c)} />
                   ))}
                 </datalist>
               </div>
@@ -227,11 +238,15 @@ export function RfqForm({
           <section className="rounded-card border border-line bg-white p-4">
             <h2 className="mb-2 text-[14px] font-[650] text-heading">What happens next</h2>
             <ol className="list-decimal space-y-1.5 pl-4 text-[12px] leading-5 text-[#374151]">
-              <li>Octopus quotes up to three factories against your target.</li>
-              <li>You get one quote to accept or decline. It carries a validity date.</li>
-              <li>On acceptance we issue a PI. 30% from your wallet locks the order.</li>
-              <li>70% falls due before shipment, after QC passes and before the bill of lading.</li>
+              {PAY.steps.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
             </ol>
+            <p className="mt-2 text-[12px] leading-5 text-[#6B7280]">
+              <Link href={PAY.href} className="font-semibold text-primary">
+                {PAY.cta} &rarr;
+              </Link>
+            </p>
           </section>
           <section className="rounded-card border border-line bg-white p-4">
             <h2 className="mb-2 text-[14px] font-[650] text-heading">Indicative total</h2>
@@ -245,8 +260,10 @@ export function RfqForm({
                 <span className="text-heading">quoted</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#6B7280]">30% to lock</span>
-                <span className="font-semibold text-heading tabular-nums">{goods != null ? usd(Math.round(goods * 0.3)) : "—"}</span>
+                <span className="text-[#6B7280]">{ADVANCE_PERCENT}% advance on the PI</span>
+                <span className="font-semibold text-heading tabular-nums">
+                  {goods != null ? usd(Math.round((goods * ADVANCE_PERCENT) / 100)) : "—"}
+                </span>
               </div>
             </div>
             <p className="mt-2 text-[12px] text-[#6B7280]">Goods only, at the published tier price. The RFQ sets the real figure.</p>

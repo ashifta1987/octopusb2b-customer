@@ -357,3 +357,80 @@ Still open: `store_orders.shipping_address` keys (not covered by §3c); the per-
 > `disputed`). The Wallet page labels it "Committed" and shows the sum as is. When the escrow path
 > goes, that sum should change too, or the number will silently include holds that no longer
 > belong to the wallet model.
+
+## Audit fixes, 9 Dec (customer-portal audit)
+
+What the audit asked for, and what the front end now does. Nothing here added a
+table or a function; the three items that need the mother app are called out at
+the end.
+
+**P0 — one payment story.** `src/lib/payments.ts` is now the only place that
+describes what the portal can do with money. `WALLET_ORDER_PAYMENT` is `false`
+while `pay_order_from_wallet()` does not exist, and every screen that mentions
+the advance, the balance, or paying an order reads its words from there: RFQ,
+Quote detail, Quote cart, Wallet, Pay, Invoices, Help, the sourcing product
+panel, and all three turnkey screens. The RFQ no longer says "30% from your
+wallet locks the order"; `/pay` is the one explainer every screen links to, and
+Invoices offers "How payment works" instead of a "Pay from wallet" button that
+only opened the wallet. Top up stays — `request_topup` is live — and now says
+what topping up does and does not do. **Flip `WALLET_ORDER_PAYMENT` to `true`
+when the function lands and every screen follows.**
+
+**P1 — counts.** The sidebar badges were literals (`4` and `3`) in `nav.ts`.
+They now come from `src/lib/counts.ts`, which reads the same org-scoped `rfqs`
+and `quotes` the lists read, through the same status helpers. Each badge means
+"waiting on you", and each has a tab behind it to check against: Quotes already
+had "Awaiting you", and Requests has a new "Needs you" tab (`?need=1`) that
+counts the same rows. A count that is unknown or zero draws no badge. The
+dashboard's hard-coded dropship dash is a live total from
+`get_dropship_catalogue`, or an explicit "sign in to see" when the RPC refuses
+anon.
+
+**P1 — dropship availability and price.** `inStock()` in `src/lib/dropship.ts`
+reads `stock_status`; an unknown value counts as "do not promise". A card
+offers "Push to store" only with stock behind it **and** a goods price to price
+from; otherwise it offers "Request pricing", "Ask us to restock" or "Check
+availability", all of which open a Support ticket carrying the product id
+(`/support/new?dropship_product=…`). The tab is "All dropship stock", not "All
+ready to ship", because the RPC has no stock filter. On the product page a
+landed figure is no longer presented as usable unless the goods price and the
+route's freight are both published: an incomplete split gets a warning and the
+margin preview is withheld. A genuine `US$ 0.00` still shows as a price; only an
+absent one reads as unpriced.
+
+**P1 — RFQ.** The form states what sending costs ("free, nothing charged to
+your wallet, no limit"), because neither `shop_submit_rfq` nor `submit_rfq`
+takes a fee or an allowance. Attachments still cannot go on an RFQ, so the
+field now says exactly what to do instead and links straight to a ticket.
+
+**P1 — refunds.** One form, one destination. Both entry points on the Wallet
+use `REFUND.href` and the same two sentences, which match `/refund`: finance
+reviews it, approved money returns to the wallet as credit against the invoice,
+and leaving the wallet is a return to the funding account.
+
+**Naming.** "Quote cart" everywhere (the Sourcing catalogue said "Quote list"),
+and "Request a quote" in place of "Apply for RFQ", "New RFQ", "New request" and
+the top bar's "+ New".
+
+**Turnkey.** The catalogue says "N turnkey project options", not "N complete
+businesses we have built and shipped", and points people at us for sites
+already installed. `src/lib/turnkey-categories.ts` folds the overlapping
+categories into one tab per heading (the part before the first `&`), so "Light
+industry", "Light industry & factory" and "Light industry & manufacturing" are
+one tab filtering on all three with `.in()`. Derived from the live facets, not
+a hard-coded list.
+
+**Countries.** `src/lib/countries.ts` spells codes out with
+`Intl.DisplayNames`, so the dropship destination selector and the route table
+read "United Arab Emirates", not "AE". The value sent to the backend is still
+the code, and the RFQ datalist keeps the stored value with a spelled-out label.
+
+### Still needs the mother app or the data
+
+1. **`pay_order_from_wallet(p_order, p_amount, p_idempotency_key)`** — until it
+   exists the trial wording above is the honest description, not a workaround.
+2. **RFQ attachments** — neither submit function takes files. A `p_attachments`
+   argument, or a documented bucket for RFQ files, would let the field be real.
+3. **Catalogue data** — one dropship fan says "5 speeds" in its title and "6
+   speeds" in its description; `turnkey_projects.category` still holds the 26
+   overlapping strings the grouping above papers over. Both are column edits.

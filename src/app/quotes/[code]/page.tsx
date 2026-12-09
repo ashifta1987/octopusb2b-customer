@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeclineForm } from "./client";
+import { PAY } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -167,8 +168,8 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
             <div className="space-y-1.5 text-[13px]">
               {[
                 ["Goods", money(goods, quote.currency)],
-                ["30% to lock", money(advance, quote.currency)],
-                ["70% before shipment", money(goods - advance, quote.currency)],
+                [PAY.advanceLabel, money(advance, quote.currency)],
+                [PAY.balanceLabel, money(goods - advance, quote.currency)],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between">
                   <span className="text-[#6B7280]">{k}</span>
@@ -186,9 +187,11 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
             >
               Accept and create order
             </button>
-            <p className="mt-2 text-[12px] text-[#6B7280]">
-              A PI is issued on acceptance. Nothing is charged until you pay the advance from your wallet. There is no
-              escrow.
+            <p className="mt-2 text-[12px] leading-5 text-[#6B7280]">
+              A proforma invoice is issued on acceptance. {PAY.confirmNote}{" "}
+              <Link href={PAY.href} className="font-semibold text-primary">
+                {PAY.cta} &rarr;
+              </Link>
             </p>
           </Card>
 

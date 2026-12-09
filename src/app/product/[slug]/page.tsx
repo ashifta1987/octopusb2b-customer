@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PriceBox } from "./PriceBox";
+import { PAY } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -182,7 +183,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 { label: "Seller", value: "Octopus, as principal" },
                 { label: "Made by", value: "A factory in our network — named with your quote" },
                 { label: "Manufacturing country", value: product.origin_country },
-                { label: "Payment", value: "Prepaid wallet. No escrow." },
+                { label: "Payment", value: PAY.sellerFact },
               ]}
             />
           </Card>
@@ -274,9 +275,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <h3 className="text-[14px] font-[650] text-heading">How the order is structured</h3>
             <p className="mt-1.5 text-[13px] leading-5 text-[#374151]">
               Octopus is the seller on every order. We buy from the factory and sell to you, so your invoice,
-              payment and any claim run through Octopus. You pay from your wallet: prepaid credit you top up,
-              not an escrow account. Unspent credit is refundable to the account it came from, never paid out as
-              cash. 30% advance, 70% before shipment and before the bill of lading.
+              payment and any claim run through Octopus. The wallet is prepaid credit you top up, not an escrow
+              account; unspent credit is refundable to the account it came from, never paid out as cash.{" "}
+              {PAY.termsLine} {PAY.confirmNote}
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[10.5px] font-semibold tracking-wide text-[#3F3F46]">
               {[incoterm ? `${incoterm} · INCOTERMS 2020` : null, "HONG KONG LAW", "HKIAC ARBITRATION", "WALLET PREPAYMENT"]

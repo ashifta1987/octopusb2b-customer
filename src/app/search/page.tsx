@@ -82,7 +82,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <Card title="Shortcuts">
               <ul className="space-y-1.5 text-[13px]">
                 {[
-                  ["New request for quote", "/rfq"],
+                  ["Request a quote", "/rfq"],
                   ["Top up the wallet", "/wallet/top-up"],
                   ["Request a product we do not list", "/dropship/new"],
                   ["Track a shipment", "/shipments"],

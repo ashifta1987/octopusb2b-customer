@@ -2,14 +2,15 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { TabStrip } from "./TabStrip";
 import { getUser } from "@/lib/viewer";
+import { getNavCounts } from "@/lib/counts";
 
 export async function Shell({ children }: { children: React.ReactNode }) {
-  // Shares the request's single auth call with getViewer().
-  const user = await getUser();
+  // Both share the request's single auth call through React's cache().
+  const [user, counts] = await Promise.all([getUser(), getNavCounts()]);
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar />
+      <Sidebar counts={counts} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
           email={user?.email}
