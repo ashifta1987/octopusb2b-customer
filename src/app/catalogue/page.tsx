@@ -1,106 +1,222 @@
 import { Shell } from "@/components/shell/Shell";
+import {
+  ButtonLink,
+  CatalogueSwitcher,
+  Chip,
+  EmptyState,
+  FilterTabs,
+  LoadFailed,
+  Pager,
+  buttonClass,
+  firstParam,
+  pageParam,
+  withParams,
+} from "@/components/catalogue/parts";
 import { createClient } from "@/lib/supabase/server";
-import { PRODUCT_CARD_COLUMNS, type ProductCard } from "@/lib/types";
-import { CatalogueSwitcher, Chip } from "@/components/catalogue/parts";
+import { money } from "@/lib/status";
+import { CATEGORY_COLUMNS, PRODUCT_CARD_COLUMNS, type Category, type ProductCard } from "@/lib/types";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
+const PAGE_SIZE = 24;
+const PATH = "/catalogue";
 
-function money(cents: number | null, currency: string | null) {
-  if (cents == null) return null;
-  return `${(currency ?? "USD").trim()} ${(cents / 100).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+const SORTS = {
+  best: { label: "Best match" },
+  price: { label: "Lowest price" },
+  moq: { label: "Lowest MOQ" },
+  lead: { label: "Fastest lead time" },
+} as const;
+type SortKey = keyof typeof SORTS;
+
+type Search = { [key: string]: string | string[] | undefined };
+
+/** Strip characters that carry meaning in a PostgREST `or=` filter. */
+function cleanSearch(q: string) {
+  return q.replace(/[,()*%\\:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
-export default async function SourcingCatalogue() {
+export default async function SourcingCatalogue({ searchParams }: { searchParams: Promise<Search> }) {
+  const sp = await searchParams;
+  const category = firstParam(sp.category) ?? "";
+  const q = cleanSearch(firstParam(sp.q) ?? "");
+  const sortParam = firstParam(sp.sort) ?? "best";
+  const sort: SortKey = sortParam in SORTS ? (sortParam as SortKey) : "best";
+  const page = pageParam(sp.page);
+
   const supabase = await createClient();
 
-  // Public read. RLS already restricts this to status='live', not archived,
-  // supplier listings live. Do not add those filters here.
-  const { data: products, error } = await supabase
-    .from("products")
-    .select(PRODUCT_CARD_COLUMNS)
-    .order("featured", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(24)
-    .returns<ProductCard[]>();
+  // Public reads. RLS already restricts products to live, non-archived rows
+  // with the supplier listing live. Do not add those filters here.
+  let list = supabase.from("products").select(PRODUCT_CARD_COLUMNS, { count: "exact" });
+  if (category) list = list.eq("category_id", category);
+  if (q) list = list.or(`title.ilike.*${q}*,slug.ilike.*${q}*`);
 
-  // Database errors go to the server log, never to the customer: the raw message
-  // leaks column and policy names.
-  if (error) console.error("[catalogue] products query failed:", error.message);
+  if (sort === "price") list = list.order("min_price_usd_cents", { ascending: true, nullsFirst: false });
+  else if (sort === "moq") list = list.order("moq", { ascending: true, nullsFirst: false });
+  else if (sort === "lead") list = list.order("lead_time_days", { ascending: true, nullsFirst: false });
+  else list = list.order("featured", { ascending: false });
+  list = list.order("created_at", { ascending: false });
+
+  const from = (page - 1) * PAGE_SIZE;
+  const [res, cats, facet] = await Promise.all([
+    list.range(from, from + PAGE_SIZE - 1).returns<ProductCard[]>(),
+    supabase.from("categories").select(CATEGORY_COLUMNS).returns<Category[]>(),
+    // Just the category of every product, to count the tabs. One small column.
+    supabase.from("products").select("category_id").returns<{ category_id: string | null }[]>(),
+  ]);
+
+  // Database errors go to the server log, never to the customer: the raw
+  // message leaks column and policy names.
+  if (res.error) console.error("[catalogue] products query failed:", res.error.message);
+  if (cats.error) console.error("[catalogue] categories query failed:", cats.error.message);
+  if (facet.error) console.error("[catalogue] category counts failed:", facet.error.message);
+
+  const products = res.data ?? [];
+  const total = res.count ?? 0;
+  const pages = Math.ceil(total / PAGE_SIZE);
+
+  const counts = new Map<string, number>();
+  for (const r of facet.data ?? []) if (r.category_id) counts.set(r.category_id, (counts.get(r.category_id) ?? 0) + 1);
+  const allCount = facet.data?.length ?? 0;
+  const nameOf = new Map((cats.data ?? []).map((c) => [c.id, c.name]));
+  const categories = [...counts.entries()]
+    .filter(([id]) => nameOf.has(id))
+    .sort((a, b) => b[1] - a[1] || (nameOf.get(a[0]) ?? "").localeCompare(nameOf.get(b[0]) ?? ""))
+    .slice(0, 8);
+
+  const keep = { category, q, sort: sort === "best" ? undefined : sort };
+  const hrefFor = (p: number) => withParams(PATH, { ...keep, page: p > 1 ? p : undefined });
 
   return (
     <Shell>
-      <div className="mb-4 flex items-end justify-between">
-        <div>
-          <h1 className="text-[19px] leading-7 font-bold text-heading">Sourcing catalogue</h1>
-          <p className="text-[13px] text-[#6B7280]">
-            Made to order by verified China factories. Each factory sets its own minimum and Incoterm — shown on every product.
-          </p>
-        </div>
-        <span className="text-[12px] text-[#6B7280]">
-          {products?.length ?? 0} shown
-        </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[19px] leading-7 font-bold text-heading">Sourcing catalogue</h1>
+        <div className="grow" />
+        <ButtonLink href="/cart">Quote list</ButtonLink>
+        <ButtonLink href="/rfq" primary>
+          New RFQ
+        </ButtonLink>
       </div>
 
-      <div className="mb-4">
+      <div className="mt-3">
         <CatalogueSwitcher active="sourcing" />
       </div>
 
-      {error && (
-        <div className="rounded-card border border-line bg-white p-5">
-          <p className="text-[13px] font-semibold text-heading">
-            The catalogue could not be loaded just now.
-          </p>
-          <p className="mt-1 text-[13px] text-[#6B7280]">
-            Nothing is wrong with your account. Refresh the page, or{" "}
-            <Link href="/support" className="text-primary">
-              tell us
-            </Link>{" "}
-            if it keeps happening.
-          </p>
+      <p className="mt-1.5 text-[13px] text-[#6B7280]">
+        Made to order by verified China factories. Each factory sets its own minimum and Incoterm — both shown on
+        every product. For stock you can order a single piece at a time, see the dropship catalogue.
+      </p>
+
+      <FilterTabs
+        tabs={[
+          {
+            label: "All products",
+            href: withParams(PATH, { q, sort: keep.sort }),
+            count: allCount,
+            on: !category,
+          },
+          ...categories.map(([id, n]) => ({
+            label: nameOf.get(id) ?? "",
+            href: withParams(PATH, { category: id, q, sort: keep.sort }),
+            count: n,
+            on: category === id,
+          })),
+        ]}
+      />
+
+      <form action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
+        {category && <input type="hidden" name="category" value={category} />}
+        <label htmlFor="cq" className="sr-only">
+          Search the catalogue
+        </label>
+        <input
+          id="cq"
+          name="q"
+          type="search"
+          defaultValue={q}
+          placeholder="Search the catalogue"
+          className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+        />
+        <label htmlFor="cs" className="text-[12px] text-[#6B7280]">
+          Sort
+        </label>
+        <select
+          id="cs"
+          name="sort"
+          defaultValue={sort}
+          className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+        >
+          {(Object.keys(SORTS) as SortKey[]).map((k) => (
+            <option key={k} value={k}>
+              {SORTS[k].label}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className={buttonClass.secondary}>
+          Search
+        </button>
+        {(q || category) && (
+          <Link href={PATH} className="text-[12px] font-semibold text-primary">
+            Clear all
+          </Link>
+        )}
+      </form>
+
+      <p className="mt-2 text-[12px] text-[#6B7280]">
+        {products.length} of {total.toLocaleString()} products · prices are a starting tier and firm up on the quote
+      </p>
+
+      {res.error ? (
+        <LoadFailed what="The catalogue" />
+      ) : products.length === 0 ? (
+        <EmptyState
+          title={q ? `No product matches “${q}”.` : "No products in this category yet."}
+          body="Tell us what you are looking for and we will quote it against up to three factories."
+          action={{ label: "Send an RFQ", href: "/rfq" }}
+        />
+      ) : (
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {products.map((p) => (
+            <Link
+              key={p.id}
+              href={`/product/${p.slug ?? p.id}`}
+              className="flex flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary"
+            >
+              <div className="aspect-square bg-[#F1F3F7]">
+                {p.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" />
+                ) : null}
+              </div>
+              <div className="flex flex-1 flex-col gap-1.5 p-3">
+                <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-heading">{p.title}</div>
+                <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                  {p.ready_to_ship && <Chip tone="green">Ready to ship</Chip>}
+                  {p.moq ? (
+                    <Chip tone="grey">
+                      MOQ {p.moq.toLocaleString()} {p.unit ?? "pcs"}
+                    </Chip>
+                  ) : null}
+                  {p.lead_time_days ? <Chip tone="blue">{p.lead_time_days} days</Chip> : null}
+                </div>
+                <div className="flex items-baseline justify-between pt-1">
+                  <span className="text-[13px] font-bold text-heading">
+                    {p.min_price_usd_cents != null
+                      ? `from ${money(p.min_price_usd_cents, p.currency)}`
+                      : "Price on request"}
+                  </span>
+                  <span className="text-[11px] text-[#6B7280]">{p.incoterm ?? "—"}</span>
+                </div>
+              </div>
+            </Link>
+          ))}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {products?.map((p) => (
-          <Link
-            key={p.id}
-            href={`/product/${p.slug ?? p.id}`}
-            className="flex flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary"
-          >
-            <div className="aspect-square bg-[#F1F3F7]">
-              {p.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={p.image_url}
-                  alt={p.title ?? ""}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              ) : null}
-            </div>
-            <div className="flex flex-1 flex-col gap-1.5 p-3">
-              <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-heading">
-                {p.title}
-              </div>
-              <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
-                {p.ready_to_ship && <Chip tone="green">Ready to ship</Chip>}
-                {p.moq ? <Chip tone="grey">MOQ {p.moq.toLocaleString()} {p.unit ?? "pcs"}</Chip> : null}
-                {p.lead_time_days ? <Chip tone="blue">{p.lead_time_days} days</Chip> : null}
-              </div>
-              <div className="flex items-baseline justify-between pt-1">
-                <span className="text-[13px] font-bold text-heading">
-                  {money(p.min_price_usd_cents, p.currency) ?? "Price on request"}
-                </span>
-                <span className="text-[11px] text-[#6B7280]">{p.incoterm ?? "—"}</span>
-              </div>
-            </div>
-          </Link>
-        ))}
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-3.5 pb-3">
+        <Pager page={page} pages={pages} hrefFor={hrefFor} />
       </div>
     </Shell>
   );

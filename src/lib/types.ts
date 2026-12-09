@@ -25,10 +25,11 @@ export type ProductCard = Pick<
   | "currency"
   | "ready_to_ship"
   | "featured"
+  | "category_id"
 >;
 
 export const PRODUCT_CARD_COLUMNS =
-  "id, slug, title, image_url, moq, unit, lead_time_days, incoterm, min_price_usd_cents, currency, ready_to_ship, featured";
+  "id, slug, title, image_url, moq, unit, lead_time_days, incoterm, min_price_usd_cents, currency, ready_to_ship, featured, category_id";
 
 /**
  * Turnkey card. PK is `project_id` — there is no `id` and no `slug`.
