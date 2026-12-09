@@ -6,10 +6,17 @@ import { rpc } from "@/lib/rpc";
 import type { FormState } from "@/components/forms";
 
 /**
- * "Join or create a company" — BRIEF §3b complete_onboarding. WRITE, wired,
- * not exercised. Writes the profile; if the user has no organisation it
- * creates one, makes them owner and opens the wallet and receivable accounts.
- * Called by a user who already has an organisation, it updates that one.
+ * Company details — BRIEF §3b complete_onboarding. Writes the profile; if the
+ * user has no organisation it creates one, makes them owner and opens the
+ * wallet and receivable accounts. Called by a user who already has one, it
+ * updates that one, which is how the account name is edited.
+ *
+ * Only the name and the account name are required. Country, phone and
+ * business type are wanted before the first order, because they go on the
+ * invoice and the customs paperwork, but they do not stand between anyone and
+ * the app. A field left blank keeps whatever is already stored rather than
+ * clearing it: complete_onboarding overwrites country and business_type with
+ * whatever it is handed.
  */
 export async function completeOnboarding(_prev: FormState, form: FormData): Promise<FormState> {
   const get = (k: string, max = 200) => String(form.get(k) ?? "").trim().slice(0, max);
@@ -22,11 +29,9 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
     city: get("city", 120),
   };
   if (!v.p_full_name) return { ok: false, message: "Add your full name." };
-  if (!v.p_company) return { ok: false, message: "Add your company's registered name — it goes on your invoices." };
-  if (!v.p_country) return { ok: false, message: "Add the country your company is registered in." };
-  if (!v.p_phone) return { ok: false, message: "Add a phone number." };
+  if (!v.p_company) return { ok: false, message: "Add the name this account goes by." };
   // The values already in the database (BRIEF §3c). Nothing else is sent.
-  if (!["Manufacturer", "Retailer / e-commerce", "Owner / director"].includes(v.p_business_type)) {
+  if (v.p_business_type && !["Manufacturer", "Retailer / e-commerce", "Owner / director"].includes(v.p_business_type)) {
     return { ok: false, message: "Choose the kind of business." };
   }
 
@@ -36,18 +41,24 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "Sign in first." };
 
+  // What is stored now, so a blank field keeps it instead of wiping it.
+  const [me, orgs] = await Promise.all([
+    supabase.from("profiles").select("phone, country").eq("id", user.id).maybeSingle<{ phone: string | null; country: string | null }>(),
+    supabase.from("organizations").select("country, business_type").limit(1).maybeSingle<{ country: string | null; business_type: string | null }>(),
+  ]);
+
   const { error } = await rpc(supabase, "complete_onboarding", {
     p_full_name: v.p_full_name,
     p_company: v.p_company,
-    p_country: v.p_country,
-    p_phone: v.p_phone,
-    p_business_type: v.p_business_type,
+    p_country: v.p_country || orgs.data?.country || me.data?.country || null,
+    p_phone: v.p_phone || me.data?.phone || null,
+    p_business_type: v.p_business_type || orgs.data?.business_type || null,
     ...(v.city ? { p_city: v.city } : {}),
-  });
+  } as never);
   if (error) {
     console.error("[onboarding] complete_onboarding failed:", error.message);
-    return { ok: false, message: "We could not set up your company just now. Nothing was created — try again." };
+    return { ok: false, message: "We could not save those details just now. Nothing was changed — try again." };
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: "Your company account is ready. Ordering, RFQs, the wallet and documents are now open to you." };
+  return { ok: true, message: "Saved." };
 }

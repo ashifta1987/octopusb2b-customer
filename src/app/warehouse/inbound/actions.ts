@@ -27,7 +27,7 @@ export async function bookInbound(_prev: FormState, form: FormData): Promise<For
 
   const supabase = await createClient();
   const { data: org } = await rpc(supabase, "my_org_id");
-  if (!org) return { ok: false, message: "A warehouse booking belongs to a company account. Join or create one first." };
+  if (!org) return { ok: false, message: "Your account is still being set up. Reload the page and try again." };
 
   const note = [String(form.get("source_label") ?? ""), String(form.get("transport") ?? ""), String(form.get("handling") ?? "")]
     .filter(Boolean)

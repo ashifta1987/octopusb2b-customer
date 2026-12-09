@@ -110,66 +110,59 @@ export default async function SettingsPage() {
         }
       >
         <section id="company" className="scroll-mt-4">
-          <Card title="Company">
-            {orgIds.length === 0 ? (
-              <>
-                <p className="mb-3 text-[13px] text-[#374151]">
-                  You are not part of a company account yet. Set one up here: you become its owner, and the wallet opens
-                  with it. To join a company that already uses Octopus instead, ask its owner to add you. The company name
-                  appears on proforma invoices, commercial invoices and customs paperwork.
+          <Card title="Company details">
+            {/* Everyone has an account from the moment they sign in, named
+                after them. This form is how that name becomes a registered
+                company name. Only the two name fields are required: the rest
+                is wanted before the first order, not before using the app. */}
+            <p className="mb-3 max-w-[760px] text-[13px] leading-5 text-[#374151]">
+              This is what appears on proforma invoices, commercial invoices and customs
+              paperwork. Get it wrong and a shipment can be held, so fill it in before your first
+              order — nothing else in Octopus waits for it. To join a company that already uses
+              Octopus instead, ask its owner to add you.
+            </p>
+            <ActionForm action={completeOnboarding} submit="Save company details">
+              <div className="grid max-w-[760px] grid-cols-2 gap-3">
+                <Field label="Your full name">
+                  <input name="full_name" required defaultValue={me.data?.full_name ?? ""} className={field} />
+                </Field>
+                <Field label="Phone" help="Needed before your first order">
+                  <input name="phone" type="tel" className={field} />
+                </Field>
+                <div className="col-span-2">
+                  <Field label="Registered company name" help="Your own name is fine until you have one">
+                    <input name="company" required defaultValue={org?.name ?? ""} className={field} />
+                  </Field>
+                </div>
+                <Field label="Country of registration" help="Needed before your first order">
+                  <input name="country" defaultValue={org?.country ?? ""} placeholder="e.g. United Arab Emirates" className={field} />
+                </Field>
+                <Field label="City">
+                  <input name="city" defaultValue={org?.city ?? ""} className={field} />
+                </Field>
+                <Field label="Kind of business" help="Needed before your first order">
+                  <select name="business_type" defaultValue={org?.business_type ?? ""} className={field}>
+                    <option value="">Not said yet</option>
+                    {/* The values already in the database (BRIEF §3c). Add others only with Ashif's say-so. */}
+                    <option value="Manufacturer">Manufacturer</option>
+                    <option value="Retailer / e-commerce">Retailer / e-commerce</option>
+                    <option value="Owner / director">Owner / director</option>
+                  </select>
+                </Field>
+              </div>
+            </ActionForm>
+            {org && (
+              <div className="mt-4 border-t border-line pt-3">
+                <KV
+                  rows={[
+                    ["Registration number", org.registration_no ?? "—"],
+                    ["Website", org.website ?? "—"],
+                  ]}
+                />
+                <p className="mt-2 text-[11px] text-[#6B7280]">
+                  Registration number and website are set by Support.
                 </p>
-                <ActionForm action={completeOnboarding} submit="Create my company account">
-                  <div className="grid max-w-[760px] grid-cols-2 gap-3">
-                    <Field label="Your full name">
-                      <input name="full_name" required defaultValue={me.data?.full_name ?? ""} className={field} />
-                    </Field>
-                    <Field label="Phone">
-                      <input name="phone" type="tel" required className={field} />
-                    </Field>
-                    <div className="col-span-2">
-                      <Field label="Company registered name">
-                        <input name="company" required className={field} />
-                      </Field>
-                    </div>
-                    <Field label="Country of registration">
-                      <input name="country" required placeholder="e.g. United Arab Emirates" className={field} />
-                    </Field>
-                    <Field label="City">
-                      <input name="city" className={field} />
-                    </Field>
-                    <Field label="Kind of business">
-                      <select name="business_type" required defaultValue="" className={field}>
-                        <option value="" disabled>
-                          Choose one
-                        </option>
-                        {/* The values already in the database (BRIEF §3c). Add others only with Ashif's say-so. */}
-                        <option value="Manufacturer">Manufacturer</option>
-                        <option value="Retailer / e-commerce">Retailer / e-commerce</option>
-                        <option value="Owner / director">Owner / director</option>
-                      </select>
-                    </Field>
-                  </div>
-                </ActionForm>
-              </>
-            ) : (
-              <>
-                <p className="mb-3 text-[12px] text-[#6B7280]">
-                  This is what appears on your invoices and customs paperwork. Get it wrong and a shipment can be held. To
-                  change it, ask Support — editing is not available here yet.
-                </p>
-                {(orgs.data ?? []).map((o) => (
-                  <div key={o.id} className="mb-3 last:mb-0">
-                    <KV
-                      rows={[
-                        ["Registered name", o.name],
-                        ["Registration number", o.registration_no ?? "—"],
-                        ["Location", [o.city, o.country].filter(Boolean).join(", ") || "—"],
-                        ["Website", o.website ?? "—"],
-                      ]}
-                    />
-                  </div>
-                ))}
-              </>
+              </div>
             )}
           </Card>
         </section>

@@ -34,7 +34,7 @@ export async function startBrandJob(input: {
 
   const supabase = await createClient();
   const { data: org } = await rpc(supabase, "my_org_id");
-  if (!org) return { ok: false, message: "A brand job belongs to a company account. Join or create one first." };
+  if (!org) return { ok: false, message: "Your account is still being set up. Reload the page and try again." };
   if (input.logoPaths.some((p) => !p.startsWith(`${org}/`))) return { ok: false, message: "A logo upload went to the wrong place. Remove it and upload it again." };
 
   const p = {

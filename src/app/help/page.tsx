@@ -52,7 +52,7 @@ const FAQ: { id: string; q: string; a: React.ReactNode }[] = [
   {
     id: "company",
     q: "Do I need a company?",
-    a: "Not to sign up, to browse the sourcing and turnkey catalogues, or to use dropshipping — a personal account is enough there. Ordering, RFQs, the wallet and documents need a company account, and the registered name and tax number are asked for before your first order because they go on the invoice and the customs paperwork.",
+    a: "No. Signing in with Google, or with an email link, is enough to use everything — browsing, RFQs, quotes, the wallet, dropship, the warehouse and the rest. Your account is simply named after you until you give it a company name. The registered name, country and tax number are asked for before your first order, because they go on the invoice and the customs paperwork; you can fill them in at any time under Settings.",
   },
   {
     id: "lead",

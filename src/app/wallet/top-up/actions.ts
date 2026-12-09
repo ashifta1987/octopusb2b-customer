@@ -48,7 +48,7 @@ export async function requestTopup(_prev: TopupState, form: FormData): Promise<T
     if (error.message.includes("NO_ORG")) {
       return {
         ok: false,
-        message: "A wallet belongs to a company account. Join or create a company first, then top up.",
+        message: "Your account is still being set up. Reload the page and try again.",
       };
     }
     return { ok: false, message: "We could not record your top-up request. Nothing was charged — try again." };

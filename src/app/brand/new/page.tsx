@@ -58,7 +58,7 @@ export default async function BrandNewPage({ searchParams }: { searchParams: Pro
         }
       >
         <Card>
-          {orgId ? <BrandForm orgId={orgId} product={product} /> : <LoadFailed what="Your company account" />}
+          {orgId ? <BrandForm orgId={orgId} product={product} /> : <LoadFailed what="Your account" />}
         </Card>
       </TwoCol>
     </Shell>

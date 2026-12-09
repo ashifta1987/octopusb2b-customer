@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ButtonLink, EmptyState } from "@/components/catalogue/parts";
+import { EmptyState } from "@/components/catalogue/parts";
 import { ActionForm } from "@/components/forms";
-import { openDropshipAccount } from "@/app/dropship/open-account";
+import { openAccount } from "@/app/account/open-account";
 
 /** Signed out: one sentence, one action. Never an error. */
 export function SignInState({ what }: { what: string }) {
@@ -14,18 +14,27 @@ export function SignInState({ what }: { what: string }) {
   );
 }
 
-/** Signed in with no organisation: BRIEF §4 — a short state, not an error. */
+/**
+ * Signed in with no organisation.
+ *
+ * Every signed-in user is given an account at /auth/callback, so this should
+ * not normally appear. It is the fallback for the case where that failed, and
+ * for accounts created before it existed: one click, not a company form.
+ */
 export function NoCompanyState({ what }: { what: string }) {
   return (
     <div className="mt-4 rounded-card border border-line bg-white p-4">
-      <p className="text-[13px] font-semibold text-heading">
-        {what} belong to a company account. Join your company or create one to continue.
+      <p className="text-[13px] font-semibold text-heading">Open your account to see {what}.</p>
+      <p className="mt-1 max-w-[560px] text-[13px] leading-5 text-[#6B7280]">
+        No company needed — signing in is enough. You can add a registered company name and tax
+        number later in Settings; they are only needed before your first order, because they go on
+        the invoice and the customs paperwork.
       </p>
-      <div className="mt-3 flex gap-2">
-        <ButtonLink href="/settings#company" primary>
-          Join or create a company
-        </ButtonLink>
-        <Link href="/catalogue" className="inline-flex h-9 items-center px-2 text-[13px] font-semibold text-primary">
+      <ActionForm action={openAccount} submit="Open my account">
+        <span className="sr-only">This opens an account in your name. No company details are needed.</span>
+      </ActionForm>
+      <div className="mt-3 border-t border-line pt-3">
+        <Link href="/catalogue" className="text-[13px] font-semibold text-primary">
           Keep browsing
         </Link>
       </div>
@@ -53,14 +62,10 @@ export function DropshipNoCompanyState() {
         tax number later in Settings; they are only asked for before your first order, because they
         go on the invoice and the customs paperwork.
       </p>
-      <ActionForm action={openDropshipAccount} submit="Open my dropship account">
-        <span className="sr-only">This opens a personal dropship account in your name.</span>
+      <ActionForm action={openAccount} submit="Open my dropship account">
+        <span className="sr-only">This opens an account in your name. No company details are needed.</span>
       </ActionForm>
       <div className="mt-3 flex gap-2 border-t border-line pt-3">
-        <Link href="/settings#company" className="text-[13px] font-semibold text-primary">
-          Set up a company account instead
-        </Link>
-        <span className="text-[13px] text-[#9AA3AF]">·</span>
         <Link href="/catalogue" className="text-[13px] font-semibold text-primary">
           Browse the sourcing catalogue
         </Link>

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { rpc } from "@/lib/rpc";
+import { openAccount } from "@/app/account/open-account";
 
 /**
  * Google and the email sign-in link both land here.
@@ -25,6 +27,34 @@ function siteOrigin(request: Request): string {
   return `${proto}://${host}`;
 }
 
+/**
+ * Signing in is all it takes to use the app, so a user who arrives without an
+ * organisation is given one here.
+ *
+ * It has to happen somewhere, because every customer-facing table is scoped
+ * to an organisation in its RLS policy — without one the app is a set of
+ * empty screens. Doing it on the way in means nobody is ever stopped by a
+ * company form; the registered name and tax number are collected in Settings,
+ * before the first order, which is where they matter.
+ *
+ * Never blocks the sign-in. If it fails the person still lands signed in, and
+ * the fallback state on each screen offers the same one click.
+ */
+async function ensureAccount(supabase: Awaited<ReturnType<typeof createClient>>) {
+  try {
+    const { data, error } = await rpc(supabase, "my_org_ids");
+    if (error) {
+      console.error("[auth/callback] my_org_ids failed:", error.message);
+      return;
+    }
+    if ((data ?? []).length > 0) return;
+    const result = await openAccount();
+    if (result && !result.ok) console.error("[auth/callback] could not open an account:", result.message);
+  } catch (e) {
+    console.error("[auth/callback] account setup threw:", e instanceof Error ? e.message : e);
+  }
+}
+
 /** Only our own paths, so ?next= cannot send anyone to another site. */
 function safeNext(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
@@ -40,7 +70,10 @@ export async function GET(request: Request) {
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      await ensureAccount(supabase);
+      return NextResponse.redirect(`${origin}${next}`);
+    }
     console.error("[auth/callback] code exchange failed:", error.message);
     return NextResponse.redirect(`${origin}/sign-in?error=${encodeURIComponent(error.message)}`);
   }

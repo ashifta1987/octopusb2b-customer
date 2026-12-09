@@ -36,7 +36,7 @@ export async function submitEnquiry(_prev: FormState, form: FormData): Promise<F
 
   const supabase = await createClient();
   const { data: org } = await rpc(supabase, "my_org_id");
-  if (!org) return { ok: false, message: "A turnkey enquiry belongs to a company account. Join or create one first." };
+  if (!org) return { ok: false, message: "Your account is still being set up. Reload the page and try again." };
 
   const { error } = await rpc(supabase, "tk_submit_enquiry", {
     p_org: org,
