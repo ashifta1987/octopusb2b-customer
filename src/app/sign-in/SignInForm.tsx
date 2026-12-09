@@ -174,9 +174,9 @@ export function SignInForm() {
           <path d="M12 8h.01" />
         </svg>
         <span>
-          You do not need a company to browse, price, pool or sample. Company name and tax number
-          are asked for once, before your first order, because they go on the invoice and the
-          customs paperwork.
+          You do not need a company to browse, price, pool, sample or dropship. Company name and tax
+          number are asked for once, before your first order, because they go on the invoice and
+          the customs paperwork.
         </span>
       </div>
     </div>

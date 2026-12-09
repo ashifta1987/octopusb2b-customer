@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ButtonLink, EmptyState } from "@/components/catalogue/parts";
+import { ActionForm } from "@/components/forms";
+import { openDropshipAccount } from "@/app/dropship/open-account";
 
 /** Signed out: one sentence, one action. Never an error. */
 export function SignInState({ what }: { what: string }) {
@@ -32,22 +34,34 @@ export function NoCompanyState({ what }: { what: string }) {
 }
 
 /**
- * Dropship pages, signed in with no organisation. Dropship is switched on for
- * every organisation; dropship_merchant_org() is null only when the user has
- * no organisation at all. So the action is "join or create a company" —
- * never "dropship needs to be enabled".
+ * Dropship pages, signed in with no organisation.
+ *
+ * Dropship does not require a company: one click opens a personal account.
+ * It is still an organisation underneath, because every dropship row in the
+ * database is scoped to one — but the person is not asked for a registered
+ * name, country, phone and business type to get in. Those are asked for in
+ * Settings before the first order, where they are genuinely needed.
  */
 export function DropshipNoCompanyState() {
   return (
     <div className="mt-4 rounded-card border border-line bg-white p-4">
       <p className="text-[13px] font-semibold text-heading">
-        Dropship stock and prices are shown to company accounts. Join or create a company to see them.
+        Open your dropship account to see stock and prices.
       </p>
-      <div className="mt-3 flex gap-2">
-        <ButtonLink href="/settings#company" primary>
-          Join or create a company
-        </ButtonLink>
-        <Link href="/catalogue" className="inline-flex h-9 items-center px-2 text-[13px] font-semibold text-primary">
+      <p className="mt-1 max-w-[560px] text-[13px] leading-5 text-[#6B7280]">
+        No company needed — a personal account is enough. You can add a registered company name and
+        tax number later in Settings; they are only asked for before your first order, because they
+        go on the invoice and the customs paperwork.
+      </p>
+      <ActionForm action={openDropshipAccount} submit="Open my dropship account">
+        <span className="sr-only">This opens a personal dropship account in your name.</span>
+      </ActionForm>
+      <div className="mt-3 flex gap-2 border-t border-line pt-3">
+        <Link href="/settings#company" className="text-[13px] font-semibold text-primary">
+          Set up a company account instead
+        </Link>
+        <span className="text-[13px] text-[#9AA3AF]">·</span>
+        <Link href="/catalogue" className="text-[13px] font-semibold text-primary">
           Browse the sourcing catalogue
         </Link>
       </div>

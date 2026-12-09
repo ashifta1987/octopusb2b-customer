@@ -47,7 +47,7 @@ export default async function DropshipCatalogue({
         // get_dropship_catalogue is granted to signed-in users only.
         <EmptyState
           title="Sign in to see dropship stock and prices."
-          body="Dropship is open to every company account. A personal email is enough to sign up."
+          body="Dropship is open to every account — no company needed. A personal email is enough to sign up."
           action={{ label: "Sign in", href: "/sign-in" }}
         />
       ) : orgIds.length === 0 ? (
