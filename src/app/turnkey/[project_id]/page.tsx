@@ -12,6 +12,8 @@ import {
   type TurnkeyPackage,
   type TurnkeySource,
 } from "@/lib/types";
+import Image from "next/image";
+import { publicMediaUrl } from "@/lib/media";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -78,6 +80,7 @@ export default async function TurnkeyProjectPage({
   if (equipment.error) console.error("[turnkey] equipment query failed:", equipment.error.message);
 
   const lead = project.lead_time_days ?? firstPkg?.lead_time_days ?? null;
+  const hero = publicMediaUrl(project.hero_image_path);
   const enquire = withParams("/turnkey-projects/new", { project_id: project.project_id });
 
   const steps = [
@@ -111,10 +114,21 @@ export default async function TurnkeyProjectPage({
 
       <div className="mt-4 grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
         <div className="flex min-w-0 flex-col gap-4">
-          {/* hero_image_path has no known public bucket yet — see GAPS.md */}
-          <div className="flex aspect-[4/3] items-center justify-center rounded-card border border-line bg-[#F1F3F7] text-[12px] text-[#6B7280]">
-            {project.hero_image_alt ?? project.category}
-          </div>
+          {hero ? (
+            <Image
+              src={hero}
+              alt={project.hero_image_alt ?? project.title}
+              width={800}
+              height={600}
+              sizes="(max-width: 900px) 100vw, 420px"
+              priority
+              className="aspect-[4/3] w-full rounded-card border border-line bg-[#F1F3F7] object-cover"
+            />
+          ) : (
+            <div className="flex aspect-[4/3] items-center justify-center rounded-card border border-line bg-[#F1F3F7] text-[12px] text-[#6B7280]">
+              {project.hero_image_alt ?? project.category}
+            </div>
+          )}
 
           <Card title="What is included">
             <ul className="space-y-1.5 text-[13px] text-[#374151]">

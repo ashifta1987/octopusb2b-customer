@@ -14,6 +14,8 @@ import {
 } from "@/components/catalogue/parts";
 import { createClient } from "@/lib/supabase/server";
 import { TURNKEY_CARD_COLUMNS, type TurnkeyCard } from "@/lib/types";
+import Image from "next/image";
+import { publicMediaUrl } from "@/lib/media";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -201,17 +203,27 @@ export default async function TurnkeyCatalogue({
 
 function TurnkeyCardView({ p }: { p: TurnkeyCard }) {
   const href = `${PATH}/${encodeURIComponent(p.project_id)}`;
+  const hero = publicMediaUrl(p.hero_image_path);
   const meta = [p.category, p.floor_area_m2 ? `${p.floor_area_m2.toLocaleString()} sqm` : null]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <article className="flex flex-col overflow-hidden rounded-card border border-line bg-white">
-      {/* hero_image_path is a storage path with no known public bucket yet (GAPS.md),
-          so the picture slot shows the category, as in the design. */}
-      <div className="flex aspect-[4/3] items-center justify-center bg-[#F1F3F7] px-3 text-center text-[12px] text-[#6B7280]">
-        {p.category}
-      </div>
+      {hero ? (
+        <Image
+          src={hero}
+          alt={p.hero_image_alt ?? p.title}
+          width={480}
+          height={360}
+          sizes="(max-width: 900px) 50vw, 300px"
+          className="aspect-[4/3] w-full bg-[#F1F3F7] object-cover"
+        />
+      ) : (
+        <div className="flex aspect-[4/3] items-center justify-center bg-[#F1F3F7] px-3 text-center text-[12px] text-[#6B7280]">
+          {p.category}
+        </div>
+      )}
       <div className="flex grow flex-col px-3.5 py-3">
         {p.is_starter_pick && <Chip tone="green">Starter pick</Chip>}
         <h3 className={`${p.is_starter_pick ? "mt-2" : ""} line-clamp-2 text-[13px] leading-[18px] font-[650]`}>
