@@ -20,7 +20,7 @@ export function NoCompanyState({ what }: { what: string }) {
         {what} belong to a company account. Join your company or create one to continue.
       </p>
       <div className="mt-3 flex gap-2">
-        <ButtonLink href="/settings" primary>
+        <ButtonLink href="/settings#company" primary>
           Join or create a company
         </ButtonLink>
         <Link href="/catalogue" className="inline-flex h-9 items-center px-2 text-[13px] font-semibold text-primary">
@@ -44,7 +44,7 @@ export function DropshipNoCompanyState() {
         Dropship stock and prices are shown to company accounts. Join or create a company to see them.
       </p>
       <div className="mt-3 flex gap-2">
-        <ButtonLink href="/settings" primary>
+        <ButtonLink href="/settings#company" primary>
           Join or create a company
         </ButtonLink>
         <Link href="/catalogue" className="inline-flex h-9 items-center px-2 text-[13px] font-semibold text-primary">

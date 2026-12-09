@@ -4,9 +4,6 @@ import { Breadcrumb, Card, KV, Muted, PageHead, TwoCol } from "@/components/deta
 import { ActionForm, Field, area, field } from "@/components/forms";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
-import { rpc } from "@/lib/rpc";
-import { readWhInventory } from "@/lib/untyped";
-import { GUESSED_PAYLOAD_WRITES } from "@/lib/guarded";
 import Link from "next/link";
 import { bookInbound } from "./actions";
 
@@ -25,11 +22,16 @@ export default async function InboundPage() {
       </Shell>
     );
 
-  const { data: org } = await rpc(supabase, "my_org_id");
-  const inv = org ? await rpc(supabase, "wh_portal_inventory", { p_org: org }) : { data: null, error: null };
-  if (inv.error) console.error("[inbound] wh_portal_inventory failed:", inv.error.message);
-  const items = readWhInventory(inv.data).filter((r) => r.itemId);
-  const live = GUESSED_PAYLOAD_WRITES.wh_create_asn;
+  // wh_client_skus: the organisation's own warehouse SKUs (direct read,
+  // RLS-scoped). Only active SKUs can be booked (BRIEF §3b).
+  const { data: skus, error } = await supabase
+    .from("wh_client_skus")
+    .select("id, sku, name, status")
+    .eq("status", "active")
+    .order("name", { ascending: true })
+    .returns<{ id: string; sku: string; name: string; status: string }[]>();
+  if (error) console.error("[inbound] wh_client_skus failed:", error.message);
+  const items = skus ?? [];
 
   return (
     <Shell>
@@ -64,16 +66,10 @@ export default async function InboundPage() {
         }
       >
         <Card>
-          {!live && (
-            <p className="mb-3 rounded-control bg-[#FEF9C3] px-3 py-2 text-[12px] text-[#854D0E]">
-              Online inbound booking is not switched on yet. You can fill this in, but nothing will be sent. Contact Support
-              to book.
-            </p>
-          )}
           {items.length === 0 ? (
             <Muted>
-              Inbounds are booked against products already set up in your warehouse account. None were found — ask Support
-              to set up a new SKU first.
+              Inbounds are booked against active products in your warehouse account. None were found — ask Support to set
+              up a SKU first.
             </Muted>
           ) : (
             <ActionForm action={bookInbound} submit="Book the inbound">
@@ -81,10 +77,10 @@ export default async function InboundPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <Field label="Product">
-                    <select name="item_id" className={field}>
+                    <select name="sku_id" className={field}>
                       {items.map((i) => (
-                        <option key={i.itemId!} value={i.itemId!}>
-                          {i.name ?? i.sku}
+                        <option key={i.id} value={i.id}>
+                          {i.name} — {i.sku}
                         </option>
                       ))}
                     </select>
@@ -100,10 +96,10 @@ export default async function InboundPage() {
                   <input name="pallets" inputMode="numeric" className={field} />
                 </Field>
                 <Field label="Coming from">
-                  <select name="source" className={field}>
-                    <option value="factory">Factory</option>
-                    <option value="warehouse">Another warehouse</option>
-                    <option value="courier">Your own courier</option>
+                  <select name="source_label" className={field}>
+                    <option value="Coming from: factory">Factory</option>
+                    <option value="Coming from: another warehouse">Another warehouse</option>
+                    <option value="Coming from: own courier">Your own courier</option>
                   </select>
                 </Field>
               </div>

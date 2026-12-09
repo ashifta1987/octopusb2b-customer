@@ -316,3 +316,20 @@ Format: screen · what is missing · what the UI does instead.
   "Needs you" tab not built (no field). Notification links are followed only when relative.
 - **Buttons page** uses inline SVG icons: no icon package (Lucide) is installed, and adding one was
   out of scope overnight.
+
+## Resolved 9 Dec (BRIEF §3b)
+
+- **Join or create a company** → `complete_onboarding`, wired on `/settings#company`; every
+  "join or create a company" state links there. `submit_kyc` is no longer used.
+- **Passport upload and view** → bucket `turnkey-passports`, live. Upload goes from the browser
+  under the user's session; view is a 60-second signed URL opened in a new tab; delete removes the
+  row and then the stored object. **Path layout is still a guess:**
+  `<project_id>/<trip_id>/<traveller_id>.<ext>` (§3b names the bucket, not the layout). If the
+  storage policy disagrees, the upload is refused and nothing is stored.
+- **`wh_create_asn`** → live with the §3b shape (`p_warehouse` null, `p_lines` `[{ sku_id, qty }]`,
+  SKUs from active `wh_client_skus`). `UNKNOWN_SKU` / `INVALID_QTY` handled.
+- **`create_brand_project`** → live with the §3b payload; logos upload to
+  `brand-logos/<org_id>/…`. Placement, run quantity and colours were removed from the form: the
+  payload has no keys for them. `BAD_LOGO_PATH` handled.
+- **Direct-read approval is conditional on RLS** — see NIGHT-REPORT part 3. I could not confirm it
+  with the access I have; `docs/rls-check.sql` is the read-only query to run.

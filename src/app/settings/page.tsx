@@ -9,7 +9,7 @@ import { humanise } from "@/lib/status";
 import { readAccountTeam } from "@/lib/untyped";
 import type { Database } from "@/lib/database.types";
 import Link from "next/link";
-import { submitCompany } from "./actions";
+import { completeOnboarding } from "./onboarding";
 
 export const dynamic = "force-dynamic";
 
@@ -102,31 +102,41 @@ export default async function SettingsPage() {
             {orgIds.length === 0 ? (
               <>
                 <p className="mb-3 text-[13px] text-[#374151]">
-                  You are not part of a company account yet. To join an existing company, ask its owner to invite you. To set
-                  up your own, submit your company details — they appear on proforma invoices, commercial invoices and
-                  customs paperwork.
+                  You are not part of a company account yet. Set one up here: you become its owner, and the wallet opens
+                  with it. To join a company that already uses Octopus instead, ask its owner to add you. The company name
+                  appears on proforma invoices, commercial invoices and customs paperwork.
                 </p>
-                <ActionForm action={submitCompany} submit="Submit company details">
+                <ActionForm action={completeOnboarding} submit="Create my company account">
                   <div className="grid max-w-[760px] grid-cols-2 gap-3">
-                    <Field label="Registered name">
-                      <input name="company" required className={field} />
-                    </Field>
-                    <Field label="Registration number">
-                      <input name="reg_no" required className={field} />
-                    </Field>
-                    <div className="col-span-2">
-                      <Field label="Registered address">
-                        <input name="address" required className={field} />
-                      </Field>
-                    </div>
-                    <Field label="Contact name">
-                      <input name="contact" required defaultValue={me.data?.full_name ?? ""} className={field} />
-                    </Field>
-                    <Field label="Email">
-                      <input name="email" type="email" required defaultValue={me.data?.email ?? user.email ?? ""} className={field} />
+                    <Field label="Your full name">
+                      <input name="full_name" required defaultValue={me.data?.full_name ?? ""} className={field} />
                     </Field>
                     <Field label="Phone">
-                      <input name="phone" type="tel" className={field} />
+                      <input name="phone" type="tel" required className={field} />
+                    </Field>
+                    <div className="col-span-2">
+                      <Field label="Company registered name">
+                        <input name="company" required className={field} />
+                      </Field>
+                    </div>
+                    <Field label="Country of registration">
+                      <input name="country" required placeholder="e.g. United Arab Emirates" className={field} />
+                    </Field>
+                    <Field label="City">
+                      <input name="city" className={field} />
+                    </Field>
+                    <Field label="Kind of business">
+                      <select name="business_type" required defaultValue="" className={field}>
+                        <option value="" disabled>
+                          Choose one
+                        </option>
+                        <option value="retailer">Retailer</option>
+                        <option value="wholesaler">Wholesaler or distributor</option>
+                        <option value="ecommerce">Online seller</option>
+                        <option value="brand">Brand owner</option>
+                        <option value="hospitality">Hospitality or food service</option>
+                        <option value="other">Something else</option>
+                      </select>
                     </Field>
                   </div>
                 </ActionForm>

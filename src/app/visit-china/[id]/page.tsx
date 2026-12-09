@@ -18,6 +18,7 @@ import {
 } from "@/lib/trips";
 import { notFound } from "next/navigation";
 import { deletePassport } from "./actions";
+import { PassportUpload, PassportView } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -139,12 +140,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
                 </div>
                 {t ? (
                   <>
-                    {/* STUB: viewing needs a 60-second signed URL from the private
-                        bucket; the bucket is not confirmed. No image is ever
-                        rendered from a long-lived URL. See GAPS.md. */}
-                    <span title="Viewing is not available yet" className="text-[12px] font-semibold text-[#9AA3AF]">
-                      View
-                    </span>
+                    <PassportView travellerId={t.id} />
                     <ActionForm action={deletePassport} submit="Delete passport" className="flex items-center gap-2">
                       <input type="hidden" name="traveller_id" value={t.id} />
                       <input type="hidden" name="trip_id" value={trip.id} />
@@ -154,21 +150,16 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
                     </ActionForm>
                   </>
                 ) : (
-                  // STUB: upload needs the private bucket name (unconfirmed) and
-                  // then tk_add_trip_passport. See GAPS.md.
-                  <span title="Upload is not available yet" className="text-[12px] font-semibold text-[#9AA3AF]">
-                    {canUpload.data === false ? "Uploads closed" : "Upload"}
-                  </span>
+                  canUpload.data === false ? (
+                    <span className="text-[12px] text-[#6B7280]">Uploads closed</span>
+                  ) : (
+                    <PassportUpload projectId={trip.project_id} tripId={trip.id} position={i + 1} />
+                  )
                 )}
               </li>
             ))}
           </ul>
           <p className="mt-2 text-[12px] text-[#6B7280]">{retention}</p>
-          {slots.some((s) => !s) && (
-            <p className="mt-1 text-[12px] text-[#6B7280]">
-              Online passport upload is not switched on yet. Send copies through Support and the trip desk adds them.
-            </p>
-          )}
         </Card>
 
         <Card title="Trip report">

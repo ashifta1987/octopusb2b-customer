@@ -37,9 +37,10 @@ export const TRIP_COLUMNS =
   "id, seq, project_id, status, start_on, end_on, days, travellers, included_travellers, visa_letters, car_days, airport_pickups, hotel_help, day_cents, extra_traveller_day_cents, visa_letter_cents, car_day_cents, airport_pickup_cents, hotel_help_cents, list_cents, itinerary, guide_name, trip_report, client_message, confirmed_at, completed_at, cancelled_at, created_at";
 
 /**
- * Travellers. file_path is DELIBERATELY NOT SELECTED: the passport path never
- * leaves the database in this app — it is not rendered, logged or sent to the
- * browser. Viewing a passport needs a 60-second signed URL (not built; GAPS).
+ * Travellers. file_path is DELIBERATELY NOT SELECTED for pages: the passport
+ * path is read only inside the passport server actions (to sign a 60-second
+ * URL or to delete the object) and is never rendered, logged or sent to the
+ * browser. See src/app/visit-china/[id]/actions.ts.
  */
 export type Traveller = Pick<T["tk_trip_travellers"]["Row"], "id" | "full_name" | "position" | "created_at">;
 export const TRAVELLER_COLUMNS = "id, full_name, position, created_at";

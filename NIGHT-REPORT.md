@@ -322,3 +322,76 @@ to wire it.
 
 Nothing has been run signed in, and nothing has been looked at in a browser. Chrome remote
 debugging was off. The two-account test is still to do, now across about 40 routes.
+
+---
+
+# Night report, part 3 — §3b answers wired (9 Dec, morning)
+
+No write was executed. `npm run build` passed; one commit, pushed.
+
+## Done
+
+- **`complete_onboarding`** is the "join or create a company" action. It is on `/settings#company`,
+  and every no-company state links there.
+  - The form asks for full name, phone, company, country, city and kind of business.
+  - `p_business_type` values `retailer`, `wholesaler`, `ecommerce`, `brand`, `hospitality`, `other`
+    are **my guess** (the column is free text).
+- **Passports are live**, in bucket `turnkey-passports`.
+  - **Upload:** the browser uploads under the user's own session, then the app calls
+    `tk_add_trip_passport`. If that call fails, the uploaded object is removed. JPG, PNG or PDF,
+    10 MB maximum.
+  - **View:** the server reads the path (RLS decides who may), signs a **60-second** URL and
+    returns only the URL. It opens in a new tab with `opener` cut. No `<img>`.
+  - **Delete:** the app reads the path, calls `tk_delete_trip_passport`, then removes that exact
+    object.
+  - No path is ever logged, rendered or put in an error message. Failures log a fixed string.
+  - **Still a guess:** the path layout `<project_id>/<trip_id>/<traveller_id>.<ext>`. §3b names
+    the bucket but not the layout. A wrong layout means the storage policy refuses the upload and
+    nothing is stored. Please confirm the layout `tk_passport_file_visible` expects.
+- **Both guarded forms are on**, and `src/lib/guarded.ts` is deleted.
+  - **`wh_create_asn`:**
+    - Arguments: own `p_org`, `p_warehouse` null, `p_source` default, `p_lines`
+      `[{ sku_id, qty }]`.
+    - The SKU list is active `wh_client_skus` rows, which is a new direct read.
+    - Quantity is checked as 1–7 digits, and the date cannot be in the past.
+  - **`create_brand_project`:**
+    - Payload: exactly the §3b keys.
+    - Logos go to `brand-logos/<org_id>/<random>-<name>`, and the org-id prefix is re-checked
+      on the server.
+    - The form fields for placement, run quantity, colours and languages are gone, because the
+      payload has no keys for them.
+- **`approve_quote`** is still not wired.
+
+## Direct reads — RLS condition: NOT confirmed
+
+I can't confirm RLS or policies with the access I have. The app only holds the anon key, there
+is no Supabase CLI or database password on this machine, and no function exposes `pg_policies`.
+
+What an anon probe showed (anon key, read-only):
+
+| Object | Anon result | What it tells us |
+|---|---|---|
+| `store_orders`, `store_order_items`, `dropship_listings`, `wh_asns`, `wh_client_skus`, `tk_client_projects`, `tk_client_quotes`, `tk_client_quote_lines`, `tk_trips`, `tk_trip_travellers`, `tk_trip_fees`, `tk_services`, `brand_projects`, `assistant_messages`, `tickets` | 42501 permission denied | Anon has no grant, so signed-out visitors can't read them. Says nothing about RLS for signed-in users. |
+| `pool_pledge_mine_view`, `assistant_session_mine_view` | 42501 permission denied | Same. |
+| `pool_public_view`, `pool_public_events` | 200, 0 rows | Readable by anon; nothing visible today. |
+| `tk_stages` | 200, **8 rows** | A lookup table (stage names). It has no `org_id`, so "org-scoped" doesn't apply. Not customer data. |
+
+**What I need from you:** run `docs/rls-check.sql` in the Supabase SQL editor. It's read-only.
+For each object it shows `rls_enabled`, the policy count and each policy's `USING` clause, and
+for views the definition and `security_invoker`.
+
+- Views matter most. RLS does not apply to a view itself, so the two `*_mine_view` views are safe
+  only if they are `security_invoker` or filter by `auth.uid()` / `my_org_ids()` in the
+  definition.
+- I have **not removed anything**. No object showed evidence of having no policy, and taking the
+  reads out would empty stage 6 on a guess.
+- Send me the rows that fail and I'll take those reads out the same day.
+
+## Guess list, updated
+
+- **Resolved by §3b:** `wh_create_asn` lines, the `create_brand_project` payload, and the bucket
+  names.
+- **Still open:**
+  - G1–G8 from part 2.
+  - The passport path layout.
+  - The `p_business_type` values.
