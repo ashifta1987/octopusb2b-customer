@@ -82,11 +82,11 @@ async function Body({ supabase }: { supabase: Awaited<ReturnType<typeof getViewe
           </Card>
           <Card title="Changing plan">
             <p className="text-[13px] text-[#6B7280]">
-              Switching, pausing or cancelling a plan is not available in the portal yet. Ask us and we will set it up
-              for you.
+              Switching plans is arranged with the team. Pausing or cancelling starts here and the team confirms the
+              date with you.
             </p>
             <div className="mt-3">
-              <ButtonLink href="/support">Ask about a plan</ButtonLink>
+              <ButtonLink href="/plan/cancel">Pause or cancel</ButtonLink>
             </div>
           </Card>
         </>

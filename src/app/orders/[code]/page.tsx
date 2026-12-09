@@ -84,11 +84,14 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
         title={order.code}
         chips={<Chip tone={st.tone}>{st.label}</Chip>}
         actions={
-          owed > 0 ? (
-            <ButtonLink href="/pay" primary>
-              Pay {money(owed, order.currency)}
-            </ButtonLink>
-          ) : undefined
+          <>
+            <ButtonLink href={`/orders/${encodeURIComponent(order.code)}/cancel`}>Cancel order</ButtonLink>
+            {owed > 0 && (
+              <ButtonLink href="/pay" primary>
+                Pay {money(owed, order.currency)}
+              </ButtonLink>
+            )}
+          </>
         }
       />
 

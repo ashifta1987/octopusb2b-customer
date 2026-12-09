@@ -33,6 +33,7 @@ export default async function WalletPage() {
         <h1 className="text-[19px] leading-7 font-bold text-heading">Wallet</h1>
         <div className="grow" />
         <ButtonLink href="/documents">Download statement</ButtonLink>
+        <ButtonLink href="/refund">Request a refund</ButtonLink>
         <ButtonLink href="/wallet/top-up" primary>
           Top up
         </ButtonLink>

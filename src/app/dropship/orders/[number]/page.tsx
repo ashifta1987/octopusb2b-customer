@@ -229,6 +229,16 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
         </Card>
 
         <Card title="Something wrong with this one?">
+          <p className="mb-3 text-[12px] text-[#6B7280]">
+            Parcel lost or arrived damaged?{" "}
+            <Link
+              href={`/dropship/orders/${encodeURIComponent(o.order_number)}/claim`}
+              className="font-semibold text-primary"
+            >
+              Raise a claim
+            </Link>{" "}
+            — the money stays with Octopus until it is decided.
+          </p>
           {cancellable ? (
             <>
               <p className="mb-3 text-[12px] text-[#6B7280]">
