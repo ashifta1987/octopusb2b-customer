@@ -14,7 +14,8 @@ import {
 } from "@/components/catalogue/parts";
 import { createClient } from "@/lib/supabase/server";
 import { money } from "@/lib/status";
-import { CATEGORY_COLUMNS, PRODUCT_CARD_COLUMNS, type Category, type ProductCard } from "@/lib/types";
+import { PRODUCT_CARD_COLUMNS, type ProductCard } from "@/lib/types";
+import { getCatalogueFacets } from "@/lib/public-data";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -91,27 +92,25 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   list = list.order("created_at", { ascending: false });
 
   const from = (page - 1) * PAGE_SIZE;
-  const [res, cats, facet] = await Promise.all([
+  // The tab names and counts are the same for every visitor, so they come
+  // from a five-minute cache rather than a full read of every product's
+  // category on each request.
+  const [res, facets] = await Promise.all([
     list.range(from, from + PAGE_SIZE - 1).returns<ProductCard[]>(),
-    supabase.from("categories").select(CATEGORY_COLUMNS).returns<Category[]>(),
-    // Just the category of every product, to count the tabs. One small column.
-    supabase.from("products").select("category_id").returns<{ category_id: string | null }[]>(),
+    getCatalogueFacets(),
   ]);
 
   // Database errors go to the server log, never to the customer: the raw
   // message leaks column and policy names.
   if (res.error) console.error("[catalogue] products query failed:", res.error.message);
-  if (cats.error) console.error("[catalogue] categories query failed:", cats.error.message);
-  if (facet.error) console.error("[catalogue] category counts failed:", facet.error.message);
 
   const products = res.data ?? [];
   const total = res.count ?? 0;
   const pages = Math.ceil(total / PAGE_SIZE);
 
-  const counts = new Map<string, number>();
-  for (const r of facet.data ?? []) if (r.category_id) counts.set(r.category_id, (counts.get(r.category_id) ?? 0) + 1);
-  const allCount = facet.data?.length ?? 0;
-  const nameOf = new Map((cats.data ?? []).map((c) => [c.id, c.name]));
+  const counts = new Map(Object.entries(facets.counts));
+  const allCount = facets.total;
+  const nameOf = new Map(Object.entries(facets.names));
   const categories = [...counts.entries()]
     .filter(([id]) => nameOf.has(id))
     .sort((a, b) => b[1] - a[1] || (nameOf.get(a[0]) ?? "").localeCompare(nameOf.get(b[0]) ?? ""))
