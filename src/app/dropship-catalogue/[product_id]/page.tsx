@@ -1,8 +1,8 @@
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed, buttonClass, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, PlainText, Table, usdCents } from "@/components/detail";
-import { SignInState } from "@/components/states";
-import { createClient } from "@/lib/supabase/server";
+import { DropshipNoCompanyState, SignInState } from "@/components/states";
+import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { readDropshipProduct } from "@/lib/dropship";
 import { MarginPreview, PushButton } from "./client";
@@ -22,19 +22,16 @@ export default async function DropshipProductPage({
   const id = decodeURIComponent(product_id);
   const sp = await searchParams;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user, orgIds } = await getViewer();
 
   const crumbs = [{ label: "Dropship catalogue", href: "/dropship-catalogue" }];
 
-  if (!user) {
+  if (!user || orgIds.length === 0) {
     return (
       <Shell>
         <Breadcrumb items={[...crumbs, { label: "Product" }]} />
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship product</h1>
-        <SignInState what="dropship stock, routes and landed prices" />
+        {!user ? <SignInState what="dropship stock, routes and landed prices" /> : <DropshipNoCompanyState />}
       </Shell>
     );
   }

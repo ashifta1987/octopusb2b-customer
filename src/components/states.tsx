@@ -30,3 +30,27 @@ export function NoCompanyState({ what }: { what: string }) {
     </div>
   );
 }
+
+/**
+ * Dropship pages, signed in with no organisation. Dropship is switched on for
+ * every organisation; dropship_merchant_org() is null only when the user has
+ * no organisation at all. So the action is "join or create a company" —
+ * never "dropship needs to be enabled".
+ */
+export function DropshipNoCompanyState() {
+  return (
+    <div className="mt-4 rounded-card border border-line bg-white p-4">
+      <p className="text-[13px] font-semibold text-heading">
+        Dropship stock and prices are shown to company accounts. Join or create a company to see them.
+      </p>
+      <div className="mt-3 flex gap-2">
+        <ButtonLink href="/settings" primary>
+          Join or create a company
+        </ButtonLink>
+        <Link href="/catalogue" className="inline-flex h-9 items-center px-2 text-[13px] font-semibold text-primary">
+          Browse the sourcing catalogue
+        </Link>
+      </div>
+    </div>
+  );
+}

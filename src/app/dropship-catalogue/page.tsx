@@ -13,6 +13,8 @@ import {
   withParams,
 } from "@/components/catalogue/parts";
 import { createClient } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/viewer";
+import { DropshipNoCompanyState } from "@/components/states";
 import { rpc } from "@/lib/rpc";
 import type { DropshipCatalogueRow, DropshipCountry } from "@/lib/types";
 import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
@@ -35,23 +37,21 @@ export default async function DropshipCatalogue({
   const q = firstParam(sp.q)?.trim() ?? "";
   const page = pageParam(sp.page);
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user, orgIds } = await getViewer();
 
   return (
     <Shell>
       <Header />
 
       {!user ? (
-        // get_dropship_catalogue is granted to signed-in users only. A personal
-        // email is enough — no company needed to browse.
+        // get_dropship_catalogue is granted to signed-in users only.
         <EmptyState
           title="Sign in to see dropship stock and prices."
-          body="A personal email is enough — you do not need a company to browse."
+          body="Dropship is open to every company account. A personal email is enough to sign up."
           action={{ label: "Sign in", href: "/sign-in" }}
         />
+      ) : orgIds.length === 0 ? (
+        <DropshipNoCompanyState />
       ) : (
         <Catalogue q={q} page={page} countryParam={firstParam(sp.country)} />
       )}
