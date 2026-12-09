@@ -160,7 +160,10 @@ Cookie sessions via `@supabase/ssr` so Server Components see the user. Never loc
 > The sample rows inside them are mock data for the picture; the real data comes from §3.
 
 ### Type
-**Rubik**, 300–700. Base 13px / 20px line height. H1 19px/28px weight 700.
+
+> **Logo:** `public/octopus-b2b-logo.jpg` — the real wordmark, on a white panel inside the navy
+> sidebar. Never render the brand as text.
+**Rubik**, 300–700, everywhere. (The design boards were originally drawn in Inter; corrected 9 Dec to match the live site, the back office and this app.) Base 13px / 20px line height. H1 19px/28px weight 700.
 Section heading 14–15px weight 650. Small print 11–12px.
 
 ### Colour
