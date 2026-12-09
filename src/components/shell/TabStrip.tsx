@@ -26,19 +26,23 @@ export function TabStrip() {
               "flex items-center gap-[7px] rounded-t-[9px] px-3.5 whitespace-nowrap text-[12.5px]",
               on
                 ? "-mb-px bg-page pt-[9px] pb-2.5 font-bold text-primary shadow-[inset_0_3px_0_0_#2563EB]"
-                : "border border-b-0 border-white/15 bg-white/[.09] py-[9px] font-medium text-[#C9CEE4] hover:bg-white/[.14]",
+                // Inactive tabs were #C9CEE4 at weight 500. Readable (10.5:1 on
+                // the navy) but visually faint next to the active tab, so they
+                // are lifted to #DDE3F5 at 600 with a slightly stronger fill.
+                // The design boards carry the same values.
+                : "border border-b-0 border-white/20 bg-white/[.12] py-[9px] font-semibold text-[#DDE3F5] hover:bg-white/[.18]",
             ].join(" ")}
           >
-            <Icon name={tab.label} size={14} color={on ? "#2563EB" : "#A7AECB"} />
+            <Icon name={tab.label} size={14} color={on ? "#2563EB" : "#C3CBE4"} />
             {tab.label}
-            <span aria-hidden className="text-[13px] text-[#7C85A8]">
+            <span aria-hidden className="text-[13px] text-[#95A0C4]">
               ×
             </span>
           </Link>
         );
       })}
       <span className="flex-1" />
-      <span className="mb-2 rounded-[7px] border border-white/15 bg-white/10 px-2.5 py-[5px] text-[12px] font-semibold text-[#C9CEE4]">
+      <span className="mb-2 rounded-[7px] border border-white/20 bg-white/[.12] px-2.5 py-[5px] text-[12px] font-semibold text-[#DDE3F5]">
         4 more
       </span>
     </nav>

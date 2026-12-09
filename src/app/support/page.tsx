@@ -63,15 +63,6 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       <TwoCol
         aside={
           <>
-            <Card title="Ask Octo first">
-              <p className="text-[12px] leading-5 text-[#6B7280]">
-                The assistant answers order status, documents and catalogue questions without a ticket, and hands over to a
-                person when it cannot.
-              </p>
-              <div className="mt-2">
-                <ButtonLink href="/octo">Open Octo</ButtonLink>
-              </div>
-            </Card>
             <Card title="Common questions">
               <ul className="space-y-1.5 text-[13px]">
                 {[

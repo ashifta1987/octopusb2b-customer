@@ -15,7 +15,9 @@ import { saveInterests } from "./interests";
 export const dynamic = "force-dynamic";
 
 type T = Database["public"]["Tables"];
-type Org = Pick<T["organizations"]["Row"], "id" | "name" | "registration_no" | "city" | "country" | "website" | "business_type" | "kyc_status" | "created_at">;
+/* kyc_status is deliberately not read: verification is an internal state and
+   is not shown to the customer. */
+type Org = Pick<T["organizations"]["Row"], "id" | "name" | "registration_no" | "city" | "country" | "website" | "business_type" | "created_at">;
 type Member = Pick<T["org_members"]["Row"], "org_id" | "user_id" | "member_role" | "created_at">;
 type Person = Pick<T["profiles"]["Row"], "id" | "full_name" | "email">;
 type Address = Pick<T["addresses"]["Row"], "id" | "label" | "line1" | "line2" | "city" | "region" | "postal_code" | "country" | "is_default">;
@@ -41,7 +43,7 @@ export default async function SettingsPage() {
 
   // organizations, org_members, profiles and addresses are org-scoped (BRIEF §3B).
   const [orgs, members, addresses, sessions, team, me, interests] = await Promise.all([
-    supabase.from("organizations").select("id, name, registration_no, city, country, website, business_type, kyc_status, created_at").returns<Org[]>(),
+    supabase.from("organizations").select("id, name, registration_no, city, country, website, business_type, created_at").returns<Org[]>(),
     supabase.from("org_members").select("org_id, user_id, member_role, created_at").returns<Member[]>(),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<Address[]>(),
     rpc(supabase, "my_active_sessions"),
@@ -80,7 +82,6 @@ export default async function SettingsPage() {
                 rows={[
                   ["Signed in as", me.data?.email ?? user.email ?? "—"],
                   ["Customer since", formatDate(org?.created_at) ?? "—"],
-                  ["Verification", org ? humanise(org.kyc_status) : "—"],
                 ]}
               />
             </Card>
@@ -164,7 +165,6 @@ export default async function SettingsPage() {
                         ["Registration number", o.registration_no ?? "—"],
                         ["Location", [o.city, o.country].filter(Boolean).join(", ") || "—"],
                         ["Website", o.website ?? "—"],
-                        ["Verification", <Chip key="k" tone={o.kyc_status === "verified" ? "green" : "amber"}>{humanise(o.kyc_status)}</Chip>],
                       ]}
                     />
                   </div>

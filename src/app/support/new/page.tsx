@@ -50,10 +50,14 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
       <PageHead title="New ticket" actions={<ButtonLink href="/support">Back</ButtonLink>} />
       <TwoCol
         aside={
-          <Card title="Faster with Octo">
-            <p className="text-[12px] leading-5 text-[#6B7280]">Order status and documents are often quicker to get from Octo.</p>
-            <div className="mt-2">
-              <ButtonLink href="/octo">Open Octo</ButtonLink>
+          <Card title="Before you open a ticket">
+            <p className="text-[12px] leading-5 text-[#6B7280]">
+              Order status, invoices and shipping documents are on the order itself, and the common questions are
+              answered in Help.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <ButtonLink href="/orders">My orders</ButtonLink>
+              <ButtonLink href="/help">Help</ButtonLink>
             </div>
           </Card>
         }

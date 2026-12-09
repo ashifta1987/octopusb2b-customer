@@ -89,9 +89,8 @@ export default function HelpPage() {
               </ul>
             </Card>
             <Card title="Still stuck?">
-              <p className="text-[12px] text-[#6B7280]">Octo answers order and document questions. A ticket reaches a person.</p>
+              <p className="text-[12px] text-[#6B7280]">A ticket reaches a person on the Octopus team.</p>
               <div className="mt-2 flex gap-2">
-                <ButtonLink href="/octo">Ask Octo</ButtonLink>
                 <ButtonLink href="/support/new" primary>
                   Open a ticket
                 </ButtonLink>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { signOut } from "@/app/auth/actions";
 
 export function TopBar({ email }: { email?: string | null }) {
   const initials = email ? email.slice(0, 2).toUpperCase() : "—";
@@ -51,6 +52,25 @@ export function TopBar({ email }: { email?: string | null }) {
           <span className="block font-semibold text-heading">{email ?? "Not signed in"}</span>
           <span className="block text-[11px] text-[#6B7280]">Buyer</span>
         </span>
+        {email ? (
+          // A form, not a link: signing out changes state, so it has to be a
+          // POST. A link could be followed by a prefetch and sign you out.
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="rounded-button border border-line px-2.5 py-1.5 text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
+            >
+              Sign out
+            </button>
+          </form>
+        ) : (
+          <Link
+            href="/sign-in"
+            className="rounded-button bg-primary px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
+          >
+            Sign in
+          </Link>
+        )}
       </div>
     </header>
   );
