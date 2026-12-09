@@ -114,7 +114,6 @@ function authHeader(customer: string, secret: string): string {
   return "Basic " + btoa(`${customer}&${secret}`);
 }
 
-/** Steps the backend will bill: ceil(weight / step_g), matching the SQL. */
 /**
  * Quoted amount → US cents.
  *
@@ -131,6 +130,7 @@ function toUsdCents(amount: number, currency: string, cnyPerUsd: number | null):
   return null;
 }
 
+/** Steps the backend will bill: ceil(weight / step_g), matching the SQL. */
 function stepsFor(weightG: number, stepG: number): number {
   return Math.ceil(weightG / stepG);
 }
