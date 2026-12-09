@@ -234,3 +234,55 @@ Format: screen · what is missing · what the UI does instead.
 - **Wallet · refunds** go to Support (gap #2: refunds are staff-only).
 - **Pay an order · stub at `/pay`.** It calls no function (see "Blocking: paying for goods
   from the wallet" above). The Invoices "Pay from wallet" link stays and now opens `/wallet`.
+
+### Stage 6 — pools, dropship store, 3PL, turnkey projects, Visit China, brand, channels (no write run)
+
+- **Direct table reads with no list function** (RLS-scoped, like `quote_list_items`; please
+  confirm each): `store_orders`, `store_order_items`, `dropship_listings`, `wh_asns`,
+  `tk_client_projects`, `tk_stages`, `tk_client_quotes`, `tk_client_quote_lines`, `tk_trips`,
+  `tk_trip_travellers` (never `file_path`), `tk_trip_fees`, `tk_services`, `brand_projects`,
+  and the views `pool_pledge_mine_view`, `pool_public_view`, `pool_public_events`. Typed table
+  reads were preferred over `ds_orders_page` / `wh_list_asns` because those return untyped
+  Json.
+- **Untyped Json readers G1–G9** (`src/lib/untyped.ts`): `ds_dashboard`, `wh_portal_inventory`,
+  `ds_order_detail_events`, `ds_channels_page`, `tk_trip_estimate`, `tk_request_trip`'s return,
+  `store_orders.shipping_address`. Every guessed key is listed in NIGHT-REPORT.md.
+- **Two writes with guessed Json payloads ship switched off** (`src/lib/guarded.ts`):
+  `wh_create_asn(p_lines)` and `create_brand_project(p)`. The forms are built and wired; the
+  action refuses until the shape is confirmed.
+- **Passports · upload and view are stubs.** The private bucket name is not known, so no
+  upload (then `tk_add_trip_passport`) and no 60-second signed URL can be made. No passport is
+  ever rendered, and `file_path` is never selected. Delete is wired to `tk_delete_trip_passport`;
+  its return value (likely the storage path) is discarded, never logged. Whether the function
+  also removes the storage object is unconfirmed.
+- **Visit China · prices.** The request screen prices only through `tk_trip_estimate`. The
+  landing page lists published rates read from `tk_services` (the group of the `visit_china`
+  row) as "from"; nothing is hard-coded. The trip page breaks down the fee from the trip's own
+  stored cents columns and shows the agreed `tk_trip_fees` amount when one is approved.
+  `tk_trips` has no currency column — USD is assumed for its cents.
+- **Visit China · `tk_request_trip` needs `p_project`.** A visit can only be requested against
+  one of the organisation's turnkey projects; users without one are sent to start an enquiry.
+  Cancelling a trip (`tk_cancel_trip`) is not wired — unclear whether customers may call it.
+- **MOQ pools · opening a pool.** `open_pool` exists but was not wired (not in the brief's
+  list); "Open a pool" points at the catalogue. `confirm_pool_deposit` takes `p_provider_event`
+  like `confirm_topup` and is not wired.
+- **Dropship order · cancel** is shown only for `merchant_status` values guessed to mean "not
+  started" (`DS_CANCELLABLE_STATUSES`); any other value hides it. Claims (`ds10_claim_open`)
+  are not wired: `p_kind` / `p_choice` values unknown. "Hold this dispatch" and "Resend to
+  buyer" have no function.
+- **Dropship store · costs** read `store_orders.total_cents` as USD (no currency column; the
+  buyer's currency is `buyer_currency`).
+- **3PL · charges, cycle counts, "plan a clearance".** `wh_portal_invoices` not merged in;
+  charges point to Invoices. ASN detail/cancel not built.
+- **Turnkey projects · BOQ approval, layout drawings, install checklist, "request a change"**
+  have no customer function. The BOQ is shown read-only with "terms vary by supplier".
+- **Turnkey enquiry · `tk_submit_enquiry`.** All nine arguments are required: unknown floor
+  area is sent as `0`, "Something else" as an empty `p_catalogue_project`. Floor plan upload has
+  no parameter.
+- **Make My Brand · approve proof / sample / reject** would be `set_brand_project_status`;
+  allowed customer transitions are unknown, so not wired. Brand kit and artwork upload not built.
+- **My sales channels · connect, disconnect, API key, webhooks, AI connector** not built
+  (`ds_channel_settings_save` takes untyped Json).
+- **Correction to stage 3:** `approve_quote(p_quote, p_terms_version)` **does exist** — I missed
+  it by searching for "accept". It is probably the customer accept path. Not wired: it creates
+  an order and a PI, and you held stage 4. Decide before wiring.

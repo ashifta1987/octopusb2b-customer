@@ -136,3 +136,60 @@ export function formatDate(iso: string | null | undefined) {
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** Page heading row: h1 (19/28, 700) with optional chips and actions on the right. */
+export function PageHead({
+  title,
+  chips,
+  actions,
+}: {
+  title: string;
+  chips?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <h1 className="text-[19px] leading-7 font-bold text-heading">{title}</h1>
+      {chips}
+      <div className="grow" />
+      {actions}
+    </div>
+  );
+}
+
+export function Intro({ children }: { children: React.ReactNode }) {
+  return <p className="mt-1 max-w-[900px] text-[13px] text-[#6B7280]">{children}</p>;
+}
+
+/** Two-column layout: content + 320px aside (BRIEF §5). */
+export function TwoCol({ children, aside }: { children: React.ReactNode; aside: React.ReactNode }) {
+  return (
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+      <div className="flex flex-col gap-4">{aside}</div>
+    </div>
+  );
+}
+
+export function KV({ rows }: { rows: [string, React.ReactNode][] }) {
+  return (
+    <div className="space-y-1.5 text-[13px]">
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex justify-between gap-3">
+          <span className="text-[#6B7280]">{k}</span>
+          <span className="text-right font-semibold text-heading tabular-nums">{v ?? "—"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
+  return (
+    <section className="rounded-card border border-line bg-white p-4">
+      <div className="text-[11px] text-[#6B7280]">{label}</div>
+      <div className="text-[19px] font-bold text-heading tabular-nums">{value ?? "—"}</div>
+      {sub && <div className="text-[11px] text-[#6B7280]">{sub}</div>}
+    </section>
+  );
+}

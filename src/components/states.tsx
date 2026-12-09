@@ -54,3 +54,10 @@ export function DropshipNoCompanyState() {
     </div>
   );
 }
+
+/** Sign-in or no-company state for org-scoped screens, or null when the viewer may proceed. */
+export function gateState(user: unknown, orgIds: string[], what: string, plural: string) {
+  if (!user) return <SignInState what={what} />;
+  if (orgIds.length === 0) return <NoCompanyState what={plural} />;
+  return null;
+}

@@ -1,0 +1,152 @@
+import { Shell } from "@/components/shell/Shell";
+import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
+import { Card, KV, PageHead, Stat, Table, TwoCol, formatDate, Intro } from "@/components/detail";
+import { gateState } from "@/components/states";
+import { getViewer } from "@/lib/viewer";
+import { rpc } from "@/lib/rpc";
+import { humanise } from "@/lib/status";
+import { readWhInventory } from "@/lib/untyped";
+import type { Database } from "@/lib/database.types";
+
+export const dynamic = "force-dynamic";
+
+type Asn = Pick<
+  Database["public"]["Tables"]["wh_asns"]["Row"],
+  "id" | "code" | "status" | "expected_date" | "received_at" | "pallets" | "cartons" | "warehouse_code" | "client_note" | "created_at"
+>;
+
+export default async function WarehousePage() {
+  const { supabase, user, orgIds } = await getViewer();
+  const head = (
+    <>
+      <PageHead
+        title="My stock (3PL)"
+        chips={<Chip tone="grey">Foshan</Chip>}
+        actions={
+          <ButtonLink href="/warehouse/inbound" primary>
+            Book an inbound
+          </ButtonLink>
+        }
+      />
+      <Intro>Your own stock stored and handled in Foshan, kept separate from Octopus stock, and shipped on your instruction.</Intro>
+    </>
+  );
+  const gate = gateState(user, orgIds, "your stock", "Warehouse accounts");
+  if (gate) return <Shell>{head}{gate}</Shell>;
+
+  const { data: orgId, error: orgErr } = await rpc(supabase, "my_org_id");
+  if (orgErr) console.error("[warehouse] my_org_id failed:", orgErr.message);
+
+  // wh_portal_inventory returns Json (guessed keys, G2). ASNs are read from
+  // wh_asns, which RLS scopes to the organisation (decision in NIGHT-REPORT).
+  const [inv, asns] = await Promise.all([
+    orgId ? rpc(supabase, "wh_portal_inventory", { p_org: orgId }) : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("wh_asns")
+      .select("id, code, status, expected_date, received_at, pallets, cartons, warehouse_code, client_note, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20)
+      .returns<Asn[]>(),
+  ]);
+  if (inv.error) console.error("[warehouse] wh_portal_inventory failed:", inv.error.message);
+  if (asns.error) console.error("[warehouse] wh_asns failed:", asns.error.message);
+
+  const stock = readWhInventory(inv.data);
+  const units = stock.reduce<number | null>((s, r) => (r.onHand == null ? s : (s ?? 0) + r.onHand), null);
+  const ageing = stock.filter((r) => (r.daysHeld ?? 0) > 30);
+
+  return (
+    <Shell>
+      {head}
+      <TwoCol
+        aside={
+          <>
+            <Card title="Your stock stays yours">
+              <p className="text-[12px] leading-5 text-[#6B7280]">
+                Goods you bought are held under your name and never mixed with Octopus-owned stock. You can pull them out,
+                sell them through your own channels, or have us dropship them for you.
+              </p>
+            </Card>
+            <Card title="Warehouse">
+              <KV rows={[["Location", "Foshan, Guangdong"], ["Carriers", "our partner network"]]} />
+            </Card>
+            <Card title="Charges">
+              <p className="text-[12px] leading-5 text-[#6B7280]">Storage and handling are invoiced monthly and appear under Invoices.</p>
+              <div className="mt-2">
+                <ButtonLink href="/invoices">See invoices</ButtonLink>
+              </div>
+            </Card>
+          </>
+        }
+      >
+        <div className="grid grid-cols-3 gap-3">
+          <Stat label="Units stored" value={units != null ? units.toLocaleString() : "—"} />
+          <Stat label="SKUs" value={stock.length || "—"} />
+          <Stat label="Held over 30 days" value={stock.length ? ageing.length : "—"} sub="Storage is charged beyond the free period" />
+        </div>
+
+        <section>
+          <h2 className="mb-2 text-[14px] font-[650] text-heading">Your stock in Foshan</h2>
+          {inv.error || orgErr ? (
+            <LoadFailed what="Your stock" />
+          ) : stock.length === 0 ? (
+            <EmptyState
+              title="No stock held for you yet."
+              body="Book an inbound and your goods appear here once they are received and put away."
+              action={{ label: "Book an inbound", href: "/warehouse/inbound" }}
+            />
+          ) : (
+            <Table
+              caption="Stock held on your behalf"
+              head={[
+                { label: "SKU" },
+                { label: "Bin" },
+                { label: "On hand", align: "right" },
+                { label: "Reserved", align: "right" },
+                { label: "Available", align: "right" },
+                { label: "Days held", align: "right" },
+                { label: "Condition" },
+              ]}
+            >
+              {stock.map((r, i) => (
+                <tr key={r.sku ?? i}>
+                  <td>
+                    <div className="font-semibold text-heading">{r.name ?? "—"}</div>
+                    <div className="font-mono text-[11px] text-[#6B7280]">{r.sku ?? ""}</div>
+                  </td>
+                  <td>{r.bin ?? "—"}</td>
+                  <td className="text-right tabular-nums">{r.onHand?.toLocaleString() ?? "—"}</td>
+                  <td className="text-right tabular-nums">{r.reserved?.toLocaleString() ?? "—"}</td>
+                  <td className="text-right tabular-nums">{r.available?.toLocaleString() ?? "—"}</td>
+                  <td className={`text-right tabular-nums ${(r.daysHeld ?? 0) > 60 ? "text-[#B91C1C]" : ""}`}>{r.daysHeld ?? "—"}</td>
+                  <td>{r.condition ? <Chip tone={/good|ok|avail/i.test(r.condition) ? "green" : "amber"}>{humanise(r.condition)}</Chip> : "—"}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-[14px] font-[650] text-heading">Inbounds</h2>
+          {(asns.data ?? []).length === 0 ? (
+            <EmptyState title="No inbounds booked yet." action={{ label: "Book an inbound", href: "/warehouse/inbound" }} />
+          ) : (
+            <Table caption="Inbound bookings" head={[{ label: "ASN" }, { label: "Expected" }, { label: "Pallets", align: "right" }, { label: "Cartons", align: "right" }, { label: "Status" }]}>
+              {(asns.data ?? []).map((a) => (
+                <tr key={a.id}>
+                  <td className="font-mono text-[12px] font-semibold text-heading">{a.code}</td>
+                  <td>{formatDate(a.received_at ?? a.expected_date) ?? "—"}</td>
+                  <td className="text-right tabular-nums">{a.pallets ?? "—"}</td>
+                  <td className="text-right tabular-nums">{a.cartons ?? "—"}</td>
+                  <td>
+                    <Chip tone={a.received_at ? "green" : /cancel/i.test(a.status) ? "grey" : "blue"}>{humanise(a.status)}</Chip>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </section>
+      </TwoCol>
+    </Shell>
+  );
+}
