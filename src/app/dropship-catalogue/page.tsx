@@ -255,7 +255,7 @@ function DropshipCard({ p }: { p: DropshipCatalogueRow }) {
             href={href}
             className="grow rounded-control bg-primary px-2.5 py-1.5 text-center text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-            Push to store
+            Open product
           </Link>
           <Link href={`${href}#routes`} className="px-2 py-1.5 text-[12px] font-semibold text-primary">
             Routes
