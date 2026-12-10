@@ -67,7 +67,25 @@ export default async function DropshipProductPage({
     : { data: null, error: null };
   if (error) console.error("[dropship-product] get_dropship_product failed:", error.message);
 
-  const p = readDropshipProduct(data);
+  let p = readDropshipProduct(data);
+
+  // get_dropship_product returns null — not an error — when the product has no
+  // active route to the chosen country. That is a market without a lane yet,
+  // not a broken page, so fall back to a served market purely to load the
+  // product. `country` stays the merchant's choice: the lane list below comes
+  // out empty and says so.
+  const fallback = served.find((c) => c.country !== country)?.country ?? served[0]?.country;
+  if (!p && !error && country && fallback && fallback !== country) {
+    const retry = await rpc(supabase, "get_dropship_product", {
+      p_country: fallback,
+      p_product_id: id,
+    });
+    if (retry.error) {
+      console.error("[dropship-product] fallback fetch failed:", retry.error.message);
+    } else {
+      p = readDropshipProduct(retry.data);
+    }
+  }
 
   // Listing state, 30-day sales and recent orders. Never block the page on it.
   const { data: statsRaw, error: sErr } = await rpc(supabase, "get_dropship_product_stats", {
