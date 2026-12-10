@@ -114,6 +114,10 @@ export type DsRoute = {
   dutiesLabel: string | null;
   daysMin: number | null;
   daysMax: number | null;
+  /** Warehouse dispatch time, separate from carrier transit. Null until the
+   *  backend supplies handling_days_min / handling_days_max on the route. */
+  handlingDaysMin: number | null;
+  handlingDaysMax: number | null;
 };
 
 export type DsVariant = {
@@ -171,6 +175,8 @@ export function readRoutes(v: Json | undefined): DsRoute[] {
       dutiesLabel: str(r.duties_label),
       daysMin: num(r.est_days_min),
       daysMax: num(r.est_days_max),
+      handlingDaysMin: num(r.handling_days_min),
+      handlingDaysMax: num(r.handling_days_max),
     }))
     .filter((r) => r.country);
 }
@@ -261,4 +267,36 @@ export function readProductStats(json: Json | null): DsProductStats | null {
       lineCount: num(r.line_count),
     })),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* White-label lane names.                                             */
+/*                                                                     */
+/* The backend stores the carrier ("yunexpress", "4px") and the        */
+/* carrier's own service label ("YunExpress Economy -with Battery").   */
+/* Neither may reach a merchant: the catalogue is white-label, so a    */
+/* merchant never learns who actually carries the parcel. Everything   */
+/* merchant-facing goes through this map, which keys off the generic   */
+/* method code only and never touches the carrier columns.             */
+/* ------------------------------------------------------------------ */
+
+const LANE_NAMES: Record<string, string> = {
+  economy: "Octopus Economy",
+  standard: "Octopus Standard",
+  express: "Octopus Express",
+  priority: "Octopus Priority",
+  sea: "Octopus Sea",
+};
+
+/** Merchant-facing name for a lane. Never derived from the carrier. */
+export function methodLabel(method: string | null): string {
+  if (!method) return "Standard lane";
+  const key = method.trim().toLowerCase();
+  if (LANE_NAMES[key]) return LANE_NAMES[key];
+  // Unknown code: title-case it rather than leak a raw slug.
+  return key
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
 }

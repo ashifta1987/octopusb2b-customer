@@ -1,11 +1,11 @@
 import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, LoadFailed, buttonClass, firstParam } from "@/components/catalogue/parts";
+import { ButtonLink, Chip, LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, PlainText, Table, usdCents } from "@/components/detail";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
-import { readDropshipProduct, readProductStats } from "@/lib/dropship";
-import { MarginPreview, PushButton } from "./client";
+import { methodLabel, readDropshipProduct, readProductStats } from "@/lib/dropship";
+import { CountryPicker, LandedPanel, PushButton, type LaneRow } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -54,9 +54,13 @@ export default async function DropshipProductPage({
 
   const { data: countries, error: cErr } = await rpc(supabase, "get_dropship_countries");
   if (cErr) console.error("[dropship-product] get_dropship_countries failed:", cErr.message);
-  const served = (countries ?? []).filter((c) => c.has_active_routes);
+  const markets = countries ?? [];
+  const served = markets.filter((c) => c.has_active_routes);
   const wanted = firstParam(sp.country);
-  const country = served.find((c) => c.country === wanted)?.country ?? served[0]?.country;
+  // Honour an explicit choice even when that market has no route yet, so the
+  // picker can say so instead of silently snapping back to another country.
+  const country =
+    markets.find((c) => c.country === wanted)?.country ?? served[0]?.country ?? markets[0]?.country;
 
   const { data, error } = country
     ? await rpc(supabase, "get_dropship_product", { p_country: country, p_product_id: id })
@@ -94,9 +98,39 @@ export default async function DropshipProductPage({
   ].filter((n): n is number => n != null);
   const unitCents = price.length ? Math.min(...price) : null;
 
-  const landed = routeRows
-    .filter((r): r is typeof r & { landedCents: number } => r.landedCents != null)
-    .map((r) => ({ country: r.country, landedCents: r.landedCents }));
+  // Lanes for the destination in the picker. The chooser lives on these; the
+  // table below shows the other markets.
+  const hereRoutes = routeRows.filter((r) => r.country === country);
+  const otherRoutes = routeRows.filter((r) => r.country !== country);
+
+  const minLanded = Math.min(
+    ...hereRoutes.map((r) => r.landedCents).filter((n): n is number => n != null),
+  );
+  const minDays = Math.min(...hereRoutes.map((r) => r.daysMax).filter((n): n is number => n != null));
+
+  const lanes: LaneRow[] = hereRoutes
+    .map((r, i) => ({
+      key: `${r.method ?? "lane"}-${i}`,
+      label: methodLabel(r.method),
+      landedCents: r.landedCents,
+      productCents: r.productCents,
+      processingCents: r.processingCents,
+      shippingCents: r.shippingCents,
+      daysMin: r.daysMin,
+      daysMax: r.daysMax,
+      handlingDaysMin: r.handlingDaysMin,
+      handlingDaysMax: r.handlingDaysMax,
+      // Octopus ships duty paid: the carrier clears and the duty sits inside
+      // the shipping figure, so the merchant owes nothing at the border.
+      dutyPaid: true,
+      cheapest: r.landedCents != null && r.landedCents === minLanded,
+      fastest: r.daysMax != null && r.daysMax === minDays,
+    }))
+    .sort((a, b) => (a.landedCents ?? Infinity) - (b.landedCents ?? Infinity));
+
+  const countryLabel = countryName(country) ?? country;
+  const bestLanded = Number.isFinite(minLanded) ? minLanded : null;
+
   const restricted = [
     p.hasBattery != null ? `Battery, ${p.hasBattery ? "yes" : "no"}` : null,
     p.hasLiquid != null ? `Liquid, ${p.hasLiquid ? "yes" : "no"}` : null,
@@ -218,96 +252,100 @@ export default async function DropshipProductPage({
             </Card>
           </div>
 
-          <section>
-            <div className="mb-2 flex items-end justify-between gap-3">
-              <div>
-                <h2 className="text-[14px] font-[650] text-heading">Routes and price split</h2>
-                <p className="text-[12px] text-[#6B7280]">
-                  What one piece costs you, landed at your buyer&apos;s door. The minimum order is 1 pc, so these are
-                  the real numbers on a single sale. Product, processing and shipping are shown separately so you can
-                  price per market.
-                </p>
+          {/* The headline number is destination-dependent, so the picker sits
+              with the price rather than further down beside the table. */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-4 py-3">
+            <CountryPicker
+              current={country}
+              options={markets.map((c) => ({
+                country: c.country,
+                label: countryName(c.country) ? `${c.country} — ${countryName(c.country)}` : c.country,
+                hasRoutes: c.has_active_routes,
+              }))}
+            />
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <div className="text-[11px] text-[#6B7280]">
+                  Landed to {countryLabel}, from
+                </div>
+                <div className="text-[19px] font-bold text-heading tabular-nums">
+                  {bestLanded != null ? usdCents(bestLanded) : "—"}
+                </div>
               </div>
-              <form className="flex items-center gap-2">
-                <label htmlFor="pc" className="text-[12px] text-[#6B7280]">
-                  Ships to
-                </label>
-                <select
-                  id="pc"
-                  name="country"
-                  defaultValue={country}
-                  className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2 text-[13px]"
-                >
-                  {served.map((c) => (
-                    <option key={c.country} value={c.country}>
-                      {c.country}
-                    </option>
-                  ))}
-                </select>
-                <button type="submit" className={buttonClass.secondary}>
-                  Show
-                </button>
-              </form>
-            </div>
-            <div id="routes">
-              {routeRows.length > 0 ? (
-                <Table
-                  caption="Landed cost per destination"
-                  head={[
-                    { label: "Country" },
-                    { label: "Method" },
-                    { label: "Product", align: "right" },
-                    { label: "Processing", align: "right" },
-                    { label: "Shipping", align: "right" },
-                    { label: "Landed", align: "right" },
-                    { label: "Transit" },
-                  ]}
-                >
-                  {routeRows.map((r, i) => (
-                    <tr key={`${r.country}-${r.method}-${i}`}>
-                      <td className="whitespace-nowrap">
-                        <span className="font-semibold text-heading">{r.country}</span>
-                        {countryName(r.country) && (
-                          <span className="ml-1.5 text-[#6B7280]">{countryName(r.country)}</span>
-                        )}
-                      </td>
-                      <td className="capitalize">{r.method ?? "—"}</td>
-                      <td className="text-right tabular-nums">
-                        {r.productCents != null ? usdCents(r.productCents) : "—"}
-                      </td>
-                      <td className="text-right tabular-nums">
-                        {r.processingCents != null ? usdCents(r.processingCents) : "—"}
-                      </td>
-                      <td className="text-right tabular-nums">
-                        {r.shippingCents != null ? usdCents(r.shippingCents) : "—"}
-                      </td>
-                      <td className="text-right font-semibold text-heading tabular-nums">
-                        {r.landedCents != null ? usdCents(r.landedCents) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        {r.daysMin != null && r.daysMax != null ? `${r.daysMin} to ${r.daysMax} days` : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </Table>
-              ) : (
-                <Muted>No open route for this destination yet.</Muted>
+              {bestLanded != null && (
+                <Chip tone="green">Duty paid, nothing to pay at the door</Chip>
               )}
             </div>
-            <p className="mt-2 text-[12px] text-[#6B7280]">
-              Duty and import tax are paid by our shipping partner and are inside the shipping price. Rates follow the
-              carrier rate card in force; when it changes you see the new landed cost before it reaches your pricing.
+          </div>
+
+          <section>
+            <div className="mb-2">
+              <h2 className="text-[14px] font-[650] text-heading">Choose a lane to {countryLabel}</h2>
+              <p className="text-[12px] text-[#6B7280]">
+                What one piece costs you, landed at your buyer&apos;s door. The minimum order is 1 pc, so these are
+                the real numbers on a single sale. The cheapest lane is picked for you; change it and the margin
+                below follows.
+              </p>
+            </div>
+
+            {lanes.length > 0 ? (
+              <LandedPanel lanes={lanes} countryLabel={countryLabel} />
+            ) : (
+              <Muted>
+                No open lane to {countryLabel} yet. Pick another destination above, or ask us to open this one.
+              </Muted>
+            )}
+
+            <p className="mt-3 text-[12px] text-[#6B7280]">
+              Duty and import tax are cleared by our shipping partner and are already inside the shipping figure, so
+              your buyer pays nothing at the door. Rates follow the carrier rate card in force; when it changes you
+              see the new landed cost before it reaches your pricing.
             </p>
           </section>
 
-          {landed.length > 0 && (
-            <Card title="Your margin, by market">
-              <p className="mb-3 text-[12px] text-[#6B7280]">
-                A preview only. When you save a pricing rule in My dropship store, the rule and the prices pushed to
-                your store are stored with your listing so the sync can keep them current.
-              </p>
-              <MarginPreview routes={landed} />
-            </Card>
+          {otherRoutes.length > 0 && (
+            <section>
+              <h2 className="mb-2 text-[14px] font-[650] text-heading">Other markets you can reach</h2>
+              <Table
+                caption="Landed cost in your other markets"
+                head={[
+                  { label: "Country" },
+                  { label: "Lane" },
+                  { label: "Product", align: "right" },
+                  { label: "Processing", align: "right" },
+                  { label: "Shipping", align: "right" },
+                  { label: "Landed", align: "right" },
+                  { label: "Transit" },
+                ]}
+              >
+                {otherRoutes.map((r, i) => (
+                  <tr key={`${r.country}-${r.method}-${i}`}>
+                    <td className="whitespace-nowrap">
+                      <span className="font-semibold text-heading">{r.country}</span>
+                      {countryName(r.country) && (
+                        <span className="ml-1.5 text-[#6B7280]">{countryName(r.country)}</span>
+                      )}
+                    </td>
+                    <td>{methodLabel(r.method)}</td>
+                    <td className="text-right tabular-nums">
+                      {r.productCents != null ? usdCents(r.productCents) : "—"}
+                    </td>
+                    <td className="text-right tabular-nums">
+                      {r.processingCents != null ? usdCents(r.processingCents) : "—"}
+                    </td>
+                    <td className="text-right tabular-nums">
+                      {r.shippingCents != null ? usdCents(r.shippingCents) : "—"}
+                    </td>
+                    <td className="text-right font-semibold text-heading tabular-nums">
+                      {r.landedCents != null ? usdCents(r.landedCents) : "—"}
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {r.daysMin != null && r.daysMax != null ? `${r.daysMin} to ${r.daysMax} days` : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </section>
           )}
 
           <Card title="Recent orders for this product">
