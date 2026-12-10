@@ -11,6 +11,22 @@ export const dynamic = "force-dynamic";
 
 type Search = { [key: string]: string | string[] | undefined };
 
+// The backend returns ISO-2 codes only. Intl is built in, so no lookup table to maintain.
+const regionNames =
+  typeof Intl !== "undefined" && "DisplayNames" in Intl
+    ? new Intl.DisplayNames(["en"], { type: "region" })
+    : null;
+
+function countryName(code: string): string | null {
+  if (!/^[A-Za-z]{2}$/.test(code)) return null;
+  try {
+    const name = regionNames?.of(code.toUpperCase());
+    return name && name.toUpperCase() !== code.toUpperCase() ? name : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function DropshipProductPage({
   params,
   searchParams,
@@ -60,9 +76,18 @@ export default async function DropshipProductPage({
   }
 
   const onHand = p.variants.reduce<number | null>((sum, v) => (v.stock == null ? sum : (sum ?? 0) + v.stock), null);
-  const price = p.variants.map((v) => v.priceCents).filter((n): n is number => n != null);
+
+  // Every destination the merchant can reach, not just the one in the picker.
+  const routeRows = p.allRoutes.length > 0 ? p.allRoutes : p.routes;
+
+  // Goods price is the per-piece product cost inside the quote; it is the same on every lane.
+  const price = [
+    ...routeRows.map((r) => r.productCents),
+    ...p.variants.map((v) => v.priceCents),
+  ].filter((n): n is number => n != null);
   const unitCents = price.length ? Math.min(...price) : null;
-  const landed = p.routes
+
+  const landed = routeRows
     .filter((r): r is typeof r & { landedCents: number } => r.landedCents != null)
     .map((r) => ({ country: r.country, landedCents: r.landedCents }));
   const restricted = [
@@ -137,7 +162,7 @@ export default async function DropshipProductPage({
         <div className="flex min-w-0 flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
             <Card>
-              <div className="text-[11px] text-[#6B7280]">On hand, Foshan</div>
+              <div className="text-[11px] text-[#6B7280]">Available to sell, Foshan</div>
               <div className="text-[19px] font-bold text-heading tabular-nums">
                 {onHand != null ? onHand.toLocaleString() : "—"}
               </div>
@@ -156,7 +181,8 @@ export default async function DropshipProductPage({
                 <h2 className="text-[14px] font-[650] text-heading">Routes and price split</h2>
                 <p className="text-[12px] text-[#6B7280]">
                   What one piece costs you, landed at your buyer&apos;s door. The minimum order is 1 pc, so these are
-                  the real numbers on a single sale.
+                  the real numbers on a single sale. Product, processing and shipping are shown separately so you can
+                  price per market.
                 </p>
               </div>
               <form className="flex items-center gap-2">
@@ -181,26 +207,41 @@ export default async function DropshipProductPage({
               </form>
             </div>
             <div id="routes">
-              {p.routes.length > 0 ? (
+              {routeRows.length > 0 ? (
                 <Table
                   caption="Landed cost per destination"
                   head={[
                     { label: "Country" },
                     { label: "Method" },
+                    { label: "Product", align: "right" },
+                    { label: "Processing", align: "right" },
                     { label: "Shipping", align: "right" },
                     { label: "Landed", align: "right" },
                     { label: "Transit" },
                   ]}
                 >
-                  {p.routes.map((r, i) => (
+                  {routeRows.map((r, i) => (
                     <tr key={`${r.country}-${r.method}-${i}`}>
-                      <td className="font-semibold text-heading">{r.country}</td>
-                      <td>{r.method ?? "—"}</td>
-                      <td className="text-right tabular-nums">{r.shippingCents != null ? usdCents(r.shippingCents) : "—"}</td>
+                      <td className="whitespace-nowrap">
+                        <span className="font-semibold text-heading">{r.country}</span>
+                        {countryName(r.country) && (
+                          <span className="ml-1.5 text-[#6B7280]">{countryName(r.country)}</span>
+                        )}
+                      </td>
+                      <td className="capitalize">{r.method ?? "—"}</td>
+                      <td className="text-right tabular-nums">
+                        {r.productCents != null ? usdCents(r.productCents) : "—"}
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {r.processingCents != null ? usdCents(r.processingCents) : "—"}
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {r.shippingCents != null ? usdCents(r.shippingCents) : "—"}
+                      </td>
                       <td className="text-right font-semibold text-heading tabular-nums">
                         {r.landedCents != null ? usdCents(r.landedCents) : "—"}
                       </td>
-                      <td>
+                      <td className="whitespace-nowrap">
                         {r.daysMin != null && r.daysMax != null ? `${r.daysMin} to ${r.daysMax} days` : "—"}
                       </td>
                     </tr>
