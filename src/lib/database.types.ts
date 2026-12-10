@@ -24844,6 +24844,10 @@ export type Database = {
         Args: { p_country: string; p_product_id: string }
         Returns: Json
       }
+      get_dropship_product_stats: {
+        Args: { p_product_id: string }
+        Returns: Json
+      }
       get_dropship_publish_checklist: {
         Args: { p_product_id: string }
         Returns: Json

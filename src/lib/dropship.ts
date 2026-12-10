@@ -136,6 +136,9 @@ export type DsProduct = {
   minOrder: number | null;
   hasBattery: boolean | null;
   hasLiquid: boolean | null;
+  hasMagnet: boolean | null;
+  hasPowder: boolean | null;
+  onlyForYou: boolean | null;
   weightG: number | null;
   stockStatus: string | null;
   billedWeightG: number | null;
@@ -192,6 +195,9 @@ export function readDropshipProduct(json: Json | null): DsProduct | null {
     minOrder: num(p.min_order_qty),
     hasBattery: bool(sc.has_battery) ?? bool(p.has_battery),
     hasLiquid: bool(sc.has_liquid) ?? bool(p.has_liquid),
+    hasMagnet: bool(sc.has_magnet),
+    hasPowder: bool(sc.has_powder),
+    onlyForYou: bool(p.only_for_you),
     weightG: num(sc.weight_g) ?? num(p.weight_g),
     stockStatus: str(p.stock_status),
     billedWeightG: num(sc.billed_weight_g),
@@ -207,5 +213,52 @@ export function readDropshipProduct(json: Json | null): DsProduct | null {
     })),
     routes: readRoutes(p.routes ?? root.routes),
     allRoutes: readRoutes(p.all_country_routes ?? root.all_country_routes),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* get_dropship_product_stats → listing state, 30-day sales and the    */
+/* merchant's own recent orders for one product.                       */
+/* ------------------------------------------------------------------ */
+
+export type DsRecentOrder = {
+  orderNumber: string | null;
+  country: string | null;
+  qty: number | null;
+  status: string | null;
+  /** Full order total; only the merchant's true cost when the order has one line. */
+  orderTotalCents: number | null;
+  /** Goods cost of this product's line, excluding processing and shipping. */
+  lineGoodsCents: number | null;
+  lineCount: number | null;
+};
+
+export type DsProductStats = {
+  listed: boolean;
+  storeCurrency: string | null;
+  retailPriceMinor: number | null;
+  sold30dQty: number;
+  sold30dOrders: number;
+  recentOrders: DsRecentOrder[];
+};
+
+export function readProductStats(json: Json | null): DsProductStats | null {
+  const o = isObj(json ?? undefined) ? (json as Obj) : null;
+  if (!o) return null;
+  return {
+    listed: o.listed === true,
+    storeCurrency: str(o.store_currency),
+    retailPriceMinor: num(o.retail_price_minor),
+    sold30dQty: num(o.sold_30d_qty) ?? 0,
+    sold30dOrders: num(o.sold_30d_orders) ?? 0,
+    recentOrders: arr(o.recent_orders).map((r) => ({
+      orderNumber: str(r.order_number),
+      country: str(r.destination_country),
+      qty: num(r.qty),
+      status: str(r.status),
+      orderTotalCents: num(r.order_total_cents),
+      lineGoodsCents: num(r.line_goods_cents),
+      lineCount: num(r.line_count),
+    })),
   };
 }
