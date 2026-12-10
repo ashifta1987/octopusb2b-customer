@@ -107,8 +107,11 @@ export type DsRoute = {
   country: string;
   method: string | null;
   incoterm: string | null;
+  productCents: number | null;
+  processingCents: number | null;
   shippingCents: number | null;
   landedCents: number | null;
+  dutiesLabel: string | null;
   daysMin: number | null;
   daysMax: number | null;
 };
@@ -119,6 +122,7 @@ export type DsVariant = {
   stock: number | null;
   priceCents: number | null;
   options: string | null;
+  stockStatus: string | null;
 };
 
 export type DsProduct = {
@@ -134,8 +138,12 @@ export type DsProduct = {
   hasLiquid: boolean | null;
   weightG: number | null;
   stockStatus: string | null;
+  billedWeightG: number | null;
   variants: DsVariant[];
+  /** Routes for the selected destination only. */
   routes: DsRoute[];
+  /** Every destination this product can reach within the merchant's markets. */
+  allRoutes: DsRoute[];
 };
 
 function optionsLabel(v: Json | undefined): string | null {
@@ -152,8 +160,12 @@ export function readRoutes(v: Json | undefined): DsRoute[] {
       country: str(r.destination_country) ?? str(r.country) ?? "",
       method: str(r.shipping_method) ?? str(r.method),
       incoterm: str(r.incoterm),
-      shippingCents: num(r.est_shipping_cents),
+      productCents: num(r.product_cents),
+      processingCents: num(r.processing_cents),
+      // get_dropship_product returns shipping_cents; keep the old key as a fallback.
+      shippingCents: num(r.shipping_cents) ?? num(r.est_shipping_cents),
       landedCents: num(r.landed_price_cents),
+      dutiesLabel: str(r.duties_label),
       daysMin: num(r.est_days_min),
       daysMax: num(r.est_days_max),
     }))
@@ -167,26 +179,33 @@ export function readDropshipProduct(json: Json | null): DsProduct | null {
   const p = isObj(root.product) ? (root.product as Obj) : root;
 
   const variantsRaw = arr(p.variants ?? root.variants);
+  // Customs / hazard flags live under shipping_customs, not at the top level.
+  const sc = isObj(p.shipping_customs) ? (p.shipping_customs as Obj) : {};
   return {
     title: str(p.title),
     description: str(p.description),
     images: Array.isArray(p.images) ? p.images.filter((x): x is string => typeof x === "string") : [],
     modelNo: str(p.model_no),
     sku: str(p.octopus_sku),
-    hsCode: str(p.hs_code),
-    origin: str(p.origin_country),
+    hsCode: str(sc.hs_code) ?? str(p.hs_code),
+    origin: str(sc.origin_country) ?? str(p.origin_country),
     minOrder: num(p.min_order_qty),
-    hasBattery: bool(p.has_battery),
-    hasLiquid: bool(p.has_liquid),
-    weightG: num(p.weight_g),
+    hasBattery: bool(sc.has_battery) ?? bool(p.has_battery),
+    hasLiquid: bool(sc.has_liquid) ?? bool(p.has_liquid),
+    weightG: num(sc.weight_g) ?? num(p.weight_g),
     stockStatus: str(p.stock_status),
+    billedWeightG: num(sc.billed_weight_g),
     variants: variantsRaw.map((v) => ({
       id: str(v.id),
-      sku: str(v.octopus_sku),
-      stock: num(v.stock_qty),
+      // merchants get model_no; octopus_sku is staff-only
+      sku: str(v.model_no) ?? str(v.octopus_sku),
+      // on_hand is masked for merchants — sellable_qty is what they can actually sell
+      stock: num(v.sellable_qty) ?? num(v.available_qty) ?? num(v.stock_qty),
       priceCents: num(v.price_cents),
       options: optionsLabel(v.options),
+      stockStatus: str(v.stock_status),
     })),
     routes: readRoutes(p.routes ?? root.routes),
+    allRoutes: readRoutes(p.all_country_routes ?? root.all_country_routes),
   };
 }
