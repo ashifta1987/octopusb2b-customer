@@ -8,6 +8,7 @@ import { humanise, shipmentStatus } from "@/lib/status";
 import { DOCUMENT_COLUMNS, SHIPMENT_COLUMNS, type DocumentRow, type ShipmentRow } from "@/lib/types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { trackingPageUrl } from "@/lib/tracking";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +89,9 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
      always failed with "permission denied for function". The mother app needs
      a customer-callable reader, org-checked, before this can come back. */
   const timeline: Event[] = [];
+  // The white-label page in the admin app carries the full scan history, so
+  // until the portal can read events itself, that page is the timeline.
+  const trackUrl = trackingPageUrl(s.tracking_token);
   const blReleased = s.bl_release_state === "released" || Boolean(s.bl_released_at);
 
   return (
@@ -121,10 +125,30 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
               customers get.
             </p>
             {timeline.length === 0 ? (
-              <Muted>
-                Scan-by-scan tracking is not switched on in the portal yet. The status and dates above are current, and
-                the tracking number works on the carrier&apos;s own page.
-              </Muted>
+              trackUrl ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-[13px] text-heading">
+                    Every scan for this shipment is on its tracking page. It carries your reference and no carrier
+                    name, so you can send the link to your own customer.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={trackUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-control bg-primary px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
+                    >
+                      Open tracking page
+                    </a>
+                    <code className="min-w-0 truncate rounded bg-[#F3F4F6] px-2 py-1 text-[11px] text-[#374151]">{trackUrl}</code>
+                  </div>
+                </div>
+              ) : (
+                <Muted>
+                  No tracking yet. A tracking page appears here once the parcel has a label and its first scan. The status
+                  and dates above are current.
+                </Muted>
+              )
             ) : (
               <ol className="relative ml-1 border-l border-[#C9D6EE]">
                 {timeline.map((e, i) => (
