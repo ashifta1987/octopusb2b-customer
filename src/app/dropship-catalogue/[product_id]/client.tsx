@@ -15,7 +15,7 @@ export function PushButton({ productId }: { productId: string }) {
         disabled={pending}
         className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
       >
-        {pending ? "Adding…" : "Push to store"}
+        {pending ? "Adding…" : "Add to import list"}
       </button>
       {state && (
         <p role="status" className={`text-[12px] ${state.ok ? "text-[#166534]" : "text-[#854D0E]"}`}>

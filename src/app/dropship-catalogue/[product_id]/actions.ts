@@ -28,5 +28,5 @@ export async function pushToStore(_prev: ActionState, form: FormData): Promise<A
       message: "We could not add this to your import list. Open your dropship account from the dropship catalogue first, then try again.",
     };
   }
-  return { ok: true, message: "Added to your import list. Finish the listing in My dropship store." };
+  return { ok: true, message: "Added to your import list. It is not in your store yet — set a price and push it from My dropship store." };
 }
