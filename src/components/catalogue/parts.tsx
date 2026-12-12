@@ -3,7 +3,7 @@ import Link from "next/link";
 /** Shared pieces of the three catalogue pages (sourcing, dropship, turnkey). */
 
 const CATALOGUES = [
-  { key: "sourcing", label: "Sourcing catalogue", href: "/catalogue", note: "Made to order · factory sets MOQ and terms" },
+  { key: "sourcing", label: "Sourcing catalogue", href: "/products", note: "Made to order · factory sets MOQ and terms" },
   { key: "dropship", label: "Dropship catalogue", href: "/dropship-catalogue", note: "Our own stock · from 1 pc · ex-warehouse" },
   { key: "turnkey", label: "Turnkey catalogue", href: "/turnkey", note: "Whole businesses · priced on enquiry" },
 ] as const;

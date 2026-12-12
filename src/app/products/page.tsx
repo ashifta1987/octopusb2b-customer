@@ -21,7 +21,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 24;
-const PATH = "/catalogue";
+const PATH = "/products";
 
 const SORTS = {
   best: { label: "Best match" },
@@ -277,7 +277,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           {products.map((p) => (
             <Link
               key={p.id}
-              href={`/product/${p.slug ?? p.id}`}
+              href={`/products/${p.slug ?? p.id}`}
               className="flex flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary"
             >
               <div className="aspect-square bg-[#F1F3F7]">

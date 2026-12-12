@@ -26,7 +26,7 @@ export default async function Dashboard() {
           title="Sourcing catalogue"
           value={products ?? 0}
           note="Made to order · MOQ and terms per factory"
-          href="/catalogue"
+          href="/products"
         />
         <Card
           title="Turnkey catalogue"

@@ -136,7 +136,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <Shell>
       <Breadcrumb
         items={[
-          { label: "Sourcing catalogue", href: "/catalogue" },
+          { label: "Sourcing catalogue", href: "/products" },
           ...(category.data ? [{ label: category.data.name }] : []),
           { label: product.title },
         ]}
@@ -353,7 +353,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {similar.data.map((p) => (
               <Link
                 key={p.id}
-                href={`/product/${p.slug ?? p.id}`}
+                href={`/products/${p.slug ?? p.id}`}
                 className="flex flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary"
               >
                 <div className="aspect-square bg-[#F1F3F7]">

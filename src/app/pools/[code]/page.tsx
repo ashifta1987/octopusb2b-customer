@@ -108,7 +108,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
         <Card>
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
-              <Link href={product.data ? `/product/${product.data.slug}` : "#"} className="text-[14px] font-semibold text-heading hover:text-primary">
+              <Link href={product.data ? `/products/${product.data.slug}` : "#"} className="text-[14px] font-semibold text-heading hover:text-primary">
                 {product.data?.title ?? "Product"}
               </Link>
               <div className="text-[12px] text-[#6B7280]">{pool.code}</div>

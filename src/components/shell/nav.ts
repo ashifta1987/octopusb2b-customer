@@ -3,11 +3,11 @@ export type NavGroup = { group: string | null; items: NavItem[] };
 
 /** Sidebar structure — matches the customer design exactly. */
 export const NAV: NavGroup[] = [
-  { group: null, items: [{ href: "/", label: "Dashboard" }] },
+  { group: null, items: [{ href: "/dashboard", label: "Dashboard" }] },
   {
     group: "CATALOGUE",
     items: [
-      { href: "/catalogue", label: "Sourcing catalogue" },
+      { href: "/products", label: "Sourcing catalogue" },
       { href: "/dropship-catalogue", label: "Dropship catalogue" },
       { href: "/turnkey", label: "Turnkey catalogue" },
     ],
@@ -51,12 +51,12 @@ export const NAV: NavGroup[] = [
 
 /** Which tab a route belongs to. The active tab must always match the page. */
 export const SECTION: Record<string, { label: string; href: string }> = {
-  "/": { label: "Dashboard", href: "/" },
-  "/search": { label: "Dashboard", href: "/" },
-  "/notifications": { label: "Dashboard", href: "/" },
-  "/catalogue": { label: "Sourcing", href: "/catalogue" },
-  "/product": { label: "Sourcing", href: "/catalogue" },
-  "/cart": { label: "Sourcing", href: "/catalogue" },
+  "/": { label: "Dashboard", href: "/dashboard" },
+  "/search": { label: "Dashboard", href: "/dashboard" },
+  "/notifications": { label: "Dashboard", href: "/dashboard" },
+  "/products": { label: "Sourcing", href: "/products" },
+  "/dashboard": { label: "Dashboard", href: "/dashboard" },
+  "/cart": { label: "Sourcing", href: "/products" },
   "/dropship-catalogue": { label: "Dropship", href: "/dropship-catalogue" },
   "/turnkey": { label: "Turnkey", href: "/turnkey" },
   "/requests": { label: "Requests", href: "/requests" },
@@ -85,8 +85,8 @@ export const SECTION: Record<string, { label: string; href: string }> = {
 
 /** Five pinned tabs; a page outside them opens as a sixth. */
 export const PINNED = [
-  { label: "Dashboard", href: "/" },
-  { label: "Sourcing", href: "/catalogue" },
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "Sourcing", href: "/products" },
   { label: "Quotes", href: "/quotes" },
   { label: "Orders", href: "/orders" },
   { label: "Wallet", href: "/wallet" },

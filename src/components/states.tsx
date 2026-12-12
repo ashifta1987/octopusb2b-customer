@@ -34,7 +34,7 @@ export function NoCompanyState({ what }: { what: string }) {
         <span className="sr-only">This opens an account in your name. No company details are needed.</span>
       </ActionForm>
       <div className="mt-3 border-t border-line pt-3">
-        <Link href="/catalogue" className="text-[13px] font-semibold text-primary">
+        <Link href="/products" className="text-[13px] font-semibold text-primary">
           Keep browsing
         </Link>
       </div>
@@ -66,7 +66,7 @@ export function DropshipNoCompanyState() {
         <span className="sr-only">This opens an account in your name. No company details are needed.</span>
       </ActionForm>
       <div className="mt-3 flex gap-2 border-t border-line pt-3">
-        <Link href="/catalogue" className="text-[13px] font-semibold text-primary">
+        <Link href="/products" className="text-[13px] font-semibold text-primary">
           Browse the sourcing catalogue
         </Link>
       </div>
