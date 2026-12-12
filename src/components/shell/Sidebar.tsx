@@ -14,7 +14,7 @@ export function Sidebar() {
             already on the dashboard refetches rather than replaying a cached
             copy — the "refresh" behaviour people expect of a logo. */}
         <Link
-          href="/"
+          href="/dashboard"
           prefetch={false}
           aria-label="Octopus B2B — go to the dashboard"
           className="block rounded-[10px] bg-white px-3 py-2.5 hover:brightness-95"
@@ -38,7 +38,7 @@ export function Sidebar() {
             )}
             {g.items.map((it) => {
               const on =
-                it.href === "/" ? pathname === "/" : pathname.startsWith(it.href);
+                it.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(it.href);
               return (
                 <Link
                   key={it.href}

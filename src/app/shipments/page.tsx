@@ -93,7 +93,7 @@ async function List({
           <EmptyState
             title={group ? "No shipments in this state." : "No shipments yet."}
             body="A shipment appears here as soon as an order is booked with a carrier."
-            action={group ? { label: "Show all shipments", href: "/shipments" } : { label: "Browse the catalogue", href: "/catalogue" }}
+            action={group ? { label: "Show all shipments", href: "/shipments" } : { label: "Browse the catalogue", href: "/products" }}
           />
         ) : (
           <Table

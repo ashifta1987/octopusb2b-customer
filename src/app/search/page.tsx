@@ -47,7 +47,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     for (const [n, r] of [["products", products], ["orders", orders], ["quotes", quotes], ["documents", docs]] as const) {
       if (r.error) console.error(`[search] ${n} failed:`, r.error.message);
     }
-    for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/product/${p.slug}` });
+    for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/products/${p.slug}` });
     for (const o of orders.data ?? []) hits.push({ kind: "Order", title: o.code, sub: o.title, href: `/orders/${encodeURIComponent(o.code)}` });
     for (const x of quotes.data ?? []) hits.push({ kind: "Quote", title: x.code, sub: x.status, href: `/quotes/${encodeURIComponent(x.code)}` });
     for (const d of docs.data ?? []) hits.push({ kind: "Document", title: d.number, sub: d.doc_type, href: withParams("/documents", { q: d.number }) });

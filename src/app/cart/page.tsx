@@ -92,7 +92,7 @@ export default async function CartPage() {
         <EmptyState
           title="Your quote cart is empty."
           body="Add products from the sourcing catalogue to ask for one quote across all of them."
-          action={{ label: "Browse the sourcing catalogue", href: "/catalogue" }}
+          action={{ label: "Browse the sourcing catalogue", href: "/products" }}
         />
       ) : (
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
@@ -114,7 +114,7 @@ export default async function CartPage() {
                         </div>
                       <div className="min-w-0">
                         <Link
-                          href={p ? `/product/${p.slug}` : "#"}
+                          href={p ? `/products/${p.slug}` : "#"}
                           className="line-clamp-1 text-[13px] font-semibold text-heading hover:text-primary"
                         >
                           {p?.title ?? "Product no longer listed"}
@@ -145,7 +145,7 @@ export default async function CartPage() {
                 );
               })}
               <div className="flex gap-3 border-t border-line px-4 py-3 text-[12px]">
-                <Link href="/catalogue" className="font-semibold text-primary">
+                <Link href="/products" className="font-semibold text-primary">
                   Add another product
                 </Link>
                 <span className="text-[#CBD2DC]">|</span>

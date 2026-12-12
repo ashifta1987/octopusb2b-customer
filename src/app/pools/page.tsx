@@ -18,7 +18,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
 
   const head = (
     <>
-      <PageHead title="MOQ pools" actions={<ButtonLink href="/catalogue">Open a pool from a product</ButtonLink>} />
+      <PageHead title="MOQ pools" actions={<ButtonLink href="/products">Open a pool from a product</ButtonLink>} />
       <Intro>
         Buy under a factory minimum by sharing one production run with other buyers, at the pool price. If you need
         only a handful, the dropship catalogue starts at 1 pc.
@@ -87,7 +87,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
                 Open one from any product in the sourcing catalogue. We publish it to other buyers and chase the fill.
               </p>
               <div className="mt-2">
-                <ButtonLink href="/catalogue">Browse products</ButtonLink>
+                <ButtonLink href="/products">Browse products</ButtonLink>
               </div>
             </Card>
           </>
@@ -109,7 +109,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
               <EmptyState
                 title={tab === "joined" ? "You have not joined a pool yet." : "No pools in this list right now."}
                 body="Open a pool from any product to share a run with other buyers."
-                action={{ label: "Browse products", href: "/catalogue" }}
+                action={{ label: "Browse products", href: "/products" }}
               />
             ) : (
               <div className="rounded-card border border-line bg-white">
