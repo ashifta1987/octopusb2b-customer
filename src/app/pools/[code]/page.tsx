@@ -99,7 +99,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
             </Card>
             <Card title="If it does not fill">
               <p className="text-[12px] leading-5 text-[#6B7280]">
-                The pool expires at the cut-off and the hold is released back to your wallet. Nothing is charged.
+                If the pool expires without filling, check your wallet for the returned deposit.
               </p>
             </Card>
           </>
@@ -140,8 +140,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
           ) : (
             <>
               <p className="mb-3 text-[12px] text-[#6B7280]">
-                Wallet credit covering the deposit is held, not charged. It is charged only when the pool fills and the
-                price locks.
+                Joining debits the {pool.deposit_pct}% deposit from your wallet immediately. The price depends on the quantity pledged across the pool.
               </p>
               <ActionForm action={joinPool} submit="Join the pool">
                 <input type="hidden" name="pool_id" value={pool.id} />
@@ -149,11 +148,14 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
                 <input type="hidden" name="min" value={pool.min_pledge} />
                 <div className="grid max-w-[480px] grid-cols-2 gap-3">
                   <Field label={`Quantity (${unit})`} help={`${left.toLocaleString()} left before the cut-off`}>
-                    <input name="qty" inputMode="numeric" defaultValue={pool.min_pledge} className={field} />
+                    <input name="qty" required pattern="[0-9]+" inputMode="numeric" defaultValue={pool.min_pledge} className={field} />
+                  </Field>
+                  <Field label="Product variant" help="Enter the size, colour or standard model.">
+                    <input name="variant" required maxLength={120} className={field} />
                   </Field>
                 </div>
                 <label className="mt-3 flex items-center gap-2 text-[12px] text-[#374151]">
-                  <input type="checkbox" name="agree" value="yes" /> Hold the deposit on my wallet until the pool fills or expires.
+                  <input type="checkbox" name="agree" required value="pay-deposit-now" /> Debit the {pool.deposit_pct}% deposit from my wallet now.
                 </label>
               </ActionForm>
             </>
