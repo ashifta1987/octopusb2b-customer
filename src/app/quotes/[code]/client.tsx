@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { declineQuote, type ActionState } from "./actions";
+import { acceptQuote, declineQuote, type ActionState } from "./actions";
 
 export function DeclineForm({ quoteId, code }: { quoteId: string; code: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(declineQuote, null);
@@ -42,4 +42,22 @@ export function DeclineForm({ quoteId, code }: { quoteId: string; code: string }
       )}
     </form>
   );
+}
+
+export function AcceptForm({ quoteId, terms }: { quoteId: string; terms: { id: string; version: string } }) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(acceptQuote, null);
+  return <form action={action} className="mt-3 space-y-3 text-[13px]">
+    <input type="hidden" name="quote_id" value={quoteId} />
+    <input type="hidden" name="terms" value={terms.id} />
+    <label className="block">
+      <input type="checkbox" name="confirm" value="yes" required /> I accept this quote and the{" "}
+      <a className="underline" href={"/terms?kind=general&v=" + encodeURIComponent(terms.version)}
+        target="_blank" rel="noopener noreferrer">general terms ({terms.version})</a>.
+    </label>
+    <button type="submit" disabled={pending || state?.ok === true}
+      className="h-10 w-full rounded-button bg-primary font-semibold text-white disabled:opacity-50">
+      {pending ? "Creating order…" : "Accept and create order"}
+    </button>
+    {state && <p role="status">{state.message}</p>}
+  </form>;
 }

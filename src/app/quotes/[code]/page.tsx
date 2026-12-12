@@ -14,7 +14,8 @@ import {
 } from "@/lib/types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DeclineForm } from "./client";
+import { currentTerms, stagingAcceptance } from "./acceptance";
+import { AcceptForm, DeclineForm } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,7 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
   const st = quoteStatus(quote.status, quote.valid_until);
   const awaiting = st.group === "awaiting";
   const goods = quote.unit_price_cents * quote.quantity;
-  const advance = Math.round(goods * 0.3);
+  const terms = awaiting && stagingAcceptance() ? await currentTerms(supabase) : null;
   const target = rfq.data?.target_price_cents ?? null;
   const unit = rfq.data?.unit ?? "pcs";
 
@@ -145,9 +146,7 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
               </tr>
             </Table>
             <p className="mt-2 text-[12px] text-[#6B7280]">
-              {quote.shipping_cents > 0
-                ? `Shipping quoted at ${money(quote.shipping_cents, quote.currency)}.`
-                : "Freight is quoted on acceptance."}{" "}
+              Freight on this quote is {money(quote.shipping_cents, quote.currency)}.{" "}
               Under DDP the duty is paid by the shipping partner inside the shipping price; it is not an Octopus charge.
             </p>
           </Card>
@@ -163,12 +162,12 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
         </div>
 
         <div className="flex flex-col gap-4">
-          <Card title="If you accept">
+          <Card title="Quote summary">
             <div className="space-y-1.5 text-[13px]">
               {[
                 ["Goods", money(goods, quote.currency)],
-                ["30% to lock", money(advance, quote.currency)],
-                ["70% before shipment", money(goods - advance, quote.currency)],
+                ["Freight", money(quote.shipping_cents, quote.currency)],
+                ["Subtotal before tax", money(goods + quote.shipping_cents, quote.currency)],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between">
                   <span className="text-[#6B7280]">{k}</span>
@@ -176,20 +175,10 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
                 </div>
               ))}
             </div>
-            {/* STUB: there is no customer function to accept a sourcing quote and
-                create the order (only pp_accept_quote for pools). See GAPS.md. */}
-            <button
-              type="button"
-              disabled
-              title="Accepting a quote is not wired yet"
-              className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-button bg-primary/40 px-[13px] text-[13px] font-semibold text-white"
-            >
-              Accept and create order
-            </button>
-            <p className="mt-2 text-[12px] text-[#6B7280]">
-              A PI is issued on acceptance. Nothing is charged until you pay the advance from your wallet. There is no
-              escrow.
-            </p>
+            {awaiting && (terms ? <>
+              <p className="mt-2 text-[12px] text-[#6B7280]">Acceptance creates an order and proforma invoice. The invoice shows applicable tax and the deposit due. No payment is collected here.</p>
+              <AcceptForm quoteId={quote.id} terms={terms} />
+            </> : <p className="mt-2 text-[13px]">Online acceptance is unavailable. Contact Support to continue.</p>)}
           </Card>
 
           <Card title="Terms">
