@@ -1,3 +1,4 @@
+import {snapshot} from "@/lib/channel-snapshot";
 import { ChannelName } from "@/components/ChannelName";
 import { Shell } from "@/components/shell/Shell";
 import { Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
@@ -16,11 +17,11 @@ export const dynamic = "force-dynamic";
 function when(iso: string | null) {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone:"UTC" });
 }
 
 const groups = [
-  { title: "Upcoming channels", note: "WooCommerce and eBay are in testing. Live store connections are not available yet.", items: [["woocommerce","WooCommerce"],["ebay","eBay"]] },
+  { title: "Upcoming channels", note: "WooCommerce and eBay are in testing with sample orders. Live inventory, orders and tracking are unavailable.", items: [["woocommerce","WooCommerce"],["ebay","eBay"]] },
   { title: "Online stores", items: [["bigcommerce","BigCommerce"],["magento","Magento"],["opencart","OpenCart"],["prestashop","PrestaShop"],["salla","Salla"],["wix","Wix"],["zid","Zid"]] },
   { title: "Marketplaces and social commerce", items: [["amazon","Amazon"],["etsy","Etsy"],["lazada","Lazada"],["shopee","Shopee"],["tiktok_shop","TikTok Shop"],["walmart","Walmart"]] },
 ];
@@ -34,8 +35,8 @@ async function changeChannel(form: FormData) {
   const channel = String(form.get("channel"));
   const action = form.get("action");
   const fail = "/integrations?result=failed";
-  const { data, error } = await rpc(supabase, "ds_channels_page");
-  if (error || !isObj(data)) redirect(fail);
+  const { data, error } = await snapshot(supabase);
+  if (error || !isObj(data) || data.setup!==true) redirect(fail);
   const connected = readDsChannels(data).connections.some(c => c.platform === channel && c.status === "active");
   if (action === "save" && connected && ["shopify","woocommerce","ebay"].includes(channel)) {
     const p = Object.fromEntries(fields.map(([key]) => [key, form.get(key) === "on"]));
@@ -64,10 +65,13 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
   if (gate) return <Shell>{head}{gate}</Shell>;
 
   // ds_channels_page returns Json (keys confirmed, BRIEF §3c).
-  const { data, error } = await rpc(supabase, "ds_channels_page");
+  const { data, error } = await snapshot(supabase);
   if (error) console.error("[integrations] ds_channels_page failed:", error.message);
   const { connections, storesUsed, storesLimit, planName } = readDsChannels(data);
 
+  const edit=isObj(data)&&data.setup===true;
+  const stats=isObj(data)&&isObj(data.activity)?data.activity:{};
+  const issues=isObj(data)&&Array.isArray(data.issues)?data.issues.filter(isObj):[];
   const settings = isObj(data) && isObj(data.settings) ? data.settings : {};
   const waitlist = isObj(data) && Array.isArray(data.waitlist) ? data.waitlist : [];
   const existing = new Set(connections.map(c => c.platform));
@@ -81,13 +85,30 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
         <Link className="rounded bg-blue-900 px-3 py-2 text-white" href="/support/new?topic=channel">Request store setup</Link>
         <Link className="hover:underline" href="/dropship">Orders and listings</Link>
         <Link className="hover:underline" href="/dropship/pushed?tab=pricing">Pricing rules</Link>
-        <Link className="hover:underline" href="/dropship/pushed">Failed pushes</Link>
+        <Link className="hover:underline" href="/dropship/pushed">Listing issues</Link>
         <Link className="hover:underline" href="/dropship-catalogue">Browse products</Link>
       </nav>
-        {error ? (
+        {error || !isObj(data) ? (
           <LoadFailed what="Your sales channels" />
         ) : (
           <>
+            {!edit&&<p className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">View only. A team owner or manager can change channel preferences and waitlists.</p>}
+            {connections.map(c=>{
+              const v=stats[c.id??""];
+              if(!isObj(v))return null;
+              const problems=issues.filter(j=>j.connection===c.id).length;
+              const time=(s:unknown)=>typeof s==="string"?when(s)+" UTC":"No record";
+              return <section key={c.id} className="mb-4 rounded-md border border-blue-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="break-all text-sm font-bold text-heading">{c.shop||c.storeUrl||c.platform} · Sync activity</h2>
+                  {problems>0&&<Link className="rounded bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900" href="/dropship/pushed">{problems} listing {problems===1?"issue":"issues"} · Review →</Link>}
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-xs lg:grid-cols-4">
+                  {Object.entries({"Linked products":String(v.linked),"Pending pushes":String(v.pending),"Store orders":String(v.orders),"Open channel tasks":String(v.tasks),"Last product push":time(v.last_push),"Last stock update":time(v.last_stock),"Last tracking sent":time(v.tracking),"Last store sync":time(c.lastSyncAt)}).map(([key,value])=><div key={key}><dt className="text-slate-600">{key}</dt><dd className="mt-1 font-semibold text-heading">{value}</dd></div>)}
+                </dl>
+                <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-primary"><Link href="/dropship/pushed?tab=linked">Linked products →</Link><Link href="/dropship">Order activity →</Link></div>
+              </section>
+            })}
             <section>
               <div className="mb-2 flex items-baseline justify-between">
                 <h2 className="text-[14px] font-[650] text-heading">Your stores</h2>
@@ -113,13 +134,13 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                       <td className="font-semibold text-heading"><ChannelName id={c.platform} label={c.platform ? humanise(c.platform) : "—"}/></td>
                       <td>
                         {c.storeUrl ?? c.shop ?? "—"}
-                        {c.lastError && <div className="text-[11px] text-[#B91C1C]">Last error: {c.lastError}</div>}
+                        {c.lastError && <div className="text-[11px] text-[#B91C1C]">Connection needs review. Contact Support.</div>}
                       </td>
                       <td>{c.status ? <Chip tone={/^(connected|active|ok|healthy)$/i.test(c.status) ? "green" : "amber"}>{humanise(c.status)}</Chip> : "—"}</td>
                       <td className="text-[12px]">
                         {(() => {
                           const prefs = settings[c.platform ?? ""];
-                          return isObj(prefs) ? fields.slice(0,3).filter(([k]) => prefs[k] === true).map(([,label]) => label).join(", ") || "Off" : "Not configured";
+                          return isObj(prefs) ? fields.filter(([k]) => prefs[k] === true).map(([,label]) => label).join(", ") || "Off" : "Not configured";
                         })()}
                       </td>
                       <td>{c.lastSyncAt ? when(c.lastSyncAt) : "No sync recorded"}</td>
@@ -127,7 +148,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                   ))}
                 </Table></div>
               )}
-              {["shopify","woocommerce","ebay"].filter(id => active.has(id)).map(id => {
+              {edit&&["shopify","woocommerce","ebay"].filter(id => active.has(id)).map(id => {
                 const prefs = settings[id];
                 return <details key={id} className="mt-4 rounded-md border border-blue-200 bg-white p-4">
                   <summary className="cursor-pointer font-semibold text-heading"><ChannelName id={id} label={id === "ebay" ? "eBay" : id}/> sync preferences</summary>
@@ -159,10 +180,10 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                           <h3 className="text-sm font-semibold text-blue-950"><ChannelName id={id} label={label}/></h3>
                           <p className="mt-1 text-xs text-slate-600">{joined ? "On your waitlist" : index === 0 ? "In testing" : "Request only"}</p>
                         </div>
-                        <button name="action" value={joined ? "leave" : "join"} aria-label={(joined ? "Leave waitlist for " : "Join waitlist for ") + label}
+                        {edit&&<button name="action" value={joined ? "leave" : "join"} aria-label={(joined ? "Leave waitlist for " : "Join waitlist for ") + label}
                           className={joined ? "rounded border border-slate-300 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50" : "rounded border border-blue-700 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50"}>
                           {joined ? "Leave waitlist" : "Join waitlist"}
-                        </button>
+                        </button>}
                       </form>;
                     })}
                   </div>
