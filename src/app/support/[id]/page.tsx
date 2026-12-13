@@ -1,3 +1,4 @@
+import {progress,TicketTiming,sendEscalation} from "../progress";
 import { SeenReplies } from "./SeenReplies";
 import { SupportForm } from "../SupportForm";
 import type { FormState } from "@/components/forms";
@@ -28,7 +29,7 @@ async function reply(id:string,_state:FormState,form:FormData):Promise<FormState
   const done=["resolved","closed"].includes(ticket.status);
   if(done !== (form.get("reopen")==="yes")) return {ok:false,message:"Ticket status changed. Copy your draft and refresh before replying."};
   if(!body || body.length>4000) return {ok:false,message:"Enter a reply of up to 4,000 characters."};
-  const {error}=await rpc(supabase,"reply_ticket",{p_ticket:id,p_body:escalate?"Escalation requested — please review this issue.\n\n"+body:body,p_internal:false});
+  const {error}=escalate?await sendEscalation(supabase,id,body,done):await rpc(supabase,"reply_ticket",{p_ticket:id,p_body:body,p_internal:false});
   if(error) return {ok:false,message:"Couldn’t confirm delivery. Check the conversation before retrying."};
   revalidatePath("/support");
   redirect("/support/"+id+"?sent=1");
@@ -52,6 +53,8 @@ export default async function Conversation({params,searchParams}:{params:Promise
   const sp=await searchParams;
   const {ticket,supabase}=await thread(id);
   const {data,error}=await supabase.from("ticket_messages").select("id,body,is_staff,created_at,attachments").eq("ticket_id",ticket.id).eq("internal",false).order("created_at").returns<{id:string;body:string;attachments:Json;is_staff:boolean;created_at:string}[]>();
+  const timing=await progress(supabase,[ticket.id]);
+  const clock=timing?.[ticket.id];
   const links=new Map<string,string>();
   const {data:org}=await rpc(supabase,"my_org_id");
   if(org) for(const m of data??[]){
@@ -66,7 +69,7 @@ export default async function Conversation({params,searchParams}:{params:Promise
     <h1 className="break-words text-xl font-bold text-heading">{ticket.code} · {ticket.subject}</h1>
     <section className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-heading">
       <strong>{humanise(ticket.status)}</strong> · {humanise(ticket.category)} · {humanise(ticket.priority)} priority
-      {ticket.status==="new" && ticket.sla_due_at && <p>First response target · {new Date(ticket.sla_due_at).toUTCString()}</p>}
+      {timing===null?<p>Ticket timing is temporarily unavailable.</p>:<TicketTiming p={clock}/>}
       {ticket.status==="waiting_customer" && <p>Support needs your reply to continue.</p>}
       {ticket.csat != null && <p>Your team’s rating · {ticket.csat}/5</p>}
     </section>
@@ -92,8 +95,8 @@ export default async function Conversation({params,searchParams}:{params:Promise
       <label className="font-semibold">{done?"Still need help? Describe what’s unresolved.":"Reply"}
         <textarea name="body" required maxLength={4000} rows={4} className="my-2 block w-full rounded border border-blue-200 bg-white p-3"/>
       </label>
-      <label className="text-sm"><input type="checkbox" name="escalate" value="yes"/> Request escalation in this message</label>
-      <p className="text-xs text-slate-600">Support will see the request in this conversation. Ticket priority stays the same.</p>
+      {(done || !clock?.escalated) && <><label className="text-sm"><input type="checkbox" name="escalate" value="yes"/> Request supervisor review</label>
+      <p className="text-xs text-slate-600">Your reply and escalation request will be recorded together. Ticket priority stays the same.</p></>}
     </SupportForm>}
     <Link href="/support/new" className="block text-sm text-primary">Open a ticket for another issue</Link>
   </div></Shell>;

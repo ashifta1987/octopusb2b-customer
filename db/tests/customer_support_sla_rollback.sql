@@ -1,0 +1,36 @@
+begin;
+do $$declare u uuid; begin select user_id into strict u from org_members m where not exists(select from user_roles r join roles s on s.code=r.role_code where r.user_id=m.user_id and s.is_staff) limit 1;perform set_config('request.jwt.claim.sub',u::text,true);end$$;
+set local role authenticated;
+do $$declare t uuid;begin
+t:=create_ticket('Rollback support test','general','Customer issue',null,'high');
+if not exists(select from tickets where id=t and status='new' and sla_due_at=now()+interval '8 hours') then raise exception 'creation';end if;
+perform portal_escalate_reply(t,'Review this order',false);
+if (portal_ticket_progress(array[t])->t::text->>'assigned') is distinct from 'true' then raise exception 'routing';end if;
+perform set_config('test.ticket',t::text,true);
+end$$;
+reset role;
+do $$declare t uuid:=current_setting('test.ticket')::uuid;o uuid;s uuid;begin
+select org_id,assigned_to into o,s from tickets where id=t;
+if portal_route_ticket(t,true) then raise exception 'duplicate';end if;
+insert into ticket_messages(ticket_id,org_id,is_staff,internal,body,author_id) values(t,o,true,true,'Internal only',s);
+if exists(select from portal_ticket_clocks where ticket=t and replied is not null) then raise exception 'private counted';end if;
+insert into ticket_messages(ticket_id,org_id,is_staff,internal,body,author_id) values(t,o,true,false,'Public reply',s);
+if not exists(select from tickets where id=t and sla_due_at=now()+interval '24 hours') then raise exception 'resolution deadline';end if;
+update tickets set status='waiting_customer' where id=t;
+if exists(select from tickets where id=t and sla_due_at is not null) then raise exception 'pause';end if;
+update portal_ticket_clocks set paused=now()-interval '2 hours' where ticket=t;
+update tickets set status='open' where id=t;
+if not exists(select from tickets where id=t and sla_due_at=now()+interval '26 hours') then raise exception 'resume';end if;
+update tickets set status='resolved' where id=t;
+if portal_route_ticket(t,true) then raise exception 'closed';end if;
+perform reply_ticket(t,'Reopening',false);
+if not exists(select from portal_ticket_clocks where ticket=t and cycle=2 and replied is null and escalated is null) then raise exception 'cycle';end if;
+update portal_ticket_clocks set response_due=now()-interval '1 minute' where ticket=t;
+update tickets set sla_due_at=now()-interval '1 minute' where id=t;
+perform portal_check_sla();
+if not exists(select from portal_ticket_clocks where ticket=t and reason='response' and supervisor is not null) then raise exception 'monitor';end if;
+perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+if portal_ticket_progress(array[t])<>'{}'::jsonb then raise exception 'tenant';end if;
+begin perform portal_escalate_reply(t,'Wrong org',false);raise exception 'cross company';exception when others then if sqlerrm<>'Ticket unavailable' then raise;end if;end;
+end$$;
+select 'passed' as lifecycle;rollback;

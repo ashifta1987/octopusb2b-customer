@@ -1,3 +1,4 @@
+import {progress,TicketTiming} from "./progress";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, Pager, pageParam, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
@@ -63,6 +64,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
     .order("updated_at",{ascending:false}).order("id")
     .range((page-1)*25,page*25-1).returns<Ticket[]>();
   const rows = data ?? [];
+  const timing=await progress(supabase,rows.map(t=>t.id));
   if(counts.some(c=>c.error))return <Shell>{head}<LoadFailed what="Ticket counts" /></Shell>;
 
   return (
@@ -119,13 +121,14 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                     <td>{formatDate(t.updated_at) ?? "—"}</td>
                     <td>
                       <Chip tone={TONE[t.status] ?? "grey"}>{humanise(t.status)}</Chip>
+                      <TicketTiming compact p={timing?.[t.id]}/>
                     </td>
                   </tr>
                 ))}
               </Table>
             )}
             <p className="mt-2 text-[12px] text-[#6B7280]">
-              Select a subject to read messages and reply.
+              Select a subject to read messages and reply. {timing===null&&"Ticket timing is temporarily unavailable."}
             </p>
             <Pager page={page} pages={pages} hrefFor={p=>withParams("/support",{tab,page:p})} />
           </div>
