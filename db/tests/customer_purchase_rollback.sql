@@ -1,0 +1,52 @@
+begin;
+do $$declare o uuid;u uuid;b uuid;q uuid;args jsonb; chk jsonb;res jsonb;begin
+select r.org_id into strict o from public.quotes a join public.rfqs r on r.id=a.rfq_id limit 1;
+select user_id into u from org_members where member_role='owner' limit 1;
+select user_id into b from org_members where member_role='buyer' and user_id<>u limit 1;
+insert into org_members(org_id,user_id,member_role) values(o,u,'owner'),(o,b,'buyer');
+insert into quotes(code,rfq_id,supplier_id,unit_price_cents,quantity,shipping_cents,incoterm,status,valid_until,currency,created_by,lead_time_days)
+select 'QA-'||gen_random_uuid(),rfq_id,supplier_id,unit_price_cents,quantity,shipping_cents,incoterm,'sent',now()+interval '2 days',currency,created_by,lead_time_days from quotes limit 1 returning id into q;
+args:=jsonb_build_object('org',o,'quote',q,'employee',b,'currency','USD','cents',1);
+perform set_config('request.jwt.claim.sub',b::text,true);
+chk:=customer_purchase('check',args);
+begin perform approve_quote(q);raise exception 'bypass';exception when others then if sqlerrm<>'Authorization required' then raise;end if;end;
+begin perform customer_purchase('limit',args);raise exception 'self';exception when others then if sqlerrm<>'Owner required' then raise;end if;end;
+perform customer_purchase('request',args||chk);
+perform set_config('request.jwt.claim.sub',u::text,true);
+res:=customer_purchase('queue',args);
+perform customer_purchase('decline',args||jsonb_build_object('request',res#>>'{items,0,id}','note','Rollback test'));
+perform customer_purchase('limit',args);
+perform set_config('request.jwt.claim.sub',b::text,true);
+perform customer_purchase('request',args||chk);
+perform set_config('request.jwt.claim.sub',u::text,true);
+chk:=customer_purchase('check',args);
+res:=customer_purchase('order',args||chk);
+if res->>'order_code' is null then raise exception 'no order';end if;
+end$$;select 'passed' as lifecycle;rollback;
+begin;
+do $$declare o uuid;u uuid;b uuid;q uuid;args jsonb; chk jsonb;res jsonb;begin
+select r.org_id into strict o from public.quotes a join public.rfqs r on r.id=a.rfq_id limit 1;
+select user_id into u from org_members where member_role='owner' limit 1;
+select user_id into b from org_members where member_role='buyer' and user_id<>u limit 1;
+insert into org_members(org_id,user_id,member_role) values(o,u,'owner'),(o,b,'buyer');
+insert into quotes(code,rfq_id,supplier_id,unit_price_cents,quantity,shipping_cents,incoterm,status,valid_until,currency,created_by,lead_time_days)
+select 'QA-'||gen_random_uuid(),rfq_id,supplier_id,unit_price_cents,quantity,shipping_cents,incoterm,'sent',now()+interval '2 days',currency,created_by,lead_time_days from quotes limit 1 returning id into q;
+args:=jsonb_build_object('org',o,'quote',q,'employee',b,'currency','USD','cents',1);
+perform set_config('request.jwt.claim.sub',b::text,true);
+chk:=customer_purchase('check',args);
+begin perform approve_quote(q);raise exception 'bypass';exception when others then if sqlerrm<>'Authorization required' then raise;end if;end;
+begin perform customer_purchase('limit',args);raise exception 'self';exception when others then if sqlerrm<>'Owner required' then raise;end if;end;
+perform set_config('request.jwt.claim.sub',u::text,true);
+perform customer_purchase('limit',args||jsonb_build_object('currency','AED','cents',999999));
+perform set_config('request.jwt.claim.sub',b::text,true);
+if (customer_purchase('check',args)->>'direct')::boolean then raise exception 'currency';end if;
+perform set_config('request.jwt.claim.sub',u::text,true);
+perform customer_purchase('limit',args||jsonb_build_object('cents',chk->>'total'));
+perform set_config('request.jwt.claim.sub',b::text,true);
+update quotes set shipping_cents=shipping_cents+1 where id=q;
+begin perform customer_purchase('order',args||chk); raise exception 'stale';exception when others then if sqlerrm<>'Review changed' then raise;end if;end;
+update quotes set shipping_cents=shipping_cents-1 where id=q;
+res:=customer_purchase('order',args||chk);
+if res->>'order_code' is null then raise exception 'no order';end if;
+begin perform customer_purchase('order',args||chk);raise exception 'duplicate';exception when others then if sqlerrm<>'Quote unavailable' then raise;end if;end;
+end$$;select 'passed' as limits;rollback;

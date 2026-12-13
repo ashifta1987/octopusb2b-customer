@@ -1,3 +1,4 @@
+import {purchase} from "@/lib/purchase";
 import { redirect } from "next/navigation";
 import { rpc } from "@/lib/rpc";
 import { isObj } from "@/lib/untyped";
@@ -40,7 +41,9 @@ async function review(id:string) {
   const vat=await rpc(supabase,"compute_uae_vat",{p_entity:entity.data,p_org:org,p_subtotal_cents:subtotal});
   const tax=vat.data?.[0];
   if(!tax || !Number.isSafeInteger(tax.total_cents) || tax.total_cents!==subtotal+tax.vat_cents) return null;
-  return {id,org,code:q.code,terms:terms.data,rate,entity:entity.data,qty:q.quantity,unit:q.unit_price_cents,shipping:q.shipping_cents,currency:q.currency,total:tax.total_cents,vat:tax.vat_cents,deposit:Math.round(tax.total_cents*rate/100)};
+  const {data:auth}=await purchase(supabase,"check",{quote:id});
+  if(!auth || auth.total!==tax.total_cents || auth.currency!==q.currency || auth.terms!==terms.data.id || auth.vat!==tax.vat_cents || auth.rate!==rate)return null;
+  return {auth,id,org,code:q.code,terms:terms.data,rate,entity:entity.data,qty:q.quantity,unit:q.unit_price_cents,shipping:q.shipping_cents,currency:q.currency,total:tax.total_cents,vat:tax.vat_cents,deposit:Math.round(tax.total_cents*rate/100)};
 }
 
 async function accept(id:string, snapshot:string, form:FormData) {
@@ -48,9 +51,17 @@ async function accept(id:string, snapshot:string, form:FormData) {
   const current=await review(id);
   if(!current) redirect("/quotes?review=expired");
   const back="/quotes/"+encodeURIComponent(current.code)+"?review=changed";
-  if(form.get("agree")!=="yes" || snapshot!==JSON.stringify(current)) redirect(back);
+  if(snapshot!==JSON.stringify(current)) redirect(back);
   const {supabase}=await getViewer();
-  const {data,error}=await rpc(supabase,"approve_quote",{p_quote:id,p_terms_version:current.terms.id});
+  const input={quote:id,terms:current.terms.id,stamp:current.auth.stamp,pending:current.auth.pending};
+  if(!current.auth.direct){
+    if(current.auth.pending || form.get("request")!=="yes")redirect(back);
+    const requested=await purchase(supabase,"request",input);
+    if(requested.error || !requested.data?.ok)redirect(back);
+    redirect("/orders/approvals?requested=1");
+  }
+  if(form.get("agree")!=="yes") redirect(back);
+  const {data,error}=await purchase(supabase,"order",input);
   if(error || !isObj(data) || typeof data.order_code!=="string") redirect(back);
   redirect("/orders/"+encodeURIComponent(data.order_code));
 }
@@ -202,17 +213,22 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
 
         <div className="flex flex-col gap-4">
           {awaiting && <Card title="Review and accept">
-            {notice && <p role="alert" className="mb-3 text-red-800">We could not confirm this order. Check your orders and review the latest quote before trying again.</p>}
+            {notice && <p role="alert" className="mb-3 text-red-800">The action could not be confirmed. Check Orders and Approvals. If a pending quote changed, the owner must decline the old request before resubmission.</p>}
             {preview ? <>
               <dl className="space-y-2 text-sm">
                 {([["Goods",goods],["Shipping",preview.shipping],["VAT",preview.vat],["Total",preview.total],["Deposit ("+preview.rate+"%)",preview.deposit],["Remaining balance",preview.total-preview.deposit]] as const).map(([key,cents])=>
                   <div className="flex justify-between gap-2" key={key}><dt>{key}</dt><dd className="font-semibold">{money(cents,preview.currency)}</dd></div>)}
               </dl>
+              {!preview.auth.direct ? preview.auth.pending ? <Link className="mt-3 block text-primary" href="/orders/approvals">Awaiting owner review · View approvals</Link> :
+              <form action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
+                <p>Owner authorization is required for this purchase. Sending a request creates no order or charge.</p>
+                <button name="request" value="yes" className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">Request owner approval</button>
+              </form> :
               <form action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
                 <p>Accepting creates an order and a proforma invoice and closes the other offers for this RFQ. Payment is separate.</p>
                 <label className="block"><input required type="checkbox" name="agree" value="yes"/> I am authorized to order and accept the <Link className="text-primary underline" target="_blank" href={"/terms?kind=general&v="+encodeURIComponent(preview.terms.version)}>terms (v{preview.terms.version})</Link>.</label>
-                <button className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">Accept and create order</button>
-              </form>
+                <button className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">{preview.auth.pending?"Approve request and create order":"Accept and create order"}</button>
+              </form>}
             </> : <p className="text-sm">The final amount or terms could not be confirmed. <Link className="text-primary" href={withParams("/support/new",{quote:quote.code})}>Request a quote review</Link></p>}
           </Card>}
 
