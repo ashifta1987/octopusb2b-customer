@@ -16,7 +16,7 @@ if (env || process.env.VERCEL || process.env.NODE_ENV === "development") {
 const nextConfig: NextConfig = {
   async redirects() {
     return [
-      { source: "/", destination: "/dashboard", permanent: false },
+      { source: "/", destination: "/octo", permanent: false },
       { source: "/catalogue", destination: "/products", permanent: false },
       { source: "/product/:slug", destination: "/products/:slug", permanent: false },
     ];

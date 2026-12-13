@@ -17,7 +17,7 @@ async function accept(_: FormState, form: FormData): Promise<FormState> {
   const { error } = await rpc(client, "ds_team_invite_accept", { p_id: id });
   if (error) return { ok: false, message: "Unable to join. Check your sign-in email or ask the team owner for a new invitation." };
   revalidatePath("/", "layout");
-  redirect("/dashboard");
+  redirect("/octo");
 }
 
 export default async function Invitations() {

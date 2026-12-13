@@ -51,7 +51,7 @@ export default function Chat({
   return (
     <section
       aria-label="Octo chat"
-      className="rounded-xl border border-line bg-white p-4 space-y-3"
+      className="p-5 space-y-3"
     >
       <div
         ref={log}
@@ -59,7 +59,7 @@ export default function Chat({
         className="max-h-80 overflow-y-auto space-y-3 text-sm"
       >
         {!rows.length && (
-          <p>How can I help with your order, quotation or shipment?</p>
+          <span className="sr-only">How can I help?</span>
         )}
         {rows.map((row) => (
           <div
@@ -95,46 +95,48 @@ export default function Chat({
           {error}
         </p>
       )}
-      {!rows.length && !text && !busy && !human && (
-        <div className="flex flex-wrap gap-2">
-          {[
-            ["Track a shipment", "Can you help me track shipment "],
-            ["Request a quote", "I need a quote for "],
-            ["Order status", "What is the status of order "],
-          ].map(([label, draft]) => (
-            <button key={label} type="button" className="rounded-full border border-blue-200 px-3 py-2 text-sm font-medium text-primary hover:bg-blue-50"
-              onClick={() => { setText(draft); input.current?.focus(); }}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      <p className="text-xs text-slate-600">Keep passwords, bank details and verification codes out of chat.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
-        className="flex flex-wrap gap-2"
+        className="space-y-2"
       >
         <textarea
           ref={input}
           aria-label="Message Octo"
-          placeholder="Write your message…"
+          placeholder="Ask about sourcing, a quote or your latest order…"
           maxLength={4000}
           rows={2}
-          className="min-w-0 flex-1 basis-56 rounded-lg border border-line p-3"
+          className="w-full resize-y rounded-lg p-2 text-lg"
           disabled={busy}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <button
-          disabled={busy || !text.trim()}
-          className="rounded-lg bg-primary px-5 font-semibold text-white disabled:opacity-60 min-h-11"
-        >
-          {busy ? "Sending…" : "Send"}
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!rows.length && !text && !busy && !human && (
+            <div className="mr-auto flex flex-wrap gap-2">
+              {[
+                ["Track a shipment", "Can you help me track shipment "],
+                ["Request a quote", "I need a quote for "],
+                ["Order status", "What is the status of order "],
+              ].map(([label, draft]) => (
+                <button key={label} type="button" className="rounded-full border border-blue-200 px-3 py-2 text-sm font-medium text-primary hover:bg-blue-50"
+                  onClick={() => { setText(draft); input.current?.focus(); }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            disabled={busy || !text.trim()}
+            className="rounded-full bg-primary px-7 font-semibold text-white disabled:opacity-60 min-h-11"
+          >
+            {busy ? "Sending…" : "Ask Octo →"}
+          </button>
+        </div>
       </form>
+      <p className="text-xs text-slate-500">Keep passwords, bank details and verification codes out of chat.</p>
     </section>
   );
 }

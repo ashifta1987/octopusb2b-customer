@@ -51,7 +51,7 @@ export const NAV: NavGroup[] = [
 
 /** Which tab a route belongs to. The active tab must always match the page. */
 export const SECTION: Record<string, { label: string; href: string }> = {
-  "/": { label: "Dashboard", href: "/dashboard" },
+  "/": { label: "Ask Octo", href: "/octo" },
   "/search": { label: "Dashboard", href: "/dashboard" },
   "/notifications": { label: "Dashboard", href: "/dashboard" },
   "/products": { label: "Sourcing", href: "/products" },
