@@ -43,6 +43,8 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/wallet", label: "Wallet" },
       { href: "/invoices", label: "Invoices" },
+      { href: "/documents", label: "Documents" },
+      { href: "/settings", label: "Settings" },
       { href: "/plan", label: "Plan" },
       { href: "/support", label: "Support" },
     ],
@@ -52,20 +54,20 @@ export const NAV: NavGroup[] = [
 /** Which tab a route belongs to. The active tab must always match the page. */
 export const SECTION: Record<string, { label: string; href: string }> = {
   "/": { label: "Ask Octo", href: "/octo" },
-  "/search": { label: "Dashboard", href: "/dashboard" },
-  "/notifications": { label: "Dashboard", href: "/dashboard" },
+  "/search": { label: "Search", href: "/search" },
+  "/notifications": { label: "Notifications", href: "/notifications" },
   "/products": { label: "Sourcing", href: "/products" },
   "/dashboard": { label: "Dashboard", href: "/dashboard" },
-  "/cart": { label: "Sourcing", href: "/products" },
+  "/cart": { label: "Quote cart", href: "/cart" },
   "/dropship-catalogue": { label: "Dropship", href: "/dropship-catalogue" },
   "/turnkey": { label: "Turnkey", href: "/turnkey" },
   "/requests": { label: "Requests", href: "/requests" },
-  "/rfq": { label: "Requests", href: "/requests" },
+  "/rfq": { label: "New RFQ", href: "/rfq" },
   "/quotes": { label: "Quotes", href: "/quotes" },
   "/orders": { label: "Orders", href: "/orders" },
   "/shipments": { label: "My shipments", href: "/shipments" },
   "/wallet": { label: "Wallet", href: "/wallet" },
-  "/pay": { label: "Wallet", href: "/wallet" },
+  "/pay": { label: "Payment help", href: "/pay" },
   "/invoices": { label: "Invoices", href: "/invoices" },
   "/documents": { label: "Documents", href: "/documents" },
   "/plan": { label: "Plan", href: "/plan" },
@@ -79,8 +81,12 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/settings": { label: "Settings", href: "/settings" },
   "/octo": { label: "Ask Octo", href: "/octo" },
   "/support": { label: "Support", href: "/support" },
-  "/help": { label: "Support", href: "/support" },
-  "/terms": { label: "Settings", href: "/settings" },
+  "/help": { label: "Help", href: "/help" },
+  "/terms": { label: "Terms", href: "/terms" },
+  "/shipping": { label: "Shipping guide", href: "/shipping" },
+  "/refund": { label: "Refund", href: "/refund" },
+  "/account/invitations": { label: "Invitations", href: "/account/invitations" },
+  "/sign-in": { label: "Sign in", href: "/sign-in" },
   "/style": { label: "Buttons", href: "/style/buttons" },
 };
 
@@ -99,4 +105,15 @@ export function sectionFor(pathname: string) {
   if (exact) return exact;
   const base = "/" + (pathname.split("/")[1] ?? "");
   return SECTION[base] ?? SECTION["/"];
+}
+
+// Resolve by a complete path segment so catalogue and workspace names cannot overlap.
+const parentMenu: Record<string, string> = {
+  "/cart": "/products", "/rfq": "/requests", "/pay": "/wallet",
+  "/refund": "/wallet", "/shipping": "/shipments", "/help": "/support",
+  "/terms": "/settings", "/account/invitations": "/settings",
+};
+export function menuFor(pathname: string) {
+  const href = sectionFor(pathname).href;
+  return parentMenu[href] ?? href;
 }

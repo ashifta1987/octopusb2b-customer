@@ -24,6 +24,10 @@ function context(sp: Search) {
     if (v) return { subject: `${label} ${v}`, body: `About ${label.toLowerCase()} ${v}:\n\n`, category: k === "quote" ? "sourcing" : "order" };
   }
   const topic = firstParam(sp.topic);
+  if (topic === "payment") {
+    const ref = firstParam(sp.order)?.replace(/[^a-zA-Z0-9._-]/g, "").slice(0,80);
+    return { subject: ref ? "Payment for order " + ref : "Order payment", body: "Please confirm the payment instructions for my order.", category: "payment" };
+  }
   if (topic === "channel") return { subject: "Connect a sales channel", body: "Store address:\n\n", category: "dropship" };
   if (topic === "terms") return { subject: "Question about the terms", body: "", category: "general" };
   return { subject: "", body: "", category: "general" };

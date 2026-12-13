@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PINNED, sectionFor } from "./nav";
@@ -10,32 +11,32 @@ export function TabStrip() {
   const pathname = usePathname();
   const current = sectionFor(pathname);
 
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = strip.current;
+    const selected = nav?.querySelector("a[aria-current]");
+    if (!nav || !selected) return;
+    const box = selected.getBoundingClientRect();
+    const bounds = nav.getBoundingClientRect();
+    if (box.right > bounds.right) nav.scrollLeft += box.right - bounds.right + 12;
+    else if (box.left < bounds.left) nav.scrollLeft -= bounds.left - box.left + 12;
+  }, [pathname]);
+
   const tabs = [...PINNED];
-  if (!tabs.some((t) => t.label === current.label)) tabs.push(current);
+  if (!tabs.some((t) => t.href === current.href)) tabs.push(current);
 
   return (
-    <nav className="flex items-end gap-1 bg-navy px-3.5 pt-2.5 overflow-x-auto">
+    <nav ref={strip} aria-label="Workspace tabs" className="flex gap-2 bg-navy px-3.5 py-2.5 overflow-x-auto">
       {tabs.map((tab) => {
-        const on = tab.label === current.label;
+        const on = tab.href === current.href;
         return (
           <Link
             key={tab.href}
             href={tab.href}
             aria-current={on ? "page" : undefined}
-            className={[
-              "flex items-center gap-2 rounded-t-[9px] px-4 whitespace-nowrap text-[14px]",
-              on
-                ? "-mb-px bg-page pt-[11px] pb-3 font-bold text-primary shadow-[inset_0_3px_0_0_#2563EB]"
-                // White at 12.78:1 on the tab fill (#2F2E55) is the ceiling —
-                // no colour reads stronger — so legibility past that comes
-                // from size and weight, not hex. 14px/700 with more height.
-                // The design boards carry the same values.
-                : tab.href === "/octo"
-                  ? "bg-primary py-[11px] font-bold text-white hover:bg-primary-hover"
-                  : "border border-b-0 border-white/25 bg-white/[.14] py-[11px] font-bold text-white hover:bg-white/[.20]",
-            ].join(" ")}
+            className="portal-tile flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap px-4 text-sm"
           >
-            <Icon name={tab.label} size={15} color={on ? "#2563EB" : "#E6EAF8"} />
+            <Icon name={tab.label} size={16} />
             {tab.label}
           </Link>
         );

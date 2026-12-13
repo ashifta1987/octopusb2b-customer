@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV } from "./nav";
+import { NAV, menuFor } from "./nav";
 import { Icon } from "./Icon";
 
 export function Sidebar() {
   const pathname = usePathname();
 
+  const active = menuFor(pathname);
   return (
     <aside className="w-[248px] shrink-0 bg-navy text-side-text flex flex-col min-h-screen">
       <div className="p-[14px]">
@@ -28,36 +29,24 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav className="px-2.5 pb-6 flex-1 overflow-y-auto">
+      <nav aria-label="Customer menu" className="px-2.5 pb-6 flex-1 overflow-y-auto">
         {NAV.map((g, gi) => (
           <div key={gi} className="mb-1">
             {g.group && (
-              <div className="px-3 pt-4 pb-1.5 text-[10.5px] font-semibold tracking-[.09em] text-side-group">
+              <div className="mb-1.5 mt-4 rounded-md border border-[#4c659a] bg-[#233d70] px-3 py-1.5 text-[11px] font-bold tracking-[.09em] text-blue-50">
                 {g.group}
               </div>
             )}
             {g.items.map((it) => {
-              const on =
-                it.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(it.href);
+              const on = active === it.href;
               return (
                 <Link
                   key={it.href}
                   href={it.href}
                   aria-current={on ? "page" : undefined}
-                  className={[
-                    // The 3px accent bar is on every item, transparent when
-                    // inactive, so the label never shifts sideways.
-                    "flex items-center gap-2.5 rounded-[8px] border-l-[3px] py-[7px] pr-3 pl-[13px] text-[13px]",
-                    it.href === "/octo"
-                      ? on
-                        ? "my-1 border-sky-300 bg-primary text-white font-bold"
-                        : "my-1 border-transparent bg-blue-500/20 text-blue-100 font-bold hover:bg-blue-500/30"
-                      : on
-                      ? "border-[#4A90E2] bg-navy-active text-white font-semibold"
-                      : "border-transparent text-side-text hover:bg-white/[.06]",
-                  ].join(" ")}
+                  className="portal-tile mb-1 flex min-h-9 items-center gap-2.5 px-3 py-1.5 text-[13px]"
                 >
-                  <Icon name={it.label} color={on ? "#FFFFFF" : "#A8A7C2"} />
+                  <Icon name={it.label} color={on ? "#FFFFFF" : "#bed6ff"} />
                   <span className="flex-1 truncate">{it.label}</span>
                   {it.href === "/octo" && <span className="text-xs">Support</span>}
                   {it.badge && (

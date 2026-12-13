@@ -32,7 +32,7 @@ export default async function WalletPage() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Wallet</h1>
         <div className="grow" />
-        <ButtonLink href="/documents">Download statement</ButtonLink>
+        <ButtonLink href="/documents">View documents</ButtonLink>
         <ButtonLink href="/refund">Request a refund</ButtonLink>
         <ButtonLink href="/wallet/top-up" primary>
           Top up
@@ -121,7 +121,7 @@ export default async function WalletPage() {
             </p>
             <div className="mt-2">
               <Link href="/pay" className="text-[12px] font-semibold text-primary">
-                Why →
+                Payment help →
               </Link>
             </div>
           </Card>
