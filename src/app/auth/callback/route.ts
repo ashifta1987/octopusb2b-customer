@@ -1,3 +1,4 @@
+import { snapshot, destination } from "@/lib/account-security";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { rpc } from "@/lib/rpc";
@@ -69,12 +70,17 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const origin = siteOrigin(request);
   const code = searchParams.get("code");
-  const next = safeNext(searchParams.get("next"));
+  const next = destination(safeNext(searchParams.get("next")));
 
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      const {data:level,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if(levelError || (level.nextLevel==="aal2" && level.currentLevel!=="aal2")){
+        return NextResponse.redirect(origin+"/verify-account?next="+encodeURIComponent(next));
+      }
+      if(!await snapshot(supabase,true))console.error("[security] Sign-in history unavailable");
       const invitation = await ensureAccount(supabase);
       return NextResponse.redirect(`${origin}${invitation ?? next}`);
     }

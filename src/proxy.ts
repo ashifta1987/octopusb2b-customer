@@ -9,8 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
  *  the browser. Without this file the session dies after about an hour and
  *  every page falls back to its signed-out state.
  *
- *  This only refreshes. It never redirects: signed-out visitors are meant to
- *  browse the catalogues, and one login unlocks every feature. */
+ * Verified factors require a second step before portal access. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -36,7 +35,20 @@ export async function proxy(request: NextRequest) {
   );
 
   // Touching the user is what triggers the refresh and the Set-Cookie above.
-  await supabase.auth.getUser();
+  const {data:{user}}=await supabase.auth.getUser();
+  const path=request.nextUrl.pathname;
+  if(user && path!=="/verify-account" && path!=="/auth/callback" && user.factors?.some(f=>f.status==="verified")){
+    const {data}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(data?.currentLevel!=="aal2"){
+      const url=request.nextUrl.clone();
+      url.pathname="/verify-account";
+      url.search="";
+      if(request.method==="GET")url.searchParams.set("next",path+request.nextUrl.search);
+      const verify=NextResponse.redirect(url,303);
+      for(const cookie of response.cookies.getAll())verify.cookies.set(cookie);
+      return verify;
+    }
+  }
 
   return response;
 }
