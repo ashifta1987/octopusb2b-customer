@@ -15,7 +15,12 @@ import { period, totals, day } from "./metrics";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My dashboard" };
-const panel = "rounded-xl border border-line bg-white p-5";
+const panel =
+  "min-w-0 rounded-xl border border-[#dce3ef] bg-white p-5 text-navy";
+const band =
+  "-mx-5 -mt-5 mb-1 flex items-center justify-between gap-3 rounded-t-xl bg-[#142c55] px-5 py-3 text-white";
+const sectionTitle =
+  "flex items-center gap-3 text-lg font-bold tracking-tight text-navy before:h-5 before:w-1 before:rounded-full before:bg-navy";
 const fmt = (v: string | null) =>
   v
     ? new Date(v).toLocaleDateString("en-GB", {
@@ -51,18 +56,32 @@ function Lines({
 }) {
   return (
     <section className={panel}>
-      <h2 className="mb-3 text-base font-bold">
-        <Link href={href}>{title} →</Link>
+      <h2 className={band + " text-sm font-semibold"}>
+        <Link
+          className="flex w-full items-center justify-between hover:underline"
+          href={href}
+        >
+          {title}
+          <span aria-hidden>→</span>
+        </Link>
       </h2>
       <div className="divide-y divide-slate-100">
         {items.map(([label, value, url]) => (
           <Link
-            className="flex justify-between gap-3 py-2.5 hover:text-primary"
+            className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 text-slate-700 hover:bg-blue-50 hover:text-navy"
             href={url ?? href}
             key={label}
           >
             <span>{label}</span>
-            <strong className="text-right tabular-nums">{value ?? "—"}</strong>
+            <strong
+              className={
+                typeof value === "number"
+                  ? "min-w-7 rounded-md bg-[#edf2fa] px-2 py-1 text-center text-navy tabular-nums"
+                  : "text-right text-navy tabular-nums [overflow-wrap:anywhere]"
+              }
+            >
+              {value ?? "—"}
+            </strong>
           </Link>
         ))}
       </div>
@@ -87,7 +106,7 @@ function Recent({
 }) {
   return (
     <section className={panel}>
-      <div className="mb-3 flex justify-between gap-3">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">{title}</h2>
         <Link className={link} href={href}>
           View all →
@@ -96,7 +115,9 @@ function Recent({
       {!rows ? (
         "Unavailable"
       ) : !rows.length ? (
-        <p className="text-slate-500">No records to show.</p>
+        <p className="rounded-lg bg-[#f4f7fc] px-4 py-5 text-center text-slate-600">
+          No records to show.
+        </p>
       ) : (
         rows.map((r) => (
           <Link
@@ -218,7 +239,7 @@ export default async function Dashboard({
     .map(([k]) => k);
   return (
     <Shell>
-      <div className="mx-auto max-w-[1500px] space-y-5 text-[13px]">
+      <div className="mx-auto max-w-[1500px] space-y-4 text-[13px] text-navy">
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto">
             <h1 className="text-2xl font-bold">My dashboard</h1>
@@ -236,12 +257,15 @@ export default async function Dashboard({
                 {name(id)}
               </Link>
             ))}
-          <Link href="/octo" className={link}>
+          <Link
+            href="/octo"
+            className="rounded-lg border border-navy bg-white px-4 py-2 font-semibold text-navy hover:bg-blue-50"
+          >
             Ask Octo
           </Link>
           <Link
             href="/rfq"
-            className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-white"
+            className="rounded-lg bg-navy px-4 py-2.5 font-semibold text-white hover:bg-[#143665]"
           >
             + New RFQ
           </Link>
@@ -259,11 +283,9 @@ export default async function Dashboard({
             </Link>
           </p>
         )}
-        <section className="rounded-xl bg-linear-to-r from-navy to-[#143665] p-6 text-white">
-          <div className="mb-5 flex flex-wrap items-center gap-4">
-            <h2 className="mr-auto text-base font-bold">
-              Wallet · Current balances
-            </h2>
+        <section className="rounded-2xl bg-linear-to-r from-navy via-[#142e59] to-[#102145] p-5 text-white sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center gap-4 border-b border-white/20 pb-4">
+            <h2 className="mr-auto text-base font-bold">My wallet</h2>
             <Link href="/wallet">View wallet →</Link>
             {w && (
               <Link
@@ -275,7 +297,7 @@ export default async function Dashboard({
             )}
           </div>
           {w ? (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="grid items-center gap-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]">
               {(
                 [
                   ["Available incl. credit", w.availableMinor],
@@ -284,10 +306,24 @@ export default async function Dashboard({
                   ["Pending transfers", w.pendingTransfersMinor],
                   ["Credit limit", w.creditLimitMinor],
                 ] as const
-              ).map(([label, n]) => (
-                <div key={label}>
-                  <p className="text-blue-100">{label}</p>
-                  <strong className="mt-1 block text-xl tabular-nums">
+              ).map(([label, n], i) => (
+                <div
+                  key={label}
+                  className={
+                    i === 0
+                      ? "rounded-xl bg-white px-4 py-3 text-navy sm:col-span-2 xl:col-span-1"
+                      : "min-w-0 px-1"
+                  }
+                >
+                  <p className={i === 0 ? "font-semibold" : "text-blue-100"}>
+                    {label}
+                  </p>
+                  <strong
+                    className={
+                      "mt-1 block tabular-nums [overflow-wrap:anywhere] " +
+                      (i === 0 ? "text-2xl" : "text-lg")
+                    }
+                  >
                     {money(n, w.currency)}
                   </strong>
                 </div>
@@ -300,6 +336,7 @@ export default async function Dashboard({
             </p>
           )}
         </section>
+        <h2 className={sectionTitle + " pt-2"}>Account overview</h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Lines
             title="Needs your attention"
@@ -392,22 +429,24 @@ export default async function Dashboard({
           same purchase. Invoice totals exclude pro formas, receipts and credit
           notes.
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-lg font-bold">Buying activity</h2>
-          {[30, 90, 365].map((n) => (
-            <Link
-              key={n}
-              href={url(n)}
-              aria-current={days === n ? "page" : undefined}
-              className={
-                days === n
-                  ? "rounded-lg bg-navy px-3 py-2 text-white"
-                  : "rounded-lg bg-white px-3 py-2"
-              }
-            >
-              {n} days
-            </Link>
-          ))}
+        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
+          <h2 className={sectionTitle + " mr-auto"}>Buying activity</h2>
+          <div className="inline-flex rounded-lg border border-line bg-white p-1 font-semibold">
+            {[30, 90, 365].map((n) => (
+              <Link
+                key={n}
+                href={url(n)}
+                aria-current={days === n ? "page" : undefined}
+                className={
+                  days === n
+                    ? "rounded-md bg-navy px-3 py-2 text-white"
+                    : "rounded-md px-3 py-2 hover:bg-blue-50"
+                }
+              >
+                {n} days
+              </Link>
+            ))}
+          </div>
         </div>
         <p className="text-xs text-slate-600">
           {fmt(new Date(now - days * day).toISOString())} –{" "}
@@ -420,20 +459,22 @@ export default async function Dashboard({
             return (
               <Link
                 key={label}
-                className={panel + " hover:border-primary"}
+                className={panel + " hover:border-navy"}
                 href={href}
               >
-                <h3 className="font-semibold">{label} ↗</h3>
+                <h3 className="mb-2 flex justify-between font-semibold text-slate-600">
+                  {label} <span aria-hidden>↗</span>
+                </h3>
                 <strong className="text-3xl">
                   {values?.current.length ?? "—"}
                 </strong>
                 {values && (
                   <>
-                    <span className="ml-3 text-xs text-slate-600">
+                    <span className="ml-3 inline-block text-xs text-slate-600">
                       Previous {values.prior.length}
                     </span>
                     <div
-                      className="mt-3 flex h-12 items-end gap-1"
+                      className="mt-3 flex h-12 items-end gap-1 rounded-md bg-[#f4f7fc] px-2 pt-2"
                       role="img"
                       aria-label={values.bins.join(", ")}
                     >
@@ -441,7 +482,7 @@ export default async function Dashboard({
                         <div
                           key={i}
                           title={String(n)}
-                          className="flex-1 rounded-t-sm border-b border-blue-100 bg-primary"
+                          className="flex-1 rounded-t-sm border-b border-blue-100 bg-[#143665]"
                           style={{
                             height: n
                               ? Math.max(
@@ -512,67 +553,63 @@ export default async function Dashboard({
               ],
             ]}
           />
+        </div>
+        <div className="flex items-center gap-3 border-t border-line pt-6">
+          <h2 className={sectionTitle}>Recent activity</h2>
+          <span className="text-xs text-slate-600">All dates</span>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
           <Recent
-            title="Recent RFQs · all dates"
+            title="Recent RFQs"
             href="/requests"
-            rows={rfqs
-              ?.slice(0, 5)
-              .map((r) => ({
-                key: r.id,
-                label: r.code + " · " + r.title,
-                sub: [
-                  fmt(r.created_at),
-                  [r.quantity, r.unit].filter(Boolean).join(" "),
-                ].join(" · "),
-                value: rfqStatus(r.status).label,
-                href: "/quotes?rfq=" + encodeURIComponent(r.code),
-              }))}
+            rows={rfqs?.slice(0, 5).map((r) => ({
+              key: r.id,
+              label: r.code + " · " + r.title,
+              sub: [
+                fmt(r.created_at),
+                [r.quantity, r.unit].filter(Boolean).join(" "),
+              ].join(" · "),
+              value: rfqStatus(r.status).label,
+              href: "/quotes?rfq=" + encodeURIComponent(r.code),
+            }))}
           />
           <Recent
             title="Quotes to review"
             href="/quotes"
-            rows={waiting
-              ?.slice(0, 5)
-              .map((q) => ({
-                key: q.id,
-                label: q.code,
-                sub: rfqs?.find((r) => r.id === q.rfq_id)?.title ?? "Quote",
-                value: q.valid_until
-                  ? "Expires " + fmt(q.valid_until)
-                  : "Review",
-                href: detail("/quotes", q.code),
-              }))}
+            rows={waiting?.slice(0, 5).map((q) => ({
+              key: q.id,
+              label: q.code,
+              sub: rfqs?.find((r) => r.id === q.rfq_id)?.title ?? "Quote",
+              value: q.valid_until ? "Expires " + fmt(q.valid_until) : "Review",
+              href: detail("/quotes", q.code),
+            }))}
           />
           <Recent
-            title="Recent orders · all dates"
+            title="Recent orders"
             href="/orders"
-            rows={orders
-              ?.slice(0, 5)
-              .map((o) => ({
-                key: o.id,
-                label: o.code + " · " + o.title,
-                sub: fmt(o.created_at) + " · " + orderStatus(o.status).label,
-                value: money(o.total_cents, o.currency),
-                href: detail("/orders", o.code),
-              }))}
+            rows={orders?.slice(0, 5).map((o) => ({
+              key: o.id,
+              label: o.code + " · " + o.title,
+              sub: fmt(o.created_at) + " · " + orderStatus(o.status).label,
+              value: money(o.total_cents, o.currency),
+              href: detail("/orders", o.code),
+            }))}
           />
           <Recent
-            title="Recent shipments · all dates"
+            title="Recent shipments"
             href="/shipments"
-            rows={shipments
-              ?.slice(0, 5)
-              .map((s) => ({
-                key: s.id,
-                label: s.code,
-                sub: [
-                  s.tracking_no,
-                  s.eta ? "ETA " + fmt(s.eta) : fmt(s.created_at),
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-                value: shipmentStatus(s.status).label,
-                href: detail("/shipments", s.code),
-              }))}
+            rows={shipments?.slice(0, 5).map((s) => ({
+              key: s.id,
+              label: s.code,
+              sub: [
+                s.tracking_no,
+                s.eta ? "ETA " + fmt(s.eta) : fmt(s.created_at),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              value: shipmentStatus(s.status).label,
+              href: detail("/shipments", s.code),
+            }))}
           />
         </div>
       </div>
