@@ -38,6 +38,7 @@ export default async function Invitations() {
         return <section key={invite.id} className="rounded-card border border-line bg-white p-5">
           <h2 className="font-semibold text-heading">{invite.company}</h2>
           <p className="text-sm">{invite.ds_role === "manager" ? "Manager" : "Support"}</p>
+          <p className="my-2 text-sm">Company role · {invite.ds_role==="manager"?"Buyer":"Viewer"}{typeof invite.expires_at==="string"?" · Expires "+new Date(invite.expires_at).toUTCString():""}</p>
           <ActionForm action={accept} submit="Join this team">
             <input type="hidden" name="invite" value={invite.id} />
           </ActionForm>
