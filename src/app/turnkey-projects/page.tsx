@@ -103,7 +103,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
         {head}
         <EmptyState
           title="No turnkey projects yet."
-          body="Pick a business from the turnkey catalogue, or describe your own. A survey drawing comes back within a week of the enquiry."
+          body="Pick a business from the turnkey catalogue, or describe your own. We’ll confirm the consultation fee before work begins."
           action={{ label: "Start an enquiry", href: "/turnkey-projects/new" }}
         />
       </Shell>
