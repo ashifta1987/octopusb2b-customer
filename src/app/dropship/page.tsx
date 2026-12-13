@@ -28,6 +28,7 @@ export default async function DropshipStorePage() {
       chips={<Chip tone="green">Minimum order 1 pc</Chip>}
       actions={
         <>
+          <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
           <ButtonLink href="/dropship/new">Request dropshipping</ButtonLink>
           <ButtonLink href="/dropship-catalogue" primary>
             Add products
@@ -99,7 +100,7 @@ export default async function DropshipStorePage() {
               <Card title="Needs your attention">
                 <ul className="space-y-1.5 text-[13px]">
                   {d.attention.map((a, i) => {
-                    const href = a.href && a.href.startsWith("/") && !a.href.startsWith("//") ? a.href : null;
+                    const href = a.href?.startsWith("/account/dropship/pushed") ? "/dropship/pushed" : a.href?.startsWith("/account/") ? null : a.href && a.href.startsWith("/") && !a.href.startsWith("//") ? a.href : null;
                     const text = `${a.message ?? humanise(a.kind)}${a.count != null ? ` (${a.count})` : ""}`;
                     return <li key={i}>{href ? <Link href={href} className="text-primary">{text}</Link> : <span className="text-heading">{text}</span>}</li>;
                   })}
@@ -120,10 +121,10 @@ export default async function DropshipStorePage() {
         }
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Products on your store" value={listings.error ? "—" : listings.data?.length ?? 0} />
+          <Stat label="Recent listings (up to 50)" value={listings.error ? "—" : listings.data?.length ?? 0} />
           <Stat label="Orders waiting on wallet" value={d.waitingOrders} sub={d.waitingCents != null ? money(d.waitingCents, "USD") : undefined} />
           <Stat label="Low stock" value={d.low} />
-          <Stat label="Failed pushes" value={d.failedPushes} />
+          <Link href="/dropship/pushed" className="rounded-md hover:ring-2 hover:ring-blue-400"><Stat label="Review failed pushes →" value={d.failedPushes} /></Link>
         </div>
 
         <section>

@@ -13,6 +13,14 @@ type Search = { [key: string]: string | string[] | undefined };
 
 /** Pre-fill from the page that sent the customer here (shipment, quote, trip…). */
 function context(sp: Search) {
+  const sample=firstParam(sp.sample);
+  if(sample) return {subject:"Sample request · "+(firstParam(sp.item)||sample).slice(0,70),body:"Please confirm sample cost, availability and shipping before placing an order.\nProduct ID: "+sample+"\nQuantity: 1\nDestination: ", category:"sourcing"};
+  const document=firstParam(sp.document);
+  if(document) return {subject:"PDF request · "+document,body:"Please send me an authorized PDF copy of "+document+".",category:"general"};
+  const payment=firstParam(sp.payment);
+  if(payment) return {subject:"Payment instructions · "+payment,body:"Please confirm the amount due and payment instructions for order "+payment+".",category:"order"};
+  const job=firstParam(sp.push);
+  if(job) return {subject:"Review failed product push",body:"Please help resolve product push "+job+".",category:"dropship"};
   const pairs: [string, string][] = [
     ["shipment", "Shipment"],
     ["quote", "Quote"],
@@ -24,6 +32,7 @@ function context(sp: Search) {
     if (v) return { subject: `${label} ${v}`, body: `About ${label.toLowerCase()} ${v}:\n\n`, category: k === "quote" ? "sourcing" : "order" };
   }
   const topic = firstParam(sp.topic);
+  if (topic === "pricing") return {subject:"Pricing rule change",body:"Store address:\nRequested pricing changes:\n",category:"dropship"};
   if (topic === "channel") return { subject: "Connect a sales channel", body: "Store address:\n\n", category: "dropship" };
   if (topic === "terms") return { subject: "Question about the terms", body: "", category: "general" };
   return { subject: "", body: "", category: "general" };
@@ -63,7 +72,8 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
         }
       >
         <Card>
-          <ActionForm action={openTicket} submit="Open ticket">
+          {firstParam(sp.sample) && <p className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">Request sample pricing and delivery. No order is placed or charged here.</p>}
+              <ActionForm action={openTicket} submit={firstParam(sp.sample) ? "Send sample request" : "Open ticket"}>
             <div className="grid max-w-[760px] grid-cols-2 gap-3">
               <div className="col-span-2">
                 <Field label="Subject">

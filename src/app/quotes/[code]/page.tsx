@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+import { rpc } from "@/lib/rpc";
+import { isObj } from "@/lib/untyped";
 import { Shell } from "@/components/shell/Shell";
 import { Chip, LoadFailed, withParams } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, Table, formatDate } from "@/components/detail";
@@ -18,7 +21,42 @@ import { DeclineForm } from "./client";
 
 export const dynamic = "force-dynamic";
 
-export default async function QuotePage({ params }: { params: Promise<{ code: string }> }) {
+async function review(id:string) {
+  const {supabase,user,orgIds}=await getViewer();
+  if(!user) return null;
+  const {data:q}=await supabase.from("quotes").select("id,rfq_id,code,status,valid_until,unit_price_cents,quantity,shipping_cents,currency").eq("id",id).maybeSingle();
+  if(!q || !["sent","viewed"].includes(q.status) || !q.valid_until || !(Date.parse(q.valid_until)>Date.now()) || q.shipping_cents==null) return null;
+  const [r,terms,entity,pct]=await Promise.all([
+    supabase.from("rfqs").select("org_id").eq("id",q.rfq_id).maybeSingle(),
+    supabase.from("terms_versions").select("id,version").eq("kind","general").eq("status","published").order("published_at",{ascending:false}).limit(1).maybeSingle(),
+    rpc(supabase,"current_legal_entity_id",{p_at:new Date().toISOString()}),
+    rpc(supabase,"setting",{p_key:"deposit_pct"})
+  ]);
+  const org=r.data?.org_id;
+  if(!org || !orgIds.includes(org) || !terms.data || !entity.data || pct.error) return null;
+  const rate=Number(pct.data ?? 30);
+  const subtotal=q.quantity*q.unit_price_cents+q.shipping_cents;
+  if(!Number.isSafeInteger(subtotal) || subtotal<0 || !Number.isInteger(rate) || rate<0 || rate>100) return null;
+  const vat=await rpc(supabase,"compute_uae_vat",{p_entity:entity.data,p_org:org,p_subtotal_cents:subtotal});
+  const tax=vat.data?.[0];
+  if(!tax || !Number.isSafeInteger(tax.total_cents) || tax.total_cents!==subtotal+tax.vat_cents) return null;
+  return {id,org,code:q.code,terms:terms.data,rate,entity:entity.data,qty:q.quantity,unit:q.unit_price_cents,shipping:q.shipping_cents,currency:q.currency,total:tax.total_cents,vat:tax.vat_cents,deposit:Math.round(tax.total_cents*rate/100)};
+}
+
+async function accept(id:string, snapshot:string, form:FormData) {
+  "use server";
+  const current=await review(id);
+  if(!current) redirect("/quotes?review=expired");
+  const back="/quotes/"+encodeURIComponent(current.code)+"?review=changed";
+  if(form.get("agree")!=="yes" || snapshot!==JSON.stringify(current)) redirect(back);
+  const {supabase}=await getViewer();
+  const {data,error}=await rpc(supabase,"approve_quote",{p_quote:id,p_terms_version:current.terms.id});
+  if(error || !isObj(data) || typeof data.order_code!=="string") redirect(back);
+  redirect("/orders/"+encodeURIComponent(data.order_code));
+}
+
+export default async function QuotePage({ params,searchParams }: { params: Promise<{ code: string }>; searchParams:Promise<{review?:string}> }) {
+  const notice=(await searchParams).review;
   const { code } = await params;
   const quoteCode = decodeURIComponent(code);
   const { supabase, user, orgIds } = await getViewer();
@@ -77,7 +115,7 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
   const st = quoteStatus(quote.status, quote.valid_until);
   const awaiting = st.group === "awaiting";
   const goods = quote.unit_price_cents * quote.quantity;
-  const advance = Math.round(goods * 0.3);
+  const preview=awaiting ? await review(quote.id) : null;
   const target = rfq.data?.target_price_cents ?? null;
   const unit = rfq.data?.unit ?? "pcs";
 
@@ -147,7 +185,7 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
             <p className="mt-2 text-[12px] text-[#6B7280]">
               {quote.shipping_cents > 0
                 ? `Shipping quoted at ${money(quote.shipping_cents, quote.currency)}.`
-                : "Freight is quoted on acceptance."}{" "}
+                : "No separate shipping amount is listed. Confirm freight before accepting."}{" "}
               Under DDP the duty is paid by the shipping partner inside the shipping price; it is not an Octopus charge.
             </p>
           </Card>
@@ -163,34 +201,20 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
         </div>
 
         <div className="flex flex-col gap-4">
-          <Card title="If you accept">
-            <div className="space-y-1.5 text-[13px]">
-              {[
-                ["Goods", money(goods, quote.currency)],
-                ["30% to lock", money(advance, quote.currency)],
-                ["70% before shipment", money(goods - advance, quote.currency)],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between">
-                  <span className="text-[#6B7280]">{k}</span>
-                  <span className="font-semibold text-heading tabular-nums">{v}</span>
-                </div>
-              ))}
-            </div>
-            {/* STUB: there is no customer function to accept a sourcing quote and
-                create the order (only pp_accept_quote for pools). See GAPS.md. */}
-            <button
-              type="button"
-              disabled
-              title="Accepting a quote is not wired yet"
-              className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-button bg-primary/40 px-[13px] text-[13px] font-semibold text-white"
-            >
-              Accept and create order
-            </button>
-            <p className="mt-2 text-[12px] text-[#6B7280]">
-              A PI is issued on acceptance. Nothing is charged until you pay the advance from your wallet. There is no
-              escrow.
-            </p>
-          </Card>
+          {awaiting && <Card title="Review and accept">
+            {notice && <p role="alert" className="mb-3 text-red-800">We could not confirm this order. Check your orders and review the latest quote before trying again.</p>}
+            {preview ? <>
+              <dl className="space-y-2 text-sm">
+                {([["Goods",goods],["Shipping",preview.shipping],["VAT",preview.vat],["Total",preview.total],["Deposit ("+preview.rate+"%)",preview.deposit],["Remaining balance",preview.total-preview.deposit]] as const).map(([key,cents])=>
+                  <div className="flex justify-between gap-2" key={key}><dt>{key}</dt><dd className="font-semibold">{money(cents,preview.currency)}</dd></div>)}
+              </dl>
+              <form action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
+                <p>Accepting creates an order and a proforma invoice and closes the other offers for this RFQ. Payment is separate.</p>
+                <label className="block"><input required type="checkbox" name="agree" value="yes"/> I am authorized to order and accept the <Link className="text-primary underline" target="_blank" href={"/terms?kind=general&v="+encodeURIComponent(preview.terms.version)}>terms (v{preview.terms.version})</Link>.</label>
+                <button className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">Accept and create order</button>
+              </form>
+            </> : <p className="text-sm">The final amount or terms could not be confirmed. <Link className="text-primary" href={withParams("/support/new",{quote:quote.code})}>Request a quote review</Link></p>}
+          </Card>}
 
           <Card title="Terms">
             <Facts

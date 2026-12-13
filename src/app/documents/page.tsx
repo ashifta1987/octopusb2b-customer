@@ -163,14 +163,7 @@ async function List({
                   <td>{formatDate(d.created_at) ?? "—"}</td>
                   <td>{DOC_GROUPS.find((g) => g.key === docGroup(d.doc_type))?.label ?? "Other"}</td>
                   <td className="text-right">
-                    {/* STUB: no customer download path is known for documents.pdf_path
-                        (bucket and signing function unconfirmed). See GAPS.md. */}
-                    <span
-                      title={d.pdf_path ? "Download is not wired yet" : "No PDF on file yet"}
-                      className="text-[12px] font-semibold text-[#9AA3AF]"
-                    >
-                      PDF
-                    </span>
+                    <Link className="text-sm font-semibold text-primary" href={"/support/new?document="+encodeURIComponent(d.number ?? d.id)}>Request PDF</Link>
                   </td>
                 </tr>
               );

@@ -103,3 +103,14 @@
     .catalogue-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
   }
 }
+
+.customer-content :is(h2,h3) { line-height: 1.4; }
+.customer-content :is(td,th) { font-size: 13px; }
+.customer-content [class*="text-[11px]"] { font-size: 12px; }
+:where(a,button,summary,input,select,textarea):focus-visible { outline: 3px solid #4285ed; outline-offset: 2px; }
+@media(max-width:1023px) {
+  .customer-content { padding: 14px; }
+  .customer-content :is(input,textarea,select) { font-size: 16px; }
+  .customer-content :is(h1,h2,h3) { overflow-wrap:anywhere; }
+  header + nav { max-width:100%; overflow-x:auto; }
+}

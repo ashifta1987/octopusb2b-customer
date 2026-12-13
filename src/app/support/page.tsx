@@ -105,7 +105,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 {rows.map((t) => (
                   <tr key={t.id}>
                     <td className="font-mono text-[12px] font-semibold text-heading">{t.code}</td>
-                    <td className="max-w-[320px] truncate">{t.subject}</td>
+                    <td className="max-w-[320px]"><Link className="font-semibold text-primary" href={"/support/"+t.id}>{t.subject || t.code} →</Link></td>
                     <td>{humanise(t.category)}</td>
                     <td>{humanise(t.priority)}</td>
                     <td>{formatDate(t.updated_at) ?? "—"}</td>
@@ -117,7 +117,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               </Table>
             )}
             <p className="mt-2 text-[12px] text-[#6B7280]">
-              Replies to a ticket arrive by email for now; a conversation view is not built yet.
+              Open a ticket subject to read messages and reply.
             </p>
           </div>
         </section>

@@ -30,9 +30,7 @@ export function TabStrip() {
                 // no colour reads stronger — so legibility past that comes
                 // from size and weight, not hex. 14px/700 with more height.
                 // The design boards carry the same values.
-                : tab.href === "/octo"
-                  ? "bg-primary py-[11px] font-bold text-white hover:bg-primary-hover"
-                  : "border border-b-0 border-white/25 bg-white/[.14] py-[11px] font-bold text-white hover:bg-white/[.20]",
+                : "border border-b-0 border-white/25 bg-white/[.14] py-[11px] font-bold text-white hover:bg-white/[.20]",
             ].join(" ")}
           >
             <Icon name={tab.label} size={15} color={on ? "#2563EB" : "#E6EAF8"} />

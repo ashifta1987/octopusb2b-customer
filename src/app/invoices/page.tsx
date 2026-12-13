@@ -154,10 +154,7 @@ async function Body({
                       <Chip tone={st.tone}>{st.label}</Chip>
                     </td>
                     <td className="text-right">
-                      {/* STUB: PDF download path unconfirmed — see GAPS.md */}
-                      <span title="Download is not wired yet" className="text-[12px] font-semibold text-[#9AA3AF]">
-                        PDF
-                      </span>
+                      <Link className="text-sm font-semibold text-primary" href={"/support/new?document="+encodeURIComponent(d.number ?? d.id)}>Request PDF</Link>
                     </td>
                   </tr>
                 );
