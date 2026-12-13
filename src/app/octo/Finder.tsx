@@ -14,9 +14,16 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
   const [index, setIndex] = useState(0);
   const [, path, hint] = modes[index];
   return (
-    <section className="bg-linear-to-br from-blue-50 via-white to-cyan-50 px-4 py-10 md:py-14">
+    <section className="bg-linear-to-br from-violet-100 via-blue-50 to-cyan-100 px-4 py-10 md:py-14">
       <div className="mx-auto max-w-4xl">
-        <h1 className="sr-only">Ask Octo and search catalogues</h1>
+        <div className="mb-7 text-center">
+          <h1 className="text-3xl font-bold tracking-tight text-heading sm:text-4xl">
+            <span aria-hidden="true">🐙 </span>Hi, I’m <span className="bg-linear-to-r from-blue-700 to-violet-600 bg-clip-text text-transparent">Octo!</span>
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-base leading-6 text-slate-700">
+            I can help you find products, request quotes, start dropshipping or track an order. Planning a factory? Let’s explore turnkey projects.
+          </p>
+        </div>
         <div role="group" aria-label="Search mode" className="mb-6 flex flex-wrap justify-center gap-x-4 gap-y-2 sm:gap-x-9">
           {modes.map(([label], i) => (
             <button key={label} type="button" aria-pressed={index === i} onClick={() => setIndex(i)}

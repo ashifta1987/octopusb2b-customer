@@ -49,3 +49,14 @@ assert.match(readFileSync("next.config.ts", "utf8"), /source: "\/", destination:
 const callback = readFileSync("src/app/auth/callback/route.ts", "utf8");
 assert.ok(callback.includes('return "/octo"'));
 assert.ok(callback.includes("invitation ?? next"));
+
+for (let choice = 0; choice < 5; choice++) {
+  const Welcome = component("src/app/octo/Welcome.tsx", {
+    "next/link": { default: "a" },
+    react: { useState: () => [choice, () => {}] },
+  }).default;
+  const markup = renderToStaticMarkup(React.createElement(Welcome, { guest: true }));
+  assert.match(markup, /aria-live="polite"/);
+  assert.match(markup, /aria-pressed="true"/);
+  assert.match(markup, /href="\//);
+}

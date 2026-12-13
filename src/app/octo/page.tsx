@@ -1,3 +1,4 @@
+import Welcome from "./Welcome";
 import Chat from "./Chat";
 import type { Database } from "@/lib/database.types";
 import Link from "next/link";
@@ -115,17 +116,15 @@ export default async function Octo() {
 
 async function Conversation() {
   const { user, orgIds, supabase } = await getViewer();
-  if (!user)
-    return (
-      <p className="p-10 text-center text-lg text-heading">
-        Sign in to ask Octo about sourcing, quotes and orders.
-      </p>
-    );
+  if (!user) return <Welcome guest />;
   if (orgIds.length !== 1)
     return (
-      <Link className="block p-10 text-center text-primary" href="/support/new">
+      <>
+      <Welcome guest={false} />
+      <Link className="block p-4 text-center text-primary" href="/support/new">
         Contact support to confirm your company before chatting.
       </Link>
+      </>
     );
   const { data } = await supabase
     .from("assistant_session_mine_view")

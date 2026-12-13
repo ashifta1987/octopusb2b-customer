@@ -119,7 +119,8 @@ export default function Chat({
               {[
                 ["Track a shipment", "Can you help me track shipment "],
                 ["Request a quote", "I need a quote for "],
-                ["Order status", "What is the status of order "],
+                ["Find a product", "Help me source "],
+            ["Dropshipping", "How do I start dropshipping "],
               ].map(([label, draft]) => (
                 <button key={label} type="button" className="rounded-full border border-blue-200 px-3 py-2 text-sm font-medium text-primary hover:bg-blue-50"
                   onClick={() => { setText(draft); input.current?.focus(); }}>
