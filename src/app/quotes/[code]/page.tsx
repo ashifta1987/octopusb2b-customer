@@ -163,12 +163,12 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
         </div>
 
         <div className="flex flex-col gap-4">
-          <Card title="If you accept">
+          <Card title="Estimated payment split">
             <div className="space-y-1.5 text-[13px]">
               {[
                 ["Goods", money(goods, quote.currency)],
-                ["30% to lock", money(advance, quote.currency)],
-                ["70% before shipment", money(goods - advance, quote.currency)],
+                ["30% example advance", money(advance, quote.currency)],
+                ["70% example balance", money(goods - advance, quote.currency)],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between">
                   <span className="text-[#6B7280]">{k}</span>
@@ -176,20 +176,14 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
                 </div>
               ))}
             </div>
-            {/* STUB: there is no customer function to accept a sourcing quote and
-                create the order (only pp_accept_quote for pools). See GAPS.md. */}
-            <button
-              type="button"
-              disabled
-              title="Accepting a quote is not wired yet"
-              className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-button bg-primary/40 px-[13px] text-[13px] font-semibold text-white"
-            >
-              Accept and create order
-            </button>
-            <p className="mt-2 text-[12px] text-[#6B7280]">
-              A PI is issued on acceptance. Nothing is charged until you pay the advance from your wallet. There is no
-              escrow.
+            <p className="mt-2 text-xs leading-5 text-slate-600">
+              Confirm the actual terms with your sourcing team. Online acceptance is unavailable.
+              Contacting support does not place an order or charge your wallet.
             </p>
+            <Link href={withParams("/support/new", { quote: quote.code })}
+              className="mt-3 flex min-h-10 items-center justify-center rounded-button bg-navy px-3 py-2 text-sm font-semibold text-white">
+              {awaiting ? "Discuss this quote" : "Ask about this quote"}
+            </Link>
           </Card>
 
           <Card title="Terms">

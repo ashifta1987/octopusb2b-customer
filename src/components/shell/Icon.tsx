@@ -1,5 +1,11 @@
 const P: Record<string, string> = {
   "Ask Octo": "M4 4h16v13H9l-5 4zM8 10h1M12 10h1M16 10h1",
+  Search: "M15 15l6 6M17 10a7 7 0 11-14 0 7 7 0 0114 0",
+  Notifications: "M4 18h16l-2-4V9a6 6 0 00-12 0v5zM10 21h4",
+  Documents: "M3 5h7l2 2h9v12H3z",
+  "Quote cart": "M2 4h3l3 12h11l3-9H6M9 20h1M17 20h1",
+  "New RFQ": "M5 3h14v18H5zM8 12h8M12 8v8",
+  Refund: "M8 5L3 10l5 5M3 10h11a6 6 0 010 12",
   Dashboard:
     "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   "Sourcing catalogue": "M21 8l-9-5-9 5 9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",

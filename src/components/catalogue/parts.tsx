@@ -25,7 +25,7 @@ export function CatalogueSwitcher({ active }: { active: CatalogueKey }) {
             href={c.href}
             aria-current={on ? "page" : undefined}
             className={[
-              "flex min-w-0 flex-col gap-0.5 rounded-control px-3.5 py-[9px]",
+              "content-tile flex min-w-0 flex-col gap-0.5 rounded-control px-3.5 py-[9px]",
               on ? "bg-navy text-white" : "hover:bg-blue-50",
             ].join(" ")}
           >
@@ -81,7 +81,7 @@ export function FilterTabs({
           href={t.href}
           aria-current={t.on ? "page" : undefined}
           className={[
-            "shrink-0 rounded-control whitespace-nowrap px-[13px] py-[9px] text-[13px]",
+            "content-tile shrink-0 rounded-control whitespace-nowrap px-[13px] py-[9px] text-[13px]",
             t.on
               ? "bg-navy font-[650] text-white"
               : "text-slate-600 hover:bg-blue-50 hover:text-heading",

@@ -103,3 +103,29 @@
     .catalogue-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
   }
 }
+
+/* Navigation tiles share selection and focus cues, without changing menu order. */
+.portal-tile {
+  background: #202650;
+  border: 1px solid #475985;
+  border-radius: 7px;
+  color: #edf4ff;
+  font-weight: 550;
+}
+.portal-tile:hover { background: #243f78; border-color: #92baff; }
+.portal-tile[aria-current] {
+  background: #174db5;
+  border-color: #9dccff;
+  box-shadow: inset 3px 0 white;
+  color: white;
+  font-weight: 700;
+}
+.portal-tile:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+.customer-content .content-tile { border: 1px solid #c5d4ea; }
+.customer-content .content-tile:hover { border-color: #3469c6; }
+.customer-content .content-tile[aria-current] {
+  background: #174db5;
+  border-color: #123781;
+  box-shadow: inset 0 -3px #a6d2ff;
+  color: white;
+}
