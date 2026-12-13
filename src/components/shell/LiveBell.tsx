@@ -13,6 +13,7 @@ export function LiveBell({uid}:{uid?:string}){
   useEffect(()=>{
     if(!uid)return;
     const db=createClient(), api=alerts(db);
+    let lastCount:number|null=null;
     let gone=false, version=0, previous:string|undefined, timer:ReturnType<typeof setTimeout>, dismiss:ReturnType<typeof setTimeout>;
     const sync=async(refresh:boolean)=>{
       if(document.hidden)return;
@@ -31,7 +32,8 @@ export function LiveBell({uid}:{uid?:string}){
         dismiss=setTimeout(()=>setNotice(""),6500);
       }
       if(!first)setNotice("");
-      if(previous!==undefined && (refresh || previous!==stamp) && path==="/notifications")router.refresh();
+      if(previous!==undefined && (refresh || previous!==stamp || lastCount!==res.count) && path==="/notifications")router.refresh();
+      lastCount=res.count;
       previous=stamp;
     };
     const queue=()=>{clearTimeout(timer);timer=setTimeout(()=>void sync(true),250)};
