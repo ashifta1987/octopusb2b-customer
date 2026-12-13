@@ -12,7 +12,7 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
     <div className="flex min-h-screen">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
+        <TopBar uid={user?.id}
           role={membership?.member_role?.replaceAll("_"," ") ?? (orgIds.length>1 ? "Multiple companies" : undefined)}
           signInHref={signInHref}
           email={user?.email}
