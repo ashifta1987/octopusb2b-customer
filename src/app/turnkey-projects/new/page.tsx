@@ -1,11 +1,12 @@
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, KV, PageHead, TwoCol } from "@/components/detail";
-import { ActionForm, Field, area, field } from "@/components/forms";
+import { Field, area, field } from "@/components/forms";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import Link from "next/link";
-import { submitEnquiry } from "./actions";
+import { EnquiryForm } from "./EnquiryForm";
+import { codes, tomorrow } from "./options";
 
 export const dynamic = "force-dynamic";
 
@@ -32,12 +33,14 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
     .select("project_id, title, category")
     .order("sort_rank", { ascending: true })
     .returns<{ project_id: string; title: string; category: string }[]>();
+  const regions = new Intl.DisplayNames(["en"], { type: "region" });
+  const countries = codes.map(code => ({ code, name: regions.of(code) ?? code })).sort((a,b) => a.name.localeCompare(b.name));
   const presetTitle = catalogue?.find((c) => c.project_id === preset)?.title ?? "";
 
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
-      <PageHead title="Start a turnkey enquiry" actions={<ButtonLink href="/turnkey-projects">Back</ButtonLink>} />
+      <PageHead title="Start a turnkey enquiry" actions={<ButtonLink href={presetTitle ? "/turnkey/" + encodeURIComponent(preset) : "/turnkey-projects"}>Back</ButtonLink>} />
       <TwoCol
         aside={
           <>
@@ -51,8 +54,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
             </Card>
             <Card title="How it is paid">
               <p className="text-[12px] leading-5 text-[#6B7280]">
-                Like a bulk order: 30% to lock the production slot, 70% before shipment, after QC passes. Terms and lead
-                time are per supplier; lead times are estimates.
+                Review the deposit, balance and delivery schedule in your supplier quote before accepting.
               </p>
             </Card>
             <Card title="Your projects">
@@ -64,10 +66,11 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
         }
       >
         <Card>
-          <ActionForm action={submitEnquiry} submit="Send enquiry">
+          <EnquiryForm>
+            <p className="mb-4 rounded-control bg-blue-50 p-3 text-[13px] text-heading">We’ll confirm the consultation fee before work begins. No payment is taken here.</p>
             <h2 className="mb-2 text-[14px] font-[650] text-heading">The project</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
                 <Field label="Business type">
                   <select name="catalogue_project" defaultValue={preset} className={field}>
                     <option value="">Something else</option>
@@ -79,26 +82,29 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                   </select>
                 </Field>
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <Field label="Project name" help="What and where, e.g. “Laundry, 18 machines, Dubai”">
-                  <input name="title" required defaultValue={presetTitle} className={field} />
+                  <input name="title" maxLength={160} required defaultValue={presetTitle} className={field} />
                 </Field>
               </div>
               <Field label="City">
-                <input name="city" required className={field} />
+                <input name="city" maxLength={120} required className={field} />
               </Field>
               <Field label="Country">
-                <input name="country" required className={field} />
+                <select name="country" required defaultValue="" className={field}>
+                  <option value="">Choose a country</option>
+                  {countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+                </select>
               </Field>
               <Field label="Floor area (sqm)" help="If you know it">
-                <input name="area" inputMode="decimal" className={field} />
+                <input name="area" type="number" min="0" max="1000000" step="any" inputMode="decimal" className={field} />
               </Field>
               <Field label="Target opening">
-                <input name="open_on" type="date" required className={field} />
+                <input name="open_on" type="date" min={tomorrow()} required className={field} />
               </Field>
-              <div className="col-span-2">
-                <Field label="What you want included">
-                  <textarea name="plan" rows={3} className={area} placeholder="Machines, layout, payment system, installation…" />
+              <div className="sm:col-span-2">
+                <Field label="What you want included" help="Required, 20 to 3,500 characters">
+                  <textarea name="plan" required minLength={20} maxLength={3500} rows={3} className={area} placeholder="Machines, layout, payment system, installation…" />
                 </Field>
               </div>
             </div>
@@ -107,19 +113,19 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
             <p className="mb-2 text-[12px] text-[#6B7280]">
               Floor plans and photos are collected by your project team after the enquiry; there is no upload here yet.
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Power supply">
-                <input name="power" placeholder="e.g. 380V 3-phase" className={field} />
+                <input name="power" maxLength={180} placeholder="e.g. 380V 3-phase" className={field} />
               </Field>
               <Field label="Water and drainage">
-                <input name="water" className={field} />
+                <input name="water" maxLength={180} className={field} />
               </Field>
             </div>
 
             <h2 className="mb-2 mt-5 text-[14px] font-[650] text-heading">Budget</h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Indicative budget (US$)" help="Tells us which grade of equipment to quote">
-                <input name="budget" inputMode="decimal" required className={field} />
+                <input name="budget" type="number" min="0.01" step="0.01" inputMode="decimal" required className={field} />
               </Field>
               <Field label="Delivery terms">
                 <select name="terms" className={field}>
@@ -127,11 +133,11 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                   <option value="EXW">EXW, collected from the factory</option>
                   <option value="FOB">FOB China</option>
                   <option value="CIF">CIF to your port</option>
-                  <option value="DDP">DDP to your door, installed</option>
+                  <option value="DDP">DDP to your door</option>
                 </select>
               </Field>
             </div>
-          </ActionForm>
+          </EnquiryForm>
         </Card>
       </TwoCol>
     </Shell>

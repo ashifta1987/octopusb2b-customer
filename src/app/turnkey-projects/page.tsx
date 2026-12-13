@@ -68,10 +68,11 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
 
   const list = projects.data ?? [];
   const stageBy = new Map((stages.data ?? []).map((s) => [s.code, s]));
-  const current = list.find(p=>p.id===sp.project) ?? list[0];
+  const current = list.find(p=>p.id===sp.project) ?? (sp.project ? undefined : list[0]);
 
   let quote: ClientQuote | null = null;
   let lines: QuoteLine[] = [];
+  let quoteFailed = false;
   if (current) {
     const q = await supabase
       .from("tk_client_quotes")
@@ -80,6 +81,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
       .order("version", { ascending: false })
       .limit(1)
       .returns<ClientQuote[]>();
+    quoteFailed = Boolean(q.error);
     quote = q.data?.[0] ?? null;
     if (quote) {
       const l = await supabase
@@ -88,11 +90,13 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
         .eq("quote_id", quote.id)
         .order("line_no", { ascending: true })
         .returns<QuoteLine[]>();
+      quoteFailed = Boolean(l.error);
       lines = l.data ?? [];
     }
   }
 
   if (projects.error) return <Shell>{head}<LoadFailed what="Your turnkey projects" /></Shell>;
+  if (!current && sp.project) return <Shell>{head}<EmptyState title="Project unavailable" body="Check the link or select another project." action={{label:"All my projects", href:"/turnkey-projects"}} /></Shell>;
   if (!current)
     return (
       <Shell>
@@ -111,7 +115,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
   return (
     <Shell>
       {head}
-      {sp.result && <p className="mb-3 rounded border bg-white p-3" role="status">{sp.result==="accept"?"Quote accepted. Review the deposit invoice in Documents.":sp.result==="changes"?"Changes requested.":"Could not confirm your decision. Review the latest version and expiry date."}</p>}
+      {sp.result && <p className="mb-3 rounded border bg-white p-3" role="status">{sp.result==="sent" && current.stage==="enquiry"?"Enquiry received. We’ll confirm the consultation fee before work begins.":sp.result==="accept"?"Quote accepted. Review the deposit invoice in Documents.":sp.result==="changes"?"Changes requested.":"Could not confirm your decision. Review the latest version and expiry date."}</p>}
       <TwoCol
         aside={
           <>
@@ -154,7 +158,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
         </Card>
 
         <Card title="Bill of quantities" aside={quote ? `Version ${quote.version} · ${humanise(quote.status)}` : undefined}>
-          {lines.length === 0 ? (
+          {quoteFailed ? <LoadFailed what="The latest quote" /> : lines.length === 0 ? (
             <Muted>The bill of quantities is drawn up after the survey and layout. It appears here for your sign-off.</Muted>
           ) : (
             <>
