@@ -14,6 +14,8 @@ type Search = { [key: string]: string | string[] | undefined };
 /** Pre-fill from the page that sent the customer here (shipment, quote, trip…). */
 function context(sp: Search) {
   const sample=firstParam(sp.sample);
+  const variant=firstParam(sp.variant);
+  if(sample && variant) return {subject:"Dropship sample · "+(firstParam(sp.item)||sample).slice(0,80),body:["Please confirm price and delivery before placing this sample order.","Product "+sample,"Variant "+variant,"Quantity "+firstParam(sp.qty),"Destination "+firstParam(sp.market),"Method "+firstParam(sp.method),"Terms "+firstParam(sp.terms)].join("\n"),category:"dropship"};
   if(sample) return {subject:"Sample request · "+(firstParam(sp.item)||sample).slice(0,70),body:"Please confirm sample cost, availability and shipping before placing an order.\nProduct ID: "+sample+"\nQuantity: 1\nDestination: ", category:"sourcing"};
   const document=firstParam(sp.document);
   if(document) return {subject:"PDF request · "+document,body:"Please send me an authorized PDF copy of "+document+".",category:"payment"};
@@ -104,7 +106,9 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
                 </Field>
               </div>
             </div>
-            <p className="mt-2 text-[12px] text-[#6B7280]">File attachments are not available here yet; a person will ask for them if needed.</p>
+            <label className="mt-3 block text-sm font-semibold">Attachment (optional)
+              <input className="mt-2 block w-full rounded border p-2" type="file" name="attachment" accept="application/pdf,image/jpeg,image/png"/>
+              <span className="text-xs font-normal text-slate-600">One PDF, JPEG or PNG up to 2 MB. Remove private payment details before uploading.</span></label>
           </ActionForm>
         </Card>
       </TwoCol>

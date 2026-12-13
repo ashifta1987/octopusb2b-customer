@@ -24,7 +24,23 @@ export async function openTicket(_prev: FormState, form: FormData): Promise<Form
   if (!TICKET_PRIORITIES.some((p) => p.value === priority)) return { ok: false, message: "Choose how urgent it is." };
 
   const supabase = await createClient();
-  const { error } = await rpc(supabase, "create_ticket", {
+  const file=form.get("attachment");
+  const attachments:{path:string;name:string;size:number;type:string}[]=[];
+  if(file instanceof File && file.size){
+    if(file.size>2*1024*1024)return {ok:false,message:"Choose a file no larger than 2 MB."};
+    const bytes=Buffer.from(await file.slice(0,8).arrayBuffer());
+    const ext=bytes.subarray(0,5).toString()==="%PDF-"?"pdf":bytes.toString("hex")==="89504e470d0a1a0a"?"png":bytes.subarray(0,3).toString("hex")==="ffd8ff"?"jpg":null;
+    if(!ext)return {ok:false,message:"Choose a PDF, PNG or JPEG."};
+    const {data:org}=await rpc(supabase,"my_org_id");
+    if(!org)return {ok:false,message:"Select your company before attaching a file."};
+    const path=org+"/"+crypto.randomUUID()+"."+ext;
+    const type=ext==="pdf"?"application/pdf":ext==="png"?"image/png":"image/jpeg";
+    const upload=await supabase.storage.from("tickets").upload(path,file,{contentType:type,upsert:false});
+    if(upload.error)return {ok:false,message:"Upload failed. Check the file and try again."};
+    attachments.push({path,name:file.name.slice(0,160),size:file.size,type});
+  }
+  const { data:ticket,error } = await rpc(supabase, "create_ticket", {
+    p_attachments:attachments,
     p_subject: subject,
     p_body: body,
     p_category: category,
@@ -32,8 +48,8 @@ export async function openTicket(_prev: FormState, form: FormData): Promise<Form
   });
   if (error) {
     console.error("[support] create_ticket failed:", error.message);
-    return { ok: false, message: "We could not open the ticket. Nothing was sent — try again." };
+    return { ok: false, message: "We could not open the ticket. Check your tickets before retrying." };
   }
   revalidatePath("/support");
-  redirect("/support");
+  redirect(ticket?"/support/"+ticket:"/support");
 }
