@@ -119,6 +119,7 @@ export function readDsChannels(json: Json | null) {
   const o = obj(json ?? undefined);
   return {
     connections: list(o.connections).map((c) => ({
+      id: str(c.id),
       platform: str(c.platform),
       shop: str(c.shop),
       storeUrl: str(c.store_url),
