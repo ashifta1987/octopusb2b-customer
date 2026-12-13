@@ -13,6 +13,12 @@ insert into dropship_push_jobs(org_id,batch_id,store_connection_id,product_id,st
 data:=customer_channel_snapshot();
 if data->>'setup' is distinct from 'true' or not exists(select from jsonb_array_elements(data->'issues') x where x->>'id'=failed::text and x->>'retryable'='false') then raise exception 'missing store failure';end if;
 begin perform customer_channel_retry(failed,b,gen_random_uuid());raise exception 'wrong store retry';exception when others then if sqlerrm<>'Review store' then raise;end if;end;
+insert into dropship_push_jobs(org_id,batch_id,store_connection_id,product_id,status,created_at)values(o,batch,a,pid,'failed',now()+interval '2 minute') returning id into failed;
+insert into dropship_push_jobs(org_id,batch_id,store_connection_id,product_id,status,created_at)values(o,batch,a,pid,'done',now()+interval '3 minute');
+begin perform customer_channel_retry(failed,a,gen_random_uuid());raise exception 'stale retry';exception when others then if sqlerrm<>'Review latest attempt' then raise;end if;end;
+delete from dropship_push_jobs where batch_id=batch and created_at>now()+interval '2 minute';
+data:=customer_channel_retry(failed,a,gen_random_uuid());
+if data->>'batch_id' is null then raise exception 'missing batch';end if;
 perform ds_channel_settings_save('shopify','{"sync_stock":true,"sync_prices":false,"send_tracking":true,"cancel_on_store_cancel":false}');
 perform ds_channel_waitlist('woocommerce',true);
 perform ds_channel_waitlist('ebay',true);
