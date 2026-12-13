@@ -14,10 +14,11 @@ import { TICKET_CATEGORIES, TICKET_PRIORITIES } from "@/lib/tickets";
  * text in the database; the app keeps the fixed list in src/lib/tickets.ts.
  */
 export async function openTicket(_prev: FormState, form: FormData): Promise<FormState> {
-  const subject = String(form.get("subject") ?? "").trim().slice(0, 200);
-  const body = String(form.get("body") ?? "").trim().slice(0, 8000);
+  const subject = String(form.get("subject") ?? "").trim();
+  const body = String(form.get("body") ?? "").trim();
   const category = String(form.get("category") ?? "");
   const priority = String(form.get("priority") ?? "normal");
+  if(subject.length>200 || body.length>8000)return {ok:false,message:"Use up to 200 characters for the subject and 8,000 for the message."};
   if (!subject) return { ok: false, message: "Give the ticket a short subject." };
   if (!body) return { ok: false, message: "Tell us what happened." };
   if (!TICKET_CATEGORIES.some((c) => c.value === category)) return { ok: false, message: "Choose what the ticket is about." };

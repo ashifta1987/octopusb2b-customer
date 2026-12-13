@@ -1,5 +1,5 @@
 import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
+import { ButtonLink, Chip, EmptyState, FilterTabs, Pager, pageParam, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
@@ -12,12 +12,13 @@ export const dynamic = "force-dynamic";
 type Ticket = Pick<Database["public"]["Tables"]["tickets"]["Row"], "id" | "code" | "subject" | "status" | "category" | "priority" | "created_at" | "updated_at">;
 type Search = { [key: string]: string | string[] | undefined };
 
-const GROUPS: Record<string, string[]> = {
-  open: ["new", "open", "waiting_internal"],
+const GROUPS: Record<string, Ticket["status"][]> = {
+  open: ["reopened", "new", "open", "waiting_internal"],
   you: ["waiting_customer"],
   closed: ["resolved", "closed"],
 };
 const TONE: Record<string, "blue" | "amber" | "green" | "grey"> = {
+  reopened: "blue",
   new: "blue",
   open: "blue",
   waiting_internal: "blue",
@@ -28,7 +29,8 @@ const TONE: Record<string, "blue" | "amber" | "green" | "grey"> = {
 
 export default async function SupportPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const tab = firstParam(sp.tab) ?? "open";
+  const requested = firstParam(sp.tab) ?? "";
+  const tab = ["you","closed"].includes(requested) ? requested : "open";
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead
@@ -47,15 +49,21 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   if (gate) return <Shell>{head}{gate}</Shell>;
 
   // tickets is org-scoped (BRIEF §3B).
-  const { data, error } = await supabase
-    .from("tickets")
+  const counts = await Promise.all(Object.keys(GROUPS).map(async key => {
+    const result = await supabase.from("tickets").select("id",{count:"exact",head:true})
+      .in("org_id",orgIds).in("status",GROUPS[key]);
+    return {key,count:result.count,error:result.error};
+  }));
+  const total = (key:string) => counts.find(c=>c.key===key)?.count ?? 0;
+  const pages = Math.ceil(total(tab)/25);
+  const page = Math.min(pageParam(sp.page),Math.max(1,pages));
+  const {data,error} = await supabase.from("tickets")
     .select("id, code, subject, status, category, priority, created_at, updated_at")
-    .order("updated_at", { ascending: false })
-    .limit(200)
-    .returns<Ticket[]>();
-  if (error) console.error("[support] tickets failed:", error.message);
-  const all = data ?? [];
-  const rows = all.filter((t) => GROUPS[tab]?.includes(t.status));
+    .in("org_id",orgIds).in("status",GROUPS[tab])
+    .order("updated_at",{ascending:false}).order("id")
+    .range((page-1)*25,page*25-1).returns<Ticket[]>();
+  const rows = data ?? [];
+  if(counts.some(c=>c.error))return <Shell>{head}<LoadFailed what="Ticket counts" /></Shell>;
 
   return (
     <Shell>
@@ -91,7 +99,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
             ].map((t) => ({
               label: t.label,
               href: withParams("/support", { tab: t.key }),
-              count: all.filter((x) => GROUPS[t.key].includes(x.status)).length,
+              count: total(t.key),
               on: tab === t.key,
             }))}
           />
@@ -105,7 +113,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 {rows.map((t) => (
                   <tr key={t.id}>
                     <td className="font-mono text-[12px] font-semibold text-heading">{t.code}</td>
-                    <td className="max-w-[320px]"><Link className="font-semibold text-primary" href={"/support/"+t.id}>{t.subject || t.code} →</Link></td>
+                    <td className="max-w-[320px] break-words"><Link className="font-semibold text-primary" href={"/support/"+t.id}>{t.subject || t.code} →</Link></td>
                     <td>{humanise(t.category)}</td>
                     <td>{humanise(t.priority)}</td>
                     <td>{formatDate(t.updated_at) ?? "—"}</td>
@@ -117,8 +125,9 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               </Table>
             )}
             <p className="mt-2 text-[12px] text-[#6B7280]">
-              Open a ticket subject to read messages and reply.
+              Select a subject to read messages and reply.
             </p>
+            <Pager page={page} pages={pages} hrefFor={p=>withParams("/support",{tab,page:p})} />
           </div>
         </section>
       </TwoCol>
