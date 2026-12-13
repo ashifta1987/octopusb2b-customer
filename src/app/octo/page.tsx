@@ -71,7 +71,7 @@ export default function Octo() {
             target="_blank"
             rel="noopener noreferrer"
             className="inline-block rounded-lg bg-white px-4 py-2 font-semibold text-navy"
-            href="https://www.hostoctopus.com/account/assistant"
+            href={process.env.VERCEL_ENV === "preview" ? "https://staging.hostoctopus.com/account/assistant" : "https://www.hostoctopus.com/account/assistant"}
           >
             Open Octo chat ↗
           </a>
