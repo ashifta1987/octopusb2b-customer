@@ -2,7 +2,7 @@ import { SupportForm } from "../SupportForm";
 import type { FormState } from "@/components/forms";
 import { humanise } from "@/lib/status";
 import {isObj} from "@/lib/untyped";
-import type {Json} from "@/lib/database.types";
+import type {Json,Database} from "@/lib/database.types";
 import { Shell } from "@/components/shell/Shell";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
@@ -38,7 +38,9 @@ async function rate(id:string,_state:FormState,form:FormData):Promise<FormState>
   const {supabase}=await thread(id);
   const csat=Number(form.get("score"));
   if(!Number.isInteger(csat)||csat<1||csat>5)return {ok:false,message:"Select a score from 1 to 5."};
-  const {data,error}=await supabase.from("tickets").update({csat}).eq("id",id).in("status",["resolved","closed"]).is("csat",null).select("id").maybeSingle();
+  // Validate against the generated update type before adapting the client's never inference.
+  const patch = {csat} satisfies Database["public"]["Tables"]["tickets"]["Update"];
+  const {data,error}=await supabase.from("tickets").update(patch as never).eq("id",id).in("status",["resolved","closed"]).is("csat",null).select("id").maybeSingle();
   if(error||!data)return {ok:false,message:"Couldn’t save the rating. Refresh to check whether your team already rated this ticket."};
   revalidatePath("/support");
   redirect("/support/"+id);

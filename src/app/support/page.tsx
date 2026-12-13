@@ -1,5 +1,5 @@
 import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
+import { ButtonLink, Chip, EmptyState, FilterTabs, Pager, pageParam, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 type Ticket = Pick<Database["public"]["Tables"]["tickets"]["Row"], "id" | "code" | "subject" | "status" | "category" | "priority" | "created_at" | "updated_at">;
 type Search = { [key: string]: string | string[] | undefined };
 
-const GROUPS: Record<string, string[]> = {
+const GROUPS: Record<string, Ticket["status"][]> = {
   open: ["reopened", "new", "open", "waiting_internal"],
   you: ["waiting_customer"],
   closed: ["resolved", "closed"],
@@ -49,16 +49,21 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   if (gate) return <Shell>{head}{gate}</Shell>;
 
   // tickets is org-scoped (BRIEF §3B).
-  const { data, error } = await supabase
-    .from("tickets")
+  const counts = await Promise.all(Object.keys(GROUPS).map(async key => {
+    const result = await supabase.from("tickets").select("id",{count:"exact",head:true})
+      .in("org_id",orgIds).in("status",GROUPS[key]);
+    return {key,count:result.count,error:result.error};
+  }));
+  const total = (key:string) => counts.find(c=>c.key===key)?.count ?? 0;
+  const pages = Math.ceil(total(tab)/25);
+  const page = Math.min(pageParam(sp.page),Math.max(1,pages));
+  const {data,error} = await supabase.from("tickets")
     .select("id, code, subject, status, category, priority, created_at, updated_at")
-    .in("org_id",orgIds)
-    .order("updated_at", { ascending: false })
-    .limit(200)
-    .returns<Ticket[]>();
-  if (error) console.error("[support] tickets failed:", error.message);
-  const all = data ?? [];
-  const rows = all.filter((t) => GROUPS[tab]?.includes(t.status));
+    .in("org_id",orgIds).in("status",GROUPS[tab])
+    .order("updated_at",{ascending:false}).order("id")
+    .range((page-1)*25,page*25-1).returns<Ticket[]>();
+  const rows = data ?? [];
+  if(counts.some(c=>c.error))return <Shell>{head}<LoadFailed what="Ticket counts" /></Shell>;
 
   return (
     <Shell>
@@ -94,7 +99,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
             ].map((t) => ({
               label: t.label,
               href: withParams("/support", { tab: t.key }),
-              count: all.filter((x) => GROUPS[t.key].includes(x.status)).length,
+              count: total(t.key),
               on: tab === t.key,
             }))}
           />
@@ -120,8 +125,9 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               </Table>
             )}
             <p className="mt-2 text-[12px] text-[#6B7280]">
-              {all.length===200 && "Showing the latest 200 tickets. "}Select a subject to read messages and reply.
+              Select a subject to read messages and reply.
             </p>
+            <Pager page={page} pages={pages} hrefFor={p=>withParams("/support",{tab,page:p})} />
           </div>
         </section>
       </TwoCol>
