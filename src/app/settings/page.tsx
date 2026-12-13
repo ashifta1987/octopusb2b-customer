@@ -262,7 +262,8 @@ export default async function SettingsPage({searchParams}:{searchParams:Promise<
         <section id="security" className="scroll-mt-4">
           <Card title="Security">
             <KV rows={[["Active sessions", typeof sessions.data === "number" ? String(sessions.data) : "—"]]} />
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap gap-2">
+              <ButtonLink href="/settings/security" primary>Manage account security</ButtonLink>{" "}
               <ButtonLink href="/settings/close-account">Close account</ButtonLink>
             </div>
           </Card>
