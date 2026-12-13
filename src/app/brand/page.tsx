@@ -85,12 +85,12 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
     </div>
     <div className="hidden md:block">{summary(j)}</div>
     {j.status==="production"&&tab!=="documents"&&<Schedule project={j.id}/>}
-    <details key={tab} className="rounded-md border border-blue-800 bg-white md:hidden">
+    <details key={"menu-"+tab} className="rounded-md border border-blue-800 bg-white md:hidden">
      <summary className="cursor-pointer rounded bg-blue-900 px-3 py-3 font-semibold text-white">Project section · <span className="capitalize">{tab}</span></summary>
      <nav aria-label="Mobile project sections" className="grid grid-cols-2 gap-2 p-2">{sections.map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={action+" capitalize aria-[current=page]:bg-blue-100"}>{t}</Link>)}</nav>
     </details>
     <nav aria-label="Project sections" className="hidden flex-wrap gap-2 md:flex">{sections.map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"inline-flex min-h-11 items-center rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
-    <section key={tab} className={panel}>
+    <section key={"body-"+tab} className={panel}>
      {tab==="reviews"&&<><h2 className="mb-3 font-bold">Proof and sample reviews</h2><ReviewPanel project={j.id}/></>}
      {tab==="quotes"&&<><h2 className="mb-3 font-bold">Quotations and production</h2><Quotes project={j.id}/></>}
      {tab==="production"&&<><h2 className="mb-3 font-bold">Production tracking</h2><Production project={j.id}/></>}
