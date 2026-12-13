@@ -29,7 +29,7 @@ export async function Shipping({project}:{project:string}){
    if(result.error.message.includes("TOO_MANY_APPLICATIONS"))return "An application was already received. Please contact support.";
    return "Unable to save. Verify the details and refresh to check for an existing submission.";
   }
-  if(action==="preview")return "Preview · "+(result.data as {preview:string}).preview;
+
   revalidatePath("/brand");
   return "";
  }
@@ -51,7 +51,7 @@ export async function Shipping({project}:{project:string}){
  }
  return <div className="grid min-w-0 gap-4 text-sm text-slate-800 [overflow-wrap:anywhere]">
   <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-   <h3 className="font-bold text-blue-950">{s.received?"Receipt confirmed":s.delivered?"Carrier delivery recorded":s.code?"Warehouse order "+s.code:s.issue?"Booking pending":"Ready to book"}</h3>
+   <h3 className="font-bold text-blue-950">{s.received?"Receipt confirmed":s.delivered?"Carrier delivery recorded":s.code?"Warehouse order "+s.code:s.issue||w?.routing!=="active"?"Booking pending":"Ready to book"}</h3>
    {s.code?<p className="mt-1 capitalize">{label(s.status)} · {s.country} · {s.units} units</p>:<p>{s.issue}</p>}
    {s.sku&&<p>{s.sku} · {s.name}</p>}
    {s.received&&<p>Customer confirmed receipt on {date(s.received)}</p>}
