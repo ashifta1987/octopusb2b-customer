@@ -25,9 +25,10 @@ function choices(options:Record<string,string>,selected:string[],choose:(id:stri
  return <button type="button" key={id} aria-pressed={active} onClick={()=>choose(id)} className={"flex items-center gap-3 rounded-md border p-3 text-left text-sm font-semibold "+(active?"border-blue-600 bg-blue-50 text-blue-900":"border-slate-200 hover:border-blue-400")}><span aria-hidden className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border "+(active?"bg-blue-700 text-white":"border-slate-300")}>{active?"✓":""}</span>{label}</button>})}</div>;
 }
 function Photo({item}:{item:Product}){return item.image_url&&/^https?:|^\//.test(item.image_url)?<Image src={item.image_url} alt="" width={60} height={60} className="h-14 w-14 shrink-0 rounded object-contain"/>:null}
-export function BrandForm({orgId,userId,product,resume}:{orgId:string;userId:string;product:Product|null;resume:boolean}){
- const key=draftKey(orgId,userId),router=useRouter();
- const [d,set]=useState({...empty,selected:product}),[step,go]=useState(0),[msg,say]=useState(""),[busy,wait]=useState(""),[dirty,mark]=useState(false),[done,finish]=useState(false);
+export type RepeatBrief=Pick<typeof empty,"link"|"brand"|"route"|"files"|"colours"|"carriers"|"method"|"packaging"|"markets"|"quantity"|"country"|"destination"|"notes"> & {source:string};
+export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrief;orgId:string;userId:string;product:Product|null;resume:boolean}){
+ const key=draftKey(orgId,userId)+(brief?".repeat."+brief.source:""),router=useRouter();
+ const [d,set]=useState({...empty,...brief,selected:product}),[step,go]=useState(0),[msg,say]=useState(""),[busy,wait]=useState(""),[dirty,mark]=useState(false),[done,finish]=useState(false);
  const [q,query]=useState(""),[items,results]=useState<Product[]>([]),[searching,loading]=useState(true),[searchError,fail]=useState(false);
  const [hasDraft,found]=useState(false);
  const top=useRef<HTMLDivElement>(null);
@@ -57,7 +58,7 @@ export function BrandForm({orgId,userId,product,resume}:{orgId:string;userId:str
   try{
    if(!resume && hasDraft && !confirm("Replace the existing draft on this device?"))return;
    localStorage.setItem(key,JSON.stringify({...d,files:d.files.map(({path,name})=>({path,name}))}));
-   saved.current=true;mark(false);found(true);say("Draft saved on this browser. Resume it from Make My Brand.")
+   saved.current=true;mark(false);found(true);say(brief?"Draft saved. Open Repeat order on "+brief.source+" to resume.":"Draft saved on this browser. Resume it from Make My Brand.")
   }catch{say("Draft could not be saved. Check your browser storage.")}
  }
  function issue(i:number){
@@ -109,6 +110,11 @@ export function BrandForm({orgId,userId,product,resume}:{orgId:string;userId:str
  const review=[["Product",d.selected?.title||d.link],["Brand",d.brand],["Artwork",routes[d.route]],["Files",d.files.map(x=>x.name).join(", ")||"Provide later"],["Brand placement",d.carriers.join(", ")],["Method",methods[d.method]],["Packaging",packs[d.packaging]],["Colours",d.colours],["Quantity",d.quantity],["Target per unit",d.target?"US$ "+d.target:""],["Markets",d.markets.map(countryName).join(", ")],["Delivery",d.destination==="bulk"?countryName(d.country):d.destination?"Octopus warehouse":""],["Requested date",d.date],["Notes",d.notes]];
  if(done)return <p role="status" className="rounded border bg-white p-5">Project received. <Link href="/brand">View projects →</Link></p>;
  return <div ref={top} className="space-y-4 text-sm">
+ {brief&&<section className="rounded-md border border-blue-200 bg-blue-50 p-4 text-blue-950">
+  <h2 className="font-semibold">New draft from {brief.source}</h2>
+  <p className="mt-1">Review the product, artwork, quantity and destination. Prices, deadlines and approvals start fresh. Your original project stays unchanged.</p>
+  {hasDraft&&!resume&&<Link className="mt-2 inline-block font-semibold underline" href={"/brand/new?repeat="+encodeURIComponent(brief.source)+"&draft=1"}>Resume saved repeat draft</Link>}
+ </section>}
  <nav className="grid grid-cols-2 gap-2 md:grid-cols-5" aria-label="Brand project steps">{steps.map((t,i)=><button key={t} type="button" aria-current={i===step?"step":undefined} disabled={i>step||!!busy} className={"rounded-md border p-3 text-left font-semibold "+(i===step?"border-blue-900 bg-blue-900 text-white":i<step?"border-blue-300 bg-blue-50 text-blue-800":"border-slate-200 bg-white text-slate-500")} onClick={()=>navigate(i)}>{i<step?"✓":i+1} · {t}</button>)}</nav>
  {hasDraft&&!resume&&!dirty&&<Link className="block font-semibold text-primary" href="/brand/new?draft=1">Resume saved draft →</Link>}
  <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_290px]">

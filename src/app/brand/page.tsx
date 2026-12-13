@@ -23,7 +23,7 @@ sample:"Inspect the physical sample before confirming the production run with yo
 quoted:"Open Quotes to review the terms, request changes or accept the latest offer.",
 production:"Open Production to see completed units, quality checks and dispatch readiness.",
 stocked:"Check warehouse availability and the latest inspection in Production.",
-closed:"This project is closed. Contact your team for a repeat order."};
+closed:"This project is closed. Use Repeat order to review a new draft."};
 const panel="rounded-lg border border-blue-100 bg-white p-5";
 const action="inline-flex items-center justify-center rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50";
 export default async function BrandPage({searchParams}:{searchParams:Promise<{project?:string;stage?:string;q?:string;tab?:string}>}){
@@ -70,7 +70,7 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
   const files=tab==="artwork"?await Promise.all(j.logo_paths.filter(x=>x.startsWith(j.org_id+"/")).map(async path=>({name:path.split("/").pop(),url:(await supabase.storage.from("brand-logos").createSignedUrl(path,300,{download:true})).data?.signedUrl}))):[];
   const tickets=tab==="messages"?await supabase.from("tickets").select("id,subject,status").eq("org_id",j.org_id).eq("subject","Brand project "+j.ref).order("updated_at",{ascending:false}).returns<{id:string;subject:string;status:string}[]>():null;
   return <Shell><div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><Link className={action} href="/brand">← All brand projects</Link><Link className={action} href={"/support/new?brand="+encodeURIComponent(j.ref)}>Contact project team</Link></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><Link className={action} href="/brand">← All brand projects</Link><div className="flex flex-wrap gap-2"><Link className={action} href={"/support/new?brand="+encodeURIComponent(j.ref)}>Contact project team</Link><Link className="rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white" href={"/brand/new?repeat="+encodeURIComponent(j.ref)}>Repeat order</Link></div></div>
     <h1 className="text-xl font-bold text-heading">Project {j.ref}</h1>
     {summary(j)}
     <nav aria-label="Project sections" className="flex flex-wrap gap-2">{["overview","artwork","reviews","quotes","production","shipping","claims","messages","timeline"].map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
@@ -83,7 +83,7 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
      {tab==="overview"&&<>{["production","stocked"].includes(j.status)&&<Link className={action+" mb-4 mr-2"} href={link+"&tab=shipping"}>Shipping and delivery →</Link>}{["production","stocked"].includes(j.status)&&<Link className={action+" mb-4"} href={link+"&tab=production"}>Track production →</Link>}{j.status==="quoted"&&<Link href={link+"&tab=quotes"} className={action+" mb-4"}>Review quotation →</Link>}{["proof","sample"].includes(j.status)&&<Link className={action+" mb-4"} href={link+"&tab=reviews"}>View proof and sample reviews →</Link>}<h2 className="font-bold">Production brief</h2><dl className="mt-3 divide-y divide-slate-100 text-sm">{[["Brand placement",j.brand_carriers.join(", ")],["Packaging",packs[j.packaging??""]],["Colours",j.colours],["Delivery",j.bulk_country?countryName(j.bulk_country):j.stock_destination==="warehouse"?"Octopus warehouse":""],["Instructions",j.note]].map(([k,v])=><div key={k} className="grid gap-2 py-3 sm:grid-cols-[180px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words">{v||"To confirm with project team"}</dd></div>)}</dl><div className="mt-4 flex flex-wrap gap-2"><Link className={action} href="/quotes">All quotations</Link><Link className={action} href="/documents">All documents</Link>{j.product_id&&<Link className={action} href={"/products/"+j.product_id}>Product details</Link>}</div></>}
      {tab==="artwork"&&<><h2 className="font-bold">{routes[j.artwork_route??""]||"Project artwork"}</h2><p className="my-3 text-sm">Open Reviews to check a proof or respond to a physical sample.</p>{!files.length&&<p>No files attached.</p>}{files.map((file,i)=><div className="my-3 break-all" key={i}>{file.url?<a className="font-semibold text-primary" href={file.url}>Download {file.name}</a>:file.name+" · Request access from your team"}</div>)}<Link href={"/support/new?brand="+j.ref+"&revision=1"} className={action}>Request a revision</Link></>}
      {tab==="messages"&&<><h2 className="font-bold">Project conversations</h2>{tickets?.error?<p>Messages unavailable.</p>:tickets?.data?.length?tickets.data.map(t=><Link className="block py-3 text-primary" key={t.id} href={"/support/"+t.id}>{t.subject} · {t.status} →</Link>):<p className="my-2 text-sm">No conversations for this project yet.</p>}<Link href={"/support/new?brand="+j.ref} className={action}>New message</Link></>}
-     {tab==="timeline"&&<><h2 className="mb-4 font-bold">Project progress</h2><ol className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">{Object.entries(stages).filter(([k])=>k!=="closed"||j.status==="closed").map(([k,v])=><li className={j.status===k?"rounded bg-blue-900 p-3 font-bold text-white":"rounded bg-slate-50 p-3 text-slate-600"} key={k}>{v}{j.status===k&&<small className="block">Current stage</small>}</li>)}</ol><p className="mt-4 text-sm">Created {formatDate(j.created_at)} · Last stage update {formatDate(j.status_changed_at??j.created_at)}</p><p className="text-sm text-slate-600">The highlighted stage is confirmed. Your team will confirm the schedule.</p></>}
+     {tab==="timeline"&&<History project={j.id} link={link} stage={stages[j.status]??j.status}/>} 
     </section></div></Shell>;
  }
  return <Shell>{head}<div className="space-y-4">
@@ -94,4 +94,26 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
   <nav aria-label="Filter projects" className="flex flex-wrap gap-2">{Object.entries({all:"All",...stages}).map(([k,v])=><Link key={k} href={"/brand?stage="+k+"&q="+encodeURIComponent(term)} className={(stage||"all")===k?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white":action}>{v}</Link>)}</nav>
   {filtered.length?filtered.map(summary):<section className={panel}><h2 className="font-bold">{jobs.length?"No matching projects":"Create your first branded product"}</h2><p className="my-2 text-sm">{jobs.length?"Clear the filters to see every project.":"Select a product, add your artwork preferences and request a quote. No payment is taken."}</p><Link className={action} href={jobs.length?"/brand":"/brand/new"}>{jobs.length?"Show all":"+ Start project"}</Link></section>}
  </div></Shell>;
+}
+type Milestone={at:string;title:string;section:string};
+async function History({project,link,stage}:{project:string;link:string;stage:string}){
+ const {supabase}=await getViewer();
+ type Call=(name:string,args:{p_project:string})=>PromiseLike<{data:Milestone[]|null;error:unknown}>;
+ const call=supabase.rpc.bind(supabase) as unknown as Call;
+ const {data,error}=await call("brand_history",{p_project:project});
+ return <>
+  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+   <h2 className="font-bold text-blue-950">Project timeline</h2>
+   <span className="rounded-md bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-900">Current stage · {stage}</span>
+  </div>
+  {error||!data?<p role="alert">History unavailable. Refresh the page to try again.</p>:!data.length?<p>No activity recorded yet.</p>:
+   <ol className="ml-2 border-l-2 border-blue-200">{data.map((event,i)=>
+    <li key={i} className="relative pb-5 pl-5 last:pb-0">
+     <span aria-hidden className={"absolute -left-2 top-1 h-3.5 w-3.5 rounded-full border-2 border-blue-800 "+(i?"bg-white":"bg-blue-800")}/>
+     <Link className="flex flex-wrap items-start justify-between gap-1 rounded-md text-sm hover:bg-blue-50" href={link+"&tab="+event.section}>
+      <span><strong className="block text-blue-950">{event.title}</strong><span className="capitalize text-blue-700">{event.section} →</span></span>
+      <time className="text-slate-600" dateTime={event.at}>{new Date(event.at).toUTCString()}</time>
+     </Link>
+    </li>)}</ol>}
+ </>;
 }
