@@ -32,16 +32,7 @@ const SECTIONS = [
   ["/settings/close-account", "Close account"],
 ];
 
-async function invite(form:FormData) {
-  "use server";
-  const {user,orgIds,supabase}=await getViewer();
-  const role=String(form.get("role"));
-  if(!user || orgIds.length!==1 || !["manager","support"].includes(role)) redirect("/settings?invite=failed#team");
-  const {error}=await rpc(supabase,"ds_team_invite",{p_email:String(form.get("email")??"").trim(),p_role:role});
-  redirect("/settings?invite="+(error?"failed":"created")+"#team");
-}
-export default async function SettingsPage({searchParams}:{searchParams:Promise<{invite?:string}>}) {
-  const result=(await searchParams).invite;
+export default async function SettingsPage() {
   const { supabase, user, orgIds } = await getViewer();
   if (!user)
     return (
@@ -224,16 +215,10 @@ export default async function SettingsPage({searchParams}:{searchParams:Promise<
                 })}
               </Table>
             )}
-            {orgIds.length===1 ? <details className="mt-4 rounded border border-blue-200 p-3 text-sm" open={!!result}>
-              <summary className="cursor-pointer font-semibold text-primary">Invite a dropshipping team member</summary>
-              <p className="my-2">Team managers with invitation access can create an invitation. The recipient signs in with this email to accept it in Account invitations.</p>
-              {result && <p role="status">{result==="created"?"Invitation created. Share the sign-in instructions with the recipient.":"Could not create this invitation. Check permissions, existing invitations and membership."}</p>}
-              <form action={invite} className="mt-2 flex flex-wrap gap-2">
-                <input aria-label="Invitee email" type="email" name="email" required maxLength={200} placeholder="Work email" className="rounded border p-2"/>
-                <select name="role" aria-label="Access role" className="rounded border p-2"><option value="support">Support</option><option value="manager">Manager</option></select>
-                <button className="rounded bg-blue-800 px-3 py-2 text-white">Create invitation</button>
-              </form>
-            </details> : <Link href="/support/new" className="text-primary">Contact support for multi-company invitations</Link>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {orgIds.length===1 ? <ButtonLink href="/settings/team" primary>Team access and invitations</ButtonLink> : <ButtonLink href="/support/new">Multi-company support</ButtonLink>}
+              <ButtonLink href="/account/invitations">My invitations</ButtonLink>
+            </div>
           </Card>
         </section>
 
