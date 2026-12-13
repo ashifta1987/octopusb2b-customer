@@ -161,9 +161,10 @@ export type ShipmentRow = Pick<
   | "bl_released_at"
   | "last_event_at"
   | "created_at"
+  | "tracking_token"
 >;
 export const SHIPMENT_COLUMNS =
-  "id, code, status, eta, order_id, service_code, tracking_no, parcels, weight_kg, bl_release_state, bl_released_at, last_event_at, created_at";
+  "id, code, status, eta, order_id, service_code, tracking_no, parcels, weight_kg, bl_release_state, bl_released_at, last_event_at, created_at, tracking_token";
 
 export type OrderRef = Pick<Row<"orders">, "id" | "code" | "title" | "incoterm" | "quantity">;
 export const ORDER_REF_COLUMNS = "id, code, title, incoterm, quantity";
