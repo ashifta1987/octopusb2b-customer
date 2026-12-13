@@ -6,7 +6,7 @@ import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { humanise, money } from "@/lib/status";
-import { readDsDashboard, readDsChannels } from "@/lib/untyped";
+import { isObj, readDsDashboard, readDsChannels } from "@/lib/untyped";
 import {
   LISTING_COLUMNS,
   STORE_ORDER_COLUMNS,
@@ -48,11 +48,12 @@ export default async function DropshipStorePage() {
 
   // ds_dashboard is Json (keys confirmed, BRIEF §3c). Orders and listings are read from
   // their tables, which RLS scopes to the organisation (decision in NIGHT-REPORT).
-  const [dash, orders, listings, channels] = await Promise.all([
+  const [dash, orders, listings, channels, pushes] = await Promise.all([
     rpc(supabase, "ds_dashboard"),
     supabase.from("store_orders").select(STORE_ORDER_COLUMNS).order("created_at", { ascending: false }).limit(20).returns<StoreOrder[]>(),
     supabase.from("dropship_listings").select(LISTING_COLUMNS).order("saved_at", { ascending: false }).limit(50).returns<Listing[]>(),
     rpc(supabase, "ds_channels_page"),
+    rpc(supabase, "ds_pushed_list"),
   ]);
   if (dash.error) console.error("[dropship] ds_dashboard failed:", dash.error.message);
   if (orders.error) console.error("[dropship] store_orders failed:", orders.error.message);
@@ -60,6 +61,9 @@ export default async function DropshipStorePage() {
 
   const { connections } = readDsChannels(channels.data);
   const d = readDsDashboard(dash.data);
+  const failed = isObj(pushes.data) && Array.isArray(pushes.data.failed) ? pushes.data.failed.length : null;
+  const linked = isObj(pushes.data) && Array.isArray(pushes.data.rows) ? pushes.data.rows.length : null;
+  const attention = d.attention.filter(a=>a.kind!=="push_failed" || !!failed).map(a=>a.kind==="push_failed"?{...a,count:failed,message:"Unresolved push attempts"}:a);
   const orderIds = (orders.data ?? []).map((o) => o.id);
   const items = orderIds.length
     ? await supabase.from("store_order_items").select(STORE_ORDER_ITEM_COLUMNS).in("store_order_id", orderIds).returns<StoreOrderItem[]>()
@@ -96,10 +100,10 @@ export default async function DropshipStorePage() {
                 <ButtonLink href="/integrations">My sales channels</ButtonLink>
               </div>
             </Card>
-            {d.attention.length > 0 && (
+            {attention.length > 0 && (
               <Card title="Needs your attention">
                 <ul className="space-y-1.5 text-[13px]">
-                  {d.attention.map((a, i) => {
+                  {attention.map((a, i) => {
                     const href = a.href?.startsWith("/account/dropship/pushed") ? "/dropship/pushed" : a.href?.startsWith("/account/") ? null : a.href && a.href.startsWith("/") && !a.href.startsWith("//") ? a.href : null;
                     const text = `${a.message ?? humanise(a.kind)}${a.count != null ? ` (${a.count})` : ""}`;
                     return <li key={i}>{href ? <Link href={href} className="text-primary">{text}</Link> : <span className="text-heading">{text}</span>}</li>;
@@ -121,10 +125,10 @@ export default async function DropshipStorePage() {
         }
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Recent listings (up to 50)" value={listings.error ? "—" : listings.data?.length ?? 0} />
+          <Stat label="Linked products" value={linked ?? "—"} />
           <Stat label="Orders waiting on wallet" value={d.waitingOrders} sub={d.waitingCents != null ? money(d.waitingCents, "USD") : undefined} />
           <Stat label="Low stock" value={d.low} />
-          <Link href="/dropship/pushed" className="rounded-md hover:ring-2 hover:ring-blue-400"><Stat label="Review failed pushes →" value={d.failedPushes} /></Link>
+          <Link href="/dropship/pushed" className="rounded-md hover:ring-2 hover:ring-blue-400"><Stat label="Unresolved push attempts →" value={failed ?? "—"} /></Link>
         </div>
 
         <section>
