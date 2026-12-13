@@ -18,9 +18,16 @@ export default async function Dashboard() {
       <p className="mb-6 text-[13px] text-[#6B7280]">
         {signedIn
           ? "Live data from the Octopus B2B platform."
-          : "You are browsing signed out. Sign in to request quotes and see dropship stock."}
+          : "Browse sourcing and turnkey products. Sign in for quotes and dropship stock."}
       </p>
 
+      <Link href="/octo" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-navy px-5 py-4 text-white hover:bg-navy-active">
+        <span>
+          <strong className="block">How can we help?</strong>
+          <span className="text-sm text-blue-100">Get help with sourcing, quotes, orders and shipping.</span>
+        </span>
+        <span className="rounded-button bg-primary px-5 py-3 text-sm font-bold">Ask Octo →</span>
+      </Link>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card
           title="Sourcing catalogue"
@@ -42,20 +49,6 @@ export default async function Dashboard() {
         />
       </div>
 
-      {!signedIn && (
-        <div className="mt-6 rounded-card border border-line bg-white p-5">
-          <p className="mb-3 text-[13px] text-[#374151]">
-            Anyone can sign up with a personal email — a company is not required.
-            You can browse the sourcing and turnkey catalogues signed out; the dropship catalogue needs a sign-in.
-          </p>
-          <Link
-            href="/sign-in"
-            className="inline-block rounded-button bg-primary px-4 py-2 text-[13px] font-semibold text-white hover:bg-primary-hover"
-          >
-            Sign in
-          </Link>
-        </div>
-      )}
     </Shell>
   );
 }

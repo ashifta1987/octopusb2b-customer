@@ -14,7 +14,7 @@ export function TabStrip() {
   if (!tabs.some((t) => t.label === current.label)) tabs.push(current);
 
   return (
-    <nav className="flex items-end gap-1 bg-navy px-3.5 pt-2.5 overflow-hidden">
+    <nav className="flex items-end gap-1 bg-navy px-3.5 pt-2.5 overflow-x-auto">
       {tabs.map((tab) => {
         const on = tab.label === current.label;
         return (
@@ -30,21 +30,16 @@ export function TabStrip() {
                 // no colour reads stronger — so legibility past that comes
                 // from size and weight, not hex. 14px/700 with more height.
                 // The design boards carry the same values.
-                : "border border-b-0 border-white/25 bg-white/[.14] py-[11px] font-bold text-white hover:bg-white/[.20]",
+                : tab.href === "/octo"
+                  ? "bg-primary py-[11px] font-bold text-white hover:bg-primary-hover"
+                  : "border border-b-0 border-white/25 bg-white/[.14] py-[11px] font-bold text-white hover:bg-white/[.20]",
             ].join(" ")}
           >
             <Icon name={tab.label} size={15} color={on ? "#2563EB" : "#E6EAF8"} />
             {tab.label}
-            <span aria-hidden className="text-[14px] text-[#AEB6D4]">
-              ×
-            </span>
           </Link>
         );
       })}
-      <span className="flex-1" />
-      <span className="mb-2 rounded-[7px] border border-white/25 bg-white/[.14] px-3 py-[6px] text-[13px] font-bold text-white">
-        4 more
-      </span>
     </nav>
   );
 }

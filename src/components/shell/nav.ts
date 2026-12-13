@@ -3,7 +3,7 @@ export type NavGroup = { group: string | null; items: NavItem[] };
 
 /** Sidebar structure — matches the customer design exactly. */
 export const NAV: NavGroup[] = [
-  { group: null, items: [{ href: "/dashboard", label: "Dashboard" }, { href: "/octo", label: "Ask Octo" }] },
+  { group: null, items: [{ href: "/octo", label: "Ask Octo" }, { href: "/dashboard", label: "Dashboard" }] },
   {
     group: "CATALOGUE",
     items: [
@@ -15,8 +15,8 @@ export const NAV: NavGroup[] = [
   {
     group: "BUYING",
     items: [
-      { href: "/requests", label: "Requests", badge: "4" },
-      { href: "/quotes", label: "Quotes", badge: "3" },
+      { href: "/requests", label: "Requests" },
+      { href: "/quotes", label: "Quotes" },
       { href: "/orders", label: "Orders" },
     ],
   },
@@ -84,8 +84,9 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/style": { label: "Buttons", href: "/style/buttons" },
 };
 
-/** Five pinned tabs; a page outside them opens as a sixth. */
+/** Pinned tabs followed by the current page when needed. */
 export const PINNED = [
+  SECTION["/octo"],
   { label: "Dashboard", href: "/dashboard" },
   { label: "Sourcing", href: "/products" },
   { label: "Quotes", href: "/quotes" },

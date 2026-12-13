@@ -48,13 +48,18 @@ export function Sidebar() {
                     // The 3px accent bar is on every item, transparent when
                     // inactive, so the label never shifts sideways.
                     "flex items-center gap-2.5 rounded-[8px] border-l-[3px] py-[7px] pr-3 pl-[13px] text-[13px]",
-                    on
+                    it.href === "/octo"
+                      ? on
+                        ? "my-1 border-sky-300 bg-primary text-white font-bold"
+                        : "my-1 border-transparent bg-blue-500/20 text-blue-100 font-bold hover:bg-blue-500/30"
+                      : on
                       ? "border-[#4A90E2] bg-navy-active text-white font-semibold"
                       : "border-transparent text-side-text hover:bg-white/[.06]",
                   ].join(" ")}
                 >
                   <Icon name={it.label} color={on ? "#FFFFFF" : "#A8A7C2"} />
                   <span className="flex-1 truncate">{it.label}</span>
+                  {it.href === "/octo" && <span className="text-xs">Support</span>}
                   {it.badge && (
                     <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-white">
                       {it.badge}
