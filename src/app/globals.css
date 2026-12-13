@@ -114,3 +114,8 @@
   .customer-content :is(h1,h2,h3) { overflow-wrap:anywhere; }
   header + nav { max-width:100%; overflow-x:auto; }
 }
+
+@media(max-width:420px) {
+  header img, header kbd {display:none}
+  header a[aria-label="Search"] { min-height:40px }
+}

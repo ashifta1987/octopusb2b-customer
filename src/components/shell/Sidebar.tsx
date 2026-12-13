@@ -21,7 +21,18 @@ export function Sidebar() {
     window.addEventListener("keydown",shortcut);
     return () => window.removeEventListener("keydown",shortcut);
   },[router]);
-  useEffect(()=>{drawer.current?.close()},[pathname]);
+  useEffect(()=>{
+    drawer.current?.close();
+    // Keep signed-out customers on their intended task across authentication.
+    function resume(e:MouseEvent) {
+      const link=e.target instanceof Element ? e.target.closest('a[href="/sign-in"]') : null;
+      if(!link || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || ["/sign-in","/dashboard","/octo","/"].includes(pathname)) return;
+      e.preventDefault();
+      router.push("/sign-in?next="+encodeURIComponent(pathname+window.location.search));
+    }
+    document.addEventListener("click",resume,true);
+    return ()=>document.removeEventListener("click",resume,true);
+  },[pathname,router]);
   const content = (
     <div className="bg-navy text-side-text flex flex-col h-full">
       <div className="p-[14px]">

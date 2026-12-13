@@ -32,12 +32,12 @@ const FAQ: { id: string; q: string; a: React.ReactNode }[] = [
   {
     id: "wallet",
     q: "Can I withdraw my wallet balance?",
-    a: "No. The wallet is prepaid credit you top up and spend on orders, samples, pool commitments and warehouse charges. Unspent credit can be refunded to the account it came from, never paid out as cash. It is not an escrow account.",
+    a: "No. The wallet is prepaid credit for eligible services. Direct order payments from the wallet are currently unavailable. Unspent credit can be refunded to the account it came from, never paid out as cash. It is not an escrow account.",
   },
   {
     id: "payment",
     q: "How does payment work?",
-    a: "30% advance locks the production slot; 70% is due before shipment, after QC passes, and the bill of lading is released once the balance clears.",
+    a: "Check the deposit and balance on your quote. Payment instructions are available from your order page.",
   },
   {
     id: "seller",
