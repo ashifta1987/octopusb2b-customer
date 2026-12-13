@@ -55,6 +55,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
       <p className="my-1 text-sm">{str(j.model_no)} · {str(j.status)||str(j.store_status)||(j.ready===true?"Ready":"Review needed")} {str(j.sync_state)}</p>
       <p className="break-words text-sm text-red-800">{str(j.error_code)} {str(j.error_message)||str(j.sync_message)}</p>
       {Array.isArray(j.problems) && <p className="text-sm">{j.problems.map(p=>isObj(p)?str(p.message)||str(p.code):str(p)).filter(Boolean).join(" · ")}</p>}
+      {j.error_code==="METAFIELD_MISMATCH" && <p className="my-2 rounded bg-amber-50 p-3 text-sm text-amber-950">Shopify rejected a custom product field. Use Get help to check the field mapping before retrying.</p>}
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-primary">
         {str(j.product_id) && <Link href={"/dropship-catalogue/"+encodeURIComponent(str(j.product_id))}>Review product</Link>}
         {tab==="issues" && <Link href={"/support/new?push="+encodeURIComponent(str(j.id))}>Get help</Link>}
