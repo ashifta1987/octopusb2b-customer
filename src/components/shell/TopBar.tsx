@@ -1,14 +1,17 @@
+import {LiveBell} from "./LiveBell";
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
 
 export function TopBar({
   signInHref = "/sign-in",
+  uid,
   email,
   role,
   avatar,
   name,
 }: {
   signInHref?: string;
+  uid?:string;
   email?: string | null;
   role?: string;
   avatar?: string | null;
@@ -50,11 +53,7 @@ export function TopBar({
         </svg>
       </Link>
 
-      <Link href="/notifications" aria-label="Notifications" className="text-[#6B7280]">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-          <path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10.5 21a2 2 0 003 0" />
-        </svg>
-      </Link>
+      <LiveBell key={uid} uid={uid} />
 
       <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
         {email ? (

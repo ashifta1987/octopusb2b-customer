@@ -1,12 +1,12 @@
-import type {Database} from "@/lib/database.types";
+import {alerts,defaults,type Alert} from "@/lib/alerts";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { Shell } from "@/components/shell/Shell";
-import { EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
+import { EmptyState, FilterTabs, Pager, pageParam, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { PageHead } from "@/components/detail";
 import { SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
-import { rpc } from "@/lib/rpc";
+
 import { humanise } from "@/lib/status";
 import Link from "next/link";
 
@@ -24,84 +24,81 @@ function ago(iso: string) {
 
 /** Only relative links stay inside the portal; anything else is shown without a link. */
 function safeLink(link: string | null) {
+  if(!link || /[\\\x00-\x1f]/.test(link)) return null;
   if(link==="/account/dropship/pushed") return "/dropship/pushed";
   return link && link.startsWith("/") && !link.startsWith("//") ? link : null;
 }
 
-async function markRead(id:string) {
+async function markRead(items:string[],target:string|null){
   "use server";
   const {user,supabase}=await getViewer();
-  if(!user) redirect("/sign-in?next=/notifications");
-  const patch:Pick<Database["public"]["Tables"]["notifications"]["Update"],"read_at">={read_at:new Date().toISOString()};
-  const table=supabase.from("notifications");
-  // Generated computed fields narrow the SDK mutation generic to never.
-  const update=table.update.bind(table) as unknown as (values:typeof patch)=>ReturnType<typeof table.update>;
-  const {error}=await update(patch).eq("user_id",user.id).eq("id",id).is("read_at",null);
-  if(error) redirect("/notifications?failed=1");
+  if(!user)redirect("/sign-in?next=/notifications");
+  const {error}=await alerts(supabase).read(items);
+  if(error)redirect("/notifications?failed=1");
   revalidatePath("/notifications");
+  const next=safeLink(target);
+  if(next)redirect(next);
+}
+async function save(form:FormData){
+  "use server";
+  const {user,supabase}=await getViewer();
+  if(!user)redirect("/sign-in?next=/notifications");
+  const {error}=await alerts(supabase).save(user.id,{personal:form.has("personal"),company:form.has("company"),support:form.has("support")});
+  revalidatePath("/notifications");
+  redirect("/notifications?preferences="+(error?"failed":"saved")+"#preferences");
 }
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const sp = await searchParams;
-  const tab = firstParam(sp.tab) ?? "unread";
-  const { supabase, user } = await getViewer();
-  const head = <PageHead title="Notifications" />;
-  if (!user) return <Shell>{head}<SignInState what="your notifications" /></Shell>;
-
-  // my_notifications() is typed (BRIEF §3C).
-  const { data, error } = await rpc(supabase, "my_notifications");
-  if (error) console.error("[notifications] my_notifications failed:", error.message);
-  const all = data ?? [];
-  const unread = all.filter((n) => !n.read_at);
-  const rows = tab === "all" ? all : unread;
-
-  return (
-    <Shell>
-      {head}
-      {sp.failed && <p role="alert">Could not update this notification.</p>}
-      <FilterTabs
-        tabs={[
-          { label: "Unread", href: withParams("/notifications", { tab: "unread" }), count: unread.length, on: tab !== "all" },
-          { label: "All", href: withParams("/notifications", { tab: "all" }), count: all.length, on: tab === "all" },
-        ]}
-      />
-      <div className="mt-4 max-w-[900px]">
-        {error ? (
-          <LoadFailed what="Your notifications" />
-        ) : rows.length === 0 ? (
-          <EmptyState title={tab === "all" ? "No notifications yet." : "You are all caught up."} />
-        ) : (
-          <ul className="rounded-card border border-line bg-white">
-            {rows.map((n) => {
-              const href = safeLink(n.link);
-              return (
-                <li key={n.id} className="flex items-start gap-3 border-b border-[#EEF0F4] p-4 last:border-0">
-                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-primary"}`} />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-semibold text-heading">{n.title}</div>
-                    {n.body && <div className="text-[12px] text-[#6B7280]">{n.body}</div>}
-                    <div className="mt-0.5 text-[11px] text-[#6B7280]">
-                      {ago(n.created_at)}
-                      {n.service && ` · ${humanise(n.service)}`}
-                    </div>
-                  </div>
-                  {!n.read_at && n.user_id===user.id && <form action={markRead.bind(null,n.id)}><button className="rounded border border-blue-200 px-2 py-1 text-xs font-semibold text-primary">Mark read</button></form>}
-                  {href && (
-                    <Link href={href} className="text-[12px] font-semibold text-primary">
-                      Open
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="mt-3 text-[12px] text-[#6B7280]">
-          Personal notifications can be marked read. Shared company notices remain visible.{" "}
-          <Link href="/settings" className="text-primary">
-            Settings
-          </Link>
-        </p>
-      </div>
-    </Shell>
-  );
+  const sp=await searchParams;
+  const tab=firstParam(sp.tab)??"unread";
+  const {supabase,user}=await getViewer();
+  const head=<PageHead title="Notifications" actions={<a href="#preferences" className="text-sm font-semibold text-primary">Alert preferences</a>}/>;
+  if(!user)return <Shell><PageHead title="Notifications"/><SignInState what="your notifications" /></Shell>;
+  const api=alerts(supabase);
+  const count=()=>api.feed().select("item",{head:true,count:"exact"});
+  const [all,unread,support,prefs]=await Promise.all([count(),count().is("read_at",null),count().eq("kind","support").is("read_at",null),api.prefs()]);
+  const tabs=[{key:"unread",label:"Unread",count:unread.count??0},{key:"support",label:"Unread replies",count:support.count??0},{key:"all",label:"All",count:all.count??0}];
+  const active=tabs.find(t=>t.key===tab)??tabs[0];
+  const pages=Math.ceil(active.count/25);
+  const page=Math.min(pageParam(sp.page),Math.max(1,pages));
+  let query=api.feed().select("*");
+  if(active.key!=="all")query=query.is("read_at",null);
+  if(active.key==="support")query=query.eq("kind","support");
+  const result=await query.order("created_at",{ascending:false}).order("item").range(25*(page-1),25*page-1).returns<Alert[]>();
+  const rows=result.data??[];
+  const ids=rows.filter(n=>!n.read_at).map(n=>n.item);
+  const choices=prefs.data??defaults;
+  return <Shell>{head}
+    {sp.failed && <p role="alert">Could not update your notifications. Please retry.</p>}
+    <FilterTabs tabs={tabs.map(t=>({...t,href:withParams("/notifications",{tab:t.key}),on:active.key===t.key}))}/>
+    <div className="mt-4 max-w-[900px] space-y-4">
+      {result.error||all.error||unread.error||support.error?<LoadFailed what="Your notifications"/>:!rows.length?
+        <EmptyState title={active.key==="all"?"No notifications yet.":active.key==="support"?"No unread support replies.":"You are all caught up."}/>:<>
+        {ids.length>0 && <form action={markRead.bind(null,ids,null)}><button className="rounded border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-primary">Mark this page read ({ids.length})</button></form>}
+        <ul className="rounded-card border border-line bg-white">
+          {rows.map(n=>{
+            const href=safeLink(n.link);
+            return <li key={n.item} className={"flex flex-wrap items-center gap-3 border-b border-line p-4 last:border-0 "+(!n.read_at?"bg-blue-50":"")}>
+              <div className="min-w-0 flex-[1_1_260px] break-words">
+                <p className="text-xs text-slate-600">{!n.read_at && <strong className="text-primary">Unread · </strong>}{humanise(n.service||n.kind)} · {ago(n.created_at)}</p>
+                <h2 className="mt-1 text-sm font-semibold text-heading">{n.title}</h2>
+                {n.body && <p className="text-[13px] text-slate-700">{n.body}</p>}
+              </div>
+              {!n.read_at && <form action={markRead.bind(null,[n.item],null)}><button className="rounded border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-primary">Mark read</button></form>}
+              {href && (n.read_at?<Link href={href} className="text-sm text-primary">Open</Link>:<form action={markRead.bind(null,[n.item],href)}><button className="rounded bg-primary px-3 py-2 text-xs font-semibold text-white">Open</button></form>)}
+            </li>
+          })}
+        </ul>
+        <Pager page={page} pages={pages} hrefFor={p=>withParams("/notifications",{tab:active.key,page:p})}/>
+      </>}
+      <section id="preferences" className="rounded-card border border-line bg-white p-4">
+        <h2 className="font-semibold text-heading">In-app alert preferences</h2>
+        <p className="my-2 text-[13px] text-slate-600">Choose which new items show a pop-up while you’re here. All items still appear in your inbox and unread count.</p>
+        {prefs.error?<LoadFailed what="Your preferences"/>:<form action={save}>
+          {(["personal","company","support"] as const).map((k,i)=><label className="flex items-center gap-2 py-2 text-sm" key={k}><input type="checkbox" name={k} defaultChecked={choices[k]}/>{["Personal notifications","Company notices","Support replies"][i]}</label>)}
+          <button className="mt-2 rounded bg-primary px-3 py-2 text-sm font-semibold text-white">Save preferences</button>
+          {sp.preferences && <span role="status" className="ml-2 text-sm">{sp.preferences==="saved"?"Preferences saved.":"Could not save. Try again."}</span>}
+        </form>}
+      </section>
+    </div>
+  </Shell>;
 }

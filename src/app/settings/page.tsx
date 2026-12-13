@@ -258,6 +258,7 @@ export default async function SettingsPage({searchParams}:{searchParams:Promise<
           </Card>
         </section>
 
+        <section><Card title="Notifications"><ButtonLink href="/notifications#preferences">Manage in-app alerts</ButtonLink></Card></section>
         <section id="security" className="scroll-mt-4">
           <Card title="Security">
             <KV rows={[["Active sessions", typeof sessions.data === "number" ? String(sessions.data) : "—"]]} />

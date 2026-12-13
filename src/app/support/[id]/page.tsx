@@ -1,3 +1,4 @@
+import { SeenReplies } from "./SeenReplies";
 import { SupportForm } from "../SupportForm";
 import type { FormState } from "@/components/forms";
 import { humanise } from "@/lib/status";
@@ -69,9 +70,10 @@ export default async function Conversation({params,searchParams}:{params:Promise
       {ticket.status==="waiting_customer" && <p>Support needs your reply to continue.</p>}
       {ticket.csat != null && <p>Your team’s rating · {ticket.csat}/5</p>}
     </section>
-    {error ? <p role="alert">Messages could not be loaded.</p> : data?.map(m=><article key={m.id} className="rounded-md border border-blue-200 bg-white p-4">
+    {error ? <p role="alert">Messages could not be loaded.</p> : data?.map(m=><article data-reply={m.is_staff?m.id:undefined} key={m.id} className="rounded-md border border-blue-200 bg-white p-4">
       <strong>{m.is_staff?"Octopus support":"Your team"}</strong> <time className="text-xs text-slate-600">{new Date(m.created_at).toUTCString()}</time>
       <p className="mt-2 whitespace-pre-wrap break-words">{m.body}</p>{links.has(m.id) && <a className="text-sm font-semibold text-primary" href={links.get(m.id)}>Download attachment</a>}</article>)}
+    <SeenReplies key={data?.length}/>
     {sp.failed && <p role="alert">Reply could not be sent. Check the ticket status and try again.</p>}
     {sp.sent && <p role="status">Reply sent.</p>}
     {done && ticket.csat==null && <section className="rounded-md border bg-white p-4">
