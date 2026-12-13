@@ -14,6 +14,8 @@ type Search = { [key: string]: string | string[] | undefined };
 /** Pre-fill from the page that sent the customer here (shipment, quote, trip…). */
 function context(sp: Search) {
   const sample=firstParam(sp.sample);
+  const variant=firstParam(sp.variant);
+  if(sample && variant) return {subject:"Dropship sample · "+(firstParam(sp.item)||sample).slice(0,80),body:["Please confirm price and delivery before placing this sample order.","Product "+sample,"Variant "+variant,"Quantity "+firstParam(sp.qty),"Destination "+firstParam(sp.market),"Method "+firstParam(sp.method),"Terms "+firstParam(sp.terms)].join("\n"),category:"dropship"};
   if(sample) return {subject:"Sample request · "+(firstParam(sp.item)||sample).slice(0,70),body:"Please confirm sample cost, availability and shipping before placing an order.\nProduct ID: "+sample+"\nQuantity: 1\nDestination: ", category:"sourcing"};
   const document=firstParam(sp.document);
   if(document) return {subject:"PDF request · "+document,body:"Please send me an authorized PDF copy of "+document+".",category:"payment"};

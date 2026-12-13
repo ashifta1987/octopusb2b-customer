@@ -176,7 +176,7 @@ export default async function DropshipProductPage({
         <Chip tone="grey">Octopus stock</Chip>
         <div className="grow" />
         <ButtonLink href="/dropship-catalogue">Back</ButtonLink>
-        <ButtonLink href={"/dropship-catalogue/"+encodeURIComponent(id)+"/sample?country="+encodeURIComponent(country??"")}>Order sample</ButtonLink>
+        <ButtonLink href={"/dropship-catalogue/"+encodeURIComponent(id)+"/sample?country="+encodeURIComponent(country??"")}>Request sample</ButtonLink>
         <PushButton productId={id} />
       </div>
 
