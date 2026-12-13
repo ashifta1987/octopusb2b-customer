@@ -41,7 +41,10 @@ export async function openAccount(): Promise<FormState> {
      FORBIDDEN_DIVISION for a staff account. Staff work in the back office, so
      there is nothing to create here. */
   const { data: staff, error: staffError } = await rpc(supabase, "is_staff");
-  if (staffError) console.error("[account] is_staff failed:", staffError.message);
+  if (staffError) return { ok: false, message: "We could not verify your account. Please retry." };
+  const memberships = await rpc(supabase, "my_org_ids");
+  if (memberships.error) return { ok: false, message: "We could not check your company. Please retry." };
+  if (memberships.data?.length) return { ok: true, message: "Your account is already open." };
   if (staff) {
     return {
       ok: false,
@@ -72,7 +75,11 @@ export async function openAccount(): Promise<FormState> {
   } as never);
 
   if (error) {
-    console.error("[account] open personal account failed:", error.message);
+    if (error.message.includes("TEAM_INVITATION_PENDING"))
+      return { ok: false, message: "Review your team invitation to join your company." };
+    if (error.message.includes("CUSTOMER_ACCOUNT_REQUIRED"))
+      return { ok: false, message: "Use your customer email to open a customer account." };
+    console.error("[account] open personal account failed:", error.code);
     return { ok: false, message: "We could not open your account just now. Nothing was created — try again." };
   }
 

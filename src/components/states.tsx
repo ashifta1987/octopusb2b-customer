@@ -30,6 +30,9 @@ export function NoCompanyState({ what }: { what: string }) {
         number later in Settings; they are only needed before your first order, because they go on
         the invoice and the customs paperwork.
       </p>
+      <Link className="mt-3 inline-block text-sm font-semibold text-primary" href="/account/invitations">
+        Review team invitations
+      </Link>
       <ActionForm action={openAccount} submit="Open my account">
         <span className="sr-only">This opens an account in your name. No company details are needed.</span>
       </ActionForm>
@@ -62,6 +65,9 @@ export function DropshipNoCompanyState() {
         tax number later in Settings; they are only asked for before your first order, because they
         go on the invoice and the customs paperwork.
       </p>
+      <Link className="mt-3 inline-block text-sm font-semibold text-primary" href="/account/invitations">
+        Review team invitations
+      </Link>
       <ActionForm action={openAccount} submit="Open my dropship account">
         <span className="sr-only">This opens an account in your name. No company details are needed.</span>
       </ActionForm>
