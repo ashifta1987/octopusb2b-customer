@@ -1,3 +1,4 @@
+import {PurchaseGate} from "@/components/PurchaseControls";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, KV, Muted, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
@@ -114,6 +115,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
         }
         actions={<ButtonLink href="/dropship">Back</ButtonLink>}
       />
+      <PurchaseGate kind="dropship" id={o.id}/>
       <TwoCol
         aside={
           <>

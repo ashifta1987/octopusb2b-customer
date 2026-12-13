@@ -1,3 +1,4 @@
+import {PurchaseGate} from "@/components/PurchaseControls";
 import {purchase} from "@/lib/purchase";
 import { redirect } from "next/navigation";
 import { rpc } from "@/lib/rpc";
@@ -219,6 +220,7 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
                 {([["Goods",goods],["Shipping",preview.shipping],["VAT",preview.vat],["Total",preview.total],["Deposit ("+preview.rate+"%)",preview.deposit],["Remaining balance",preview.total-preview.deposit]] as const).map(([key,cents])=>
                   <div className="flex justify-between gap-2" key={key}><dt>{key}</dt><dd className="font-semibold">{money(cents,preview.currency)}</dd></div>)}
               </dl>
+              <PurchaseGate kind="sourcing" id={quote.id}/>
               {!preview.auth.direct ? preview.auth.pending ? <Link className="mt-3 block text-primary" href="/orders/approvals">Awaiting owner review · View approvals</Link> :
               <form action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
                 <p>Owner authorization is required for this purchase. Sending a request creates no order or charge.</p>

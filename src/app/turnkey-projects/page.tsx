@@ -1,3 +1,4 @@
+import {PurchaseGate} from "@/components/PurchaseControls";
 import {rpc} from "@/lib/rpc";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
@@ -184,6 +185,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
                 <p>{quote.message}</p>
                 <p>Valid until {quote.valid_until??"no expiry specified"} · Deposit {quote.deposit_cents==null?"pending confirmation":money(quote.deposit_cents,quote.currency)}</p>
                 {quote.status==="sent" && current.status==="open" && (!quote.valid_until || quote.valid_until>=new Date().toISOString().slice(0,10)) && <>
+                  <PurchaseGate kind="turnkey" id={quote.id}/>
                   {quote.deposit_cents!=null && <details>
                     <summary className="cursor-pointer font-semibold text-primary">Review acceptance</summary>
                     <form className="mt-3 space-y-3" action={decide.bind(null,current.id,quote.id,quote.updated_at)}>
