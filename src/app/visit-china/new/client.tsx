@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { estimateTrip, requestTrip, type EstimateResult, type TripInput } from "./actions";
+import { useActionState, useEffect, useState, startTransition } from "react";
+import { estimateTrip, requestTrip, type EstimateResult } from "./actions";
+import { dayAfter, problem, type TripInput } from "./rules";
 import type { FormState } from "@/components/forms";
 import { area, field, hint, lbl } from "@/components/forms";
 
@@ -29,32 +30,45 @@ export function TripForm({
     hotelHelp: true,
   });
   const [estimate, setEstimate] = useState<EstimateResult | null>(null);
-  const [estimating, startEstimate] = useTransition();
+  const today = new Date().toISOString().slice(0,10);
+  const issue = problem(input, today);
   const [state, action, pending] = useActionState<FormState, FormData>(requestTrip, null);
 
   // Re-price whenever an input changes (debounced). Read-only call.
   useEffect(() => {
-    if (!input.start || !input.end) {
-      setEstimate(null);
-      return;
-    }
-    const t = setTimeout(() => startEstimate(async () => setEstimate(await estimateTrip(input))), 350);
-    return () => clearTimeout(t);
-  }, [input]);
+    if (issue) return;
+    let current = true;
+    const t = setTimeout(async () => {
+      try {
+        const result = await estimateTrip(input);
+        if (current) setEstimate(result);
+      } catch {
+        if (current) setEstimate({ok:false,message:"Estimate unavailable. Please try again."});
+      }
+    }, 350);
+    return () => { current = false; clearTimeout(t); };
+  }, [input, issue]);
 
-  const set = <K extends keyof TripInput>(k: K, v: TripInput[K]) => setInput((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof TripInput>(k: K, v: TripInput[K]) => { setEstimate(null); setInput((p) => ({ ...p, [k]: v })); };
   const count = (n: number) => Array.from({ length: n + 1 }, (_, i) => i);
 
   return (
-    <form action={action} className="grid workspace-split gap-4">
+    <form action={action} onSubmit={event => {
+      event.preventDefault();
+      if (pending || issue) return;
+      const form = new FormData(event.currentTarget);
+      startTransition(() => action(form));
+    }} className="grid workspace-split gap-4">
       <div className="flex min-w-0 max-w-[760px] flex-col gap-4">
         <section className="rounded-card border border-line bg-white p-4">
-          <h2 className="mb-3 text-[14px] font-[650] text-heading">When and who</h2>
-          <div className="grid grid-cols-2 gap-3">
+          <h2 className="mb-3 text-[14px] font-[650] text-heading">Plan your factory visit</h2>
+          <p className="mb-3 text-xs text-heading">Choose 1–30 days, including travel days, and up to 20 travellers. Arrival must be within the next 730 days.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className={lbl}>
               Project
               <span className={`block font-normal ${hint}`}>The visit is planned around this turnkey project.</span>
-              <select name="project" defaultValue={presetProject} className={`${field} mt-1`}>
+              <select name="project" required defaultValue={presetProject} className={`${field} mt-1`}>
+                <option value="">Choose an open project</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label}
@@ -66,7 +80,7 @@ export function TripForm({
               Travellers
               <span className={`block font-normal ${hint}`}>The day rate includes a set number of people; extra people are priced per day.</span>
               <select name="travellers" value={input.travellers} onChange={(e) => set("travellers", Number(e.target.value))} className={`${field} mt-1`}>
-                {count(10).slice(1).map((n) => (
+                {count(20).slice(1).map((n) => (
                   <option key={n} value={n}>
                     {n}
                   </option>
@@ -75,11 +89,11 @@ export function TripForm({
             </label>
             <label className={lbl}>
               Arriving
-              <input name="start" type="date" required value={input.start} onChange={(e) => set("start", e.target.value)} className={`${field} mt-1`} />
+              <input name="start" min={dayAfter(today,1)} max={dayAfter(today,730)} type="date" required value={input.start} onChange={(e) => set("start", e.target.value)} className={`${field} mt-1`} />
             </label>
             <label className={lbl}>
               Leaving
-              <input name="end" type="date" required value={input.end} onChange={(e) => set("end", e.target.value)} className={`${field} mt-1`} />
+              <input name="end" min={input.start || dayAfter(today,1)} max={input.start ? dayAfter(input.start,29) : undefined} type="date" required value={input.end} onChange={(e) => set("end", e.target.value)} className={`${field} mt-1`} />
             </label>
           </div>
         </section>
@@ -87,11 +101,11 @@ export function TripForm({
         <section className="rounded-card border border-line bg-white p-4">
           <h2 className="mb-1 text-[14px] font-[650] text-heading">Extras</h2>
           <p className={`mb-3 ${hint}`}>Only what you choose is charged. Prices appear in the estimate.</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className={lbl}>
               Visa invitation letters
               <select name="visa_letters" value={input.visaLetters} onChange={(e) => set("visaLetters", Number(e.target.value))} className={`${field} mt-1`}>
-                {count(10).map((n) => (
+                {count(Math.max(input.travellers,input.visaLetters)).map((n) => (
                   <option key={n} value={n}>
                     {n}
                   </option>
@@ -101,7 +115,7 @@ export function TripForm({
             <label className={lbl}>
               Car and driver, days
               <select name="car_days" value={input.carDays} onChange={(e) => set("carDays", Number(e.target.value))} className={`${field} mt-1`}>
-                {count(14).map((n) => (
+                {count(30).map((n) => (
                   <option key={n} value={n}>
                     {n}
                   </option>
@@ -139,7 +153,7 @@ export function TripForm({
           <label className={lbl}>
             Message to the trip desk
             <span className={`block font-normal ${hint}`}>Machines you want to see, languages spoken, dietary needs, mobility.</span>
-            <textarea name="message" rows={4} className={`${area} mt-1`} />
+            <textarea name="message" maxLength={2000} placeholder="Factories, equipment, preferred cities and meeting times" rows={4} className={`${area} mt-1`} />
           </label>
         </section>
       </div>
@@ -149,7 +163,7 @@ export function TripForm({
           <h2 className="mb-2 text-[14px] font-[650] text-heading">Estimate</h2>
           {!input.start || !input.end ? (
             <p className="text-[12px] text-[#6B7280]">Choose your dates to see the estimate.</p>
-          ) : estimating && !estimate ? (
+          ) : issue ? <p role="alert" className="text-xs text-amber-900">{issue}</p> : !estimate ? (
             <p className="text-[12px] text-[#6B7280]">Working it out…</p>
           ) : estimate && !estimate.ok ? (
             <p className="text-[12px] text-[#854D0E]">{estimate.message}</p>
@@ -176,12 +190,11 @@ export function TripForm({
             </>
           ) : null}
           <p className="mt-2 text-[12px] text-[#6B7280]">
-            An estimate, not a charge. We confirm the dates and the exact fee in writing first; nothing leaves your wallet
-            until you approve it. Flights and hotel are yours to book.
+            Sending a request does not charge you. Wait for written confirmation of dates and fees before booking travel. Flights and hotel are yours to book.
           </p>
           <button
             type="submit"
-            disabled={pending || projects.length === 0}
+            disabled={pending || !!issue || projects.length === 0}
             className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
           >
             {pending ? "Sending…" : "Send the request"}
