@@ -53,7 +53,7 @@ export async function Analytics({jobs,period}:{jobs:Job[];period?:string}){
   <p>Current results for projects created in the selected period across your companies.</p>
   {!list.length?<p className={panel}>No projects created in this period.</p>:<>
    <Cards cards={[["Projects",num(list.length)],["Requested units",known.length?num(known.reduce((a,x)=>a+(x.qty??0),0)):"Unconfirmed"],["Runs started",num(runs.length)],["Receipts confirmed",num(list.filter(x=>x.received).length)]]}/>
-   {known.length<list.length&&<p>Quantity still unconfirmed on {list.length-known.length} projects. These are excluded from requested units.</p>}
+   {known.length<list.length&&<p>{list.length-known.length===1?"One project has no confirmed quantity.":(list.length-known.length)+" projects have no confirmed quantity."} The total includes confirmed quantities only.</p>}
    <div className="grid gap-4 lg:grid-cols-2">
     <section className={panel}><h3 className="mb-3 font-bold text-blue-950">Current stages</h3>
      {Array.from(new Set(list.map(x=>x.status))).map(stage=>{
