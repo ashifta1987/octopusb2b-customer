@@ -11,12 +11,12 @@ export function Sidebar() {
     <aside className="w-[248px] shrink-0 bg-navy text-side-text flex flex-col min-h-screen">
       <div className="p-[14px]">
         {/* The logo is the way home. prefetch={false} so clicking it while
-            already on the dashboard refetches rather than replaying a cached
+            already on Ask Octo refetches rather than replaying a cached
             copy — the "refresh" behaviour people expect of a logo. */}
         <Link
-          href="/dashboard"
+          href="/octo"
           prefetch={false}
-          aria-label="Octopus B2B — go to the dashboard"
+          aria-label="Octopus B2B — go to Ask Octo"
           className="block rounded-[10px] bg-white px-3 py-2.5 hover:brightness-95"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}

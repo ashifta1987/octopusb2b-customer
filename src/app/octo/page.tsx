@@ -1,7 +1,9 @@
+import Welcome from "./Welcome";
 import Chat from "./Chat";
 import type { Database } from "@/lib/database.types";
 import Link from "next/link";
-import { Shell } from "@/components/shell/Shell";
+import { TopBar } from "@/components/shell/TopBar";
+import Finder from "./Finder";
 import { getViewer } from "@/lib/viewer";
 import { humanise } from "@/lib/status";
 
@@ -73,49 +75,56 @@ async function Summary() {
   );
 }
 
-export default function Octo() {
+export default async function Octo() {
+  const { user } = await getViewer();
+  const profile = user?.user_metadata;
   return (
-    <Shell signInHref="/sign-in?next=/octo">
-      <section className="mx-auto max-w-5xl space-y-5">
-        <header className="rounded-xl bg-navy p-6 text-white">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-200">Customer support</p>
-          <h1 className="text-2xl font-bold">Ask Octo</h1>
-          <p className="mt-2 text-sm text-blue-100">Get help with sourcing, quotes, orders and deliveries.</p>
-          <Link href="/support/new" className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">Contact the support team →</Link>
-        </header>
-        <Conversation />
-        <Summary />
-        <h2 className="text-lg font-bold text-heading">What do you need help with?</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {tasks.map(([title, description, href]) => (
-            <Link
-              key={href}
-              href={href}
-              className="rounded-xl border border-line bg-white p-4 hover:border-primary"
-            >
-              <h2 className="font-semibold text-primary">{title} →</h2>
-              <p className="mt-1 text-sm text-slate-600">{description}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
-    </Shell>
+    <div className="min-h-screen bg-page">
+      <TopBar home email={user?.email} name={profile?.full_name}
+        avatar={profile?.avatar_url ?? profile?.picture} signInHref="/sign-in?next=/octo" />
+      <nav aria-label="Customer portal" className="flex items-center gap-6 overflow-x-auto whitespace-nowrap bg-white px-5 py-3 text-sm font-medium text-heading">
+        <Link href="/octo" aria-current="page" className="font-bold text-primary">Ask Octo</Link>
+        <Link href="/dashboard">Dashboard</Link>
+        <Link href="/products">Sourcing catalogue</Link>
+        <Link href="/orders">Orders</Link>
+        <Link href="/quotes">Quotes</Link>
+        <Link className="ml-auto" href="/search">Search account</Link>
+        <Link href="/support">Help centre</Link>
+      </nav>
+      <main>
+        <Finder guest={!user}><Conversation /></Finder>
+        <section className="mx-auto max-w-5xl space-y-5 px-5 py-8">
+          <Summary />
+          <h2 className="text-lg font-bold text-heading">What do you need help with?</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {tasks.map(([title, description, href]) => (
+              <Link
+                key={href}
+                href={href}
+                className="rounded-xl border border-line bg-white p-4 hover:border-primary"
+              >
+                <h2 className="font-semibold text-primary">{title} →</h2>
+                <p className="mt-1 text-sm text-slate-600">{description}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }
 
 async function Conversation() {
   const { user, orgIds, supabase } = await getViewer();
-  if (!user)
-    return (
-      <p className="rounded-xl border border-line bg-white p-4 text-sm">
-        Use Sign in above to chat with Octo about your account, or choose a topic below.
-      </p>
-    );
+  if (!user) return <Welcome guest />;
   if (orgIds.length !== 1)
     return (
-      <Link href="/support/new">
+      <>
+      <Welcome guest={false} />
+      <Link className="block p-4 text-center text-primary" href="/support/new">
         Contact support to confirm your company before chatting.
       </Link>
+      </>
     );
   const { data } = await supabase
     .from("assistant_session_mine_view")

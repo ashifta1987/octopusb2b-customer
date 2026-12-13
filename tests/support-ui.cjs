@@ -30,3 +30,33 @@ assert.doesNotMatch(buyer, />Sign in</);
 const { NAV, PINNED } = component("src/components/shell/nav.ts", {});
 for (const items of [NAV[0].items, PINNED])
   assert.deepEqual(items.slice(0, 2).map(item => item.href), ["/octo", "/dashboard"]);
+
+const Finder = component("src/app/octo/Finder.tsx", {
+  "next/link": { default: "a" },
+  react: { useState: () => [mode, () => {}] },
+}).default;
+let mode = 0;
+const finder = () => renderToStaticMarkup(React.createElement(Finder, { guest: false }, "Draft message"));
+assert.match(finder(), /aria-pressed="true"[^>]*>Ask Octo/);
+for (const path of ["/products", "/dropship-catalogue", "/turnkey"]) {
+  mode++;
+  const markup = finder();
+  assert.ok(markup.includes('action="' + path + '"'));
+  assert.match(markup, /name="q"/);
+  assert.match(markup, /hidden="">Draft message/);
+}
+assert.match(readFileSync("next.config.ts", "utf8"), /source: "\/", destination: "\/octo"/);
+const callback = readFileSync("src/app/auth/callback/route.ts", "utf8");
+assert.ok(callback.includes('return "/octo"'));
+assert.ok(callback.includes("invitation ?? next"));
+
+for (let choice = 0; choice < 5; choice++) {
+  const Welcome = component("src/app/octo/Welcome.tsx", {
+    "next/link": { default: "a" },
+    react: { useState: () => [choice, () => {}] },
+  }).default;
+  const markup = renderToStaticMarkup(React.createElement(Welcome, { guest: true }));
+  assert.match(markup, /aria-live="polite"/);
+  assert.match(markup, /aria-pressed="true"/);
+  assert.match(markup, /href="\//);
+}
