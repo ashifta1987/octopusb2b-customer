@@ -1,3 +1,4 @@
+import {Claims} from "./claims";
 import {Shipping} from "./shipping";
 import {Production} from "./production";
 import {Quotes} from "./quotes";
@@ -65,19 +66,20 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
   </article>;
  }
  if(selected){
-  const j=selected,link=project(j),tab=["artwork","reviews","quotes","production","shipping","messages","timeline"].includes(sp.tab??"")?sp.tab:"overview";
+  const j=selected,link=project(j),tab=["artwork","reviews","quotes","production","shipping","claims","messages","timeline"].includes(sp.tab??"")?sp.tab:"overview";
   const files=tab==="artwork"?await Promise.all(j.logo_paths.filter(x=>x.startsWith(j.org_id+"/")).map(async path=>({name:path.split("/").pop(),url:(await supabase.storage.from("brand-logos").createSignedUrl(path,300,{download:true})).data?.signedUrl}))):[];
   const tickets=tab==="messages"?await supabase.from("tickets").select("id,subject,status").eq("org_id",j.org_id).eq("subject","Brand project "+j.ref).order("updated_at",{ascending:false}).returns<{id:string;subject:string;status:string}[]>():null;
   return <Shell><div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><Link className={action} href="/brand">← All brand projects</Link><Link className={action} href={"/support/new?brand="+encodeURIComponent(j.ref)}>Contact project team</Link></div>
     <h1 className="text-xl font-bold text-heading">Project {j.ref}</h1>
     {summary(j)}
-    <nav aria-label="Project sections" className="flex flex-wrap gap-2">{["overview","artwork","reviews","quotes","production","shipping","messages","timeline"].map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
+    <nav aria-label="Project sections" className="flex flex-wrap gap-2">{["overview","artwork","reviews","quotes","production","shipping","claims","messages","timeline"].map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
     <section className={panel}>
      {tab==="reviews"&&<><h2 className="mb-3 font-bold">Proof and sample reviews</h2><ReviewPanel project={j.id}/></>}
      {tab==="quotes"&&<><h2 className="mb-3 font-bold">Quotations and production</h2><Quotes project={j.id}/></>}
      {tab==="production"&&<><h2 className="mb-3 font-bold">Production tracking</h2><Production project={j.id}/></>}
-     {tab==="shipping"&&<><h2 className="mb-3 font-bold">Shipping and delivery</h2><Shipping project={j.id}/></>}
+     {tab==="claims"&&<><h2 className="mb-3 font-bold">Returns, replacements and claims</h2><Claims project={j.id}/></>}
+     {tab==="shipping"&&<><h2 className="mb-3 font-bold">Shipping and delivery</h2><Shipping project={j.id}/><Link className={action+" mt-4"} href={link+"&tab=claims"}>Report a shipment issue →</Link></>}
      {tab==="overview"&&<>{["production","stocked"].includes(j.status)&&<Link className={action+" mb-4 mr-2"} href={link+"&tab=shipping"}>Shipping and delivery →</Link>}{["production","stocked"].includes(j.status)&&<Link className={action+" mb-4"} href={link+"&tab=production"}>Track production →</Link>}{j.status==="quoted"&&<Link href={link+"&tab=quotes"} className={action+" mb-4"}>Review quotation →</Link>}{["proof","sample"].includes(j.status)&&<Link className={action+" mb-4"} href={link+"&tab=reviews"}>View proof and sample reviews →</Link>}<h2 className="font-bold">Production brief</h2><dl className="mt-3 divide-y divide-slate-100 text-sm">{[["Brand placement",j.brand_carriers.join(", ")],["Packaging",packs[j.packaging??""]],["Colours",j.colours],["Delivery",j.bulk_country?countryName(j.bulk_country):j.stock_destination==="warehouse"?"Octopus warehouse":""],["Instructions",j.note]].map(([k,v])=><div key={k} className="grid gap-2 py-3 sm:grid-cols-[180px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words">{v||"To confirm with project team"}</dd></div>)}</dl><div className="mt-4 flex flex-wrap gap-2"><Link className={action} href="/quotes">All quotations</Link><Link className={action} href="/documents">All documents</Link>{j.product_id&&<Link className={action} href={"/products/"+j.product_id}>Product details</Link>}</div></>}
      {tab==="artwork"&&<><h2 className="font-bold">{routes[j.artwork_route??""]||"Project artwork"}</h2><p className="my-3 text-sm">Open Reviews to check a proof or respond to a physical sample.</p>{!files.length&&<p>No files attached.</p>}{files.map((file,i)=><div className="my-3 break-all" key={i}>{file.url?<a className="font-semibold text-primary" href={file.url}>Download {file.name}</a>:file.name+" · Request access from your team"}</div>)}<Link href={"/support/new?brand="+j.ref+"&revision=1"} className={action}>Request a revision</Link></>}
      {tab==="messages"&&<><h2 className="font-bold">Project conversations</h2>{tickets?.error?<p>Messages unavailable.</p>:tickets?.data?.length?tickets.data.map(t=><Link className="block py-3 text-primary" key={t.id} href={"/support/"+t.id}>{t.subject} · {t.status} →</Link>):<p className="my-2 text-sm">No conversations for this project yet.</p>}<Link href={"/support/new?brand="+j.ref} className={action}>New message</Link></>}
