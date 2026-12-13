@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/ChannelName";
 import { Shell } from "@/components/shell/Shell";
 import { Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Intro, PageHead, Table } from "@/components/detail";
@@ -107,7 +108,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                 >
                   {connections.map((c, i) => (
                     <tr key={i}>
-                      <td className="font-semibold text-heading">{c.platform ? humanise(c.platform) : "—"}</td>
+                      <td className="font-semibold text-heading"><ChannelName id={c.platform} label={c.platform ? humanise(c.platform) : "—"}/></td>
                       <td>
                         {c.storeUrl ?? c.shop ?? "—"}
                         {c.lastError && <div className="text-[11px] text-[#B91C1C]">Last error: {c.lastError}</div>}
@@ -127,7 +128,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
               {["shopify","woocommerce","ebay"].filter(id => active.has(id)).map(id => {
                 const prefs = settings[id];
                 return <details key={id} className="mt-4 rounded-md border border-blue-200 bg-white p-4">
-                  <summary className="cursor-pointer font-semibold text-heading">{id === "shopify" ? "Shopify" : marketplaces.find(([key])=>key===id)?.[1]} sync preferences</summary>
+                  <summary className="cursor-pointer font-semibold text-heading"><ChannelName id={id} label={id === "ebay" ? "eBay" : id}/> sync preferences</summary>
                   <p className="my-3 text-sm">Applies to all stores on this channel. Saving preferences does not start a sync.</p>
                   <form action={changeChannel} className="grid gap-3 text-sm" key={JSON.stringify(prefs)}>
                     <input type="hidden" name="channel" value={id}/>
@@ -153,7 +154,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                       return <form key={id} action={changeChannel} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3">
                         <input type="hidden" name="channel" value={id}/>
                         <div>
-                          <h3 className="text-sm font-semibold text-blue-950">{label}</h3>
+                          <h3 className="text-sm font-semibold text-blue-950"><ChannelName id={id} label={label}/></h3>
                           <p className="mt-1 text-xs text-slate-600">{joined ? "On your waitlist" : index === 0 ? "In testing" : "Request only"}</p>
                         </div>
                         <button name="action" value={joined ? "leave" : "join"} aria-label={(joined ? "Leave waitlist for " : "Join waitlist for ") + label}

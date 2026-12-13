@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/ChannelName";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, PageHead, Stat, Table, TwoCol, formatDate } from "@/components/detail";
@@ -5,7 +6,7 @@ import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { humanise, money } from "@/lib/status";
-import { readDsDashboard } from "@/lib/untyped";
+import { readDsDashboard, readDsChannels } from "@/lib/untyped";
 import {
   LISTING_COLUMNS,
   STORE_ORDER_COLUMNS,
@@ -46,15 +47,17 @@ export default async function DropshipStorePage() {
 
   // ds_dashboard is Json (keys confirmed, BRIEF §3c). Orders and listings are read from
   // their tables, which RLS scopes to the organisation (decision in NIGHT-REPORT).
-  const [dash, orders, listings] = await Promise.all([
+  const [dash, orders, listings, channels] = await Promise.all([
     rpc(supabase, "ds_dashboard"),
     supabase.from("store_orders").select(STORE_ORDER_COLUMNS).order("created_at", { ascending: false }).limit(20).returns<StoreOrder[]>(),
     supabase.from("dropship_listings").select(LISTING_COLUMNS).order("saved_at", { ascending: false }).limit(50).returns<Listing[]>(),
+    rpc(supabase, "ds_channels_page"),
   ]);
   if (dash.error) console.error("[dropship] ds_dashboard failed:", dash.error.message);
   if (orders.error) console.error("[dropship] store_orders failed:", orders.error.message);
   if (listings.error) console.error("[dropship] dropship_listings failed:", listings.error.message);
 
+  const { connections } = readDsChannels(channels.data);
   const d = readDsDashboard(dash.data);
   const orderIds = (orders.data ?? []).map((o) => o.id);
   const items = orderIds.length
@@ -73,23 +76,21 @@ export default async function DropshipStorePage() {
       <TwoCol
         aside={
           <>
-            <Card title="Connected store">
-              {d.store.shopDomain ? (
-                <>
-                  <div className="text-[13px] font-semibold text-heading">{d.store.shopDomain}</div>
-                  <div className="text-[12px] text-[#6B7280]">
-                    {d.store.status ? humanise(d.store.status) : "—"}
-                    {d.store.lastSyncAt && ` · synced ${formatDate(d.store.lastSyncAt)}`}
-                  </div>
-                  {d.store.needsReconnect && (
-                    <p className="mt-2 text-[12px] text-[#B91C1C]">The store connection needs to be reconnected.</p>
-                  )}
-                </>
-              ) : (
-                <p className="text-[12px] leading-5 text-[#6B7280]">
-                  Connect your store and products, orders and tracking sync both ways.
-                </p>
-              )}
+            <Card title="Sales channels">
+              {channels.error ? <LoadFailed what="Your sales channels" /> : connections.length ? (
+                <ul className="divide-y divide-blue-100">
+                  {connections.map((store,index) => (
+                    <li key={index} className="py-3 text-sm">
+                      <strong><ChannelName id={store.platform} label={store.platform ? humanise(store.platform) : "Store"}/></strong>
+                      <div className="mt-1 break-all text-xs">{store.storeUrl ?? store.shop}</div>
+                      <p className="mt-1 text-xs text-slate-600">{store.status ? humanise(store.status) : "Status unavailable"}
+                        {store.lastSyncAt && ` · synced ${formatDate(store.lastSyncAt)}`}
+                      </p>
+                      {store.lastError && <p className="text-xs text-red-700">{store.lastError}</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm">No stores connected yet.</p>}
               <div className="mt-2">
                 <ButtonLink href="/integrations">My sales channels</ButtonLink>
               </div>
