@@ -1,5 +1,18 @@
 import type { NextConfig } from "next";
 
+// Public project identifiers only. The key is checked for presence, never logged.
+const production = "https://qrawnqpxvtjmgncxmffu.supabase.co";
+const staging = "https://ydbxqrizjxpduqbgnwxg.supabase.co";
+const env = process.env.VERCEL_ENV;
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+if (env || process.env.VERCEL || process.env.NODE_ENV === "development") {
+  const local = !env && !process.env.VERCEL && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(url ?? "");
+  const expected = env === "production" ? production : staging;
+  if ((!local && url !== expected) || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    throw new Error("Customer portal blocked. Check the Supabase target and publishable key for this environment.");
+  }
+}
+
 const nextConfig: NextConfig = {
   async redirects() {
     return [

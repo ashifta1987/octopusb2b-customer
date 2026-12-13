@@ -17,7 +17,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {process.env.VERCEL_ENV === "preview" && (
+          <aside className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+            Customer preview · Staging database · Test data only
+          </aside>
+        )}
+        {children}
+      </body>
     </html>
   );
 }
