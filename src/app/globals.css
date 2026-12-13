@@ -41,3 +41,65 @@
   tbody tr:hover { background: #FAFBFD; }
   * { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
 }
+
+/* Local to the customer's workspace. The sidebar, header and tab strip keep
+   the original global tokens. */
+@layer components {
+  .customer-content {
+    --color-primary: #1a1947;
+    --color-primary-hover: #143665;
+    --color-heading: #1a1947;
+    --color-line: #dce3ef;
+    --color-band: #142c55;
+    --radius-card: 12px;
+    --radius-button: 8px;
+    min-width: 0;
+    color: var(--color-heading);
+    accent-color: var(--color-navy);
+    container: workspace / inline-size;
+  }
+  .customer-content :is(h1,h2,h3,dd,td) { overflow-wrap: anywhere; }
+  .customer-content :is(input,select,textarea) { max-width: 100%; }
+  .customer-content :is(input,select,textarea):focus-visible {
+    outline: 2px solid #275dab;
+    outline-offset: 2px;
+  }
+  .customer-content :is(a,button):focus-visible {
+    outline: 2px solid #275dab;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px white;
+  }
+  .customer-content :is(button:enabled,select:enabled) { cursor: pointer; }
+  .customer-content > .flex:has(> h1.text-heading),
+  .customer-content > h1.text-heading {
+    background: white;
+    border: 1px solid var(--color-line);
+    border-inline-start: 5px solid var(--color-navy);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+  }
+  .customer-content h1.text-heading { letter-spacing: -.02em; }
+  .customer-content > form:has(input[type="search"]) {
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    padding: 12px;
+    background-color: white;
+  }
+  .customer-content :is(table,dl) { font-variant-numeric: tabular-nums; }
+  .customer-content tbody tr:nth-child(even) { background: #f7f9fc; }
+  .customer-content tbody tr:hover { background: #edf3fc; }
+  .customer-content a.rounded-card:hover { box-shadow: 0 4px 16px #142c5512; }
+  .workspace-split { grid-template-columns: minmax(0,1fr); }
+  .workspace-split > * { min-width: 0; }
+  .catalogue-grid { grid-template-columns: repeat(auto-fill,minmax(min(215px,100%),1fr)); }
+  @container workspace (min-width: 640px) {
+    .catalogue-links { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @container workspace (min-width: 860px) {
+    .workspace-split { grid-template-columns: minmax(0,1fr) 320px; }
+  }
+  @container workspace (min-width: 1160px) {
+    .catalogue-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  }
+}

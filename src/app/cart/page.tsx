@@ -95,7 +95,7 @@ export default async function CartPage() {
           action={{ label: "Browse the sourcing catalogue", href: "/products" }}
         />
       ) : (
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+        <div className="mt-4 grid workspace-split gap-4">
           <div className="flex min-w-0 flex-col gap-4">
             <section className="rounded-card border border-line bg-white">
               {lines.map((l) => {

@@ -24,7 +24,7 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
           name={(user?.user_metadata?.full_name as string | undefined) ?? null}
         />
         <TabStrip />
-        <main className="flex-1 p-6">{children}</main>
+        <main className="customer-content mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">{children}</main>
       </div>
     </div>
   );

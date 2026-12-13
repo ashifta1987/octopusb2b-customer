@@ -45,27 +45,27 @@ export default async function WalletPage() {
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+      <div className="mt-4 grid workspace-split gap-4">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="grid grid-cols-3 gap-3">
-            <Card>
-              <div className="text-[11px] text-[#6B7280]">Available</div>
-              <div className="text-[19px] font-bold text-heading tabular-nums">{money(w.availableMinor ?? w.balanceMinor, cur)}</div>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <Card className="min-w-0 border-t-[3px] border-t-navy">
+              <div className="text-xs text-[#6B7280]">Available</div>
+              <div className="text-[19px] font-bold text-heading tabular-nums [overflow-wrap:anywhere]">{money(w.availableMinor ?? w.balanceMinor, cur)}</div>
               {w.creditLimitMinor != null && w.creditLimitMinor > 0 && (
-                <div className="text-[11px] text-[#6B7280]">
+                <div className="text-xs text-[#6B7280]">
                   Includes a credit line of {money(w.creditLimitMinor, cur)}
                 </div>
               )}
             </Card>
-            <Card>
-              <div className="text-[11px] text-[#6B7280]">Committed</div>
-              <div className="text-[19px] font-bold text-heading tabular-nums">{money(w.heldMinor, cur)}</div>
-              <div className="text-[11px] text-[#6B7280]">On hold for pools and open commitments</div>
+            <Card className="min-w-0 border-t-[3px] border-t-navy">
+              <div className="text-xs text-[#6B7280]">Committed</div>
+              <div className="text-[19px] font-bold text-heading tabular-nums [overflow-wrap:anywhere]">{money(w.heldMinor, cur)}</div>
+              <div className="text-xs text-[#6B7280]">On hold for pools and open commitments</div>
             </Card>
-            <Card>
-              <div className="text-[11px] text-[#6B7280]">Due on orders</div>
-              <div className="text-[19px] font-bold text-heading tabular-nums">{due.error ? "—" : money(dueSame, cur)}</div>
-              <div className="text-[11px] text-[#6B7280]">
+            <Card className="min-w-0 border-t-[3px] border-t-navy">
+              <div className="text-xs text-[#6B7280]">Due on orders</div>
+              <div className="text-[19px] font-bold text-heading tabular-nums [overflow-wrap:anywhere]">{due.error ? "—" : money(dueSame, cur)}</div>
+              <div className="text-xs text-[#6B7280]">
                 {due.error ? "Could not be loaded" : `Across ${due.count} order${due.count === 1 ? "" : "s"}`}
                 {dueOther.map(([c, v]) => ` · plus ${money(v, c)}`).join("")}
               </div>

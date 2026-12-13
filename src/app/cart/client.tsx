@@ -66,7 +66,7 @@ export function SubmitForm({ countries, idem }: { countries: string[]; idem: str
   return (
     <form action={action} id="send-rfq" className="space-y-3">
       <input type="hidden" name="idem" value={idem} />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div>
           <label htmlFor="country" className="block text-[11px] text-[#6B7280]">
             Destination country

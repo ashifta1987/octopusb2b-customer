@@ -118,7 +118,7 @@ export default async function DropshipStorePage() {
           </>
         }
       >
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Stat label="Products on your store" value={listings.error ? "—" : listings.data?.length ?? 0} />
           <Stat label="Orders waiting on wallet" value={d.waitingOrders} sub={d.waitingCents != null ? money(d.waitingCents, "USD") : undefined} />
           <Stat label="Low stock" value={d.low} />

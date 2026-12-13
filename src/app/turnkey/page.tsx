@@ -169,7 +169,7 @@ export default async function TurnkeyCatalogue({
           action={{ label: "Start an enquiry", href: "/turnkey-projects/new" }}
         />
       ) : (
-        <div className="mt-4 grid grid-cols-4 gap-3.5">
+        <div className="mt-4 grid catalogue-grid gap-4">
           {projects.map((p) => (
             <TurnkeyCardView key={p.project_id} p={p} />
           ))}

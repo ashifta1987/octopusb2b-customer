@@ -79,7 +79,7 @@ export default async function WarehousePage() {
           </>
         }
       >
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           <Stat label="Units stored" value={units != null ? units.toLocaleString() : "—"} />
           <Stat label="SKUs" value={stock.length || "—"} />
           <Stat label="Incoming" value={incoming != null ? incoming.toLocaleString() : "—"} sub="Booked, arrived or being checked" />

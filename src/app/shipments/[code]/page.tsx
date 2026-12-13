@@ -101,7 +101,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
         {order && <ButtonLink href={withParams("/documents", { order: order.code })}>Documents</ButtonLink>}
       </div>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+      <div className="mt-4 grid workspace-split gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <Facts

@@ -10,13 +10,12 @@ const CATALOGUES = [
 
 export type CatalogueKey = (typeof CATALOGUES)[number]["key"];
 
-/** 3-column segmented control: equal thirds, never wraps. Sits directly under the h1. */
+/** Catalogue links stack when the available workspace is narrow. */
 export function CatalogueSwitcher({ active }: { active: CatalogueKey }) {
   return (
-    <div
-      role="tablist"
+    <nav
       aria-label="Catalogues"
-      className="grid grid-cols-3 gap-1 rounded-card border border-[#DDE3EC] bg-[#EDF0F4] p-1"
+      className="catalogue-links grid gap-1 rounded-card border border-line bg-white p-1"
     >
       {CATALOGUES.map((c) => {
         const on = c.key === active;
@@ -24,27 +23,25 @@ export function CatalogueSwitcher({ active }: { active: CatalogueKey }) {
           <Link
             key={c.key}
             href={c.href}
-            role="tab"
-            aria-selected={on}
             aria-current={on ? "page" : undefined}
             className={[
               "flex min-w-0 flex-col gap-0.5 rounded-control px-3.5 py-[9px]",
-              on ? "bg-white shadow-[0_1px_3px_rgba(26,23,74,.12)]" : "hover:bg-white/60",
+              on ? "bg-navy text-white" : "hover:bg-blue-50",
             ].join(" ")}
           >
             <span
               className={[
-                "truncate text-[13px]",
-                on ? "font-bold text-primary" : "font-semibold text-[#44536B]",
+                "text-[13px]",
+                on ? "font-bold text-white" : "font-semibold text-[#44536B]",
               ].join(" ")}
             >
               {c.label}
             </span>
-            <span className="truncate text-[11px] text-[#6B7280]">{c.note}</span>
+            <span className={on ? "text-xs text-blue-100" : "text-xs text-slate-600"}>{c.note}</span>
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
@@ -77,22 +74,22 @@ export function FilterTabs({
   tabs: { label: string; href: string; count?: number; on: boolean }[];
 }) {
   return (
-    <nav className="mt-3.5 flex gap-0.5 overflow-x-auto border-b border-line">
+    <nav className="mt-3.5 flex gap-1 overflow-x-auto rounded-card border border-line bg-white p-1">
       {tabs.map((t) => (
         <Link
           key={t.href}
           href={t.href}
           aria-current={t.on ? "page" : undefined}
           className={[
-            "-mb-px whitespace-nowrap px-[13px] py-[9px] text-[13px]",
+            "shrink-0 rounded-control whitespace-nowrap px-[13px] py-[9px] text-[13px]",
             t.on
-              ? "border-b-2 border-primary font-[650] text-heading"
-              : "text-[#6B7280] hover:text-heading",
+              ? "bg-navy font-[650] text-white"
+              : "text-slate-600 hover:bg-blue-50 hover:text-heading",
           ].join(" ")}
         >
           {t.label}
           {t.count != null && (
-            <span className="ml-1 font-normal text-[#6B7280]">{t.count.toLocaleString()}</span>
+            <span className={t.on ? "ml-2 text-blue-100" : "ml-2 text-slate-600"}>{t.count.toLocaleString()}</span>
           )}
         </Link>
       ))}
@@ -101,7 +98,7 @@ export function FilterTabs({
 }
 
 const BTN_SECONDARY =
-  "inline-flex h-9 items-center whitespace-nowrap rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-[#374151] hover:bg-[#F8F9FB]";
+  "inline-flex h-9 items-center whitespace-nowrap rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-navy hover:border-navy hover:bg-blue-50";
 const BTN_PRIMARY =
   "inline-flex h-9 items-center whitespace-nowrap rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover";
 
@@ -189,9 +186,9 @@ export function EmptyState({
   action?: { label: string; href: string };
 }) {
   return (
-    <div className="mt-4 rounded-card border border-line bg-white p-4">
-      <p className="text-[13px] font-semibold text-heading">{title}</p>
-      {body && <p className="mt-1 text-[13px] text-[#6B7280]">{body}</p>}
+    <div className="mt-4 rounded-card border border-line bg-white px-6 py-9 text-center">
+      <p className="text-base font-semibold text-heading">{title}</p>
+      {body && <p className="mx-auto mt-2 max-w-lg text-[13px] leading-5 text-slate-600">{body}</p>}
       {action && (
         <div className="mt-3">
           <ButtonLink href={action.href} primary>

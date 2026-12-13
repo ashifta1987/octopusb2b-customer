@@ -112,7 +112,7 @@ export default async function TurnkeyProjectPage({
         </ButtonLink>
       </div>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
+      <div className="mt-4 grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           {hero ? (
             <Image

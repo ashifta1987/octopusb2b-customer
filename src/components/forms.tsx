@@ -28,7 +28,7 @@ export function ActionForm({
   return (
     <form action={run} className={className}>
       {children}
-      <div className="mt-3 flex items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={pending}
@@ -48,8 +48,8 @@ export function ActionForm({
 
 export const field = "h-9 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
 export const area = "w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 py-2 text-[13px]";
-export const lbl = "block text-[12px] font-semibold text-heading";
-export const hint = "text-[11px] text-[#6B7280]";
+export const lbl = "block text-[13px] font-semibold text-heading";
+export const hint = "text-xs leading-5 text-slate-600";
 
 export function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (

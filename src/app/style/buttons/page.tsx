@@ -11,7 +11,7 @@ import { PageHead } from "@/components/detail";
 type Intent = { key: string; label: string; verb: string; solid: string; hover: string; softBg: string; softFg: string; icon: string };
 
 const I: Intent[] = [
-  { key: "create", label: "Create and primary", verb: "Add product", solid: "#2563EB", hover: "#1D4ED8", softBg: "#DBEAFE", softFg: "#1D4ED8", icon: "M12 5v14M5 12h14" },
+  { key: "create", label: "Create and primary", verb: "Add product", solid: "#1A1947", hover: "#143665", softBg: "#EDF2FA", softFg: "#142C55", icon: "M12 5v14M5 12h14" },
   { key: "edit", label: "Edit and modify", verb: "Edit", solid: "#C2410C", hover: "#9A3412", softBg: "#FFEDD5", softFg: "#9A3412", icon: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4" },
   { key: "success", label: "Save and confirm", verb: "Save changes", solid: "#15803D", hover: "#166534", softBg: "#DCFCE7", softFg: "#166534", icon: "M5 12l5 5L20 7" },
   { key: "verify", label: "Verify and validate", verb: "Verify supplier", solid: "#0E7490", hover: "#155E75", softBg: "#CFFAFE", softFg: "#155E75", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" },
@@ -59,7 +59,7 @@ export default function ButtonsPage() {
         <table className="w-full text-[13px]">
           <caption className="sr-only">Button intents and appearances</caption>
           <thead>
-            <tr className="bg-[#FAFBFC] text-left text-[11px] uppercase tracking-wide text-[#6B7280]">
+            <tr className="bg-navy text-left text-xs text-white">
               {["Intent", "Solid", "Soft", "Outline", "Ghost"].map((h) => (
                 <th key={h} scope="col" className="border-b border-line px-3 py-2.5 font-semibold">
                   {h}

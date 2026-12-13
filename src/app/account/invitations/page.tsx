@@ -27,7 +27,7 @@ export default async function Invitations() {
   const { data, error } = await rpc(client, "ds_team_invites_for_me");
   const invites = Array.isArray(data) ? data : [];
   return (
-    <main className="mx-auto max-w-xl space-y-4 px-5 py-10">
+    <main className="customer-content mx-auto max-w-xl space-y-4 px-5 py-10">
       <h1 className="text-xl font-semibold text-heading">Team invitations</h1>
       {error ? <p role="alert">We could not load your invitations. Please refresh.</p> :
         !invites.length ? <p>No pending invitations for this email.</p> :

@@ -46,7 +46,7 @@ export function TripForm({
   const count = (n: number) => Array.from({ length: n + 1 }, (_, i) => i);
 
   return (
-    <form action={action} className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+    <form action={action} className="grid workspace-split gap-4">
       <div className="flex min-w-0 max-w-[760px] flex-col gap-4">
         <section className="rounded-card border border-line bg-white p-4">
           <h2 className="mb-3 text-[14px] font-[650] text-heading">When and who</h2>
