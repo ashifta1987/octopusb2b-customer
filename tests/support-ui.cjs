@@ -60,3 +60,7 @@ for (let choice = 0; choice < 5; choice++) {
   assert.match(markup, /aria-pressed="true"/);
   assert.match(markup, /href="\//);
 }
+
+const octo = readFileSync("src/app/octo/page.tsx", "utf8");
+assert.match(octo, /<Shell signInHref="\/sign-in\?next=\/octo">[\s\S]*<Finder[\s\S]*<\/Shell>/);
+assert.doesNotMatch(octo, /<TopBar|<nav /);

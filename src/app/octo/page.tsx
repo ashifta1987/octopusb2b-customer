@@ -2,7 +2,7 @@ import Welcome from "./Welcome";
 import Chat from "./Chat";
 import type { Database } from "@/lib/database.types";
 import Link from "next/link";
-import { TopBar } from "@/components/shell/TopBar";
+import { Shell } from "@/components/shell/Shell";
 import Finder from "./Finder";
 import { getViewer } from "@/lib/viewer";
 import { humanise } from "@/lib/status";
@@ -77,40 +77,26 @@ async function Summary() {
 
 export default async function Octo() {
   const { user } = await getViewer();
-  const profile = user?.user_metadata;
   return (
-    <div className="min-h-screen bg-page">
-      <TopBar home email={user?.email} name={profile?.full_name}
-        avatar={profile?.avatar_url ?? profile?.picture} signInHref="/sign-in?next=/octo" />
-      <nav aria-label="Customer portal" className="flex items-center gap-6 overflow-x-auto whitespace-nowrap bg-white px-5 py-3 text-sm font-medium text-heading">
-        <Link href="/octo" aria-current="page" className="font-bold text-primary">Ask Octo</Link>
-        <Link href="/dashboard">Dashboard</Link>
-        <Link href="/products">Sourcing catalogue</Link>
-        <Link href="/orders">Orders</Link>
-        <Link href="/quotes">Quotes</Link>
-        <Link className="ml-auto" href="/search">Search account</Link>
-        <Link href="/support">Help centre</Link>
-      </nav>
-      <main>
-        <Finder guest={!user}><Conversation /></Finder>
-        <section className="mx-auto max-w-5xl space-y-5 px-5 py-8">
-          <Summary />
-          <h2 className="text-lg font-bold text-heading">What do you need help with?</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {tasks.map(([title, description, href]) => (
-              <Link
-                key={href}
-                href={href}
-                className="rounded-xl border border-line bg-white p-4 hover:border-primary"
-              >
-                <h2 className="font-semibold text-primary">{title} →</h2>
-                <p className="mt-1 text-sm text-slate-600">{description}</p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      </main>
-    </div>
+    <Shell signInHref="/sign-in?next=/octo">
+      <Finder guest={!user}><Conversation /></Finder>
+      <section className="mx-auto max-w-5xl space-y-5 px-5 py-8">
+        <Summary />
+        <h2 className="text-lg font-bold text-heading">What do you need help with?</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {tasks.map(([title, description, href]) => (
+            <Link
+              key={href}
+              href={href}
+              className="rounded-xl border border-line bg-white p-4 hover:border-primary"
+            >
+              <h2 className="font-semibold text-primary">{title} →</h2>
+              <p className="mt-1 text-sm text-slate-600">{description}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </Shell>
   );
 }
 
