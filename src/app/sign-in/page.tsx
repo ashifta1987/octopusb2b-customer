@@ -17,7 +17,7 @@ export default function SignInPage() {
   return (
     <div className="flex min-h-screen bg-white">
       <Sidebar />
-      <main className="flex min-w-0 flex-1 items-center justify-center px-6 py-10">
+      <main className="customer-content bg-page flex min-w-0 flex-1 items-center justify-center px-6 py-10">
         <SignInForm />
       </main>
     </div>

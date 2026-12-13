@@ -142,7 +142,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         ]}
       />
 
-      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
         {/* Left: pictures, seller panel, packing */}
         <div className="flex min-w-0 flex-col gap-4">
           <div className="overflow-hidden rounded-card border border-line bg-white">
@@ -321,7 +321,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[15px] font-[650] text-heading">International shipping terms</h2>
         </div>
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {TERMS.map((t) => {
             const mine = incoterm?.toUpperCase() === t.code;
             return (
@@ -349,7 +349,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <section id="similar" className="mt-6 pb-4">
         <h2 className="mb-3 text-[15px] font-[650] text-heading">Similar products</h2>
         {similar.data && similar.data.length > 0 ? (
-          <div className="grid grid-cols-4 gap-3.5">
+          <div className="grid catalogue-grid gap-4">
             {similar.data.map((p) => (
               <Link
                 key={p.id}

@@ -75,7 +75,7 @@ export function SignInForm() {
   }
 
   return (
-    <div className="w-full max-w-[420px]">
+    <div className="w-full max-w-[480px] rounded-2xl border border-line border-t-4 border-t-navy bg-white p-6 sm:p-8">
       <h1 className="text-[28px] leading-9 font-bold text-heading">Sign in or create your account</h1>
       <p className="mt-2 text-[14px] leading-[21px] text-[#6B7280]">
         Any Google account works, personal or work. New here? The same button creates your free
@@ -142,7 +142,7 @@ export function SignInForm() {
               placeholder="you@gmail.com"
               className="w-full rounded-control border border-[#CBD2DC] px-3 py-2.5 text-[14px] outline-none focus:border-primary"
             />
-            <button type="submit" disabled={busy !== null} className={`mt-2.5 ${pill}`}>
+            <button type="submit" disabled={busy !== null} className="mt-2.5 flex w-full items-center justify-center rounded-full bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
               {busy === "email" ? "Sending…" : "Continue with email"}
             </button>
           </form>

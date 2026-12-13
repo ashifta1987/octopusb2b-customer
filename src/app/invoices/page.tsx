@@ -101,7 +101,7 @@ async function Body({
     m.size === 0 ? "—" : [...m.entries()].map(([c, v]) => money(v, c)).join(" · ");
 
   return (
-    <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+    <div className="mt-4 grid workspace-split gap-4">
       <div className="min-w-0">
         <FilterTabs
           tabs={TABS.map((t) => ({

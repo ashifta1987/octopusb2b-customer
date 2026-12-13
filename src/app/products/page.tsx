@@ -273,7 +273,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           action={{ label: "Send an RFQ", href: "/rfq" }}
         />
       ) : (
-        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mt-4 grid catalogue-grid gap-4">
           {products.map((p) => (
             <Link
               key={p.id}

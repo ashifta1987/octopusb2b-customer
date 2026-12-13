@@ -92,7 +92,7 @@ export default async function QuotePage({ params }: { params: Promise<{ code: st
         </Chip>
       </div>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+      <div className="mt-4 grid workspace-split gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <Card title="What Octopus negotiated">
             <p className="mb-3 text-[12px] text-[#6B7280]">

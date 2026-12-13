@@ -39,7 +39,7 @@ export function TopupForm({
   }
 
   return (
-    <form action={action} className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+    <form action={action} className="grid workspace-split gap-4">
       <div className="flex max-w-[760px] min-w-0 flex-col gap-4">
         <section className="rounded-card border border-line bg-white p-4">
           <h2 className="mb-3 text-[14px] font-[650] text-heading">How much</h2>

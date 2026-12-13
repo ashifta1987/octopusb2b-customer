@@ -58,7 +58,7 @@ export function RfqForm({
 
       {dirty && (
         // Save bar (BRIEF §5): navy strip at the top of a dirty form.
-        <div role="status" className="sticky top-0 z-10 -mx-6 mb-4 flex items-center gap-3 bg-navy px-6 py-2.5 text-[13px] text-white">
+        <div role="status" className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center lg:-mx-6 gap-3 bg-navy px-6 py-2.5 text-[13px] text-white">
           <span className="font-semibold">Unsaved changes</span>
           <div className="grow" />
           <button type="reset" className="rounded-button px-3 py-1.5 font-semibold text-white/80 hover:bg-white/10">
@@ -94,7 +94,7 @@ export function RfqForm({
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+      <div className="mt-4 grid workspace-split gap-4">
         <div className="flex max-w-[760px] min-w-0 flex-col gap-4">
           <section className="rounded-card border border-line bg-white p-4">
             <h2 className="mb-3 text-[14px] font-[650] text-heading">What you need</h2>

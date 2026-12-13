@@ -37,9 +37,9 @@ export function Card({
   return (
     <section id={id} className={`rounded-card border border-line bg-white p-4 ${className}`}>
       {(title || aside) && (
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          {title && <h2 className="text-[14px] font-[650] text-heading">{title}</h2>}
-          {aside && <div className="text-[12px] text-[#6B7280]">{aside}</div>}
+        <div className="-mx-4 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-t-[11px] bg-[var(--color-band)] px-4 py-3 text-white">
+          {title && <h2 className="text-sm font-semibold text-white">{title}</h2>}
+          {aside && <div className="text-xs text-blue-100 [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">{aside}</div>}
         </div>
       )}
       {children}
@@ -81,16 +81,16 @@ export function Table({
   caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-white">
+    <div className="min-w-0 max-w-full overflow-x-auto rounded-card border border-line bg-white">
       <table className="w-full border-collapse text-[13px] text-[#374151]">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
-          <tr className="bg-[#FAFBFC]">
+          <tr className="bg-[var(--color-band)]">
             {head.map((h, i) => (
               <th
                 key={i}
                 scope="col"
-                className={`border-b border-line px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280] ${
+                className={`border-b border-line px-3 py-2.5 whitespace-nowrap text-xs font-semibold text-white ${
                   h.align === "right" ? "text-right" : "text-left"
                 }`}
               >
@@ -164,7 +164,7 @@ export function Intro({ children }: { children: React.ReactNode }) {
 /** Two-column layout: content + 320px aside (BRIEF §5). */
 export function TwoCol({ children, aside }: { children: React.ReactNode; aside: React.ReactNode }) {
   return (
-    <div className="mt-4 grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+    <div className="mt-4 grid workspace-split gap-4">
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
       <div className="flex flex-col gap-4">{aside}</div>
     </div>
@@ -186,9 +186,9 @@ export function KV({ rows }: { rows: [string, React.ReactNode][] }) {
 
 export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <section className="rounded-card border border-line bg-white p-4">
-      <div className="text-[11px] text-[#6B7280]">{label}</div>
-      <div className="text-[19px] font-bold text-heading tabular-nums">{value ?? "—"}</div>
+    <section className="min-w-0 rounded-card border border-line border-t-[3px] border-t-navy bg-white p-4">
+      <div className="text-xs font-semibold text-slate-600">{label}</div>
+      <div className="text-[19px] font-bold text-heading tabular-nums [overflow-wrap:anywhere]">{value ?? "—"}</div>
       {sub && <div className="text-[11px] text-[#6B7280]">{sub}</div>}
     </section>
   );

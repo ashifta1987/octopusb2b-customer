@@ -180,7 +180,7 @@ export default async function DropshipProductPage({
       </div>
 
       {/* Narrower left rail: the routes table now carries seven columns. */}
-      <div className="mt-4 grid grid-cols-[minmax(0,4fr)_minmax(0,8fr)] gap-4">
+      <div className="mt-4 grid grid-cols-1 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="overflow-hidden rounded-card border border-line bg-white">
             <div className="flex aspect-square items-center justify-center bg-[#F1F3F7] text-[12px] text-[#6B7280]">
@@ -235,7 +235,7 @@ export default async function DropshipProductPage({
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <Card>
               <div className="text-[11px] text-[#6B7280]">Available to sell, Foshan</div>
               <div

@@ -184,7 +184,7 @@ async function Catalogue({
           action={{ label: "Request a product", href: "/dropship/new" }}
         />
       ) : (
-        <div className="mt-4 grid grid-cols-4 gap-3.5">
+        <div className="mt-4 grid catalogue-grid gap-4">
           {rows.map((p) => (
             <DropshipCard key={p.product_id} p={p} />
           ))}
