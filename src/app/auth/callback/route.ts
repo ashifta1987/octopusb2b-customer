@@ -60,6 +60,8 @@ async function ensureAccount(supabase: Awaited<ReturnType<typeof createClient>>)
 /** Only our own paths, so ?next= cannot send anyone to another site. */
 function safeNext(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/octo";
+  // Dashboard sign-in links use the same home as a fresh login.
+  if (/^\/dashboard\/?(?:[?#]|$)/.test(raw)) return "/octo";
   return raw;
 }
 
