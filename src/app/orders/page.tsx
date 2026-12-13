@@ -34,6 +34,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Orders</h1>
         <div className="grow" />
+        <ButtonLink href="/orders/approvals">Purchase approvals</ButtonLink>
         <ButtonLink href="/rfq" primary>
           New request
         </ButtonLink>
