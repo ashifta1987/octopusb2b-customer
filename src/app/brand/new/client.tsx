@@ -7,9 +7,9 @@ import {createClient} from "@/lib/supabase/client";
 import {startBrandJob,searchProducts,type ArtworkRoute} from "./actions";
 import {routes,methods,packs,countries,countryName,surfaces,type Product} from "../options";
 const steps=["Product","Brand & artwork","Customization","Quantity & delivery","Review"];
-const field="mt-1 block w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 focus:border-blue-600";
-const btn="rounded-md border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50";
-const primary="rounded-md bg-blue-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-50";
+const field="mt-1 block w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base sm:text-sm font-normal text-slate-900 focus:border-blue-600";
+const btn="min-h-11 rounded-md border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50";
+const primary="min-h-11 rounded-md bg-blue-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-50";
 const draftKey=(o:string,u:string)=>"octopus.brand.1."+o+"."+u;
 const countryList=countries.map(c=>[c,countryName(c)]).sort((a,b)=>a[1].localeCompare(b[1],"en"));
 type Logo={name:string;path:string;preview?:string};
@@ -56,7 +56,7 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  function patch(values:Partial<typeof d>){set(prev=>({...prev,...values}));mark(true);say("")}
  function save(){
   try{
-   if(!resume && hasDraft && !confirm("Replace the existing draft on this device?"))return;
+   if(!resume && !saved.current && hasDraft && !confirm("Replace the existing draft on this device?"))return;
    localStorage.setItem(key,JSON.stringify({...d,files:d.files.map(({path,name})=>({path,name}))}));
    saved.current=true;mark(false);found(true);say(brief?"Draft saved. Open Repeat order on "+brief.source+" to resume.":"Draft saved on this browser. Resume it from Make My Brand.")
   }catch{say("Draft could not be saved. Check your browser storage.")}
@@ -109,19 +109,19 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  const saved=useRef(false);
  const review=[["Product",d.selected?.title||d.link],["Brand",d.brand],["Artwork",routes[d.route]],["Files",d.files.map(x=>x.name).join(", ")||"Provide later"],["Brand placement",d.carriers.join(", ")],["Method",methods[d.method]],["Packaging",packs[d.packaging]],["Colours",d.colours],["Quantity",d.quantity],["Target per unit",d.target?"US$ "+d.target:""],["Markets",d.markets.map(countryName).join(", ")],["Delivery",d.destination==="bulk"?countryName(d.country):d.destination?"Octopus warehouse":""],["Requested date",d.date],["Notes",d.notes]];
  if(done)return <p role="status" className="rounded border bg-white p-5">Project received. <Link href="/brand">View projects →</Link></p>;
- return <div ref={top} className="space-y-4 text-sm">
+ return <div ref={top} className="scroll-mt-20 space-y-3 text-sm [overflow-wrap:anywhere] sm:space-y-4">
  {brief&&<section className="rounded-md border border-blue-200 bg-blue-50 p-4 text-blue-950">
   <h2 className="font-semibold">New draft from {brief.source}</h2>
-  <p className="mt-1">Review the product, artwork, quantity and destination. Prices, deadlines and approvals start fresh. Your original project stays unchanged.</p>
-  {hasDraft&&!resume&&<Link className="mt-2 inline-block font-semibold underline" href={"/brand/new?repeat="+encodeURIComponent(brief.source)+"&draft=1"}>Resume saved repeat draft</Link>}
+  <p className="mt-1">Review the copied brief. Pricing, dates and approvals start fresh.</p>
+  {hasDraft&&!dirty&&!resume&&<Link className="mt-2 inline-block font-semibold underline" href={"/brand/new?repeat="+encodeURIComponent(brief.source)+"&draft=1"}>Resume saved repeat draft</Link>}
  </section>}
- <nav className="grid grid-cols-2 gap-2 md:grid-cols-5" aria-label="Brand project steps">{steps.map((t,i)=><button key={t} type="button" aria-current={i===step?"step":undefined} disabled={i>step||!!busy} className={"rounded-md border p-3 text-left font-semibold "+(i===step?"border-blue-900 bg-blue-900 text-white":i<step?"border-blue-300 bg-blue-50 text-blue-800":"border-slate-200 bg-white text-slate-500")} onClick={()=>navigate(i)}>{i<step?"✓":i+1} · {t}</button>)}</nav>
- {hasDraft&&!resume&&!dirty&&<Link className="block font-semibold text-primary" href="/brand/new?draft=1">Resume saved draft →</Link>}
+ <nav className="grid grid-cols-5 gap-1 md:gap-2" aria-label="Brand project steps">{steps.map((t,i)=><button key={t} aria-label={String(i+1)+" · "+t} type="button" aria-current={i===step?"step":undefined} disabled={i>step||!!busy} className={"min-h-11 rounded-md border p-1 text-center md:p-3 md:text-left font-semibold "+(i===step?"border-blue-900 bg-blue-900 text-white":i<step?"border-blue-300 bg-blue-50 text-blue-800":"border-slate-200 bg-white text-slate-500")} onClick={()=>navigate(i)}>{i<step?"✓":i+1}<span className="hidden md:inline"> · {t}</span></button>)}</nav>
+ {hasDraft&&!brief&&!resume&&!dirty&&<Link className="block font-semibold text-primary" href="/brand/new?draft=1">Resume saved draft →</Link>}
  <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_290px]">
  <section className="min-w-0 rounded-lg border border-blue-200 bg-white">
  <h2 className="rounded-t-lg border-b border-blue-200 bg-blue-50 px-5 py-4 text-base font-bold text-blue-950">Step {step+1} of 5 · {steps[step]}</h2>
- <fieldset disabled={!!busy} className="min-w-0 space-y-5 p-5">
- {step===0&&<>{d.selected?<div className="flex flex-wrap items-center gap-3 rounded border border-blue-200 p-3"><Photo item={d.selected}/><strong className="min-w-0 flex-1">{d.selected.title}</strong><button className={btn} onClick={()=>patch({selected:null})}>Change product</button></div>:<>
+ <fieldset disabled={!!busy} className="min-w-0 space-y-5 p-3 sm:p-5">
+ {step===0&&<>{d.selected?<div className="flex flex-wrap items-center gap-3 rounded border border-blue-200 p-3 [&>button]:w-full sm:[&>button]:w-auto"><Photo item={d.selected}/><strong className="min-w-0 flex-1">{d.selected.title}</strong><button className={btn} onClick={()=>patch({selected:null})}>Change product</button></div>:<>
  <label className="block font-semibold">Find a sourcing product<input className={field} type="search" placeholder="Search by product name" value={q} onChange={e=>query(e.target.value)}/></label>
  <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">{searching?"Searching…":searchError?"Catalogue unavailable. Enter a link below.":!items.length?"No matches. Try another name or use a link.":items.map(item=><button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" key={item.id} onClick={()=>patch({selected:item,link:""})}><Photo item={item}/><span className="flex-1">{item.title}</span><span className="text-primary">Select</span></button>)}</div>
  <label className="block font-semibold">Or paste a product link<input type="url" maxLength={500} className={field} value={d.link} placeholder="https://" onChange={e=>patch({link:e.target.value})}/></label></>}</>}
@@ -147,10 +147,10 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  {step===4&&<><p>Check your brief. Your team will confirm feasibility, pricing and timing before production.</p><dl>{review.map(([k,v])=><div key={k} className="grid gap-1 border-b border-slate-100 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words font-semibold">{v||"Not specified"}</dd></div>)}</dl></>}
  </fieldset>
  {(msg||busy)&&<p role="status" className="mx-5 mb-3 rounded bg-amber-50 p-3 text-amber-950">{busy||msg}</p>}
- <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 p-4">
+ <div className="grid grid-cols-2 items-center gap-2 border-t border-slate-200 p-3 sm:flex sm:flex-wrap sm:gap-3 sm:p-4">
  {step>0&&<button className={btn} disabled={!!busy} onClick={()=>navigate(step-1)}>Previous</button>}
- <button className="font-semibold text-primary" disabled={!!busy} onClick={save}>Save draft</button>
- <button className={primary+" ml-auto"} disabled={!!busy} onClick={()=>{const problem=issue(step);if(problem)say(problem);else if(step===4)void send();else navigate(step+1)}}>{step===4?"Submit for quotation":"Continue →"}</button>
+ <button className="min-h-11 font-semibold text-primary" disabled={!!busy} onClick={save}>Save draft</button>
+ <button className={primary+(step>0?" col-span-2":"")+" sm:ml-auto"} disabled={!!busy} onClick={()=>{const problem=issue(step);if(problem)say(problem);else if(step===4)void send();else navigate(step+1)}}>{step===4?"Submit for quotation":"Continue →"}</button>
  </div></section>
  <aside className="min-w-0 rounded-lg border border-blue-100 bg-white xl:sticky xl:top-4"><h2 className="rounded-t-lg bg-blue-950 p-4 font-bold text-white">Project summary</h2>
  <div className="space-y-3 p-4">{d.selected&&<Photo item={d.selected}/>} {review.filter(([k,v])=>v&&["Product","Brand","Quantity","Markets","Delivery","Artwork"].includes(k)).map(([k,v])=><div key={k}><p className="text-xs text-slate-500">{k}</p><p className="break-words font-semibold">{v}</p></div>)}

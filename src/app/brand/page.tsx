@@ -26,8 +26,8 @@ quoted:"Open Quotes to review the terms, request changes or accept the latest of
 production:"Open Production to see completed units, quality checks and dispatch readiness.",
 stocked:"Check warehouse availability and the latest inspection in Production.",
 closed:"This project is closed. Use Repeat order to review a new draft."};
-const panel="rounded-lg border border-blue-100 bg-white p-5";
-const action="inline-flex items-center justify-center rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50";
+const panel="rounded-lg border border-blue-100 bg-white p-3 sm:p-5 [overflow-wrap:anywhere]";
+const action="inline-flex min-h-11 items-center justify-center rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50";
 export default async function BrandPage({searchParams}:{searchParams:Promise<{project?:string;stage?:string;q?:string;tab?:string;view?:string;period?:string}>}){
  const sp=await searchParams;
  const {user,orgIds,supabase}=await getViewer();
@@ -68,16 +68,29 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
   </article>;
  }
  if(selected){
-  const j=selected,link=project(j),tab=["artwork","documents","reviews","quotes","production","shipping","claims","performance","messages","timeline"].includes(sp.tab??"")?sp.tab:"overview";
+  const sections=["overview","artwork","documents","reviews","quotes","production","shipping","claims","performance","messages","timeline"];
+  const j=selected,link=project(j),tab=sp.tab&&sections.includes(sp.tab)?sp.tab:"overview";
   const files=tab==="artwork"?await Promise.all(j.logo_paths.filter(x=>x.startsWith(j.org_id+"/")).map(async path=>({name:path.split("/").pop(),url:(await supabase.storage.from("brand-logos").createSignedUrl(path,300,{download:true})).data?.signedUrl}))):[];
   const tickets=tab==="messages"?await supabase.from("tickets").select("id,subject,status").eq("org_id",j.org_id).eq("subject","Brand project "+j.ref).order("updated_at",{ascending:false}).returns<{id:string;subject:string;status:string}[]>():null;
   return <Shell><div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><Link className={action} href="/brand">← All brand projects</Link><div className="flex flex-wrap gap-2"><Link className={action} href={"/support/new?brand="+encodeURIComponent(j.ref)}>Contact project team</Link><Link className="rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white" href={"/brand/new?repeat="+encodeURIComponent(j.ref)}>Repeat order</Link></div></div>
     <h1 className="text-xl font-bold text-heading">Project {j.ref}</h1>
-    {summary(j)}
+    <div className="md:hidden">
+     <div className="flex flex-wrap items-center justify-between gap-2"><strong className="min-w-0 break-words text-blue-950">{j.brand_name||"Brand project"}</strong>{status(j)}</div>
+     <details className="mt-2 rounded-md border border-blue-100 bg-white px-3">
+      <summary className="cursor-pointer py-3 text-sm font-semibold text-blue-900">Product and project details</summary>
+      {summary(j)}
+     </details>
+     {tab==="overview"&&<p className="mt-2 rounded-md bg-blue-50 p-3 text-sm text-blue-950">{guide[j.status]}</p>}
+    </div>
+    <div className="hidden md:block">{summary(j)}</div>
     {j.status==="production"&&tab!=="documents"&&<Schedule project={j.id}/>}
-    <nav aria-label="Project sections" className="flex flex-wrap gap-2">{["overview","artwork","documents","reviews","quotes","production","shipping","claims","performance","messages","timeline"].map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
-    <section className={panel}>
+    <details key={tab} className="rounded-md border border-blue-800 bg-white md:hidden">
+     <summary className="cursor-pointer rounded bg-blue-900 px-3 py-3 font-semibold text-white">Project section · <span className="capitalize">{tab}</span></summary>
+     <nav aria-label="Mobile project sections" className="grid grid-cols-2 gap-2 p-2">{sections.map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={action+" capitalize aria-[current=page]:bg-blue-100"}>{t}</Link>)}</nav>
+    </details>
+    <nav aria-label="Project sections" className="hidden flex-wrap gap-2 md:flex">{sections.map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"inline-flex min-h-11 items-center rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
+    <section key={tab} className={panel}>
      {tab==="reviews"&&<><h2 className="mb-3 font-bold">Proof and sample reviews</h2><ReviewPanel project={j.id}/></>}
      {tab==="quotes"&&<><h2 className="mb-3 font-bold">Quotations and production</h2><Quotes project={j.id}/></>}
      {tab==="production"&&<><h2 className="mb-3 font-bold">Production tracking</h2><Production project={j.id}/></>}
@@ -101,8 +114,8 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
   <p className="text-sm text-slate-600">Manage custom products, artwork and packaging from your first brief to warehouse stock.</p>
   {orgIds.length===1&&<DraftLink orgId={orgIds[0]} userId={user.id}/>}
   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["All projects",jobs],["Proof & sample",jobs.filter(j=>["proof","sample"].includes(j.status))],["In production",jobs.filter(j=>j.status==="production")],["In stock",jobs.filter(j=>j.status==="stocked")]].map(([label,items])=><div key={String(label)} className="rounded-lg border border-blue-100 bg-white p-4"><div className="text-sm text-slate-600">{String(label)}</div><div className="mt-1 text-2xl font-bold text-heading">{items.length}</div></div>)}</div>
-  <form className="flex gap-2"><input aria-label="Search projects" name="q" placeholder="Search by brand, product or reference" defaultValue={term} className="min-w-0 flex-1 rounded-md border border-blue-200 bg-white px-3 py-2 text-sm"/><input type="hidden" name="stage" value={stage}/><button className={action}>Search</button>{term&&<Link href="/brand" className={action}>Clear</Link>}</form>
-  <nav aria-label="Filter projects" className="flex flex-wrap gap-2">{Object.entries({all:"All",...stages}).map(([k,v])=><Link key={k} href={"/brand?stage="+k+"&q="+encodeURIComponent(term)} className={(stage||"all")===k?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white":action}>{v}</Link>)}</nav>
+  <form className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex"><input aria-label="Search projects" name="q" placeholder="Brand, product or ref" key={term} defaultValue={term} className="min-h-11 min-w-0 flex-1 rounded-md border border-blue-200 bg-white px-3 py-2 text-base sm:text-sm"/><button className={action}>Search</button><select aria-label="Project stage" name="stage" key={stage} defaultValue={stage} className="min-h-11 min-w-0 rounded-md border border-blue-200 bg-white px-2 text-base sm:hidden"><option value="">All stages</option>{Object.entries(stages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>{(term||stage)&&<Link href="/brand" className={action}>Clear</Link>}</form>
+  <nav aria-label="Filter projects" className="hidden sm:flex flex-wrap gap-2">{Object.entries({all:"All",...stages}).map(([k,v])=><Link key={k} href={"/brand?stage="+k+"&q="+encodeURIComponent(term)} className={(stage||"all")===k?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white":action}>{v}</Link>)}</nav>
   {filtered.length?filtered.map(summary):<section className={panel}><h2 className="font-bold">{jobs.length?"No matching projects":"Create your first branded product"}</h2><p className="my-2 text-sm">{jobs.length?"Clear the filters to see every project.":"Select a product, add your artwork preferences and request a quote. No payment is taken."}</p><Link className={action} href={jobs.length?"/brand":"/brand/new"}>{jobs.length?"Show all":"+ Start project"}</Link></section>}
  </div></Shell>;
 }
