@@ -1,3 +1,4 @@
+import {Production} from "./production";
 import {Quotes} from "./quotes";
 import {ReviewPanel} from "./reviews";
 import Link from "next/link";
@@ -18,8 +19,8 @@ submitted:"Your account manager will review the brief and confirm quantities, pr
 proof:"Review the artwork with your project team. Check colours, placement and spelling.",
 sample:"Inspect the physical sample before confirming the production run with your team.",
 quoted:"Open Quotes to review the terms, request changes or accept the latest offer.",
-production:"Production is underway. Ask your team for the inspection and dispatch schedule.",
-stocked:"Stock is ready. Check warehouse availability and arrange fulfilment.",
+production:"Open Production to see completed units, quality checks and dispatch readiness.",
+stocked:"Check warehouse availability and the latest inspection in Production.",
 closed:"This project is closed. Contact your team for a repeat order."};
 const panel="rounded-lg border border-blue-100 bg-white p-5";
 const action="inline-flex items-center justify-center rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50";
@@ -63,18 +64,19 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
   </article>;
  }
  if(selected){
-  const j=selected,link=project(j),tab=["artwork","reviews","quotes","messages","timeline"].includes(sp.tab??"")?sp.tab:"overview";
+  const j=selected,link=project(j),tab=["artwork","reviews","quotes","production","messages","timeline"].includes(sp.tab??"")?sp.tab:"overview";
   const files=tab==="artwork"?await Promise.all(j.logo_paths.filter(x=>x.startsWith(j.org_id+"/")).map(async path=>({name:path.split("/").pop(),url:(await supabase.storage.from("brand-logos").createSignedUrl(path,300,{download:true})).data?.signedUrl}))):[];
   const tickets=tab==="messages"?await supabase.from("tickets").select("id,subject,status").eq("org_id",j.org_id).eq("subject","Brand project "+j.ref).order("updated_at",{ascending:false}).returns<{id:string;subject:string;status:string}[]>():null;
   return <Shell><div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><Link className={action} href="/brand">← All brand projects</Link><Link className={action} href={"/support/new?brand="+encodeURIComponent(j.ref)}>Contact project team</Link></div>
     <h1 className="text-xl font-bold text-heading">Project {j.ref}</h1>
     {summary(j)}
-    <nav aria-label="Project sections" className="flex flex-wrap gap-2">{["overview","artwork","reviews","quotes","messages","timeline"].map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
+    <nav aria-label="Project sections" className="flex flex-wrap gap-2">{["overview","artwork","reviews","quotes","production","messages","timeline"].map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
     <section className={panel}>
      {tab==="reviews"&&<><h2 className="mb-3 font-bold">Proof and sample reviews</h2><ReviewPanel project={j.id}/></>}
      {tab==="quotes"&&<><h2 className="mb-3 font-bold">Quotations and production</h2><Quotes project={j.id}/></>}
-     {tab==="overview"&&<>{j.status==="quoted"&&<Link href={link+"&tab=quotes"} className={action+" mb-4"}>Review quotation →</Link>}{["proof","sample"].includes(j.status)&&<Link className={action+" mb-4"} href={link+"&tab=reviews"}>View proof and sample reviews →</Link>}<h2 className="font-bold">Production brief</h2><dl className="mt-3 divide-y divide-slate-100 text-sm">{[["Brand placement",j.brand_carriers.join(", ")],["Packaging",packs[j.packaging??""]],["Colours",j.colours],["Delivery",j.bulk_country?countryName(j.bulk_country):j.stock_destination==="warehouse"?"Octopus warehouse":""],["Instructions",j.note]].map(([k,v])=><div key={k} className="grid gap-2 py-3 sm:grid-cols-[180px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words">{v||"To confirm with project team"}</dd></div>)}</dl><div className="mt-4 flex flex-wrap gap-2"><Link className={action} href="/quotes">All quotations</Link><Link className={action} href="/documents">All documents</Link>{j.product_id&&<Link className={action} href={"/products/"+j.product_id}>Product details</Link>}</div></>}
+     {tab==="production"&&<><h2 className="mb-3 font-bold">Production tracking</h2><Production project={j.id}/></>}
+     {tab==="overview"&&<>{["production","stocked"].includes(j.status)&&<Link className={action+" mb-4"} href={link+"&tab=production"}>Track production →</Link>}{j.status==="quoted"&&<Link href={link+"&tab=quotes"} className={action+" mb-4"}>Review quotation →</Link>}{["proof","sample"].includes(j.status)&&<Link className={action+" mb-4"} href={link+"&tab=reviews"}>View proof and sample reviews →</Link>}<h2 className="font-bold">Production brief</h2><dl className="mt-3 divide-y divide-slate-100 text-sm">{[["Brand placement",j.brand_carriers.join(", ")],["Packaging",packs[j.packaging??""]],["Colours",j.colours],["Delivery",j.bulk_country?countryName(j.bulk_country):j.stock_destination==="warehouse"?"Octopus warehouse":""],["Instructions",j.note]].map(([k,v])=><div key={k} className="grid gap-2 py-3 sm:grid-cols-[180px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words">{v||"To confirm with project team"}</dd></div>)}</dl><div className="mt-4 flex flex-wrap gap-2"><Link className={action} href="/quotes">All quotations</Link><Link className={action} href="/documents">All documents</Link>{j.product_id&&<Link className={action} href={"/products/"+j.product_id}>Product details</Link>}</div></>}
      {tab==="artwork"&&<><h2 className="font-bold">{routes[j.artwork_route??""]||"Project artwork"}</h2><p className="my-3 text-sm">Open Reviews to check a proof or respond to a physical sample.</p>{!files.length&&<p>No files attached.</p>}{files.map((file,i)=><div className="my-3 break-all" key={i}>{file.url?<a className="font-semibold text-primary" href={file.url}>Download {file.name}</a>:file.name+" · Request access from your team"}</div>)}<Link href={"/support/new?brand="+j.ref+"&revision=1"} className={action}>Request a revision</Link></>}
      {tab==="messages"&&<><h2 className="font-bold">Project conversations</h2>{tickets?.error?<p>Messages unavailable.</p>:tickets?.data?.length?tickets.data.map(t=><Link className="block py-3 text-primary" key={t.id} href={"/support/"+t.id}>{t.subject} · {t.status} →</Link>):<p className="my-2 text-sm">No conversations for this project yet.</p>}<Link href={"/support/new?brand="+j.ref} className={action}>New message</Link></>}
      {tab==="timeline"&&<><h2 className="mb-4 font-bold">Project progress</h2><ol className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">{Object.entries(stages).filter(([k])=>k!=="closed"||j.status==="closed").map(([k,v])=><li className={j.status===k?"rounded bg-blue-900 p-3 font-bold text-white":"rounded bg-slate-50 p-3 text-slate-600"} key={k}>{v}{j.status===k&&<small className="block">Current stage</small>}</li>)}</ol><p className="mt-4 text-sm">Created {formatDate(j.created_at)} · Last stage update {formatDate(j.status_changed_at??j.created_at)}</p><p className="text-sm text-slate-600">The highlighted stage is confirmed. Your team will confirm the schedule.</p></>}
