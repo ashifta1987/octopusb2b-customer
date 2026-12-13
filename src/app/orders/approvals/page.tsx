@@ -1,3 +1,4 @@
+import {Monthly} from "@/components/PurchaseControls";
 import {Shell} from "@/components/shell/Shell";
 import {Card,PageHead,formatDate} from "@/components/detail";
 import {ButtonLink,LoadFailed} from "@/components/catalogue/parts";
@@ -42,6 +43,7 @@ async function Company({org,multiple}:{org:string;multiple:boolean}){
  const name=multiple?(await supabase.from("organizations").select("name").eq("id",org).maybeSingle().returns<{name:string}|null>()).data?.name:null;
  return <section className="space-y-3">
  <h2 className="text-sm font-semibold text-heading">{name && name+" · "}{humanise(data.role)} access</h2>
+ <Monthly org={org}/>
  <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,36%)]">
  <Card title={owner?"Company purchases":"My purchases"}>
  <p className="text-xs text-slate-600">Pending requests first · up to 100 entries</p>

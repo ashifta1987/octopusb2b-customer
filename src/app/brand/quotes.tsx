@@ -1,3 +1,4 @@
+import {PurchaseGate} from "@/components/PurchaseControls";
 import {getViewer} from "@/lib/viewer";
 async function client(){return (await getViewer()).supabase}
 import {ReviewForm} from "./review-form";
@@ -49,6 +50,7 @@ export async function Quotes({project}:{project:string}){
     {q.feedback&&<p className="whitespace-pre-wrap rounded bg-slate-50 p-3">Customer feedback — {q.feedback}</p>}
     {q.authorized_at&&<p>Production authorized · {day(q.authorized_at)}</p>}
     {q.released_at&&<p>Released by HQ · {day(q.released_at)}</p>}
+    {q.active&&!q.decision&&<PurchaseGate kind="brand" id={q.id}/>}
     {q.active&&!q.authorized_at&&q.decision!=="changes"&&(!state.owner?<p>Only the company owner can respond.</p>:q.decision==="accepted"?
      <ReviewForm key="authorize" submit={submit} label="Authorize production">
       <input type="hidden" name="action" value="authorize"/>
