@@ -87,8 +87,8 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
           <>
             <ButtonLink href={`/orders/${encodeURIComponent(order.code)}/cancel`}>Cancel order</ButtonLink>
             {owed > 0 && (
-              <ButtonLink href="/pay" primary>
-                Pay {money(owed, order.currency)}
+              <ButtonLink href={`/support/new?payment=${encodeURIComponent(order.code)}`} primary>
+                Request payment instructions
               </ButtonLink>
             )}
           </>

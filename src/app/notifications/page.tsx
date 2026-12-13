@@ -1,3 +1,6 @@
+import type {Database} from "@/lib/database.types";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { Shell } from "@/components/shell/Shell";
 import { EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { PageHead } from "@/components/detail";
@@ -21,9 +24,22 @@ function ago(iso: string) {
 
 /** Only relative links stay inside the portal; anything else is shown without a link. */
 function safeLink(link: string | null) {
+  if(link==="/account/dropship/pushed") return "/dropship/pushed";
   return link && link.startsWith("/") && !link.startsWith("//") ? link : null;
 }
 
+async function markRead(id:string) {
+  "use server";
+  const {user,supabase}=await getViewer();
+  if(!user) redirect("/sign-in?next=/notifications");
+  const patch:Pick<Database["public"]["Tables"]["notifications"]["Update"],"read_at">={read_at:new Date().toISOString()};
+  const table=supabase.from("notifications");
+  // Generated computed fields narrow the SDK mutation generic to never.
+  const update=table.update.bind(table) as unknown as (values:typeof patch)=>ReturnType<typeof table.update>;
+  const {error}=await update(patch).eq("user_id",user.id).eq("id",id).is("read_at",null);
+  if(error) redirect("/notifications?failed=1");
+  revalidatePath("/notifications");
+}
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const tab = firstParam(sp.tab) ?? "unread";
@@ -41,6 +57,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   return (
     <Shell>
       {head}
+      {sp.failed && <p role="alert">Could not update this notification.</p>}
       <FilterTabs
         tabs={[
           { label: "Unread", href: withParams("/notifications", { tab: "unread" }), count: unread.length, on: tab !== "all" },
@@ -67,6 +84,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                       {n.service && ` · ${humanise(n.service)}`}
                     </div>
                   </div>
+                  {!n.read_at && n.user_id===user.id && <form action={markRead.bind(null,n.id)}><button className="rounded border border-blue-200 px-2 py-1 text-xs font-semibold text-primary">Mark read</button></form>}
                   {href && (
                     <Link href={href} className="text-[12px] font-semibold text-primary">
                       Open
@@ -78,7 +96,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           </ul>
         )}
         <p className="mt-3 text-[12px] text-[#6B7280]">
-          Marking notifications as read is not available yet.{" "}
+          Personal notifications can be marked read. Shared company notices remain visible.{" "}
           <Link href="/settings" className="text-primary">
             Settings
           </Link>

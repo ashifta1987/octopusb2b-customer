@@ -4,42 +4,44 @@ import { signOut } from "@/app/auth/actions";
 export function TopBar({
   signInHref = "/sign-in",
   email,
+  role,
   avatar,
   name,
 }: {
   signInHref?: string;
   email?: string | null;
+  role?: string;
   avatar?: string | null;
   name?: string | null;
 }) {
   const initials = (name ?? email)?.slice(0, 2).toUpperCase() ?? "—";
   return (
-    <header className="flex flex-wrap items-center gap-4 border-b border-line bg-white px-5 py-2.5">
-      <div className="whitespace-nowrap text-[13px] font-semibold text-heading">
+    <header className="flex flex-wrap items-center gap-2 pl-14 lg:pl-5 lg:gap-4 border-b border-line bg-white pr-3 py-2.5">
+      <div className="hidden xl:block whitespace-nowrap text-[13px] font-semibold text-heading">
         Customer portal
       </div>
 
       <Link
         href="/search"
         aria-label="Search"
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-[9px] border border-line bg-[#F6F7F9] px-2.5 py-2"
+        className="flex min-w-0 w-full order-last lg:order-none lg:flex-1 items-center gap-2 rounded-[9px] border border-line bg-[#F6F7F9] px-2.5 py-2"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA1AE" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
         </svg>
         <span className="flex-1 truncate text-[13px] text-[#8A909C]">
-          Search orders, quotes, products, invoices… or type a command
+          Search orders, quotes, products, invoices…
         </span>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd>
       </Link>
 
-      <Link
-        href="/rfq"
-        className="whitespace-nowrap rounded-[9px] bg-primary px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-primary-hover"
-      >
-        + New
-      </Link>
+      <details className="relative">
+        <summary className="cursor-pointer list-none whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
+        <div className="absolute left-0 top-full z-40 mt-1 w-52 rounded-md border border-blue-200 bg-white p-1 shadow-md">
+          {[["/rfq","Request a quote"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
+        </div>
+      </details>
 
       <Link href="/cart" aria-label="Quote cart" className="text-[#6B7280]">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -54,7 +56,7 @@ export function TopBar({
         </svg>
       </Link>
 
-      <div className="flex items-center gap-2 whitespace-nowrap">
+      <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
         {email ? (
           <>
             {avatar ? (
@@ -76,9 +78,9 @@ export function TopBar({
                 {initials}
               </span>
             )}
-            <span className="text-[12px] leading-tight">
+            <span className="hidden sm:block text-[12px] leading-tight">
               <span className="block max-w-36 truncate font-semibold text-heading">{name ?? email}</span>
-              <span className="block text-[11px] text-[#6B7280]">Buyer</span>
+              <span className="block text-[11px] text-[#6B7280]">{role ?? "My account"}</span>
             </span>
             <form action={signOut}>
               <button

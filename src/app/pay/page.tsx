@@ -23,12 +23,11 @@ export default function PayStub() {
           Paying an order from your wallet is not available in the portal yet.
         </p>
         <p className="mt-1 text-[13px] text-[#6B7280]">
-          Nothing has been charged. You can still top up your wallet so the credit is ready, and your invoices show
-          what is due.
+          Nothing has been charged. Select your order and request payment instructions from its details page.
         </p>
         <div className="mt-3 flex gap-2">
-          <ButtonLink href="/wallet/top-up" primary>
-            Top up wallet
+          <ButtonLink href="/orders" primary>
+            Select order
           </ButtonLink>
           <ButtonLink href="/invoices">See invoices</ButtonLink>
         </div>

@@ -174,9 +174,9 @@ export default async function CartPage() {
                   <span className="text-heading">quoted</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#6B7280]">30% to lock</span>
+                  <span className="text-[#6B7280]">Deposit</span>
                   <span className="font-semibold text-heading tabular-nums">
-                    {priced ? money(Math.round(indicative * 0.3), "USD") : "—"}
+                    Shown on quote
                   </span>
                 </div>
               </div>

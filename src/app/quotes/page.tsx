@@ -26,6 +26,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
 
   return (
     <Shell>
+      {firstParam(sp.review)==="expired" && <p role="alert">This quote is no longer available for acceptance. Check your orders or request an updated offer.</p>}
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Quotes</h1>
         <div className="grow" />

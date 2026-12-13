@@ -182,7 +182,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 { label: "Seller", value: "Octopus, as principal" },
                 { label: "Made by", value: "A factory in our network — named with your quote" },
                 { label: "Manufacturing country", value: product.origin_country },
-                { label: "Payment", value: "Prepaid wallet. No escrow." },
+                { label: "Payment", value: "See the quote and invoice for payment terms." },
               ]}
             />
           </Card>
@@ -249,7 +249,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <Card title="Other ways to request it" aside="Every path is a request — nothing is bought at a listed price">
             <div className="grid grid-cols-2 gap-2">
               {[
-                { t: "Order a sample", tag: "Evaluate first", tone: "grey", href: `/sample?product=${product.id}`, sub: "Check the product before you commit to a run" },
+                { t: "Request a sample", tag: "Evaluate first", tone: "grey", href: `/support/new?sample=${encodeURIComponent(product.id)}&item=${encodeURIComponent(product.title.slice(0,95))}`, sub: "Check the product before you commit to a run" },
                 { t: "Request an MOQ pool", tag: "Below MOQ", tone: "amber", href: "/pools", sub: "Factory price by sharing a run with other buyers" },
                 { t: "Request Make My Brand", tag: "OEM / logo", tone: "blue", href: `/brand/new?product=${product.id}`, sub: "Logo, box and manual produced with the run" },
                 { t: "Request private dropshipping", tag: "Your own stock", tone: "blue", href: `/dropship/new?product=${product.id}&private=1`, sub: "Your own stock in our warehouse, sold only by you" },
@@ -274,9 +274,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <h3 className="text-[14px] font-[650] text-heading">How the order is structured</h3>
             <p className="mt-1.5 text-[13px] leading-5 text-[#374151]">
               Octopus is the seller on every order. We buy from the factory and sell to you, so your invoice,
-              payment and any claim run through Octopus. You pay from your wallet: prepaid credit you top up,
-              not an escrow account. Unspent credit is refundable to the account it came from, never paid out as
-              cash. 30% advance, 70% before shipment and before the bill of lading.
+              payment and any claim run through Octopus. Review the deposit and total on your quote. Request payment instructions from the order page.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[10.5px] font-semibold tracking-wide text-[#3F3F46]">
               {[incoterm ? `${incoterm} · INCOTERMS 2020` : null, "HONG KONG LAW", "HKIAC ARBITRATION", "WALLET PREPAYMENT"]
