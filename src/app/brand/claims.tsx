@@ -1,3 +1,4 @@
+import {Evidence} from "./evidence";
 import Link from "next/link";
 import {randomUUID} from "node:crypto";
 import {getViewer} from "@/lib/viewer";
@@ -28,7 +29,7 @@ export async function Claims({project}:{project:string}){
   const file=form.get("evidence");
   let path:string|null=null;
   if(file instanceof File&&file.size){
-   if(file.size>5242880)return "Choose a file up to 5 MB.";
+   if(file.size>2097152)return "Choose a file up to 2 MB.";
    const header=Buffer.from(await file.slice(0,8).arrayBuffer()).toString("hex");
    const ext=file.type==="application/pdf"&&header.startsWith("255044462d")?"pdf":file.type==="image/png"&&header==="89504e470d0a1a0a"?"png":file.type==="image/jpeg"&&header.startsWith("ffd8ff")?"jpg":null;
    if(!ext)return "Choose a JPEG, PNG or PDF.";
@@ -52,7 +53,7 @@ export async function Claims({project}:{project:string}){
      <label>Requested outcome<select name="remedy" className={field} required defaultValue=""><option value="" disabled>Choose an outcome</option>{Object.entries(remedies).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
      <label>Affected units<input type="number" min={1} max={s.remaining} name="qty" className={field} required/></label>
      <label>What happened? Include parcel or tracking details.<textarea name="note" className={field} maxLength={2000} required/></label>
-     <label>Optional evidence (JPEG, PNG or PDF up to 5 MB)<input type="file" className={field} name="evidence" accept="image/jpeg,image/png,application/pdf"/></label>
+     <label>Optional evidence (JPEG, PNG or PDF up to 2 MB)<Evidence className={field}/></label>
      <label><input type="checkbox" name="confirm" required/> I confirm the details. I will wait for instructions before returning goods.</label>
     </ReviewForm>
    </details>:<p>Only the company owner can submit a request.</p>)}
