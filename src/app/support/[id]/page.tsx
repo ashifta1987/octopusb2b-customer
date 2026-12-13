@@ -9,7 +9,7 @@ async function thread(id:string){
   const {user,orgIds,supabase}=await getViewer();
   if(!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   if(!user) redirect("/sign-in?next=/support/"+id);
-  const {data:ticket}=await supabase.from("tickets").select("id,org_id,subject,status,code").eq("id",id).in("org_id",orgIds).maybeSingle();
+  const {data:ticket}=await supabase.from("tickets").select("id,org_id,subject,status,code").eq("id",id).in("org_id",orgIds).maybeSingle().returns<{id:string;status:string;subject:string;code:string}|null>();
   if(!ticket) notFound();
   return {ticket,supabase};
 }
@@ -29,7 +29,7 @@ export default async function Conversation({params,searchParams}:{params:Promise
   const {id}=await params;
   const sp=await searchParams;
   const {ticket,supabase}=await thread(id);
-  const {data,error}=await supabase.from("ticket_messages").select("id,body,is_staff,created_at").eq("ticket_id",ticket.id).eq("internal",false).order("created_at");
+  const {data,error}=await supabase.from("ticket_messages").select("id,body,is_staff,created_at").eq("ticket_id",ticket.id).eq("internal",false).order("created_at").returns<{id:string;body:string;is_staff:boolean;created_at:string}[]>();
   return <Shell><div className="mx-auto max-w-3xl space-y-4">
     <Link href="/support" className="text-primary">← Support</Link>
     <h1 className="text-xl font-bold text-heading">{ticket.code} · {ticket.subject}</h1>

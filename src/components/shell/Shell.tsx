@@ -6,7 +6,7 @@ import { getViewer } from "@/lib/viewer";
 export async function Shell({ children, signInHref }: { children: React.ReactNode; signInHref?: string }) {
   // Shares the request's single auth call with getViewer().
   const {user,orgIds,supabase} = await getViewer();
-  const membership = user && orgIds.length === 1 ? (await supabase.from("org_members").select("member_role").eq("user_id",user.id).eq("org_id",orgIds[0]).maybeSingle()).data : null;
+  const membership = user && orgIds.length === 1 ? (await supabase.from("org_members").select("member_role").eq("user_id",user.id).eq("org_id",orgIds[0]).maybeSingle().returns<{member_role:string}|null>()).data : null;
 
   return (
     <div className="flex min-h-screen">

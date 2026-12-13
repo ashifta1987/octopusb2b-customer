@@ -1,3 +1,4 @@
+import type {Database} from "@/lib/database.types";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { Shell } from "@/components/shell/Shell";
@@ -31,7 +32,11 @@ async function markRead(id:string) {
   "use server";
   const {user,supabase}=await getViewer();
   if(!user) redirect("/sign-in?next=/notifications");
-  const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",user.id).eq("id",id).is("read_at",null);
+  const patch:Pick<Database["public"]["Tables"]["notifications"]["Update"],"read_at">={read_at:new Date().toISOString()};
+  const table=supabase.from("notifications");
+  // Generated computed fields narrow the SDK mutation generic to never.
+  const update=table.update.bind(table) as unknown as (values:typeof patch)=>ReturnType<typeof table.update>;
+  const {error}=await update(patch).eq("user_id",user.id).eq("id",id).is("read_at",null);
   if(error) redirect("/notifications?failed=1");
   revalidatePath("/notifications");
 }

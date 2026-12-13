@@ -16,9 +16,9 @@ function context(sp: Search) {
   const sample=firstParam(sp.sample);
   if(sample) return {subject:"Sample request · "+(firstParam(sp.item)||sample).slice(0,70),body:"Please confirm sample cost, availability and shipping before placing an order.\nProduct ID: "+sample+"\nQuantity: 1\nDestination: ", category:"sourcing"};
   const document=firstParam(sp.document);
-  if(document) return {subject:"PDF request · "+document,body:"Please send me an authorized PDF copy of "+document+".",category:"general"};
+  if(document) return {subject:"PDF request · "+document,body:"Please send me an authorized PDF copy of "+document+".",category:"payment"};
   const payment=firstParam(sp.payment);
-  if(payment) return {subject:"Payment instructions · "+payment,body:"Please confirm the amount due and payment instructions for order "+payment+".",category:"order"};
+  if(payment) return {subject:"Payment instructions · "+payment,body:"Please confirm the amount due and payment instructions for order "+payment+".",category:"payment"};
   const job=firstParam(sp.push);
   if(job) return {subject:"Review failed product push",body:"Please help resolve product push "+job+".",category:"dropship"};
   const pairs: [string, string][] = [

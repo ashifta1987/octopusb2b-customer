@@ -24,11 +24,11 @@ export const dynamic = "force-dynamic";
 async function review(id:string) {
   const {supabase,user,orgIds}=await getViewer();
   if(!user) return null;
-  const {data:q}=await supabase.from("quotes").select("id,rfq_id,code,status,valid_until,unit_price_cents,quantity,shipping_cents,currency").eq("id",id).maybeSingle();
+  const {data:q}=await supabase.from("quotes").select("id,rfq_id,code,status,valid_until,unit_price_cents,quantity,shipping_cents,currency").eq("id",id).maybeSingle().returns<Pick<QuoteRow,"id"|"rfq_id"|"code"|"status"|"valid_until"|"unit_price_cents"|"quantity"|"shipping_cents"|"currency">|null>();
   if(!q || !["sent","viewed"].includes(q.status) || !q.valid_until || !(Date.parse(q.valid_until)>Date.now()) || q.shipping_cents==null) return null;
   const [r,terms,entity,pct]=await Promise.all([
-    supabase.from("rfqs").select("org_id").eq("id",q.rfq_id).maybeSingle(),
-    supabase.from("terms_versions").select("id,version").eq("kind","general").eq("status","published").order("published_at",{ascending:false}).limit(1).maybeSingle(),
+    supabase.from("rfqs").select("org_id").eq("id",q.rfq_id).maybeSingle().returns<{org_id:string}|null>(),
+    supabase.from("terms_versions").select("id,version").eq("kind","general").eq("status","published").order("published_at",{ascending:false}).limit(1).maybeSingle().returns<{id:string;version:string}|null>(),
     rpc(supabase,"current_legal_entity_id",{p_at:new Date().toISOString()}),
     rpc(supabase,"setting",{p_key:"deposit_pct"})
   ]);
