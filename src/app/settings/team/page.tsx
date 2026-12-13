@@ -40,7 +40,10 @@ async function change(kind:string,id:string,_:FormState,form:FormData):Promise<F
   const validRole=role==="manager"||role==="support";
   let result;
   if(kind==="invite" && validRole && email && email.length<=200){
-    result=await rpc(supabase,"ds_team_invite",{p_email:email,p_role:role});
+    if(form.has("deliver")){
+      const invite=supabase.rpc.bind(supabase) as unknown as (name:string,params:{p_email:string;p_role:string})=>PromiseLike<{error:{message:string}|null}>;
+      result=await invite("portal_invite_email",{p_email:email,p_role:role});
+    }else result=await rpc(supabase,"ds_team_invite",{p_email:email,p_role:role});
   }else if(kind==="cancel" && team.invites.some(i=>i.id===id)){
     result=await rpc(supabase,"ds_team_invite_cancel",{p_id:id});
   }else{
@@ -56,7 +59,7 @@ async function change(kind:string,id:string,_:FormState,form:FormData):Promise<F
   }
   revalidatePath("/settings");
   revalidatePath(path);
-  redirect(path+"?done="+kind);
+  redirect(path+"?done="+(kind==="invite"&&form.has("deliver")?"queued":kind));
 }
 function Roles({value="support"}:{value?:string}){
   return <select className={field} name="role" aria-label="Dropshipping role" defaultValue={value}><option value="support">Support</option><option value="manager">Manager</option></select>;
@@ -70,7 +73,7 @@ export default async function TeamPage({searchParams}:{searchParams:Promise<{don
  const activity=owner?await (supabase.rpc.bind(supabase) as unknown as (name:"customer_team_activity")=>PromiseLike<{data:Activity[]|null;error:unknown}>)("customer_team_activity"):null;
  return <Shell>{head}
  <p className="mb-3 text-sm">Your dropshipping role · <strong>{humanise(team.my_role)}</strong></p>
- {done && <p role="status" className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">{done==="invite"?"Invitation created. Share the sign-in instructions below.":done==="cancel"?"Invitation cancelled.":done==="remove"?"Company membership removed.":"Dropshipping role updated."}</p>}
+ {done && <p role="status" className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">{done==="queued"?"Invitation created and queued for email delivery.":done==="invite"?"Invitation created. Share the sign-in instructions below.":done==="cancel"?"Invitation cancelled.":done==="remove"?"Company membership removed.":"Dropshipping role updated."}</p>}
  <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,36%)]">
  <div className="min-w-0 space-y-4">
  <Card title={"Members · "+team.team.length}>
@@ -103,10 +106,10 @@ export default async function TeamPage({searchParams}:{searchParams:Promise<{don
  </div></Card>
  {canEdit&&<Card title="Invite an employee"><TeamForm action={change.bind(null,"invite","")} submit="Create invitation">
  <label className="block text-sm">Work email<input type="email" required maxLength={200} className={field+" mb-3"} name="email"/></label>
- <Roles/><p className="mt-2 text-xs">New Support members join as company viewers. Managers join as buyers.</p>
+ <Roles/><label className="mt-3 block text-sm"><input type="checkbox" name="deliver" defaultChecked/> Email sign-in instructions to this employee</label><p className="mt-2 text-xs">New Support members join as company viewers. Managers join as buyers.</p>
  </TeamForm></Card>}
  {owner&&<Card title={"Pending invitations · "+team.invites.length}>
- <p className="text-xs">No email is sent automatically. Ask the recipient to sign in with the invited email at <span className="break-all font-semibold">https://app.octopusb2b.com/account/invitations</span> and select Join this team.</p>
+ <p className="text-xs">If the invitation email hasn’t arrived, ask the recipient to sign in with the invited email at <span className="break-all font-semibold">https://app.octopusb2b.com/account/invitations</span> and select Join this team.</p>
  {team.invites.map(i=><details key={i.id} className="mt-3 break-words border-t pt-3 text-sm"><summary className="cursor-pointer">{i.email} · {humanise(i.ds_role)}</summary>
  <p>Expires {formatDate(i.expires_at)}</p>
  {canEdit&&<TeamForm action={change.bind(null,"cancel",i.id)} submit="Cancel invitation"><input type="hidden" name="id" value={i.id}/></TeamForm>}</details>)}
