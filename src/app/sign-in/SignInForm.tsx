@@ -39,7 +39,13 @@ export function SignInForm() {
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const e = p.get("error");
-    if (e) setError(e === "no_code" ? "That sign-in link has expired. Please try again." : e);
+    if (e === "no_code" || /expired|otp_expired/i.test(e ?? "")) {
+      setError("This link is invalid or expired. Request a new link and open only the latest email in this browser.");
+    } else if (/code verifier|code challenge|pkce/i.test(e ?? "")) {
+      setError("We could not verify this sign-in. Start again here and finish in the same browser on this device. For email, use only the newest link.");
+    } else if (e) {
+      setError("Sign-in failed. Please try again or contact support if the problem continues.");
+    }
     const next = p.get("next");
     setRedirectTo(
       `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
@@ -97,8 +103,7 @@ export function SignInForm() {
         <div className="mt-6" role="status">
           <div className="rounded-card border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3.5 text-[13.5px] leading-5 text-[#166534]">
             <strong className="font-semibold">Check your inbox.</strong> A sign-in link is on its
-            way to <span className="font-semibold break-all">{sentTo}</span>. It is good for one
-            hour.
+            way to <span className="font-semibold break-all">{sentTo}</span>. Open the newest link in this browser on this device.
           </div>
           <button
             type="button"
