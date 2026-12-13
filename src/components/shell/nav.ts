@@ -3,7 +3,7 @@ export type NavGroup = { group: string | null; items: NavItem[] };
 
 /** Sidebar structure — matches the customer design exactly. */
 export const NAV: NavGroup[] = [
-  { group: null, items: [{ href: "/dashboard", label: "Dashboard" }] },
+  { group: null, items: [{ href: "/dashboard", label: "Dashboard" }, { href: "/octo", label: "Ask Octo" }] },
   {
     group: "CATALOGUE",
     items: [
@@ -77,6 +77,7 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/integrations": { label: "My channels", href: "/integrations" },
   "/visit-china": { label: "Visit China", href: "/visit-china" },
   "/settings": { label: "Settings", href: "/settings" },
+  "/octo": { label: "Ask Octo", href: "/octo" },
   "/support": { label: "Support", href: "/support" },
   "/help": { label: "Support", href: "/support" },
   "/terms": { label: "Settings", href: "/settings" },

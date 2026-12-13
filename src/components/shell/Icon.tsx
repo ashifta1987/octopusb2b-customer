@@ -1,4 +1,5 @@
 const P: Record<string, string> = {
+  "Ask Octo": "M4 4h16v13H9l-5 4zM8 10h1M12 10h1M16 10h1",
   Dashboard:
     "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   "Sourcing catalogue": "M21 8l-9-5-9 5 9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
