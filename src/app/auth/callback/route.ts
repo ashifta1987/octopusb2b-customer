@@ -48,6 +48,8 @@ async function ensureAccount(supabase: Awaited<ReturnType<typeof createClient>>)
       return;
     }
     if ((data ?? []).length > 0) return;
+    const invites = await rpc(supabase, "ds_team_invites_for_me");
+    if (Array.isArray(invites.data) && invites.data.length) return "/account/invitations";
     const result = await openAccount();
     if (result && !result.ok) console.error("[auth/callback] could not open an account:", result.message);
   } catch (e) {
@@ -71,8 +73,8 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      await ensureAccount(supabase);
-      return NextResponse.redirect(`${origin}${next}`);
+      const invitation = await ensureAccount(supabase);
+      return NextResponse.redirect(`${origin}${invitation ?? next}`);
     }
     console.error("[auth/callback] code exchange failed:", error.message);
     return NextResponse.redirect(`${origin}/sign-in?error=${encodeURIComponent(error.message)}`);
