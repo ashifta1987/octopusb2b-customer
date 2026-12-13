@@ -1,6 +1,6 @@
 import { Shell } from "@/components/shell/Shell";
 import { Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
-import { Card, Intro, PageHead, Table, TwoCol } from "@/components/detail";
+import { Intro, PageHead, Table } from "@/components/detail";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
@@ -18,7 +18,12 @@ function when(iso: string | null) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-const marketplaces = [["woocommerce", "WooCommerce"], ["ebay", "eBay"]] as const;
+const groups = [
+  { title: "Upcoming channels", note: "WooCommerce and eBay are in testing. Live store connections are not available yet.", items: [["woocommerce","WooCommerce"],["ebay","eBay"]] },
+  { title: "Online stores", items: [["bigcommerce","BigCommerce"],["magento","Magento"],["opencart","OpenCart"],["prestashop","PrestaShop"],["salla","Salla"],["wix","Wix"],["zid","Zid"]] },
+  { title: "Marketplaces and social commerce", items: [["amazon","Amazon"],["etsy","Etsy"],["lazada","Lazada"],["shopee","Shopee"],["tiktok_shop","TikTok Shop"],["walmart","Walmart"]] },
+];
+const marketplaces = groups.flatMap(group => group.items);
 const fields = [["sync_stock", "Stock"], ["sync_prices", "Prices"], ["send_tracking", "Tracking"], ["cancel_on_store_cancel", "Cancel when the store cancels"]] as const;
 
 async function changeChannel(form: FormData) {
@@ -35,7 +40,7 @@ async function changeChannel(form: FormData) {
     const p = Object.fromEntries(fields.map(([key]) => [key, form.get(key) === "on"]));
     const saved = await rpc(supabase,"ds_channel_settings_save",{p_channel:channel,p});
     if (saved.error) redirect(fail);
-  } else if (!connected && marketplaces.some(([id]) => id === channel) && (action === "join" || action === "leave")) {
+  } else if (!readDsChannels(data).connections.some(c => c.platform === channel) && marketplaces.some(([id]) => id === channel) && (action === "join" || action === "leave")) {
     const saved = await rpc(supabase,"ds_channel_waitlist",{p_channel:channel,p_join:action === "join"});
     if (saved.error) redirect(fail);
   } else redirect(fail);
@@ -50,7 +55,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
     <>
       <PageHead title="My sales channels" />
       <Intro>
-        Review your connected stores and manage how Octopus Commerce handles each sales channel.
+        Manage your stores, see upcoming integrations and request channels for your business.
       </Intro>
     </>
   );
@@ -64,37 +69,25 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
 
   const settings = isObj(data) && isObj(data.settings) ? data.settings : {};
   const waitlist = isObj(data) && Array.isArray(data.waitlist) ? data.waitlist : [];
+  const existing = new Set(connections.map(c => c.platform));
   const active = new Set(connections.filter(c => c.status === "active").map(c => c.platform));
   return (
     <Shell>
       {head}
       {result === "saved" && <p role="status">Channel preferences saved.</p>}
       {result === "failed" && <p role="alert">Could not save. Check your setup permissions and plan or contact Support.</p>}
-      <TwoCol
-        aside={
-          <>
-            <Card title="Who can change this">
-              <p className="text-[12px] leading-5 text-[#6B7280]">
-                Only an owner can connect or disconnect a channel. Buyers and finance can see this page but not change it.
-              </p>
-            </Card>
-            <Card title="Octopus Commerce">
-              <div className="grid gap-3 text-sm text-primary">
-                <Link href="/dropship">Store orders and listings</Link>
-                <Link href="/dropship-catalogue">Browse products</Link>
-                <Link href="/support/new?topic=channel">Request store setup</Link>
-              </div>
-            </Card>
-          </>
-        }
-      >
+      <nav aria-label="Commerce shortcuts" className="my-4 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-white p-3 text-sm font-semibold text-blue-900">
+        <Link className="rounded bg-blue-900 px-3 py-2 text-white" href="/support/new?topic=channel">Request store setup</Link>
+        <Link className="hover:underline" href="/dropship">Orders and listings</Link>
+        <Link className="hover:underline" href="/dropship-catalogue">Browse products</Link>
+      </nav>
         {error ? (
           <LoadFailed what="Your sales channels" />
         ) : (
           <>
             <section>
               <div className="mb-2 flex items-baseline justify-between">
-                <h2 className="text-[14px] font-[650] text-heading">Sales channels</h2>
+                <h2 className="text-[14px] font-[650] text-heading">Your stores</h2>
                 {storesUsed != null && storesLimit != null && (
                   <span className="text-[12px] text-[#6B7280]">
                     {storesUsed} of {storesLimit} stores{planName ? ` on ${planName}` : ""}
@@ -108,7 +101,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                   action={{ label: "Ask Support to connect", href: "/support/new?topic=channel" }}
                 />
               ) : (
-                <Table
+                <div className="overflow-x-auto"><Table
                   caption="Connected sales channels"
                   head={[{ label: "Channel" }, { label: "Store" }, { label: "Status" }, { label: "Sync preferences" }, { label: "Last sync" }]}
                 >
@@ -129,7 +122,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                       <td>{c.lastSyncAt ? when(c.lastSyncAt) : "No sync recorded"}</td>
                     </tr>
                   ))}
-                </Table>
+                </Table></div>
               )}
               {["shopify","woocommerce","ebay"].filter(id => active.has(id)).map(id => {
                 const prefs = settings[id];
@@ -143,20 +136,40 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                   </form>
                 </details>;
               })}
-              {marketplaces.some(([id]) => !active.has(id)) && <div className="mt-5">
-                <h2 className="font-semibold text-heading">Upcoming marketplaces</h2>
-                <p className="my-2 text-sm">Joining the waitlist does not connect a store or transfer orders.</p>
-                {marketplaces.filter(([id]) => !active.has(id)).map(([id,label]) =>
-                  <form action={changeChannel} key={id} className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 py-3 text-sm">
-                    <input type="hidden" name="channel" value={id}/>
-                    <strong>{label}{waitlist.includes(id) ? " · Waitlisted" : ""}</strong>
-                    <button className="rounded border border-blue-700 px-3 py-2 text-blue-800" name="action" value={waitlist.includes(id) ? "leave" : "join"}>{waitlist.includes(id) ? "Leave waitlist" : "Join waitlist"}</button>
-                  </form>)}
-              </div>}
+              <p className="mt-3 text-xs text-slate-600">Store setup and channel changes require the appropriate account permissions.</p>
             </section>
+            {groups.map(({title,note,items},index) => {
+              const visible = items.filter(([id]) => !existing.has(id));
+              if (!visible.length) return null;
+              return <section key={title} className="mt-6">
+                <h2 className="flex items-center gap-2 rounded-t-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-950">
+                  {title} <span className="rounded bg-blue-900 px-2 py-0.5 text-xs text-white">{visible.length}</span>
+                </h2>
+                <div className="rounded-b-md border border-t-0 border-blue-200 bg-white p-4">
+                  <p className="mb-3 text-sm text-slate-600">{note ?? "Request only. These channels have no confirmed launch date."}</p>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {visible.map(([id,label]) => {
+                      const joined = waitlist.includes(id);
+                      return <form key={id} action={changeChannel} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3">
+                        <input type="hidden" name="channel" value={id}/>
+                        <div>
+                          <h3 className="text-sm font-semibold text-blue-950">{label}</h3>
+                          <p className="mt-1 text-xs text-slate-600">{joined ? "On your waitlist" : index === 0 ? "In testing" : "Request only"}</p>
+                        </div>
+                        <button name="action" value={joined ? "leave" : "join"} aria-label={(joined ? "Leave waitlist for " : "Join waitlist for ") + label}
+                          className={joined ? "rounded border border-slate-300 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50" : "rounded border border-blue-700 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50"}>
+                          {joined ? "Leave waitlist" : "Join waitlist"}
+                        </button>
+                      </form>;
+                    })}
+                  </div>
+                </div>
+              </section>;
+            })}
+            <p className="mt-4 text-sm text-slate-600">Joining a waitlist records interest only. No store data is shared. <Link className="font-semibold text-blue-800 underline" href="/support/new?topic=channel">Suggest another channel</Link></p>
           </>
         )}
-      </TwoCol>
+
     </Shell>
   );
 }
