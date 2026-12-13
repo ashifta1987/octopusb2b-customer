@@ -53,8 +53,8 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   if (fees.error) console.error("[trip] tk_trip_fees failed:", fees.error.message);
 
   const title = label || `Trip ${trip.seq}`;
-  const agreed = (fees.data ?? []).find((f) => /approv|active|accept/i.test(f.status));
-  const pending = (fees.data ?? []).find((f) => /propos|pending|await/i.test(f.status));
+  const agreed = (fees.data ?? []).find((f) => f.status === "active");
+  const pending = (fees.data ?? []).find((f) => f.status === "pending_approval");
   const extra = Math.max(0, trip.travellers - trip.included_travellers);
   const slots = Array.from({ length: trip.travellers }, (_, i) => (travellers.data ?? []).find((t) => t.position === i + 1) ?? null);
 
@@ -88,6 +88,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
               />
             </Card>
             <Card title="Fee">
+              {fees.error ? <LoadFailed what="Trip fees" /> : <>
               <KV rows={breakdown.map(([k, v]) => [k, v === 0 ? "Free" : money(v, "USD")])} />
               <div className="mt-2 border-t border-line pt-2">
                 <KV
@@ -99,18 +100,20 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
                   ]}
                 />
               </div>
-              {pending && !agreed && (
+              {pending && (
                 <p className="mt-2 text-[12px] text-[#854D0E]">
                   A fee of {money(pending.amount_cents, pending.currency)} has been proposed for this trip and is waiting
                   for approval.
                 </p>
               )}
+              </>}
               <p className="mt-2 text-[12px] text-[#6B7280]">Flights and hotel are booked by you.</p>
             </Card>
           </>
         }
       >
         <Card title="Itinerary">
+          {trip.status === "requested" && <p className="mb-3 rounded-control bg-blue-50 p-3 text-sm text-heading">Request received. Wait for the trip desk to confirm dates and fees before booking travel.</p>}
           {trip.itinerary ? (
             <PlainText text={trip.itinerary} />
           ) : (
@@ -122,7 +125,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
         </Card>
 
         <Card title="Travellers and passports">
-          <ul className="divide-y divide-[#EEF0F4]">
+          {travellers.error || canUpload.error ? <LoadFailed what="Traveller details" /> : <ul className="divide-y divide-[#EEF0F4]">
             {slots.map((t, i) => (
               <li key={i} className="flex items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1 text-[13px]">
@@ -141,7 +144,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
                     </ActionForm>
                   </>
                 ) : (
-                  canUpload.data === false ? (
+                  canUpload.data !== true ? (
                     <span className="text-[12px] text-[#6B7280]">Uploads closed</span>
                   ) : (
                     <PassportUpload projectId={trip.project_id} tripId={trip.id} position={i + 1} />
@@ -149,7 +152,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
                 )}
               </li>
             ))}
-          </ul>
+          </ul>}
           <p className="mt-2 text-[12px] text-[#6B7280]">{retention}</p>
         </Card>
 
@@ -162,6 +165,10 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
               next. Available after the trip.
             </Muted>
           )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <ButtonLink href={"/turnkey-projects?project="+trip.project_id}>Review project</ButtonLink>
+            <ButtonLink href={"/support/new?trip="+trip.id}>Follow up with the trip desk</ButtonLink>
+          </div>
         </Card>
       </TwoCol>
     </Shell>

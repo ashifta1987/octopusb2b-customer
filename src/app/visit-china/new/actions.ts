@@ -7,33 +7,19 @@ import { rpc } from "@/lib/rpc";
 import { readTripEstimate, readTripRequestId } from "@/lib/untyped";
 import type { FormState } from "@/components/forms";
 
-export type TripInput = {
-  start: string;
-  end: string;
-  travellers: number;
-  visaLetters: number;
-  carDays: number;
-  airportPickups: number;
-  hotelHelp: boolean;
-};
-
+import { problem, type TripInput } from "./rules";
 export type EstimateResult =
   | { ok: true; totalCents: number | null; currency: string; days: number | null; lines: { label: string | null; amountCents: number | null }[] }
   | { ok: false; message: string };
-
-function clampInt(n: unknown, min: number, max: number) {
-  const v = Math.trunc(Number(n));
-  return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
-}
 
 function normalise(i: TripInput) {
   return {
     p_start: i.start,
     p_end: i.end,
-    p_travellers: clampInt(i.travellers, 1, 50),
-    p_visa_letters: clampInt(i.visaLetters, 0, 50),
-    p_car_days: clampInt(i.carDays, 0, 60),
-    p_airport_pickups: clampInt(i.airportPickups, 0, 50),
+    p_travellers: i.travellers,
+    p_visa_letters: i.visaLetters,
+    p_car_days: i.carDays,
+    p_airport_pickups: i.airportPickups,
     p_hotel_help: Boolean(i.hotelHelp),
   };
 }
@@ -45,7 +31,8 @@ function normalise(i: TripInput) {
  * confirms the fee, rather than showing a number.
  */
 export async function estimateTrip(input: TripInput): Promise<EstimateResult> {
-  if (!input.start || !input.end || input.end < input.start) return { ok: false, message: "Choose your arrival and departure dates." };
+  const issue = problem(input);
+  if (issue) return { ok: false, message: issue };
   const supabase = await createClient();
   const { data, error } = await rpc(supabase, "tk_trip_estimate", normalise(input));
   if (error) {
@@ -67,9 +54,11 @@ export async function requestTrip(_prev: FormState, form: FormData): Promise<For
     airportPickups: Number(form.get("airport_pickups") ?? 0),
     hotelHelp: form.get("hotel_help") === "yes",
   };
-  const message = String(form.get("message") ?? "").trim().slice(0, 2000);
+  const message = String(form.get("message") ?? "").trim();
+  if (message.length > 2000) return {ok:false,message:"Keep the message within 2,000 characters."};
   if (!project) return { ok: false, message: "Choose the turnkey project this visit is for." };
-  if (!input.start || !input.end || input.end < input.start) return { ok: false, message: "Choose your arrival and departure dates." };
+  const issue = problem(input);
+  if (issue) return { ok: false, message: issue };
 
   const supabase = await createClient();
   const { data, error } = await rpc(supabase, "tk_request_trip", {
@@ -79,10 +68,11 @@ export async function requestTrip(_prev: FormState, form: FormData): Promise<For
   });
   if (error) {
     console.error("[visit-china] tk_request_trip failed:", error.message);
-    return { ok: false, message: "We could not send the request. Nothing was charged — try again." };
+    if (error.message.startsWith("TRIP_OPEN")) return {ok:false,message:"This project already has a visit. Open it from Visit China to request changes."};
+    return { ok: false, message: "We couldn’t confirm the request. Check your trips before retrying." };
   }
   revalidatePath("/visit-china");
-  const id = readTripRequestId(data);
+  const id = data && typeof data === "object" && "id" in data && typeof data.id === "string" ? data.id : readTripRequestId(data);
   if (id) redirect(`/visit-china/${id}`);
-  return { ok: true, message: "Request sent. We confirm dates and the fee in writing, usually within 2 working days." };
+  redirect("/visit-china");
 }

@@ -1,5 +1,5 @@
 import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, EmptyState } from "@/components/catalogue/parts";
+import { ButtonLink, Chip, LoadFailed, EmptyState } from "@/components/catalogue/parts";
 import { Card, Intro, PageHead, TwoCol, formatDate } from "@/components/detail";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
@@ -96,7 +96,7 @@ export default async function VisitChinaPage() {
 
         <section>
           <h2 className="mb-2 text-[14px] font-[650] text-heading">Your trips</h2>
-          {(trips.data ?? []).length === 0 ? (
+          {trips.error ? <LoadFailed what="Your trips" /> : (trips.data ?? []).length === 0 ? (
             <EmptyState title="No visits yet." body="Request a visit and we confirm dates and the fee in writing." />
           ) : (
             <div className="rounded-card border border-line bg-white">
