@@ -104,7 +104,9 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
                 </Field>
               </div>
             </div>
-            <p className="mt-2 text-[12px] text-[#6B7280]">File attachments are not available here yet; a person will ask for them if needed.</p>
+            <label className="mt-3 block text-sm font-semibold">Attachment (optional)
+              <input className="mt-2 block w-full rounded border p-2" type="file" name="attachment" accept="application/pdf,image/jpeg,image/png"/>
+              <span className="text-xs font-normal text-slate-600">One PDF, JPEG or PNG up to 2 MB. Remove private payment details before uploading.</span></label>
           </ActionForm>
         </Card>
       </TwoCol>

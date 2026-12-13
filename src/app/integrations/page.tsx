@@ -80,6 +80,8 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
       <nav aria-label="Commerce shortcuts" className="my-4 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-white p-3 text-sm font-semibold text-blue-900">
         <Link className="rounded bg-blue-900 px-3 py-2 text-white" href="/support/new?topic=channel">Request store setup</Link>
         <Link className="hover:underline" href="/dropship">Orders and listings</Link>
+        <Link className="hover:underline" href="/dropship/pushed?tab=pricing">Pricing rules</Link>
+        <Link className="hover:underline" href="/dropship/pushed">Failed pushes</Link>
         <Link className="hover:underline" href="/dropship-catalogue">Browse products</Link>
       </nav>
         {error ? (

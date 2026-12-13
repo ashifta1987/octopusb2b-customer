@@ -14,6 +14,7 @@ if (env || process.env.VERCEL || process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   async redirects() {
     return [
       { source: "/", destination: "/octo", permanent: false },

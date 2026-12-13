@@ -1,3 +1,6 @@
+import {rpc} from "@/lib/rpc";
+import {redirect} from "next/navigation";
+import {revalidatePath} from "next/cache";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, KV, Muted, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
@@ -16,9 +19,24 @@ type Project = Pick<
 >;
 type Stage = Pick<T["tk_stages"]["Row"], "code" | "name" | "client_text" | "seq">;
 type QuoteLine = Pick<T["tk_client_quote_lines"]["Row"], "id" | "line_no" | "description" | "qty" | "unit_price_cents" | "total_cents">;
-type ClientQuote = Pick<T["tk_client_quotes"]["Row"], "id" | "status" | "total_cents" | "currency" | "valid_until" | "version">;
+type ClientQuote = Pick<T["tk_client_quotes"]["Row"], "id" | "status" | "total_cents" | "currency" | "valid_until" | "version" | "deposit_cents" | "deposit_pct" | "updated_at" | "message">;
 
-export default async function TurnkeyProjectsPage() {
+async function decide(project:string,id:string,updated:string,form:FormData){
+  "use server";
+  const {supabase,user}=await getViewer();
+  const back="/turnkey-projects?project="+encodeURIComponent(project);
+  if(!user) redirect("/sign-in?next="+encodeURIComponent(back));
+  const {data:q}=await supabase.from("tk_client_quotes").select("id,status,updated_at,deposit_cents,total_cents").eq("project_id",project).order("version",{ascending:false}).limit(1).maybeSingle().returns<Pick<ClientQuote,"id"|"status"|"updated_at"|"deposit_cents"|"total_cents">|null>();
+  const decision=form.get("decision");
+  const comment=String(form.get("comment")??"").trim();
+  if(!q || q.id!==id || q.updated_at!==updated || q.status!=="sent" || comment.length>2000 ||
+    !(decision==="accept" && form.get("confirm")==="yes" && q.deposit_cents!=null && q.deposit_cents>=0 && q.deposit_cents<=q.total_cents || decision==="changes" && comment.length>0))redirect(back+"&result=review");
+  const {error}=await rpc(supabase,"tk_decide_client_quote",{p_quote:id,p_decision:String(decision),p_comment:comment});
+  revalidatePath("/turnkey-projects");
+  redirect(back+"&result="+(error?"review":decision));
+}
+export default async function TurnkeyProjectsPage({searchParams}:{searchParams:Promise<{project?:string;result?:string}>}) {
+  const sp=await searchParams;
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead
@@ -50,14 +68,14 @@ export default async function TurnkeyProjectsPage() {
 
   const list = projects.data ?? [];
   const stageBy = new Map((stages.data ?? []).map((s) => [s.code, s]));
-  const current = list[0];
+  const current = list.find(p=>p.id===sp.project) ?? list[0];
 
   let quote: ClientQuote | null = null;
   let lines: QuoteLine[] = [];
   if (current) {
     const q = await supabase
       .from("tk_client_quotes")
-      .select("id, status, total_cents, currency, valid_until, version")
+      .select("id, status, total_cents, currency, valid_until, version, deposit_cents, deposit_pct, updated_at, message")
       .eq("project_id", current.id)
       .order("version", { ascending: false })
       .limit(1)
@@ -93,6 +111,7 @@ export default async function TurnkeyProjectsPage() {
   return (
     <Shell>
       {head}
+      {sp.result && <p className="mb-3 rounded border bg-white p-3" role="status">{sp.result==="accept"?"Quote accepted. Review the deposit invoice in Documents.":sp.result==="changes"?"Changes requested.":"Could not confirm your decision. Review the latest version and expiry date."}</p>}
       <TwoCol
         aside={
           <>
@@ -108,8 +127,7 @@ export default async function TurnkeyProjectsPage() {
             </Card>
             <Card title="How it is paid">
               <p className="text-[12px] leading-5 text-[#6B7280]">
-                Approve the bill of quantities and the quote follows. Accepting it issues the PI, and 30% from your wallet
-                locks the production slot. 70% before shipment. No escrow.
+                Review the current quote and supplier terms. Acceptance issues a deposit invoice. Payment is separate.
               </p>
             </Card>
             <Card title="Visit the factories">
@@ -158,9 +176,25 @@ export default async function TurnkeyProjectsPage() {
                 <span className="text-[#6B7280]">Subtotal — terms vary by supplier</span>
                 <span className="font-semibold text-heading tabular-nums">{money(quote?.total_cents, quote?.currency)}</span>
               </div>
-              <p className="mt-2 text-[12px] text-[#6B7280]">
-                To approve or change the BOQ, talk to your project team. Online approval is not available yet.
-              </p>
+              {quote && <div className="mt-4 space-y-3 border-t pt-3 text-sm">
+                <p>{quote.message}</p>
+                <p>Valid until {quote.valid_until??"no expiry specified"} · Deposit {quote.deposit_cents==null?"pending confirmation":money(quote.deposit_cents,quote.currency)}</p>
+                {quote.status==="sent" && current.status==="open" && (!quote.valid_until || quote.valid_until>=new Date().toISOString().slice(0,10)) && <>
+                  {quote.deposit_cents!=null && <details>
+                    <summary className="cursor-pointer font-semibold text-primary">Review acceptance</summary>
+                    <form className="mt-3 space-y-3" action={decide.bind(null,current.id,quote.id,quote.updated_at)}>
+                      <label className="block"><input required type="checkbox" name="confirm" value="yes"/> I am authorized to accept version {quote.version} for {money(quote.total_cents,quote.currency)} and request a deposit invoice for {money(quote.deposit_cents,quote.currency)}.</label>
+                      <button name="decision" value="accept" className="rounded bg-blue-800 px-4 py-2 text-white">Accept quote and issue invoice</button>
+                    </form>
+                  </details>}
+                  <details><summary className="cursor-pointer font-semibold text-primary">Request changes</summary>
+                    <form action={decide.bind(null,current.id,quote.id,quote.updated_at)}>
+                      <label>What needs changing?<textarea name="comment" className="my-2 block w-full rounded border p-2" required maxLength={2000}/></label>
+                      <button className="rounded border border-blue-700 px-3 py-2 text-primary" name="decision" value="changes">Send change request</button>
+                    </form>
+                  </details>
+                </>}
+              </div>}
             </>
           )}
         </Card>
@@ -170,7 +204,7 @@ export default async function TurnkeyProjectsPage() {
           <Table caption="Your turnkey enquiries" head={[{ label: "Project" }, { label: "What" }, { label: "Stage" }, { label: "Updated" }]}>
             {list.map((p) => (
               <tr key={p.id}>
-                <td className="font-mono text-[12px] font-semibold text-heading">{p.code}</td>
+                <td className="font-mono text-[12px] font-semibold text-heading"><Link className="text-primary" href={"/turnkey-projects?project="+p.id}>{p.code} →</Link></td>
                 <td>
                   {p.catalogue_project_id ? (
                     <Link href={`/turnkey/${encodeURIComponent(p.catalogue_project_id)}`} className="text-primary">
