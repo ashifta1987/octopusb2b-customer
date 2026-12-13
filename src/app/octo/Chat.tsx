@@ -122,7 +122,7 @@ export default function Chat({
                 ["Find a product", "Help me source "],
             ["Dropshipping", "How do I start dropshipping "],
               ].map(([label, draft]) => (
-                <button key={label} type="button" className="rounded-full border border-blue-200 px-3 py-2 text-sm font-medium text-primary hover:bg-blue-50"
+                <button key={label} type="button" className="rounded-full border border-blue-200 px-3 py-2 text-sm font-medium text-navy hover:bg-blue-50"
                   onClick={() => { setText(draft); input.current?.focus(); }}>
                   {label}
                 </button>
@@ -131,7 +131,7 @@ export default function Chat({
           )}
           <button
             disabled={busy || !text.trim()}
-            className="rounded-full bg-primary px-7 font-semibold text-white disabled:opacity-60 min-h-11"
+            className="rounded-full bg-navy px-7 font-semibold text-white disabled:opacity-60 min-h-11"
           >
             {busy ? "Sending…" : "Ask Octo →"}
           </button>
