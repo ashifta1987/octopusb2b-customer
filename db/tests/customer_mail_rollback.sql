@@ -32,6 +32,16 @@ if (select count(*) from portal_mail_jobs where org=o and portal_mail_resolve(ev
 update customer_purchase_requests set created_at=now()-interval '49 hours' where quote_id=q;
 perform portal_mail_schedule();
 if not exists(select from portal_mail_jobs where org=o and kind='escalation' and portal_mail_resolve(event_id) is not null) then raise exception 'escalation';end if;
+insert into brand_projects(ref,org_id,division_id,status) select 'MB-99999341',o,division_id,'production' from brand_projects limit 1 returning id into q;
+insert into private_pools(merchant_id,brand_project_id,exclusive,status,agreed_qty)values(o,q,true,'in_production',100) returning id into q;
+insert into brand_run_events(pool_id,seq,kind,completed,note,actor,eta) values(q,1,'progress',5,'Rollback only',u,current_date+2);
+perform portal_mail_schedule();
+if not exists(select from portal_mail_jobs where org=o and kind='production' and portal_mail_resolve(event_id) is not null) then raise exception 'upcoming';end if;
+insert into brand_run_events(pool_id,seq,kind,completed,note,actor,eta) values(q,2,'progress',10,'Rollback only',u,current_date-1);
+perform portal_mail_schedule();
+if not exists(select from portal_mail_jobs where org=o and kind='overdue' and portal_mail_resolve(event_id) is not null) or exists(select from portal_mail_jobs where org=o and kind='production' and portal_mail_resolve(event_id) is not null) then raise exception 'overdue';end if;
+insert into brand_run_events(pool_id,seq,kind,completed,note,actor,eta) values(q,3,'progress',100,'Rollback only',u,current_date-1);
+if exists(select from portal_mail_jobs where org=o and kind='overdue' and portal_mail_resolve(event_id) is not null) then raise exception 'completed';end if;
 update portal_alert_preferences set deadline_email=false,review_email=false,escalation_email=false where user_id=u;
 if exists(select from portal_mail_jobs where org=o and portal_mail_resolve(event_id) is not null) then raise exception 'opt out';end if;
 end$$;select 'pass' as portal_mail;rollback;
