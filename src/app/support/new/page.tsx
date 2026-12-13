@@ -1,7 +1,8 @@
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, PageHead, TwoCol } from "@/components/detail";
-import { ActionForm, Field, area, field } from "@/components/forms";
+import { SupportForm } from "../SupportForm";
+import { Field, area, field } from "@/components/forms";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { openTicket } from "../actions";
@@ -77,11 +78,11 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
       >
         <Card>
           {firstParam(sp.sample) && <p className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">Request sample pricing and delivery. No order is placed or charged here.</p>}
-              <ActionForm action={openTicket} submit={firstParam(sp.sample) ? "Send sample request" : "Open ticket"}>
-            <div className="grid max-w-[760px] grid-cols-2 gap-3">
-              <div className="col-span-2">
+              <SupportForm action={openTicket} submit={firstParam(sp.sample) ? "Send sample request" : "Open ticket"}>
+            <div className="grid max-w-[760px] grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
                 <Field label="Subject">
-                  <input name="subject" required defaultValue={pre.subject} className={field} />
+                  <input name="subject" maxLength={200} required defaultValue={pre.subject} className={field} />
                 </Field>
               </div>
               <Field label="About">
@@ -102,16 +103,16 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
                   ))}
                 </select>
               </Field>
-              <div className="col-span-2">
-                <Field label="What happened">
-                  <textarea name="body" required rows={6} defaultValue={pre.body} className={area} />
+              <div className="sm:col-span-2">
+                <Field label="What happened" help="Include the reference, impact and outcome you need.">
+                  <textarea name="body" maxLength={8000} required rows={6} defaultValue={pre.body} className={area} />
                 </Field>
               </div>
             </div>
             <label className="mt-3 block text-sm font-semibold">Attachment (optional)
               <input className="mt-2 block w-full rounded border p-2" type="file" name="attachment" accept="application/pdf,image/jpeg,image/png"/>
               <span className="text-xs font-normal text-slate-600">One PDF, JPEG or PNG up to 2 MB. Remove private payment details before uploading.</span></label>
-          </ActionForm>
+          </SupportForm>
         </Card>
       </TwoCol>
     </Shell>

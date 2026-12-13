@@ -13,11 +13,12 @@ type Ticket = Pick<Database["public"]["Tables"]["tickets"]["Row"], "id" | "code"
 type Search = { [key: string]: string | string[] | undefined };
 
 const GROUPS: Record<string, string[]> = {
-  open: ["new", "open", "waiting_internal"],
+  open: ["reopened", "new", "open", "waiting_internal"],
   you: ["waiting_customer"],
   closed: ["resolved", "closed"],
 };
 const TONE: Record<string, "blue" | "amber" | "green" | "grey"> = {
+  reopened: "blue",
   new: "blue",
   open: "blue",
   waiting_internal: "blue",
@@ -28,7 +29,8 @@ const TONE: Record<string, "blue" | "amber" | "green" | "grey"> = {
 
 export default async function SupportPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const tab = firstParam(sp.tab) ?? "open";
+  const requested = firstParam(sp.tab) ?? "";
+  const tab = ["you","closed"].includes(requested) ? requested : "open";
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead
@@ -50,6 +52,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   const { data, error } = await supabase
     .from("tickets")
     .select("id, code, subject, status, category, priority, created_at, updated_at")
+    .in("org_id",orgIds)
     .order("updated_at", { ascending: false })
     .limit(200)
     .returns<Ticket[]>();
@@ -105,7 +108,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 {rows.map((t) => (
                   <tr key={t.id}>
                     <td className="font-mono text-[12px] font-semibold text-heading">{t.code}</td>
-                    <td className="max-w-[320px]"><Link className="font-semibold text-primary" href={"/support/"+t.id}>{t.subject || t.code} →</Link></td>
+                    <td className="max-w-[320px] break-words"><Link className="font-semibold text-primary" href={"/support/"+t.id}>{t.subject || t.code} →</Link></td>
                     <td>{humanise(t.category)}</td>
                     <td>{humanise(t.priority)}</td>
                     <td>{formatDate(t.updated_at) ?? "—"}</td>
@@ -117,7 +120,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               </Table>
             )}
             <p className="mt-2 text-[12px] text-[#6B7280]">
-              Open a ticket subject to read messages and reply.
+              {all.length===200 && "Showing the latest 200 tickets. "}Select a subject to read messages and reply.
             </p>
           </div>
         </section>
