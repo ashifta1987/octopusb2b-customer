@@ -18,11 +18,7 @@ const tasks = [
   ["Review my quotes", "Check offers before accepting.", "/quotes"],
   ["View my invoices", "Find billing documents for your account.", "/invoices"],
   ["Connect my store", "Manage Shopify and sales channels.", "/integrations"],
-  [
-    "Ask a person",
-    "Open a support ticket for your account team.",
-    "/support/new",
-  ],
+  ["Review my orders", "Check your order details and status.", "/orders"],
 ];
 
 async function Summary() {
@@ -79,17 +75,17 @@ async function Summary() {
 
 export default function Octo() {
   return (
-    <Shell>
+    <Shell signInHref="/sign-in?next=/octo">
       <section className="mx-auto max-w-5xl space-y-5">
         <header className="rounded-xl bg-navy p-6 text-white">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-200">Customer support</p>
           <h1 className="text-2xl font-bold">Ask Octo</h1>
-          <p className="my-3 text-sm">
-            Get help with orders, sourcing and shipping. Keep passwords, bank
-            details and verification codes out of chat.
-          </p>
+          <p className="mt-2 text-sm text-blue-100">Get help with sourcing, quotes, orders and deliveries.</p>
+          <Link href="/support/new" className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">Contact the support team →</Link>
         </header>
         <Conversation />
         <Summary />
+        <h2 className="text-lg font-bold text-heading">What do you need help with?</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {tasks.map(([title, description, href]) => (
             <Link
@@ -111,12 +107,9 @@ async function Conversation() {
   const { user, orgIds, supabase } = await getViewer();
   if (!user)
     return (
-      <Link
-        className="block font-semibold text-primary"
-        href="/sign-in?next=/octo"
-      >
-        Sign in to chat with Octo →
-      </Link>
+      <p className="rounded-xl border border-line bg-white p-4 text-sm">
+        Use Sign in above to chat with Octo about your account, or choose a topic below.
+      </p>
     );
   if (orgIds.length !== 1)
     return (

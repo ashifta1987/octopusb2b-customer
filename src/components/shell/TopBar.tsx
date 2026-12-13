@@ -2,10 +2,12 @@ import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
 
 export function TopBar({
+  signInHref = "/sign-in",
   email,
   avatar,
   name,
 }: {
+  signInHref?: string;
   email?: string | null;
   avatar?: string | null;
   name?: string | null;
@@ -53,44 +55,44 @@ export function TopBar({
       </Link>
 
       <div className="flex items-center gap-2 whitespace-nowrap">
-        {avatar ? (
-          /* Google's CDN refuses hotlinks that carry a referrer, so it is
-             stripped. A plain img, not next/image: this is a third-party
-             avatar, there is nothing to optimise, and routing it through the
-             image optimiser would bill every page view for it. */
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={avatar}
-            alt=""
-            referrerPolicy="no-referrer"
-            width={30}
-            height={30}
-            className="h-[30px] w-[30px] shrink-0 rounded-full object-cover"
-          />
-        ) : (
-          <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#E8F0FE] text-[11px] font-bold text-[#1A4FA8]">
-            {initials}
-          </span>
-        )}
-        <span className="text-[12px] leading-tight">
-          <span className="block font-semibold text-heading">{name ?? email ?? "Not signed in"}</span>
-          <span className="block text-[11px] text-[#6B7280]">Buyer</span>
-        </span>
         {email ? (
-          // A form, not a link: signing out changes state, so it has to be a
-          // POST. A link could be followed by a prefetch and sign you out.
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="rounded-button border border-line px-2.5 py-1.5 text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
-            >
-              Sign out
-            </button>
-          </form>
+          <>
+            {avatar ? (
+              /* Google's CDN refuses hotlinks that carry a referrer, so it is
+                 stripped. A plain img, not next/image: this is a third-party
+                 avatar, there is nothing to optimise, and routing it through the
+                 image optimiser would bill every page view for it. */
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={avatar}
+                alt=""
+                referrerPolicy="no-referrer"
+                width={30}
+                height={30}
+                className="h-[30px] w-[30px] shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#E8F0FE] text-[11px] font-bold text-[#1A4FA8]">
+                {initials}
+              </span>
+            )}
+            <span className="text-[12px] leading-tight">
+              <span className="block font-semibold text-heading">{name ?? email}</span>
+              <span className="block text-[11px] text-[#6B7280]">Buyer</span>
+            </span>
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="rounded-button border border-line px-2.5 py-1.5 text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
+              >
+                Sign out
+              </button>
+            </form>
+          </>
         ) : (
           <Link
-            href="/sign-in"
-            className="rounded-button bg-primary px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
+            href={signInHref}
+            className="rounded-button inline-flex min-h-11 min-w-32 items-center justify-center bg-primary px-6 text-sm font-semibold text-white hover:bg-primary-hover"
           >
             Sign in
           </Link>

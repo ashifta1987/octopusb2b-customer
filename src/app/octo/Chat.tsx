@@ -20,6 +20,7 @@ export default function Chat({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -94,6 +95,21 @@ export default function Chat({
           {error}
         </p>
       )}
+      {!rows.length && !text && !busy && !human && (
+        <div className="flex flex-wrap gap-2">
+          {[
+            ["Track a shipment", "Can you help me track shipment "],
+            ["Request a quote", "I need a quote for "],
+            ["Order status", "What is the status of order "],
+          ].map(([label, draft]) => (
+            <button key={label} type="button" className="rounded-full border border-blue-200 px-3 py-2 text-sm font-medium text-primary hover:bg-blue-50"
+              onClick={() => { setText(draft); input.current?.focus(); }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-slate-600">Keep passwords, bank details and verification codes out of chat.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -102,6 +118,7 @@ export default function Chat({
         className="flex flex-wrap gap-2"
       >
         <textarea
+          ref={input}
           aria-label="Message Octo"
           placeholder="Write your message…"
           maxLength={4000}
