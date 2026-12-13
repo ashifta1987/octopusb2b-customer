@@ -1,145 +1,87 @@
-import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
-import { Card, Intro, KV, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
-import { gateState } from "@/components/states";
-import { getViewer } from "@/lib/viewer";
-import { rpc } from "@/lib/rpc";
-import { humanise } from "@/lib/status";
-import type { Database } from "@/lib/database.types";
-
-export const dynamic = "force-dynamic";
-
-type BrandProject = Pick<
-  Database["public"]["Tables"]["brand_projects"]["Row"],
-  "id" | "ref" | "status" | "brand_name" | "product_id" | "product_link" | "quantity" | "method" | "packaging" | "markets" | "needed_by" | "created_at" | "status_changed_at"
->;
-
-function tone(s: string) {
-  const v = s.toLowerCase();
-  if (/approv|done|complete|deliver/.test(v)) return "green" as const;
-  if (/proof|sample|review|waiting|await/.test(v)) return "amber" as const;
-  if (/cancel|reject|closed/.test(v)) return "grey" as const;
-  return "blue" as const;
-}
-
-export default async function BrandPage() {
-  const { supabase, user, orgIds } = await getViewer();
-  const head = (
-    <>
-      <PageHead
-        title="Make My Brand"
-        actions={
-          <ButtonLink href="/brand/new" primary>
-            Start a brand job
-          </ButtonLink>
-        }
-      />
-      <Intro>
-        Your logo, colourway, retail box, manual and barcodes produced with the factory run. A digital proof first, then a
-        physical pre-production sample before mass assembly.
-      </Intro>
-    </>
-  );
-  const gate = gateState(user, orgIds, "your brand jobs", "Brand jobs");
-  if (gate) return <Shell>{head}{gate}</Shell>;
-
-  // brand_projects is read directly (RLS-scoped; no customer list function).
-  const { data, error } = await supabase
-    .from("brand_projects")
-    .select("id, ref, status, brand_name, product_id, product_link, quantity, method, packaging, markets, needed_by, created_at, status_changed_at")
-    .order("created_at", { ascending: false })
-    .returns<BrandProject[]>();
-  if (error) console.error("[brand] brand_projects failed:", error.message);
-  const jobs = data ?? [];
-
-  const ids = [...new Set(jobs.map((j) => j.product_id).filter((x): x is string => Boolean(x)))];
-  const titles = new Map<string, string>();
-  if (ids.length) {
-    const t = await supabase.from("products").select("id, title").in("id", ids).returns<{ id: string; title: string }[]>();
-    for (const p of t.data ?? []) titles.set(p.id, p.title);
-  }
-  const current = jobs[0];
-  const history = current ? await rpc(supabase, "brand_project_history", { p_id: current.id }) : { data: [], error: null };
-  if (history.error) console.error("[brand] brand_project_history failed:", history.error.message);
-
-  return (
-    <Shell>
-      {head}
-      <TwoCol
-        aside={
-          <>
-            <Card title="Lead time it adds">
-              <p className="text-[12px] leading-5 text-[#6B7280]">
-                A digital proof, then a physical sample, then the run. Your project team gives the dates for your job.
-              </p>
-            </Card>
-            <Card title="Print files we need">
-              <p className="text-[12px] leading-5 text-[#6B7280]">
-                Vector artwork (AI, PDF or SVG) at 1:1 with 3mm bleed and fonts outlined. We convert raster artwork, but
-                the factory will not guarantee the result.
-              </p>
-            </Card>
-          </>
-        }
-      >
-        {error ? (
-          <LoadFailed what="Your brand jobs" />
-        ) : !current ? (
-          <EmptyState
-            title="No brand jobs yet."
-            body="Put your brand on any sourcing product. Branding is quoted with the run."
-            action={{ label: "Start a brand job", href: "/brand/new" }}
-          />
-        ) : (
-          <>
-            <Card
-              title={`${current.ref} · ${current.brand_name ?? (current.product_id ? titles.get(current.product_id) : null) ?? "Brand job"}`}
-              aside={<Chip tone={tone(current.status)}>{humanise(current.status)}</Chip>}
-            >
-              <KV
-                rows={[
-                  ["Product", (current.product_id && titles.get(current.product_id)) || current.product_link || "—"],
-                  ["Run quantity", current.quantity != null ? current.quantity.toLocaleString() : "—"],
-                  ["Method", current.method ? humanise(current.method) : "—"],
-                  ["Markets", current.markets.join(", ") || "—"],
-                  ["Needed by", formatDate(current.needed_by) ?? "—"],
-                ]}
-              />
-              {(history.data ?? []).length > 0 && (
-                <ol className="mt-3 space-y-1 border-t border-line pt-3 text-[12px]">
-                  {(history.data ?? []).map((h, i) => (
-                    <li key={i} className="flex gap-3">
-                      <span className="w-24 shrink-0 text-[#6B7280]">{formatDate(h.at)}</span>
-                      <span className="text-heading">{humanise(h.to_status)}</span>
-                      {h.reason && <span className="text-[#6B7280]">· {h.reason}</span>}
-                    </li>
-                  ))}
-                </ol>
-              )}
-              <p className="mt-3 text-[12px] text-[#6B7280]">
-                Proof and sample approvals are handled with your project team for now.
-              </p>
-            </Card>
-
-            <section>
-              <h2 className="mb-2 text-[14px] font-[650] text-heading">Your brand jobs</h2>
-              <Table caption="Make My Brand jobs" head={[{ label: "Job" }, { label: "Product" }, { label: "Stage" }, { label: "Run qty", align: "right" }, { label: "Started" }]}>
-                {jobs.map((j) => (
-                  <tr key={j.id}>
-                    <td className="font-mono text-[12px] font-semibold text-heading">{j.ref}</td>
-                    <td className="max-w-[260px] truncate">{(j.product_id && titles.get(j.product_id)) || j.brand_name || "—"}</td>
-                    <td>
-                      <Chip tone={tone(j.status)}>{humanise(j.status)}</Chip>
-                    </td>
-                    <td className="text-right tabular-nums">{j.quantity?.toLocaleString() ?? "—"}</td>
-                    <td>{formatDate(j.created_at) ?? "—"}</td>
-                  </tr>
-                ))}
-              </Table>
-            </section>
-          </>
-        )}
-      </TwoCol>
-    </Shell>
-  );
+import Link from "next/link";
+import Image from "next/image";
+import {Shell} from "@/components/shell/Shell";
+import {PageHead,formatDate} from "@/components/detail";
+import {ButtonLink,LoadFailed} from "@/components/catalogue/parts";
+import {gateState} from "@/components/states";
+import {getViewer} from "@/lib/viewer";
+import type {Database} from "@/lib/database.types";
+import {methods,packs,routes,countryName,type Product} from "./options";
+import {DraftLink} from "./new/client";
+export const dynamic="force-dynamic";
+type Job=Omit<Database["public"]["Tables"]["brand_projects"]["Row"],"division_id"|"created_by"|"admin_emailed_at"|"closed_from"|"stores">;
+const stages:Record<string,string>={submitted:"Submitted",proof:"Digital proof",sample:"Sample",quoted:"Quoted",production:"Production",stocked:"In stock",closed:"Closed"};
+const guide:Record<string,string>={
+submitted:"Your account manager will review the brief and confirm quantities, pricing and timing.",
+proof:"Review the artwork with your project team. Check colours, placement and spelling.",
+sample:"Inspect the physical sample before confirming the production run with your team.",
+quoted:"Review the offer and confirm the commercial terms with your account manager.",
+production:"Production is underway. Ask your team for the inspection and dispatch schedule.",
+stocked:"Stock is ready. Check warehouse availability and arrange fulfilment.",
+closed:"This project is closed. Contact your team for a repeat order."};
+const panel="rounded-lg border border-blue-100 bg-white p-5";
+const action="inline-flex items-center justify-center rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50";
+export default async function BrandPage({searchParams}:{searchParams:Promise<{project?:string;stage?:string;q?:string;tab?:string}>}){
+ const sp=await searchParams;
+ const {user,orgIds,supabase}=await getViewer();
+ const gate=gateState(user,orgIds,"your brand projects","Brand projects");
+ const head=<PageHead title="Make My Brand" actions={<ButtonLink href="/brand/new" primary>+ New brand project</ButtonLink>}/>;
+ if(gate||!user)return <Shell>{head}{gate}</Shell>;
+ const {data,error}=await supabase.from("brand_projects").select("id,org_id,ref,status,brand_name,product_id,product_link,quantity,method,packaging,markets,needed_by,created_at,status_changed_at,colours,brand_carriers,note,artwork_route,logo_paths,stock_destination,bulk_country").in("org_id",orgIds).order("created_at",{ascending:false}).returns<Job[]>();
+ if(error)return <Shell>{head}<LoadFailed what="Your brand projects"/></Shell>;
+ const jobs=data??[];
+ const ids=[...new Set(jobs.flatMap(j=>j.product_id?[j.product_id]:[]))];
+ const products=ids.length?(await supabase.from("products").select("id,title,image_url").in("id",ids).returns<Product[]>()).data??[]:[];
+ const lookup=new Map(products.map(p=>[p.id,p]));
+ const title=(j:Job)=>lookup.get(j.product_id??"")?.title||j.product_link||"Product details pending";
+ const project=(j:Job)=>"/brand?project="+encodeURIComponent(j.ref);
+ const selected=jobs.find(j=>j.ref===sp.project);
+ if(sp.project&&!selected)return <Shell>{head}<p className={panel}>Project unavailable. <Link className="text-primary" href="/brand">All projects</Link></p></Shell>;
+ const stage=Object.keys(stages).includes(sp.stage??"")?sp.stage:"";
+ const term=String(sp.q??"").trim().toLowerCase();
+ const filtered=jobs.filter(j=>(!stage||stage===j.status)&&[title(j),j.ref,j.brand_name].join(" ").toLowerCase().includes(term));
+ const status=(j:Job)=><span className={"inline-flex rounded-full px-3 py-1 text-xs font-semibold "+(["proof","sample","quoted"].includes(j.status)?"bg-amber-50 text-amber-900":j.status==="stocked"?"bg-green-50 text-green-900":j.status==="closed"?"bg-slate-100 text-slate-700":"bg-blue-100 text-blue-900")}>{stages[j.status]??j.status}</span>;
+ function summary(j:Job){
+  const image=lookup.get(j.product_id??"")?.image_url;
+  return <article className={panel} key={j.id}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+     <div className="flex min-w-0 flex-1 items-center gap-4">
+      {image && /^https?:|^\//.test(image)&&<Image alt="" width={88} height={88} src={image} className="h-16 w-16 shrink-0 rounded-md border border-slate-100 object-contain sm:h-24 sm:w-24"/>}
+      <div className="min-w-0"><div className="flex flex-wrap items-center gap-3"><Link href={project(j)} className="font-mono text-sm font-bold text-blue-700">{j.ref}</Link>{status(j)}</div>
+       <h2 className="mt-1 text-xl font-bold text-heading"><Link href={project(j)}>{j.brand_name||"Brand project"}</Link></h2>
+       <p className="mt-1 break-words text-sm text-slate-600">{title(j)}</p>
+      </div>
+     </div>
+     {!selected&&<Link href={project(j)} className={action}>View project →</Link>}
+    </div>
+    <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-sm lg:grid-cols-4">
+      {[["Run quantity",j.quantity?.toLocaleString("en-US")||"To confirm"],["Branding method",j.method?methods[j.method]??j.method:"To confirm"],["Markets",j.markets.map(countryName).join(", ")||"To confirm"],["Requested by",formatDate(j.needed_by)||"No date set"]].map(([k,v])=><div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd className="mt-1 font-semibold">{v}</dd></div>)}
+    </dl>
+    <div className="mt-4 rounded-md border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-950"><b>Next step · </b>{guide[j.status]}</div>
+  </article>;
+ }
+ if(selected){
+  const j=selected,link=project(j),tab=["artwork","messages","timeline"].includes(sp.tab??"")?sp.tab:"overview";
+  const files=tab==="artwork"?await Promise.all(j.logo_paths.filter(x=>x.startsWith(j.org_id+"/")).map(async path=>({name:path.split("/").pop(),url:(await supabase.storage.from("brand-logos").createSignedUrl(path,300,{download:true})).data?.signedUrl}))):[];
+  const tickets=tab==="messages"?await supabase.from("tickets").select("id,subject,status").eq("org_id",j.org_id).eq("subject","Brand project "+j.ref).order("updated_at",{ascending:false}).returns<{id:string;subject:string;status:string}[]>():null;
+  return <Shell><div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><Link className={action} href="/brand">← All brand projects</Link><Link className={action} href={"/support/new?brand="+encodeURIComponent(j.ref)}>Contact project team</Link></div>
+    <h1 className="text-xl font-bold text-heading">Project {j.ref}</h1>
+    {summary(j)}
+    <nav aria-label="Project sections" className="flex flex-wrap gap-2">{["overview","artwork","messages","timeline"].map(t=><Link key={t} href={link+"&tab="+t} aria-current={tab===t?"page":undefined} className={tab===t?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white capitalize":action+" capitalize"}>{t}</Link>)}</nav>
+    <section className={panel}>
+     {tab==="overview"&&<><h2 className="font-bold">Production brief</h2><dl className="mt-3 divide-y divide-slate-100 text-sm">{[["Brand placement",j.brand_carriers.join(", ")],["Packaging",packs[j.packaging??""]],["Colours",j.colours],["Delivery",j.bulk_country?countryName(j.bulk_country):j.stock_destination==="warehouse"?"Octopus warehouse":""],["Instructions",j.note]].map(([k,v])=><div key={k} className="grid gap-2 py-3 sm:grid-cols-[180px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words">{v||"To confirm with project team"}</dd></div>)}</dl><div className="mt-4 flex flex-wrap gap-2"><Link className={action} href="/quotes">All quotations</Link><Link className={action} href="/documents">All documents</Link>{j.product_id&&<Link className={action} href={"/products/"+j.product_id}>Product details</Link>}</div></>}
+     {tab==="artwork"&&<><h2 className="font-bold">{routes[j.artwork_route??""]||"Project artwork"}</h2><p className="my-3 text-sm">Review proofs and confirm samples with your project team. Send revisions through a project message.</p>{!files.length&&<p>No files attached.</p>}{files.map((file,i)=><div className="my-3 break-all" key={i}>{file.url?<a className="font-semibold text-primary" href={file.url}>Download {file.name}</a>:file.name+" · Request access from your team"}</div>)}<Link href={"/support/new?brand="+j.ref+"&revision=1"} className={action}>Request a revision</Link></>}
+     {tab==="messages"&&<><h2 className="font-bold">Project conversations</h2>{tickets?.error?<p>Messages unavailable.</p>:tickets?.data?.length?tickets.data.map(t=><Link className="block py-3 text-primary" key={t.id} href={"/support/"+t.id}>{t.subject} · {t.status} →</Link>):<p className="my-2 text-sm">No conversations for this project yet.</p>}<Link href={"/support/new?brand="+j.ref} className={action}>New message</Link></>}
+     {tab==="timeline"&&<><h2 className="mb-4 font-bold">Project progress</h2><ol className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">{Object.entries(stages).filter(([k])=>k!=="closed"||j.status==="closed").map(([k,v])=><li className={j.status===k?"rounded bg-blue-900 p-3 font-bold text-white":"rounded bg-slate-50 p-3 text-slate-600"} key={k}>{v}{j.status===k&&<small className="block">Current stage</small>}</li>)}</ol><p className="mt-4 text-sm">Created {formatDate(j.created_at)} · Last stage update {formatDate(j.status_changed_at??j.created_at)}</p><p className="text-sm text-slate-600">The highlighted stage is confirmed. Your team will confirm the schedule.</p></>}
+    </section></div></Shell>;
+ }
+ return <Shell>{head}<div className="space-y-4">
+  <p className="text-sm text-slate-600">Manage custom products, artwork and packaging from your first brief to warehouse stock.</p>
+  {orgIds.length===1&&<DraftLink orgId={orgIds[0]} userId={user.id}/>}
+  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["All projects",jobs],["Proof & sample",jobs.filter(j=>["proof","sample"].includes(j.status))],["In production",jobs.filter(j=>j.status==="production")],["In stock",jobs.filter(j=>j.status==="stocked")]].map(([label,items])=><div key={String(label)} className="rounded-lg border border-blue-100 bg-white p-4"><div className="text-sm text-slate-600">{String(label)}</div><div className="mt-1 text-2xl font-bold text-heading">{items.length}</div></div>)}</div>
+  <form className="flex gap-2"><input aria-label="Search projects" name="q" placeholder="Search by brand, product or reference" defaultValue={term} className="min-w-0 flex-1 rounded-md border border-blue-200 bg-white px-3 py-2 text-sm"/><input type="hidden" name="stage" value={stage}/><button className={action}>Search</button>{term&&<Link href="/brand" className={action}>Clear</Link>}</form>
+  <nav aria-label="Filter projects" className="flex flex-wrap gap-2">{Object.entries({all:"All",...stages}).map(([k,v])=><Link key={k} href={"/brand?stage="+k+"&q="+encodeURIComponent(term)} className={(stage||"all")===k?"rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white":action}>{v}</Link>)}</nav>
+  {filtered.length?filtered.map(summary):<section className={panel}><h2 className="font-bold">{jobs.length?"No matching projects":"Create your first branded product"}</h2><p className="my-2 text-sm">{jobs.length?"Clear the filters to see every project.":"Select a product, add your artwork preferences and request a quote. No payment is taken."}</p><Link className={action} href={jobs.length?"/brand":"/brand/new"}>{jobs.length?"Show all":"+ Start project"}</Link></section>}
+ </div></Shell>;
 }

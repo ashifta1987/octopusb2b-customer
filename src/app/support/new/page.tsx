@@ -13,6 +13,8 @@ type Search = { [key: string]: string | string[] | undefined };
 
 /** Pre-fill from the page that sent the customer here (shipment, quote, trip…). */
 function context(sp: Search) {
+  const brand=firstParam(sp.brand);
+  if(brand && /^MB-\d+$/.test(brand))return {subject:"Brand project "+brand,body:(firstParam(sp.revision)?"Artwork revision request for ":"Question about ")+brand+"\n\n",category:"sourcing"};
   const sample=firstParam(sp.sample);
   const variant=firstParam(sp.variant);
   if(sample && variant) return {subject:"Dropship sample · "+(firstParam(sp.item)||sample).slice(0,80),body:["Please confirm price and delivery before placing this sample order.","Product "+sample,"Variant "+variant,"Quantity "+firstParam(sp.qty),"Destination "+firstParam(sp.market),"Method "+firstParam(sp.method),"Terms "+firstParam(sp.terms)].join("\n"),category:"dropship"};
