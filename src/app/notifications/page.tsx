@@ -43,7 +43,7 @@ async function save(form:FormData){
   "use server";
   const {user,supabase}=await getViewer();
   if(!user)redirect("/sign-in?next=/notifications");
-  const {error}=await alerts(supabase).save(user.id,{personal:form.has("personal"),company:form.has("company"),support:form.has("support")});
+  const {error}=await alerts(supabase).save(user.id,{personal:form.has("personal"),company:form.has("company"),support:form.has("support"),deadline_email:form.has("deadline_email"),review_email:form.has("review_email"),escalation_email:form.has("escalation_email")});
   revalidatePath("/notifications");
   redirect("/notifications?preferences="+(error?"failed":"saved")+"#preferences");
 }
@@ -95,6 +95,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <p className="my-2 text-[13px] text-slate-600">Choose which new items show a pop-up while you’re here. All items still appear in your inbox and unread count.</p>
         {prefs.error?<LoadFailed what="Your preferences"/>:<form action={save}>
           {(["personal","company","support"] as const).map((k,i)=><label className="flex items-center gap-2 py-2 text-sm" key={k}><input type="checkbox" name={k} defaultChecked={choices[k]}/>{["Personal notifications","Company notices","Support replies"][i]}</label>)}
+          <fieldset className="mt-4 border-t pt-3"><legend className="font-semibold text-heading">Email reminders</legend>
+          <p className="mb-2 text-xs text-slate-600">Sent to your verified sign-in email when your company role requires action. Uncheck a category and save to stop those emails.</p>
+          {(["deadline_email","review_email","escalation_email"] as const).map((k,i)=><label className="flex items-start gap-2 py-2 text-sm" key={k}><input type="checkbox" className="mt-1" name={k} defaultChecked={choices[k]}/>{["Owners · Quotes expiring within 48 hours, production due within three days or overdue","Reviewers · Purchase requests waiting 24 hours","Owners · Escalate purchases still pending after 48 hours"][i]}</label>)}
+          </fieldset>
           <button className="mt-2 rounded bg-primary px-3 py-2 text-sm font-semibold text-white">Save preferences</button>
           {sp.preferences && <span role="status" className="ml-2 text-sm">{sp.preferences==="saved"?"Preferences saved.":"Could not save. Try again."}</span>}
         </form>}
