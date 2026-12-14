@@ -16,8 +16,7 @@ import { saveInterests } from "./interests";
 export const dynamic = "force-dynamic";
 
 type T = Database["public"]["Tables"];
-/* kyc_status is deliberately not read: verification is an internal state and
-   is not shown to the customer. */
+
 type Org = Pick<T["organizations"]["Row"], "id" | "name" | "registration_no" | "city" | "country" | "website" | "business_type" | "created_at">;
 type Member = Pick<T["org_members"]["Row"], "org_id" | "user_id" | "member_role" | "created_at">;
 type Person = Pick<T["profiles"]["Row"], "id" | "full_name" | "email">;
@@ -112,6 +111,7 @@ export default async function SettingsPage() {
       >
         <section id="company" className="scroll-mt-4">
           <Card title="Company details">
+            <div className="mb-3"><ButtonLink href="/verification" primary>Business verification</ButtonLink></div>
             {/* Everyone has an account from the moment they sign in, named
                 after them. This form is how that name becomes a registered
                 company name. Only the two name fields are required: the rest
@@ -119,7 +119,7 @@ export default async function SettingsPage() {
             <p className="mb-3 max-w-[760px] text-[13px] leading-5 text-[#374151]">
               This is what appears on proforma invoices, commercial invoices and customs
               paperwork. Get it wrong and a shipment can be held, so fill it in before your first
-              order — nothing else in Octopus waits for it. To join a company that already uses
+              order. Track business verification separately above. To join a company that already uses
               Octopus instead, ask its owner to add you.
             </p>
             <ActionForm action={completeOnboarding} submit="Save company details">
