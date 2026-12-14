@@ -15,10 +15,12 @@ export function ActionForm({
   submit,
   className = "",
   done,
+  requireVerification = false,
 }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
   children: React.ReactNode;
   submit: string;
+  requireVerification?: boolean;
   className?: string;
   /** Rendered instead of the form after a successful submit. */
   done?: React.ReactNode;
@@ -26,7 +28,7 @@ export function ActionForm({
   const [state, run, pending] = useActionState<FormState, FormData>(action, null);
   if (state?.ok && done) return <>{done}<p role="status" className="mt-2 text-[12px] text-[#166534]">{state.message}</p></>;
   return (
-    <form action={run} className={className}>
+    <form data-kyc={requireVerification ? "request" : undefined} action={run} className={className}>
       {children}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button

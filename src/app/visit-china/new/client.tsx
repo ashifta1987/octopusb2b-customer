@@ -53,7 +53,7 @@ export function TripForm({
   const count = (n: number) => Array.from({ length: n + 1 }, (_, i) => i);
 
   return (
-    <form action={action} onSubmit={event => {
+    <form data-kyc="trip" action={action} onSubmit={event => {
       event.preventDefault();
       if (pending || issue) return;
       const form = new FormData(event.currentTarget);

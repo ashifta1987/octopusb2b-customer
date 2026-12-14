@@ -44,7 +44,7 @@ export function RfqForm({
   const goods = unitCents != null ? unitCents * qty : null;
 
   return (
-    <form
+    <form data-kyc="rfq"
       ref={formRef}
       action={action}
       onChange={() => setDirty(true)}

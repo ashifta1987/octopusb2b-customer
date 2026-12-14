@@ -61,7 +61,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
       </div>
       {tab==="issues" && j.retryable===true && !!str(j.shop) && <details className="mt-3 text-sm">
         <summary className="cursor-pointer font-semibold text-primary">Review retry</summary>
-        <form action={retry.bind(null,str(j.id),randomUUID())} className="mt-2 space-y-3">
+        <form data-kyc="retry" action={retry.bind(null,str(j.id),randomUUID())} className="mt-2 space-y-3">
           <input type="hidden" name="connection" value={str(j.connection)}/>
           <label className="block"><input type="checkbox" name="confirm" value="yes" required/> Retry this product on {str(j.shop)} with current listing settings. This may publish or update the live listing.</label>
           <button className="rounded bg-blue-800 px-3 py-2 text-white">Retry this product</button>
