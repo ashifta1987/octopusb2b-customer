@@ -61,7 +61,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
   const readScans = supabase.rpc.bind(supabase) as unknown as (
     name: "my_shipment_tracking", args: { p_shipment: string }
   ) => PromiseLike<{data: Json | null; error: unknown}>;
-  const [docs, orders, scans] = await Promise.all([
+  const [scans, docs, orders] = await Promise.all([
     readScans("my_shipment_tracking", { p_shipment: s.id }),
     s.order_id
       ? supabase
