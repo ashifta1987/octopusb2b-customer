@@ -9,25 +9,18 @@ import { DOCUMENT_COLUMNS, SHIPMENT_COLUMNS, type DocumentRow, type ShipmentRow 
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-export const dynamic = "force-dynamic";
 
-/**
- * A tracking timeline entry.
- *
- * The database shape is confirmed from tracking_events_public(p_shipment),
- * which returns a jsonb array of { status, description, location, occurred_at }
- * — `description` is the customer-safe label, `location` is always null. That
- * function is revoked from the authenticated role by design (migration 279),
- * so nothing populates this list yet; it is kept so the reader can be written
- * straight away once the mother app exposes an org-checked equivalent.
- */
-type Event = { when: string | null; title: string };
+
+import { isObj } from "@/lib/untyped";
+import type { Json } from "@/lib/database.types";
+
+export const dynamic = "force-dynamic";
 
 function when(iso: string | null) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 }
 
 export default async function ShipmentPage({ params }: { params: Promise<{ code: string }> }) {
@@ -65,7 +58,11 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
   }
   if (!s) notFound();
 
-  const [docs, orders] = await Promise.all([
+  const readScans = supabase.rpc.bind(supabase) as unknown as (
+    name: "my_shipment_tracking", args: { p_shipment: string }
+  ) => PromiseLike<{data: Json | null; error: unknown}>;
+  const [docs, orders, scans] = await Promise.all([
+    readScans("my_shipment_tracking", { p_shipment: s.id }),
     s.order_id
       ? supabase
           .from("documents")
@@ -80,14 +77,10 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
 
   const st = shipmentStatus(s.status);
   const order = s.order_id ? orders.get(s.order_id) : undefined;
-  /* No tracking timeline yet. tracking_events_public() is revoked from the
-     authenticated role on purpose (migration 279, "public tracking fail
-     closed") and is only reachable from inside other definer functions, and
-     the one wrapper that calls it serves the public buyer page keyed by
-     tracking_token — not a signed-in merchant's own shipment. Calling it here
-     always failed with "permission denied for function". The mother app needs
-     a customer-callable reader, org-checked, before this can come back. */
-  const timeline: Event[] = [];
+  const timeline = Array.isArray(scans.data) ? scans.data.filter(isObj).map(scan => ({
+    title: typeof scan.description === "string" ? scan.description : "Shipment update",
+    when: typeof scan.occurred_at === "string" ? scan.occurred_at : null,
+  })) : [];
   const blReleased = s.bl_release_state === "released" || Boolean(s.bl_released_at);
 
   return (
@@ -107,7 +100,7 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
             <Facts
               cols={4}
               rows={[
-                { label: "Arriving", value: formatDate(s.eta) },
+                { label: "Estimated arrival", value: formatDate(s.eta) },
                 { label: "Last update", value: s.last_event_at ? when(s.last_event_at) : null },
                 { label: "Parcels", value: s.parcels != null ? s.parcels.toLocaleString() : null },
                 { label: "Weight", value: s.weight_kg != null ? `${s.weight_kg.toLocaleString()} kg` : null },
@@ -116,15 +109,10 @@ export default async function ShipmentPage({ params }: { params: Promise<{ code:
           </Card>
 
           <Card title="Tracking">
-            <p className="mb-3 text-[12px] text-[#6B7280]">
-              Carrier shown as Octopus Logistics. No partner branding appears on this page or in the emails your
-              customers get.
-            </p>
-            {timeline.length === 0 ? (
-              <Muted>
-                Scan-by-scan tracking is not switched on in the portal yet. The status and dates above are current, and
-                the tracking number works on the carrier&apos;s own page.
-              </Muted>
+            {scans.error || !Array.isArray(scans.data) ? (
+              <p role="alert" className="text-sm text-amber-900">Tracking history is unavailable. Refresh the page to try again.</p>
+            ) : timeline.length === 0 ? (
+              <Muted>No scans recorded yet. Updates will appear here after the first scan.</Muted>
             ) : (
               <ol className="relative ml-1 border-l border-[#C9D6EE]">
                 {timeline.map((e, i) => (
