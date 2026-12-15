@@ -14,6 +14,10 @@ type Search = { [key: string]: string | string[] | undefined };
 
 /** Pre-fill from the page that sent the customer here (shipment, quote, trip…). */
 function context(sp: Search) {
+  if(firstParam(sp.topic)==="shipping-check"){
+    const parcel=(firstParam(sp.parcel)??"").slice(0,240).replace(/[\r\n]/g," ");
+    return {subject:"Shipping service request",category:"order",body:"Please confirm service availability, final price and any additional fees before booking.\nParcel details: "+parcel+"\nDelivery postcode: "};
+  }
   const brand=firstParam(sp.brand);
   if(brand && /^MB-\d+$/.test(brand))return {subject:"Brand project "+brand,body:(firstParam(sp.revision)?"Artwork revision request for ":"Question about ")+brand+"\n\n",category:"sourcing"};
   const sample=firstParam(sp.sample);

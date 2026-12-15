@@ -64,6 +64,7 @@ function Header() {
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship catalogue</h1>
         <Chip tone="green">Minimum order 1 pc</Chip>
         <Chip tone="grey">Ships from Foshan</Chip>
+        <Link className="ml-auto text-sm font-semibold text-primary" href="/shipments#shipping-calculator">Check shipping prices →</Link>
       </div>
     </>
   );

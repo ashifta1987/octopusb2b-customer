@@ -219,7 +219,7 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
   const [live, setLive] = useState<Freight[]>([]);
   const [checking, setChecking] = useState(Boolean(trial));
   const [notice, setNotice] = useState("");
-  const quotes = live.length ? [...live, ...cards.filter(c=>c.carrier!=="yunexpress")].sort((a,b)=>(a.usdCents??Infinity)-(b.usdCents??Infinity)) : cards;
+  const quotes = live.length ? [...live, ...cards.filter(c=>c.carrier!=="primary")].sort((a,b)=>(a.usdCents??Infinity)-(b.usdCents??Infinity)) : cards;
   useEffect(()=>{
     if(!trial) return;
     const ctl=new AbortController();
@@ -232,9 +232,9 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         }
         const {options}=await res.json();
         if(ctl.signal.aborted) return;
-        if(!options.length){setNotice("No eligible live YunExpress rate for this parcel.");return;}
+        if(!options.length){setNotice("No eligible live rate for this parcel.");return;}
         setLive(options.map((o:{serviceCode:string;priceMinor:number})=>({
-          carrier:"yunexpress",service:o.serviceCode,zone:"",grams:grams??0,fen:0,usdCents:o.priceMinor,date:"Live API",live:true
+          carrier:"primary",service:o.serviceCode,zone:"",grams:grams??0,fen:0,usdCents:o.priceMinor,date:"Live API",live:true
         })));
         setIndex(0);
       }catch{if(!ctl.signal.aborted)setNotice("Live pricing unavailable. Check My Shipments to retry.");}
@@ -265,20 +265,20 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
     </label>
   );
-  if(checking) return <p role="status" className="p-4 text-sm">Checking live YunExpress prices to {destination}…</p>;
+  if(checking) return <p role="status" className="p-4 text-sm">Checking live shipping prices to {destination}…</p>;
   return <div className="space-y-4 rounded-card border border-line bg-white p-4">
     <p className="text-sm font-semibold">Shipping estimate to {destination} · one piece</p>
     {notice && <p role="status" className="text-xs">{notice}</p>}
     <p className="text-xs">{quotes.length ? "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "No published rate for this destination. Enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.carrier === "4px" ? "4PX" : "YunExpress"} · {q.service}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
+      {quotes.map((q,i)=><option key={i} value={i}>{q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1)}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">
       {quote ? quote.usdCents != null ? (
         <div className="text-xs">Automatic shipping estimate
           <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
-          {quote.live ? "Live YunExpress · "+quote.grams+" g parcel · rates cached up to 5 minutes" : quote.grams+" g billable · FX as of "+quote.fxDate}
+          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · rates cached up to 5 minutes" : quote.grams+" g billable · FX as of "+quote.fxDate}
         </div>
       ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
         {field("Billable weight (g)",weight,setWeight,"Weight")}

@@ -18,6 +18,16 @@ export async function POST(request:Request) {
     if(!r.ok) return Response.json({}, {status:r.status===400?400:503});
     const {options}=await r.json();
     if(!Array.isArray(options)) throw Error();
-    return Response.json({options},{headers:{"Cache-Control":"private, no-store"}});
+    const services=options.map((o,i)=>{
+      const economy=['OCT-ECO','THZXR'].includes(o.serviceCode);
+      const priority=['OCT-PRI','BKDDTK'].includes(o.serviceCode);
+      return {
+        serviceCode:economy?'OCT-ECO':priority?'OCT-PRI':'OCT-'+(i+1),
+        serviceName:economy?'Octopus Economy':priority?'Octopus Priority':'Octopus Logistics '+(i+1),
+        currency:'USD',priceMinor:o.priceMinor,cnyMinor:o.cnyMinor,fxDate:o.fxDate,
+        daysMin:o.daysMin,daysMax:o.daysMax,source:'live'
+      };
+    });
+    return Response.json({options:services},{headers:{"Cache-Control":"private, no-store"}});
   } catch {return Response.json({}, {status:503});}
 }
