@@ -1,3 +1,4 @@
+import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import {snapshot} from "@/lib/channel-snapshot";
 import { ChannelName } from "@/components/ChannelName";
 import { Shell } from "@/components/shell/Shell";
@@ -50,8 +51,8 @@ async function changeChannel(form: FormData) {
   redirect("/integrations?result=saved");
 }
 
-export default async function IntegrationsPage({searchParams}: {searchParams: Promise<{result?:string}>}) {
-  const {result} = await searchParams;
+export default async function IntegrationsPage({searchParams}: {searchParams: Promise<{result?:string;shopify?:string}>}) {
+  const {result,shopify} = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <>
@@ -80,6 +81,9 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
     <Shell>
       {head}
       {isObj(data) && data.limited === true && <p role="status" className="rounded-md bg-blue-50 p-3 text-sm">Read-only view. Detailed sync activity and channel changes are unavailable.</p>}
+      {shopify === "mismatch" && <p role="alert">This store is not linked to the current company. Check your Octopus account before continuing.</p>}
+      {shopify === "multiple" && <p role="status">You have several active stores. Review each store below. Other dashboard totals cover the whole company.</p>}
+      {shopify === "unavailable" && <p role="alert">We could not verify the store. Reopen Octopus Dropship in Shopify to try again.</p>}
       {result === "saved" && <p role="status">Channel preferences saved.</p>}
       {result === "failed" && <p role="alert">Could not save. Check your setup permissions and plan or contact Support.</p>}
       <nav aria-label="Commerce shortcuts" className="my-4 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-white p-3 text-sm font-semibold text-blue-900">
@@ -135,6 +139,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                       <td className="font-semibold text-heading"><ChannelName id={c.platform} label={c.platform ? humanise(c.platform) : "—"}/></td>
                       <td>
                         {c.storeUrl ?? c.shop ?? "—"}
+                        <div><ShopifyAdminLink store={c} /></div>
                         {c.lastError && <div className="text-[11px] text-[#B91C1C]">Connection needs review. Contact Support.</div>}
                       </td>
                       <td>{c.status ? <Chip tone={/^(connected|active|ok|healthy)$/i.test(c.status) ? "green" : "amber"}>{humanise(c.status)}</Chip> : "—"}</td>
