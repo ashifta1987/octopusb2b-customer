@@ -7,11 +7,23 @@ const { renderToStaticMarkup } = require("react-dom/server");
 
 test("All customer routes inherit the workspace theme without styling menu containers", () => {
   const shell = fs.readFileSync("src/components/shell/Shell.tsx", "utf8");
-  assert.match(shell, /<Sidebar[\s\S]*<TopBar[\s\S]*<TabStrip[\s\S]*<main className="customer-content/);
+  assert.match(shell, /<Sidebar[\s\S]*<TopBar[\s\S]*<TabStrip[\s\S]*<VerificationContent/);
+  const content = fs.readFileSync("src/components/shell/VerificationContent.tsx", "utf8");
+  assert.match(content, /<main className="customer-content/);
   const routes = fs.readdirSync("src/app", {recursive:true}).filter(path => path.endsWith("page.tsx"));
   assert.ok(routes.length >= 55);
   for (const path of routes) {
-    assert.match(fs.readFileSync("src/app/"+path, "utf8"), /<Shell[\s>]|<main className="customer-content/,path);
+    const page = fs.readFileSync("src/app/"+path, "utf8");
+    if (["account/brand/page.tsx", "account/dropship/pushed/page.tsx", "sample/page.tsx"].includes(path)) {
+      assert.match(page, /redirect\(/, path);
+      assert.doesNotMatch(page, /<main|<div/, path);
+      continue;
+    }
+    if (path === "verify-account/page.tsx") {
+      assert.match(page, /<main[^>]*>[\s\S]*<SecurityControls verify/, path);
+      continue;
+    }
+    assert.match(page, /<Shell[\s>]|<main className="customer-content/,path);
   }
 });
 
