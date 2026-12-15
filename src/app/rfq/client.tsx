@@ -2,7 +2,7 @@
 
 import { draftFields, readDraft } from "./draft";
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { sendRfq, type ActionState } from "./actions";
 
 type Product = {
@@ -104,7 +104,13 @@ export function RfqForm({
   return (
     <form data-kyc="rfq"
       ref={formRef}
-      action={action}
+      onSubmit={event => {
+        event.preventDefault();
+        if (pending || state?.ok) return;
+        // Keep uncontrolled fields intact when validation or the server rejects the RFQ.
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
       onChange={() => { setDirty(true); setNotice(""); }}
       onReset={() => {
         setEditing(false);
@@ -121,7 +127,7 @@ export function RfqForm({
         <div role="status" className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center lg:-mx-6 gap-3 bg-navy px-6 py-2.5 text-[13px] text-white">
           <span className="font-semibold">Unsaved changes</span>
           <div className="grow" />
-          <button type="reset" className="rounded-button px-3 py-1.5 font-semibold text-white/80 hover:bg-white/10">
+          <button type="reset" disabled={pending} className="rounded-button px-3 py-1.5 font-semibold text-white/80 hover:bg-white/10">
             Discard
           </button>
           <button type="button" disabled={pending} onClick={() => manageDraft("save")} className="rounded-button border border-white/50 px-3 py-1.5 font-semibold text-white">
@@ -153,7 +159,8 @@ export function RfqForm({
         </p>
       )}
 
-      <div className="mt-4 grid workspace-split gap-4">
+      <fieldset className="mt-4 grid min-w-0 workspace-split gap-4" disabled={pending || state?.ok}>
+        <legend className="sr-only">Request details</legend>
         <div className="flex max-w-[760px] min-w-0 flex-col gap-4">
           <section className="rounded-card border border-line bg-white p-4">
             <h2 className="mb-3 text-[14px] font-[650] text-heading">What you need</h2>
@@ -311,7 +318,7 @@ export function RfqForm({
             <p className="mt-2 text-[12px] text-[#6B7280]">Goods only, at the published tier price. The RFQ sets the real figure.</p>
           </section>
         </div>
-      </div>
+      </fieldset>
     </form>
   );
 }
