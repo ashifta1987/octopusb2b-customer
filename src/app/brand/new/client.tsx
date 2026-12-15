@@ -150,7 +150,7 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  <div className="grid grid-cols-2 items-center gap-2 border-t border-slate-200 p-3 sm:flex sm:flex-wrap sm:gap-3 sm:p-4">
  {step>0&&<button className={btn} disabled={!!busy} onClick={()=>navigate(step-1)}>Previous</button>}
  <button className="min-h-11 font-semibold text-primary" disabled={!!busy} onClick={save}>Save draft</button>
- <button className={primary+(step>0?" col-span-2":"")+" sm:ml-auto"} disabled={!!busy} onClick={()=>{const problem=issue(step);if(problem)say(problem);else if(step===4)void send();else navigate(step+1)}}>{step===4?"Submit for quotation":"Continue →"}</button>
+ <button data-kyc={step === 4 ? "brand" : undefined} className={primary+(step>0?" col-span-2":"")+" sm:ml-auto"} disabled={!!busy} onClick={()=>{const problem=issue(step);if(problem)say(problem);else if(step===4)void send();else navigate(step+1)}}>{step===4?"Submit for quotation":"Continue →"}</button>
  </div></section>
  <aside className="min-w-0 rounded-lg border border-blue-100 bg-white xl:sticky xl:top-4"><h2 className="rounded-t-lg bg-blue-950 p-4 font-bold text-white">Project summary</h2>
  <div className="space-y-3 p-4">{d.selected&&<Photo item={d.selected}/>} {review.filter(([k,v])=>v&&["Product","Brand","Quantity","Markets","Delivery","Artwork"].includes(k)).map(([k,v])=><div key={k}><p className="text-xs text-slate-500">{k}</p><p className="break-words font-semibold">{v}</p></div>)}

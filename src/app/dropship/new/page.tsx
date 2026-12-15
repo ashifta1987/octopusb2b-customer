@@ -65,7 +65,7 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
         }
       >
         <Card>
-          <ActionForm action={requestDropship} submit="Send request">
+          <ActionForm requireVerification action={requestDropship} submit="Send request">
             <input type="hidden" name="idem" value={randomUUID()} />
             <fieldset>
               <legend className="mb-2 text-[14px] font-[650] text-heading">Which kind</legend>
