@@ -79,6 +79,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
   return (
     <Shell>
       {head}
+      {isObj(data) && data.limited === true && <p role="status" className="rounded-md bg-blue-50 p-3 text-sm">Read-only view. Detailed sync activity and channel changes are unavailable.</p>}
       {result === "saved" && <p role="status">Channel preferences saved.</p>}
       {result === "failed" && <p role="alert">Could not save. Check your setup permissions and plan or contact Support.</p>}
       <nav aria-label="Commerce shortcuts" className="my-4 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-white p-3 text-sm font-semibold text-blue-900">
