@@ -6,11 +6,13 @@ import { money } from "@/lib/status";
 import { requestTopup, type TopupState } from "./actions";
 
 export function TopupForm({
+  sandboxUrl,
   initialAmount,
   reference,
   availableMinor,
   currency,
 }: {
+  sandboxUrl?: string;
   initialAmount: string;
   reference: string;
   availableMinor: number | null;
@@ -77,15 +79,22 @@ export function TopupForm({
                 </span>
               </span>
             </label>
-            {/* STUB: card needs the payment-provider checkout (create_payment_checkout),
-                and local-currency transfer has no top-up path. See GAPS.md. */}
-            <label className="flex items-start gap-2 rounded-control border border-line p-3 opacity-60">
-              <input type="radio" name="method" value="card" disabled className="mt-1" />
-              <span>
-                <span className="font-semibold text-heading">Card</span>
-                <span className="block text-[12px] text-[#6B7280]">Not available yet.</span>
-              </span>
-            </label>
+            {sandboxUrl && (
+              <details className="rounded-control border border-line bg-white">
+                <summary className="cursor-pointer rounded-control p-3 font-semibold text-heading focus-visible:outline-2">
+                  Card via Airwallex
+                  <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Sandbox only</span>
+                </summary>
+                <div className="space-y-3 border-t border-line p-3 text-[#374151]">
+                  <p>Use an Airwallex test card to add <strong>USD 1.00</strong> to the shared test wallet. The amount above applies only to bank transfers.</p>
+                  <p>Your real balance stays unchanged. In the new tab, choose “Credit the test wallet” and check for “Test wallet credited” after checkout.</p>
+                  <a href={sandboxUrl} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center rounded-lg bg-navy px-4 py-2 font-semibold text-white focus-visible:outline-offset-2">
+                    Open card test in a new tab ↗
+                  </a>
+                </div>
+              </details>
+            )}
             <label className="flex items-start gap-2 rounded-control border border-line p-3 opacity-60">
               <input type="radio" name="method" value="local" disabled className="mt-1" />
               <span>
