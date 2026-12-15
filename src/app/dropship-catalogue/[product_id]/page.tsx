@@ -72,6 +72,7 @@ export default async function DropshipProductPage({
   if (error) console.error("[dropship-product] get_dropship_product failed:", error.message);
 
   let parcelData = data;
+  let sourceMarket = country;
   let p = readDropshipProduct(data);
 
   // get_dropship_product returns null — not an error — when the product has no
@@ -89,6 +90,7 @@ export default async function DropshipProductPage({
       console.error("[dropship-product] fallback fetch failed:", retry.error.message);
     } else {
       parcelData = retry.data;
+      sourceMarket = fallback;
       p = readDropshipProduct(retry.data);
     }
   }
@@ -286,14 +288,18 @@ export default async function DropshipProductPage({
             <div className="mb-2">
               <h2 className="text-[15px] font-bold text-heading">Profit calculator · {countryLabel}</h2>
               <p className="text-[12px] text-[#6B7280]">
-                {lanes.length > 0 ? "Choose a shipping route and enter your selling price." : "Enter your shipping assumptions below."} Estimated profit per piece excludes selling fees and advertising.
+                {lanes.length > 0 ? "Choose a shipping route and enter your selling price." : "Check freight using the saved product details."} Estimated profit per piece excludes selling fees and advertising.
               </p>
             </div>
 
+            <div className="mb-3 rounded-card border border-line p-3 text-sm">
+              <p>One piece · {p.weightG && p.weightG > 0 ? p.weightG + " g" : "Weight missing"} · {[lengthCm,widthCm,heightCm].every(n=>n>0 && n<=300) ? [lengthCm,widthCm,heightCm].join(" × ") + " cm" : "Dimensions incomplete"}</p>
+              <a className="font-semibold text-primary underline" href={`/shipments?product=${encodeURIComponent(id)}&market=${sourceMarket}&country=${country}#shipping-calculator`}>Open price checker with this product</a>
+            </div>
             {lanes.length > 0 ? (
               <LandedPanel key={country} lanes={lanes} countryLabel={countryLabel} />
             ) : (
-              <ShippingEstimate trial={trial} key={id+country} quotes={quotes} destination={countryLabel} goods={unitCents} grams={p.weightG ?? null} />
+              <ShippingEstimate trial={trial} key={JSON.stringify([id,country,p.weightG,trial])} quotes={quotes} destination={countryLabel} goods={unitCents} grams={p.weightG ?? null} />
             )}
 
             {bestLanded != null && <p className="mt-3 text-[12px] text-[#6B7280]">
