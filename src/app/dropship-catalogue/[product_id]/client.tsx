@@ -1,36 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useActionState, useState, useTransition } from "react";
-import { pushToStore, type ActionState } from "./actions";
-
-export function PushButton({ productId }: { productId: string }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(pushToStore, null);
-  return (
-    <form action={action} className="flex flex-col items-end gap-1">
-      <input type="hidden" name="product_id" value={productId} />
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
-      >
-        {pending ? "Adding…" : "Add to import list"}
-      </button>
-      {state && (
-        <p role="status" className={`text-[12px] ${state.ok ? "text-[#166534]" : "text-[#854D0E]"}`}>
-          {state.message}{" "}
-          {state.ok && (
-            <Link href="/dropship" className="font-semibold text-primary">
-              Open My dropship store
-            </Link>
-          )}
-        </p>
-      )}
-    </form>
-  );
-}
-
+import { useState, useTransition } from "react";
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -67,9 +38,6 @@ function doorLabel(r: LaneRow) {
  * Lane chooser plus margin preview, together because the margin has to follow
  * the lane the merchant picked. Cheapest lane is selected on load, which is
  * what every other catalogue does; the merchant can override.
- *
- * All arithmetic is local. Saving a pricing rule is ds_pricing_save, which
- * belongs to My dropship store, not to this page.
  */
 export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; countryLabel: string }) {
   const initial = lanes.find((l) => l.cheapest)?.key ?? lanes[0]?.key ?? "";
@@ -77,8 +45,8 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
   const [raw, setRaw] = useState("");
   const lane = lanes.find((l) => l.key === picked) ?? lanes[0];
 
-  const retail = Math.round(Number.parseFloat(raw.replace(/[^\d.]/g, "")) * 100);
-  const validRetail = Number.isFinite(retail) && retail > 0;
+  const retail = /^\d+(?:[.,]\d{0,2})?$/.test(raw.trim()) ? Math.round(Number(raw.trim().replace(",", ".")) * 100) : NaN;
+  const validRetail = Number.isSafeInteger(retail) && retail > 0;
   const landed = lane?.landedCents ?? null;
   const margin = validRetail && landed != null ? retail - landed : null;
   const marginPct = margin != null && validRetail ? Math.round((margin / retail) * 100) : null;
@@ -170,7 +138,7 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
               className="mt-1 h-9 w-32 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] tabular-nums"
             />
           </div>
-          <div className="min-w-0 flex-1 text-[13px]">
+          <div aria-live="polite" className="min-w-0 flex-1 text-[13px]">
             <div className="text-[#6B7280]">
               {lane?.label} to {countryLabel}, landed {landed != null ? usd(landed) : "—"}
             </div>
@@ -180,10 +148,11 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
               }`}
             >
               {margin != null ? `${usd(margin)} · ${marginPct}%` : "—"}
-              <span className="ml-1.5 text-[11px] font-normal text-[#6B7280]">margin per piece</span>
+              <span className="ml-1.5 text-[11px] font-normal text-[#6B7280]">profit per piece · margin</span>
             </div>
           </div>
         </div>
+        {raw.trim() && !validRetail && <p role="alert" className="mt-2 text-xs text-red-700">Enter a positive price with up to two decimal places.</p>}
         {margin != null && margin < 0 && (
           <p className="mt-2 text-[12px] text-[#B91C1C]">
             This retail price is below landed cost. You lose {usd(Math.abs(margin))} on every piece.
