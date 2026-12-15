@@ -15,7 +15,9 @@ export async function run(shop:string, m:Input) {
   if(error || !store?.id) return {error:"Check this store in My sales channels."};
   const company=await supabase.from("organizations").select("kyc_status").eq("id",orgIds[0]).maybeSingle().returns<{kyc_status:string}|null>();
   const verified=company.data?.kyc_status==="verified";
-  if(m.op==="start")return {email:user.email,verified};
+  const binding=JSON.stringify([user.id,orgIds[0],store.id,verified]);
+  if(m.op==="start")return {email:user.email,verified,binding};
+  if(m.binding!==binding)return {error:"Store access changed. Reconnect to Octopus."};
   if(m.email!==user.email || !user.email)return {error:"Your account changed. Reconnect."};
   const call=async(name:string,args:Row={})=>{
     const result=await (supabase.rpc as unknown as (fn:string,params:Row)=>Promise<{data:unknown;error:unknown}>)(name,args);

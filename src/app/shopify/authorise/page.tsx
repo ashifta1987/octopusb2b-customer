@@ -5,21 +5,38 @@ import {run} from "./actions";
 const origin="https://shopify.octopusb2b.com";
 export default function Authorise(){
   const [message,set]=useState("Waiting for Shopify…");
-  const [request,show]=useState<{shop:string;email:string;verified:boolean}|null>(null);
+  const [request,show]=useState<{shop:string;email:string;verified:boolean;binding:string}|null>(null);
   const [allowed,allow]=useState(false);
+  const [extended,extend]=useState(false);
   useEffect(()=>{
     const peer=window.opener;
     if(!peer)return;
     let busy=false;
+    let stopped=false;
+    const started=Date.now();
+    let last=started;
+    function expired(){
+      const now=Date.now();
+      return now<last || (allowed && extended
+        ? now-started>=8*3600000 || now-last>=30*60000
+        : now-started>=15*60000);
+    }
+    function stop(){
+      stopped=true;
+      window.removeEventListener("message",receive);
+      window.close();
+    }
     const receive=async(e:MessageEvent)=>{
       if(e.origin!==origin||e.source!==peer||e.data?.type!=="octopus-tools"||busy)return;
+      if(stopped||expired()){stop();return;}
       const {shop,op}=e.data;
-      if(!allowed && op!=="start")return;
+      if(!allowed && (request||op!=="start"))return;
       if(allowed && (request?.shop!==shop||op==="start"))return;
+      last=Date.now();
       busy=true;
       try{
         const {evidence,...fields}=e.data;
-        const input={...fields,email:request?.email};
+        const input={...fields,email:request?.email,binding:request?.binding};
         if(op==="cases" && input.action==="damaged"){
           const files:File[]=evidence;
           const ext:Record<string,string>={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
@@ -38,8 +55,10 @@ export default function Authorise(){
           }
           input.photoPaths=JSON.stringify(paths);
         }
+        if(stopped||expired()){stop();return;}
         const result=await run(shop,input);
-        if(op==="start" && result.email)show({shop,email:result.email,verified:!!result.verified});
+        if(stopped)return;
+        if(op==="start" && result.email && "binding" in result && typeof result.binding==="string")show({shop,email:result.email,verified:!!result.verified,binding:result.binding});
         else if(!allowed)set(result.error||"Sign in and try again.");
         else peer.postMessage({type:"octopus-result",op,...result,...("orderResult" in result ? result.orderResult : {})},origin);
       }catch{
@@ -48,17 +67,18 @@ export default function Authorise(){
       }finally{busy=false;}
     };
     window.addEventListener("message",receive);
-    if(!allowed)peer.postMessage({type:"octopus-ready"},origin);
-    else peer.postMessage({type:"octopus-authorised",verified:request?.verified},origin);
-    const timer=setTimeout(()=>{window.removeEventListener("message",receive);window.close();},15*60*1000);
-    return ()=>{clearTimeout(timer);window.removeEventListener("message",receive);};
-  },[allowed,request]);
+    if(!allowed&&!request)peer.postMessage({type:"octopus-ready"},origin);
+    else if(allowed)peer.postMessage({type:"octopus-authorised",verified:request?.verified},origin);
+    const timer=setInterval(()=>{if(peer.closed||expired())stop();},5000);
+    return ()=>{stopped=true;clearInterval(timer);window.removeEventListener("message",receive);};
+  },[allowed,request,extended]);
   return <main className="mx-auto max-w-lg space-y-5 p-8">
     <h1 className="text-2xl font-bold text-[#19184c]">Shopify store tools</h1>
     {!request?<><p>{message}</p><a href="/sign-in?next=%2Fshopify%2Fauthorise">Sign in to Octopus</a></>:<>
     <p>{request.email} · {request.shop}</p>
-    {allowed?<p>Return to Shopify. Keep this window open while using store tools. Access ends after 15 minutes.</p>:<>
-    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, manage scheduled stock updates, submit listings, review orders, cancel fulfilment, submit returns, claims and disputes, view store analytics and notifications, mark alerts read, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment for 15 minutes. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
+    {allowed?<p>Return to Shopify. Keep this window open while using store tools. {extended?"Access ends after 30 minutes without a tool request or after 8 hours, whichever comes first.":"Access ends after 15 minutes."}</p>:<>
+    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, manage scheduled stock updates, submit listings, review orders, cancel fulfilment, submit returns, claims and disputes, view store analytics and notifications, mark alerts read, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
+    <label className="block"><input type="checkbox" checked={extended} onChange={e=>extend(e.target.checked)}/> Extend this session from 15 minutes to up to 8 hours. Access ends after 30 minutes without a tool request. Use only on a private device.</label>
     <button className="rounded-lg bg-[#19184c] p-3 text-white" onClick={()=>{allow(true);window.opener?.focus();}}>Allow and return to Shopify</button></>}</>}
     <button className="block underline" onClick={()=>window.close()}>Close and stop access</button>
   </main>;
