@@ -140,13 +140,14 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                       <td>
                         {c.storeUrl ?? c.shop ?? "—"}
                         <div><ShopifyAdminLink store={c} /></div>
+                        {c.platform==="shopify"&&c.status==="active"&&<p className="text-xs">Open Stock automation in Shopify for this store’s schedule and item status.</p>}
                         {c.lastError && <div className="text-[11px] text-[#B91C1C]">Connection needs review. Contact Support.</div>}
                       </td>
                       <td>{c.status ? <Chip tone={/^(connected|active|ok|healthy)$/i.test(c.status) ? "green" : "amber"}>{humanise(c.status)}</Chip> : "—"}</td>
                       <td className="text-[12px]">
                         {(() => {
                           const prefs = settings[c.platform ?? ""];
-                          return isObj(prefs) ? fields.filter(([k]) => prefs[k] === true).map(([,label]) => label).join(", ") || "Off" : "Not configured";
+                          return isObj(prefs) ? fields.filter(([k]) => prefs[k] === true).map(([,label]) => label).join(", ") || "Off" : c.platform==="shopify"?"Stock (default)":"Not configured";
                         })()}
                       </td>
                       <td>{c.lastSyncAt ? when(c.lastSyncAt) : "No sync recorded"}</td>
@@ -158,10 +159,10 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                 const prefs = settings[id];
                 return <details key={id} className="mt-4 rounded-md border border-blue-200 bg-white p-4">
                   <summary className="cursor-pointer font-semibold text-heading"><ChannelName id={id} label={id === "ebay" ? "eBay" : id}/> sync preferences</summary>
-                  <p className="my-3 text-sm">Applies to all stores on this channel. Saving preferences does not start a sync.</p>
+                  <p className="my-3 text-sm">{id==="shopify"?"Stock controls scheduled inventory updates for all Shopify stores. Turning it off leaves Shopify quantities unchanged and can cause overselling. A store paused in Shopify stays paused until you resume it there.":"Applies to all stores on this channel. Saving preferences does not start a sync."}</p>
                   <form action={changeChannel} className="grid gap-3 text-sm" key={JSON.stringify(prefs)}>
                     <input type="hidden" name="channel" value={id}/>
-                    {fields.map(([key,label]) => <label key={key}><input type="checkbox" name={key} defaultChecked={isObj(prefs) && prefs[key] === true}/> {label}</label>)}
+                    {fields.map(([key,label]) => <label key={key}><input type="checkbox" name={key} defaultChecked={isObj(prefs) ? prefs[key] === true : id==="shopify" && key==="sync_stock"}/> {label}</label>)}
                     <button className="w-fit rounded bg-blue-800 px-4 py-2 text-white" name="action" value="save">Save preferences</button>
                   </form>
                 </details>;
