@@ -1,4 +1,6 @@
-import { FreightCalculator } from "./freight-calculator";
+import { rpc } from "@/lib/rpc";
+import { readDropshipProduct } from "@/lib/dropship";
+import { FreightCalculator, type SavedParcel } from "./freight-calculator";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Table, formatDate } from "@/components/detail";
@@ -20,6 +22,30 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const group = firstParam(sp.status) ?? "";
   const { supabase, user, orgIds } = await getViewer();
 
+  const product = firstParam(sp.product) ?? "";
+  const market = firstParam(sp.market) ?? "";
+  const country = firstParam(sp.country) ?? "";
+  let initial: SavedParcel | undefined;
+  if (user && orgIds.length && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(product)
+      && /^[A-Z]{2}$/.test(market) && /^[A-Z]{2}$/.test(country)) {
+    const {data} = await rpc(supabase, "get_dropship_product", {p_country:market,p_product_id:product});
+    const p = readDropshipProduct(data);
+    if (p) {
+      type Box = { dimensions_cm?: Record<string,number> };
+      const raw = data as unknown as Box & {product?:Box};
+      const dims = raw.product?.dimensions_cm ?? raw.dimensions_cm;
+      const box = ["l","w","h"].map(k=>{
+        const n = Math.ceil(Number(dims?.[k]));
+        return n > 0 && n <= 300 ? n : 0;
+      });
+      initial = {
+        title:p.title ?? "Dropship product", country, box,
+        grams:p.weightG && p.weightG > 0 ? p.weightG : 0,
+        kind:p.hasMagnet || p.hasPowder || (p.hasLiquid && p.hasBattery) ? 4 : p.hasBattery ? 1 : p.hasLiquid ? 2 : 0
+      };
+    }
+  }
+
   return (
     <Shell>
       <div className="flex flex-wrap items-center gap-3">
@@ -37,7 +63,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
       ) : orgIds.length === 0 ? (
         <NoCompanyState what="Shipments" />
       ) : (
-        <><FreightCalculator /><List supabase={supabase} group={group} /></>
+        <>{product && !initial && <p role="alert">Product details unavailable. Enter parcel details manually.</p>}<FreightCalculator key={product+JSON.stringify(initial)} initial={initial} /><List supabase={supabase} group={group} /></>
       )}
     </Shell>
   );
