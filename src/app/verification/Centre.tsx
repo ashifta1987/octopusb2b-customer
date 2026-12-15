@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { countries, countryCode, countryName } from "./countries";
 import { createClient } from "@/lib/supabase/client";
 
 type Details = Record<string, string>;
@@ -13,7 +14,7 @@ const labels: Details = {
   verified: "Verified", more_info: "More information requested", rejected: "Rejected",
 };
 const groups = [
-  { company: "Registered business name", registration: "Registration number", country: "Country (two-letter code)", city: "City", address: "Street, state and postal code" },
+  { company: "Registered business name", registration: "Registration number", country: "Country", city: "City", address: "Street, state and postal code" },
   { contact: "Authorised representative", phone: "Phone with country code", email: "Email" },
 ] as const;
 const documents: Details = {
@@ -69,6 +70,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       if (!live) return;
       revision.current = data.revision;
       current.current = Object.fromEntries(Object.entries(data.details ?? {}).filter(([,v]) => typeof v === "string"));
+      current.current.country = countryCode(current.current.country);
       setFields(current.current);
       setSnapshot(data);
       if (data.revision) setSaved("Saved draft restored");
@@ -157,16 +159,24 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       </ol>
       <fieldset disabled={busy} className="space-y-4 p-5">
         {step < 2 && Object.entries(groups[step]).map(([key,label]) => <label key={key} className="block font-medium">{label}
-          <input required maxLength={key === "country" ? 2 : key === "phone" ? 30 : 500}
+          {key === "country" ? (
+            <select required autoComplete="country" value={fields.country ?? ""}
+              onChange={e => change("country", e.target.value)}
+              className="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 font-normal">
+              <option value="">Select a country</option>
+              {countries.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </select>
+          ) : (
+          <input required maxLength={key === "phone" ? 30 : 500}
             type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
-            pattern={key === "country" ? "[A-Z]{2}" : key === "phone" ? "(?=(?:[^0-9]*[0-9]){6})[+0-9 \\(\\)\\-]+" : ".*\\S.*"}
-            placeholder={key === "country" ? "IN, AE, US…" : undefined}
+            pattern={key === "phone" ? "(?=(?:[^0-9]*[0-9]){6})[+0-9 \\(\\)\\-]+" : ".*\\S.*"}
             className="mt-1 block w-full rounded-md border border-slate-300 p-2 font-normal"
-            value={fields[key] ?? ""} onChange={e => change(key,key === "country" ? e.target.value.toUpperCase() : e.target.value)} />
+            value={fields[key] ?? ""} onChange={e => change(key, e.target.value)} />
+          )}
         </label>)}
         {step === 2 && <p>PDF, JPEG or PNG up to 2 MB each. {fields.country === "IN" ? "For example, a GST registration certificate." : fields.country === "AE" ? "For example, a trade licence and VAT certificate with TRN." : "Use the equivalent certificates issued in your country."} Contact support if a document does not apply.</p>}
         {step === 3 && <dl className="space-y-2">{groups.flatMap(group => Object.entries(group).map(([key,label]) =>
-          <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{fields[key]}</dd></div>))}</dl>}
+          <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : fields[key]}</dd></div>))}</dl>}
         {step >= 2 && Object.entries(documents).map(([key,label]) => <div className="space-y-2 border-t border-slate-200 pt-3" key={key}>
           <p className="font-medium">{label}</p>
           {fields[key] && <button type="button" className={secondary} onClick={() => void run(() => view(fields[key]))}>Preview {fields[key].split(".").pop()?.toUpperCase()}</button>}
