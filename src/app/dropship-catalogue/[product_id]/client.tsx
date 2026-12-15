@@ -245,14 +245,15 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
   },[trial,grams]);
   const [rate, setRate] = useState("");
   const [fixed, setFixed] = useState("");
-  const [weight, setWeight] = useState(grams ? String(grams) : "");
+  const [weight, setWeight] = useState<string | null>(null);
+  const defaultWeight = grams && grams > 0 ? String(grams) : "";
   const [extras, setExtras] = useState("");
   const [sale, setSale] = useState("");
   const [fx, setFx] = useState("");
   const [index, setIndex] = useState(quotes.length ? 0 : -1);
   const quote = quotes[index];
   const amount = (v: string) => /^\d{1,8}([.,]\d{1,4})?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
-  const g = amount(weight);
+  const g = amount(weight ?? defaultWeight);
   const shipping = quote
     ? quote.usdCents ?? (amount(fx) > 0 ? Math.round(quote.fen / amount(fx)) : NaN)
     : g > 0 && (fixed || rate) ? Math.ceil(((amount(fixed || "0") + amount(rate || "0") * g / 1000) * 100) - 1e-8) : NaN;
@@ -281,7 +282,8 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
           {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · rates cached up to 5 minutes" : quote.grams+" g billable · FX as of "+quote.fxDate}
         </div>
       ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
-        {field("Billable weight (g)",weight,setWeight,"Weight")}
+        {field("Billable weight (g)",weight ?? defaultWeight,setWeight,"Weight")}
+        {defaultWeight && <button type="button" className="text-left text-xs text-primary underline" onClick={()=>setWeight(null)}>Use saved weight · {defaultWeight} g</button>}
         {field("Rate per kg (US$)",rate,setRate)}
         {field("Flat shipping fee (US$)",fixed,setFixed)}
       </>}
