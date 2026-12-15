@@ -1,0 +1,71 @@
+"use server";
+import {getViewer} from "@/lib/viewer";
+import {rpc} from "@/lib/rpc";
+import {readDsChannels} from "@/lib/untyped";
+import {shopName} from "@/lib/shopify-links";
+
+type Input = Record<string,string>;
+type Row = Record<string,unknown>;
+export async function run(shop:string, m:Input) {
+  const {supabase,user,orgIds}=await getViewer();
+  if(!user || orgIds.length!==1 || !shopName(shop)) return {error:"Sign in with the Octopus company linked to this store."};
+  const {data,error}=await rpc(supabase,"ds_channels_page");
+  const stores=readDsChannels(data).connections.filter(c=>c.status==="active");
+  const store=stores.find(c=>c.platform==="shopify" && c.shop===shop);
+  if(error || !store?.id) return {error:"Check this store in My sales channels."};
+  const company=await supabase.from("organizations").select("kyc_status").eq("id",orgIds[0]).maybeSingle().returns<{kyc_status:string}|null>();
+  const verified=company.data?.kyc_status==="verified";
+  if(m.op==="start")return {email:user.email,verified};
+  if(m.email!==user.email || !user.email)return {error:"Your account changed. Reconnect."};
+  const call=async(name:string,args:Row={})=>{
+    const result=await (supabase.rpc as unknown as (fn:string,params:Row)=>Promise<{data:unknown;error:unknown}>)(name,args);
+    if(result.error)throw Error("Unavailable");
+    return result.data;
+  };
+  if(m.op==="find"){
+    const countries=await call("get_dropship_countries") as Row[];
+    const markets=countries.filter(c=>c.has_active_routes).map(c=>String(c.country));
+    const country=markets.includes(m.country)?m.country:markets[0];
+    if(!country)return {error:"No shipping destinations are available."};
+    const page=Math.max(1,parseInt(m.page)||1);
+    const rows=await call("get_dropship_catalogue",{p_country:country,p_search:String(m.q||"").trim().slice(0,100)||null,p_page:page}) as Row[];
+    return {markets,country,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
+  }
+  if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(stores.length!==1)return {error:"For multiple connected stores, manage shared prices and imports in the Octopus portal."};
+  const id=m.id;
+  if(m.op==="add"){
+    const result=await call("ds_import_add",{p_product_ids:[id]}) as Row;
+    return {notice:result.added===1?"Added to your import list.":"No change. Check your import list and availability."};
+  }
+  if(m.op==="pricing" || m.op==="save"){
+    const p=await call("ds_pricing_get") as Row;
+    const rules=p.rules as Row;
+    const bands=rules.bands as Row[];
+    const currency=p.currency||rules.store_currency;
+    const version=JSON.stringify([rules,currency]);
+    if(m.op==="pricing")return {version,currency,bands,rounding:rules.rounding,margin:rules.min_profit_bp,market:rules.main_market||p.market};
+    if(m.version!==version||m.confirm!=="save")return {error:"Reload the latest rules before saving."};
+    const margin=Number(m.margin)*100;
+    const updated=bands.map((b,i)=>({...b,multiplier_milli:Math.round(Number(m["rate"+i])*1000)}));
+    if(!m.margin||!Number.isFinite(margin)||margin<0||margin>=10000||updated.some(b=>!Number.isSafeInteger(b.multiplier_milli)||b.multiplier_milli<=0)||!["none","whole","end_95","end_99"].includes(m.rounding))return {error:"Check margin, rounding and multipliers."};
+    await call("ds_pricing_save",{p_rules:{...rules,store_currency:currency,bands:updated,min_profit_bp:Math.round(margin),rounding:m.rounding}});
+    return {notice:"Pricing saved. Review your import list before sending products."};
+  }
+  const list=await call("ds_import_list") as Row;
+  const target=list.store as Row;
+  if(target?.id!==store.id)return {error:"The default store changed. Check My sales channels."};
+  const currency=target.shop_currency||(list.rules as Row).store_currency;
+  const items=(list.rows as Row[]).map(p=>({id:p.product_id,title:p.title,ready:p.ready,linked:p.linked,min:p.price_min,max:p.price_max,mode:p.price_mode,variants:p.variants_included,margin:p.lowest_profit_bp}));
+  if(m.op==="list")return {items,currency};
+  const item=items.find(p=>p.id===id);
+  if(!item || item.linked || !item.ready || item.min==null || !currency)return {error:"Check listing details and pricing in Octopus before sending."};
+  const preview=await call("ds_push_page",{p_product_ids:[id],p_store_connection_id:store.id}) as Row;
+  const listing=(preview.items as Row[])[0];
+  if((preview.store as Row)?.id!==store.id || listing?.product_id!==id || !listing.ready || !Array.isArray(listing.below)||listing.below.length)return {error:"Check the store, listing and minimum margin before sending."};
+  const version=JSON.stringify([shop,store.id,item,currency,listing]);
+  if(m.op==="review")return {item,currency,version,key:crypto.randomUUID()};
+  if(m.op!=="push" || m.version!==version || !["draft","active"].includes(m.mode)||m.confirm!==m.mode || !m.key)return {error:"Review the latest details and confirm again."};
+  const result=await call("ds_push_enqueue",{p_product_ids:[id],p_options:{store_connection_id:store.id,publish_as:m.mode},p_confirm_below_min:[],p_request_key:m.key}) as Row;
+  return {notice:result.queued===1?"Queued for Shopify. Check My products after processing.":result.already_queued?"Already queued.":"Nothing queued. Check the listing in Octopus."};
+}
