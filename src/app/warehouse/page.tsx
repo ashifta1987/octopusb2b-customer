@@ -28,7 +28,7 @@ export default async function WarehousePage() {
           </ButtonLink>
         }
       />
-      <Intro>Your own stock stored and handled in Foshan, kept separate from Octopus stock, and shipped on your instruction.</Intro>
+      <Intro>We store your goods separately from Octopus stock in Foshan and ship them when you ask.</Intro>
     </>
   );
   const gate = gateState(user, orgIds, "your stock", "Warehouse accounts");

@@ -45,11 +45,7 @@ export default async function ShippingGuide() {
   return (
     <Shell>
       <PageHead title="Shipping and duties" actions={<ButtonLink href="/shipments">My shipments</ButtonLink>} />
-      <Intro>
-        Which costs sit inside a price and which are still to come is decided by the Incoterm, and on Octopus the
-        Incoterm is set by the factory that quoted you — there is no platform-wide default. It is shown on every
-        product and on every quote.
-      </Intro>
+      <Intro>The factory sets the Incoterm for each quote. Check it on the product or quote to see which costs are included. There is no default Incoterm.</Intro>
 
       <div className="mt-4 flex max-w-[900px] flex-col gap-4">
         <Card title="What the catalogue uses today">

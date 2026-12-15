@@ -19,10 +19,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
   const head = (
     <>
       <PageHead title="MOQ pools" actions={<ButtonLink href="/products">Open a pool from a product</ButtonLink>} />
-      <Intro>
-        Buy under a factory minimum by sharing one production run with other buyers, at the pool price. If you need
-        only a handful, the dropship catalogue starts at 1 pc.
-      </Intro>
+      <Intro>Share a production run with other buyers to order below the factory minimum at the pool price. For single items, try the dropshipping catalogue.</Intro>
     </>
   );
 

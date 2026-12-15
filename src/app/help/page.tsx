@@ -65,7 +65,7 @@ export default function HelpPage() {
   return (
     <Shell>
       <PageHead title="Help" actions={<ButtonLink href="/support/new">Contact support</ButtonLink>} />
-      <Intro>The questions buyers ask most. If the answer is not here, open a ticket and a person replies.</Intro>
+      <Intro>Check the common questions below or open a support ticket.</Intro>
       <TwoCol
         aside={
           <>
