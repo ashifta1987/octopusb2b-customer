@@ -1,3 +1,4 @@
+import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import { ChannelName } from "@/components/ChannelName";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
@@ -94,6 +95,7 @@ export default async function DropshipStorePage() {
                       <p className="mt-1 text-xs text-slate-600">{store.status ? humanise(store.status) : "Status unavailable"}
                         {store.lastSyncAt && ` · synced ${formatDate(store.lastSyncAt)}`}
                       </p>
+                      <ShopifyAdminLink store={store} />
                       {store.lastError && <p className="text-xs text-red-700">{store.lastError}</p>}
                     </li>
                   ))}
@@ -137,7 +139,7 @@ export default async function DropshipStorePage() {
           <Link href="/dropship/pushed" className="rounded-md hover:ring-2 hover:ring-blue-400"><Stat label="Products needing review →" value={failed ?? "—"} /></Link>
         </div>
 
-        <section>
+        <section id="orders" className="scroll-mt-24">
           <h2 className="mb-2 text-[14px] font-[650] text-heading">Recent orders</h2>
           {orders.error ? (
             <LoadFailed what="Your store orders" />
