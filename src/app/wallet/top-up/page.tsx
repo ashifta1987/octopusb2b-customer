@@ -1,3 +1,4 @@
+import SandboxPayments from "./SandboxPayments";
 import { randomBytes } from "node:crypto";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
@@ -27,8 +28,9 @@ export default async function TopupPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  const sandbox = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feature/airwallex-wallet-preview" && process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith("https://ydbxqrizjxpduqbgnwxg.supabase.co") ? <SandboxPayments/> : null;
   const {data:enabled,error}=await supabase.rpc("wallet_topup_destination" as never);
-  if(error||!enabled)return <Shell><Breadcrumb items={crumbs}/><h1 className="font-bold">USD bank transfer unavailable</h1><p>Check company verification and wallet permissions. If both are complete, contact support before sending funds.</p></Shell>;
+  if(error||!enabled)return <Shell><Breadcrumb items={crumbs}/>{sandbox}<h1 className="font-bold">USD bank transfer unavailable</h1><p>Check company verification and wallet permissions. If both are complete, contact support before sending funds.</p></Shell>;
   const w = await loadWallet(supabase);
   // A short reference the customer writes on their bank transfer.
   const reference = `TU-${randomBytes(10).toString("hex").toUpperCase()}`;
@@ -41,12 +43,8 @@ export default async function TopupPage({ searchParams }: { searchParams: Promis
         <div className="grow" />
         <ButtonLink href="/wallet">Back to wallet</ButtonLink>
       </div>
+      {sandbox}
       <TopupForm
-        sandboxUrl={
-          process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feature/airwallex-wallet-preview"
-            ? "https://octopusb2b-payments-git-feature-airwallex-demo-hk-sanford1.vercel.app/api/airwallex/test"
-            : undefined
-        }
         initialAmount={amount}
         reference={reference}
         availableMinor={w.balanceMinor}
