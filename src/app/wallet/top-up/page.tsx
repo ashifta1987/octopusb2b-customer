@@ -44,12 +44,12 @@ export default async function TopupPage({ searchParams }: { searchParams: Promis
       {process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feature/airwallex-wallet-preview" && (
         <section aria-label="Airwallex sandbox" className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-white p-5">
           <div>
-            <h2 className="font-bold text-heading">Test a card payment · USD 1.00</h2>
-            <p className="mt-1 text-sm">Use an Airwallex sandbox card. This test leaves your wallet balance unchanged.</p>
+            <h2 className="font-bold text-heading">Test wallet credit or a monthly plan</h2>
+            <p className="mt-1 text-sm">Each USD 1 test uses a shared sandbox company. Your own wallet and plan stay unchanged.</p>
           </div>
           <a href="https://octopusb2b-payments-git-feature-airwallex-demo-hk-sanford1.vercel.app/api/airwallex/test"
             className="rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white" target="_blank" rel="noopener noreferrer">
-            Test card payment
+            Choose a test payment
           </a>
         </section>
       )}
