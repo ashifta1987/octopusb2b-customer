@@ -18,12 +18,22 @@ export async function POST(request:Request) {
     if(!r.ok) return Response.json({}, {status:r.status===400?400:503});
     const {options}=await r.json();
     if(!Array.isArray(options)) throw Error();
+    const titles:Record<string,string>={
+  "OCT-SAV": "Octopus Saver",
+  "OCT-ECO": "Octopus Economy",
+  "OCT-STD": "Octopus Standard",
+  "OCT-PRI": "Octopus Priority",
+  "OCT-DIR": "Octopus Priority Direct",
+  "OCT-SEL": "Octopus Priority Select",
+  "OCT-LGT": "Octopus Light Parcel",
+  "OCT-PKT": "Octopus Tracked Packet",
+  "OCT-PEX": "Octopus Postal Express",
+  "OCT-PEM": "Octopus Postal Economy"
+};
     const services=options.map((o,i)=>{
-      const economy=['OCT-ECO','THZXR'].includes(o.serviceCode);
-      const priority=['OCT-PRI','BKDDTK'].includes(o.serviceCode);
       return {
-        serviceCode:economy?'OCT-ECO':priority?'OCT-PRI':'OCT-'+(i+1),
-        serviceName:economy?'Octopus Economy':priority?'Octopus Priority':'Octopus Logistics '+(i+1),
+        serviceCode:Object.prototype.hasOwnProperty.call(titles,o.serviceCode)?o.serviceCode:"OCT-"+(i+1),
+        serviceName:Object.prototype.hasOwnProperty.call(titles,o.serviceCode)?titles[o.serviceCode]:"Octopus Logistics "+(i+1),
         currency:'USD',priceMinor:o.priceMinor,cnyMinor:o.cnyMinor,fxDate:o.fxDate,
         daysMin:o.daysMin,daysMax:o.daysMax,source:'live'
       };
