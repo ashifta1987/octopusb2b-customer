@@ -13,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Inter:opsz,wght@14..32,400..700&display=swap"
           rel="stylesheet"
         />
       </head>

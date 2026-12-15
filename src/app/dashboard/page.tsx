@@ -240,8 +240,9 @@ export default async function Dashboard({
   return (
     <Shell>
       <div className="mx-auto max-w-[1500px] space-y-4 text-[13px] text-navy">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="customer-title flex flex-wrap items-center gap-3">
           <div className="mr-auto">
+            <p className="mb-2 text-sm">Dashboard</p>
             <h1 className="text-2xl font-bold">My dashboard</h1>
             <p className="mt-1 text-slate-600">
               {name(org)} · {user.email}
