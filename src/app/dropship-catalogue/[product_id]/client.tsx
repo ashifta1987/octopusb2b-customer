@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -210,11 +210,39 @@ export function CountryPicker({
   );
 }
 
-export type Freight = { carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
+export type Freight = { live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
 
-export function ShippingEstimate({ quotes, goods, grams, destination }: {
+export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial }: {
+  trial: string | null;
   quotes: Freight[]; goods: number | null; grams: number | null; destination: string;
 }) {
+  const [live, setLive] = useState<Freight[]>([]);
+  const [checking, setChecking] = useState(Boolean(trial));
+  const [notice, setNotice] = useState("");
+  const quotes = live.length ? [...live, ...cards.filter(c=>c.carrier!=="yunexpress")].sort((a,b)=>(a.usdCents??Infinity)-(b.usdCents??Infinity)) : cards;
+  useEffect(()=>{
+    if(!trial) return;
+    const ctl=new AbortController();
+    async function loadRates(){
+      try{
+        const res=await fetch("/api/shipping-trial",{method:"POST",headers:{"Content-Type":"application/json"},body:trial,signal:ctl.signal});
+        if(!res.ok){
+          if(!ctl.signal.aborted)setNotice(res.status===403?"Company verification is required for live rates.":"Live pricing unavailable. Check My Shipments to retry.");
+          return;
+        }
+        const {options}=await res.json();
+        if(ctl.signal.aborted) return;
+        if(!options.length){setNotice("No eligible live YunExpress rate for this parcel.");return;}
+        setLive(options.map((o:{serviceCode:string;priceMinor:number})=>({
+          carrier:"yunexpress",service:o.serviceCode,zone:"",grams:grams??0,fen:0,usdCents:o.priceMinor,date:"Live API",live:true
+        })));
+        setIndex(0);
+      }catch{if(!ctl.signal.aborted)setNotice("Live pricing unavailable. Check My Shipments to retry.");}
+      finally{if(!ctl.signal.aborted)setChecking(false);}
+    }
+    void loadRates();
+    return ()=>ctl.abort();
+  },[trial,grams]);
   const [rate, setRate] = useState("");
   const [fixed, setFixed] = useState("");
   const [weight, setWeight] = useState(grams ? String(grams) : "");
@@ -237,8 +265,10 @@ export function ShippingEstimate({ quotes, goods, grams, destination }: {
         onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
     </label>
   );
+  if(checking) return <p role="status" className="p-4 text-sm">Checking live YunExpress prices to {destination}…</p>;
   return <div className="space-y-4 rounded-card border border-line bg-white p-4">
     <p className="text-sm font-semibold">Shipping estimate to {destination} · one piece</p>
+    {notice && <p role="status" className="text-xs">{notice}</p>}
     <p className="text-xs">{quotes.length ? "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "No published rate for this destination. Enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
       {quotes.map((q,i)=><option key={i} value={i}>{q.carrier === "4px" ? "4PX" : "YunExpress"} · {q.service}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
@@ -248,7 +278,7 @@ export function ShippingEstimate({ quotes, goods, grams, destination }: {
       {quote ? quote.usdCents != null ? (
         <div className="text-xs">Automatic shipping estimate
           <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
-          {quote.grams} g billable · FX as of {quote.fxDate}
+          {quote.live ? "Live YunExpress · "+quote.grams+" g parcel · rates cached up to 5 minutes" : quote.grams+" g billable · FX as of "+quote.fxDate}
         </div>
       ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
         {field("Billable weight (g)",weight,setWeight,"Weight")}
