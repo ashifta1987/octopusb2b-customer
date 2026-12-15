@@ -37,6 +37,17 @@ export async function run(shop:string, m:Input) {
     return {markets,country,source,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
   }
   if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(m.op==="freightEstimate"){
+    const measures=[m.grams,m.lengthMm,m.widthMm,m.heightMm].map(Number);
+    if(!destinations.has(m.country)||m.country==="AE"||measures.some((n,i)=>!Number.isInteger(n)||n<1||n>(i===0?30000:3000)))
+      return {error:"Check the country, packed weight and dimensions."};
+    try{
+      const prices=await call("merchant_freight_estimate",{p_store:store.id,p_country:m.country,
+        p_grams:measures[0],p_length_mm:measures[1],p_width_mm:measures[2],p_height_mm:measures[3]});
+      if(!Array.isArray(prices))throw Error("Invalid rate response");
+      return {orderResult:{freight:{country:m.country,measures,prices}}};
+    }catch{return {error:"Freight estimates are unavailable. Request a confirmed quote."};}
+  }
   if(m.op==="routeRequest"){
     const sku=String(m.sku||"").trim();
     if(!destinations.has(m.country)||!/^[\w. /-]{1,90}$/.test(sku)||m.confirm!==sku+"@"+m.country)
