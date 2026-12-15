@@ -79,11 +79,11 @@ export function FreightCalculator(){
   const price=(r:Rate)=>cny&&r.cnyMinor?money(r.cnyMinor,"CNY"):money(r.priceMinor,r.currency);
   const other=(r:Rate)=>r.cnyMinor?"≈ "+(cny?money(r.priceMinor,"USD"):money(r.cnyMinor,"CNY")):"";
   const speed=(r:Rate)=>shortest!==Infinity && (r.daysMax??r.daysMin)===shortest;
-  const request="/support/new?topic=shipping-check&parcel="+encodeURIComponent([names.of(dest||"CN"),kg(weight),dims,goods[goodsType],focus?.serviceName,focus?price(focus):""].filter(Boolean).join(" · "));
+  const request="/support/new?topic=shipping-check&parcel="+encodeURIComponent([names.of(dest||"CN"),kg(weight),dims,goods[goodsType],focus?.serviceName,focus?.serviceCode,focus?price(focus):""].filter(Boolean).join(" · "));
   const summary=<div className={S.dims}>{[["Actual",kg(weight)],["Volumetric*",kg(volume)],["Reference*",kg(Math.max(weight,volume))]].map(([title,n])=><div key={title}><small>{title}</small><b>{n}</b></div>)}</div>;
   const note=<p>* Reference only, using {dims} ÷ 5,000. Service-specific rounding and final billed weight may differ.</p>;
   if(focus){
-    const quote=[focus.serviceName,parcel,savedAt,value>0?"Declared value "+money(Math.round(value*100),"CNY"):"","Shipping estimate "+price(focus),other(focus),transit(focus),"Subject to reweighing, duties and any remote area fees. No booking or payment."].join("\n");
+    const quote=[focus.serviceName,focus.serviceCode,parcel,savedAt,value>0?"Declared value "+money(Math.round(value*100),"CNY"):"","Shipping estimate "+price(focus),other(focus),transit(focus),"Subject to reweighing, duties and any remote area fees. No booking or payment."].join("\n");
     return <section className={S.pc}>
       <button className={S.link} onClick={()=>detail(null)}>← Back to results</button>
       <h2>{focus.serviceName}</h2><p>Foshan → {where} · {transit(focus)}</p>
@@ -120,7 +120,7 @@ export function FreightCalculator(){
       {compact&&<div className={S.summary}><div><b>{where}</b><p>{kg(weight)} · {dims} · {goods[goodsType]}</p></div><button className={S.link} onClick={()=>collapse(false)}>Edit</button></div>}
       <form className={[S.panel,S.form,compact?S.collapsed:""].join(" ")} onSubmit={check} onChange={clear}>
         <h3>Shipment</h3>
-        <label>Destination<select required name="country" defaultValue="" onChange={e=>{
+        <label>Destination<select required name="country" value={dest} onChange={e=>{
           const form=e.currentTarget.form;setDest(e.target.value);
           if(post && dest){setPost("");return}
           if(form && form.matches(":valid") && !["AU","MY","AR","PH"].includes(e.target.value))setTimeout(()=>form.requestSubmit(),0);
@@ -129,10 +129,10 @@ export function FreightCalculator(){
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
-          <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" placeholder="1.20" onChange={e=>setWeight(Number(e.target.value))}/></label>
-          <label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>
+          <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" defaultValue={weight||""} placeholder="1.20" onChange={e=>setWeight(Number(e.target.value))}/></label>
+          <label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>
         </div>
-        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" placeholder={n} min="1" max="300" step="1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
+        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" defaultValue={box[i]||""} placeholder={n} min="1" max="300" step="1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
         {volume>0&&<p>Volumetric estimate {kg(volume)} (÷5,000). {weight>0&&(weight>=volume?"Actual weight is higher or equal.":"Volumetric weight is higher.")}</p>}
         {box.some(n=>n>100)&&<div className={S.warn}>Large parcel · Confirm size limits and oversize charges before booking.</div>}
         {value>0&&<p>Insurance requires confirmation. The declared value is recorded in the estimate only.</p>}
