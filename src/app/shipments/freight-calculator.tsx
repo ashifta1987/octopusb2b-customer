@@ -35,7 +35,7 @@ export function FreightCalculator(){
   const dims=box.join(" × ")+" cm";
   const where=dest?[names.of(dest),post].filter(Boolean).join(" · "):"";
   const parcel=[where,kg(weight),dims,goods[goodsType]].join(" · ");
-  const needPost=["AU","CA","US","GB"].includes(dest)&&!post.trim();
+  const needPost=["AU","MY","AR","PH"].includes(dest)&&!post.trim();
   const supported=goodsType!==4;
   function clear(){
     active.current?.abort();active.current=null;setRows([]);setMessage("");setBusy(false);
@@ -44,7 +44,7 @@ export function FreightCalculator(){
   async function check(e:FormEvent<HTMLFormElement>){
     e.preventDefault();clear();
     if(!supported){setMessage("Special goods need a shipping review. Include the material and parcel details in your request.");return}
-    if(needPost){setMessage("Enter a postcode to check delivery coverage for this destination.");return}
+    if(needPost){setMessage("This destination has multiple delivery zones. Add a postcode to check the price.");return}
     const data=new FormData(e.currentTarget);
     const country=String(data.get("country"));
     const body={country,weightG:Math.round(weight*1000),postcode:post.trim(),
@@ -83,7 +83,7 @@ export function FreightCalculator(){
   const summary=<div className={S.dims}>{[["Actual",kg(weight)],["Volumetric*",kg(volume)],["Reference*",kg(Math.max(weight,volume))]].map(([title,n])=><div key={title}><small>{title}</small><b>{n}</b></div>)}</div>;
   const note=<p>* Reference only, using {dims} ÷ 5,000. Service-specific rounding and final billed weight may differ.</p>;
   if(focus){
-    const quote=[focus.serviceName,parcel,savedAt,"Shipping estimate "+price(focus),other(focus),transit(focus),"Subject to reweighing, duties and any remote area fees. No booking or payment."].join("\n");
+    const quote=[focus.serviceName,parcel,savedAt,value>0?"Declared value "+money(Math.round(value*100),"CNY"):"","Shipping estimate "+price(focus),other(focus),transit(focus),"Subject to reweighing, duties and any remote area fees. No booking or payment."].join("\n");
     return <section className={S.pc}>
       <button className={S.link} onClick={()=>detail(null)}>← Back to results</button>
       <h2>{focus.serviceName}</h2><p>Foshan → {where} · {transit(focus)}</p>
@@ -122,8 +122,8 @@ export function FreightCalculator(){
         <h3>Shipment</h3>
         <label>Destination<select required name="country" defaultValue="" onChange={e=>{
           const form=e.currentTarget.form;setDest(e.target.value);
-          if(post){setPost("");return}
-          if(form && form.matches(":valid") && !["AU","CA","US","GB"].includes(e.target.value))setTimeout(()=>form.requestSubmit(),0);
+          if(post && dest){setPost("");return}
+          if(form && form.matches(":valid") && !["AU","MY","AR","PH"].includes(e.target.value))setTimeout(()=>form.requestSubmit(),0);
         }}><option value="">Select destination</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</select></label>
         <label>Postcode<input value={post} placeholder={needPost?"Enter postcode":"If applicable"} maxLength={20} onChange={e=>setPost(e.target.value)}/></label>
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
@@ -135,7 +135,7 @@ export function FreightCalculator(){
         <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" placeholder={n} min="1" max="300" step="1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
         {volume>0&&<p>Volumetric estimate {kg(volume)} (÷5,000). {weight>0&&(weight>=volume?"Actual weight is higher or equal.":"Volumetric weight is higher.")}</p>}
         {box.some(n=>n>100)&&<div className={S.warn}>Large parcel · Confirm size limits and oversize charges before booking.</div>}
-        {value>0&&<p>Insurance requires confirmation. Declared value does not change this estimate.</p>}
+        {value>0&&<p>Insurance requires confirmation. The declared value is recorded in the estimate only.</p>}
         <button type="submit" disabled={busy} className={S.primary}>{busy?"Checking services…":"Check prices"}</button>
       </form>
       <div className={S.stack} aria-live="polite">
@@ -145,7 +145,7 @@ export function FreightCalculator(){
           {message&&!staff&&<a href={request}>Request a shipping review</a>}
           {!message&&!busy&&volume>0&&<>{summary}{note}</>}
         </div>:<>
-          <div className={S.banner}>Reference weight {kg(Math.max(weight,volume))} · {weight>=volume?"Actual":"Volumetric"} weight used for comparison</div>
+          <div className={S.banner}>{where} · Reference weight {kg(Math.max(weight,volume))} · {weight>=volume?"Actual":"Volumetric"}</div>
           {note}
           <div className={S.toolbar}>
             <b>{rows.length} {rows.length===1?"service":"services"} available</b>

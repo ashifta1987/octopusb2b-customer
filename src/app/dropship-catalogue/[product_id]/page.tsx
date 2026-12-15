@@ -153,7 +153,10 @@ export default async function DropshipProductPage({
     };
     const res = await client.rpc("catalogue_shipping_estimates", {p_product:id, p_country:country});
     if (res.error) console.error("Catalogue shipping estimate unavailable");
-    if (Array.isArray(res.data)) quotes = res.data;
+    if (Array.isArray(res.data)) quotes = res.data.map((q,i)=>({
+      ...q, carrier:q.carrier==="yunexpress"?"primary":"secondary",
+      service:q.service==="THZXR"?"OCT-ECO":q.service==="BKDDTK"?"OCT-PRI":"OCT-"+(i+1)
+    }));
   }
   const raw = parcelData as unknown as {dimensions_cm?:Record<string,number>;product?:{dimensions_cm?:Record<string,number>}} | null;
   const box=raw?.product?.dimensions_cm ?? raw?.dimensions_cm;

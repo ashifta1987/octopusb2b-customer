@@ -219,7 +219,7 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
   const [live, setLive] = useState<Freight[]>([]);
   const [checking, setChecking] = useState(Boolean(trial));
   const [notice, setNotice] = useState("");
-  const quotes = live.length ? [...live, ...cards.filter(c=>c.carrier!=="yunexpress")].sort((a,b)=>(a.usdCents??Infinity)-(b.usdCents??Infinity)) : cards;
+  const quotes = live.length ? [...live, ...cards.filter(c=>c.carrier!=="primary")].sort((a,b)=>(a.usdCents??Infinity)-(b.usdCents??Infinity)) : cards;
   useEffect(()=>{
     if(!trial) return;
     const ctl=new AbortController();
@@ -234,7 +234,7 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         if(ctl.signal.aborted) return;
         if(!options.length){setNotice("No eligible live rate for this parcel.");return;}
         setLive(options.map((o:{serviceCode:string;priceMinor:number})=>({
-          carrier:"yunexpress",service:o.serviceCode,zone:"",grams:grams??0,fen:0,usdCents:o.priceMinor,date:"Live API",live:true
+          carrier:"primary",service:o.serviceCode,zone:"",grams:grams??0,fen:0,usdCents:o.priceMinor,date:"Live API",live:true
         })));
         setIndex(0);
       }catch{if(!ctl.signal.aborted)setNotice("Live pricing unavailable. Check My Shipments to retry.");}
@@ -271,7 +271,7 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
     {notice && <p role="status" className="text-xs">{notice}</p>}
     <p className="text-xs">{quotes.length ? "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "No published rate for this destination. Enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.service==="OCT-ECO"||q.service==="THZXR"?"Octopus Economy":q.service==="OCT-PRI"||q.service==="BKDDTK"?"Octopus Priority":"Octopus Logistics "+(i+1)}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
+      {quotes.map((q,i)=><option key={i} value={i}>{q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1)}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">
