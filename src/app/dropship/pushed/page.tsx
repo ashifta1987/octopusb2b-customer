@@ -29,8 +29,9 @@ async function retry(id:string,key:string,form:FormData){
 
 export default async function Listings({searchParams}:{searchParams:Promise<{tab?:string;result?:string}>}){
   const {user,supabase}=await getViewer();
-  if(!user) redirect("/sign-in?next="+path);
-  const {tab="issues",result}=await searchParams;
+  const {tab: requested, result}=await searchParams;
+  const tab = requested === "import" || requested === "linked" || requested === "pricing" ? requested : "issues";
+  if (!user) redirect("/sign-in?next=" + encodeURIComponent(path + "?tab=" + tab));
   const imports=tab==="import";
   const {data,error}=tab==="issues"?await snapshot(supabase):tab==="pricing"?await rpc(supabase,"ds_pricing_get"):imports?await rpc(supabase,"ds_import_list"):await rpc(supabase,"ds_pushed_list");
   const info=isObj(data)?data:{};
