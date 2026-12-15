@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb } from "@/components/detail";
-import { NoCompanyState, SignInState } from "@/components/states";
+import { WalletAccess } from "@/app/wallet/access";
 import { getViewer } from "@/lib/viewer";
 import { loadWallet } from "@/lib/wallet";
 import { TopupForm } from "./client";
@@ -22,7 +22,7 @@ export default async function TopupPage({ searchParams }: { searchParams: Promis
       <Shell>
         <Breadcrumb items={crumbs} />
         <h1 className="text-[19px] leading-7 font-bold text-heading">Top up wallet</h1>
-        {!user ? <SignInState what="your wallet" /> : <NoCompanyState what="Wallets" />}
+        <WalletAccess />
       </Shell>
     );
   }
