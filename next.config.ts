@@ -15,6 +15,15 @@ if (env || process.env.VERCEL || process.env.NODE_ENV === "development") {
 
 const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
+  async headers() {
+    return [{
+      source: "/shopify/authorise",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-ancestors https://shopify.octopusb2b.com https://admin.shopify.com" },
+        { key: "Cache-Control", value: "private, no-store" },
+      ],
+    }];
+  },
   async redirects() {
     return [
       { source: "/", destination: "/octo", permanent: false },
