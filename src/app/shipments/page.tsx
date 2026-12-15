@@ -1,3 +1,4 @@
+import { FreightCalculator } from "./freight-calculator";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Table, formatDate } from "@/components/detail";
@@ -36,7 +37,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
       ) : orgIds.length === 0 ? (
         <NoCompanyState what="Shipments" />
       ) : (
-        <List supabase={supabase} group={group} />
+        <><FreightCalculator /><List supabase={supabase} group={group} /></>
       )}
     </Shell>
   );
