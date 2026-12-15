@@ -32,6 +32,17 @@ export async function run(shop:string, m:Input) {
     return {markets,country,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
   }
   if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(["orders","detail","pay"].includes(m.op)){
+    if(m.op!=="orders" && (!m.number || typeof m.number!=="string"))return {error:"Select an order first."};
+    if(m.op==="pay" && (!m.version || m.confirm!==m.number || !m.amount))return {error:"Review and confirm the order first."};
+    const args={p_store:store.id,p_number:m.op==="orders"?null:m.number};
+    if(m.op==="pay"){
+      const preview=await call("embedded_shop_orders",args) as {detail?:Row};
+      if(preview.detail?.version!==m.version || String(preview.detail?.total)!==m.amount)return {error:"The order changed. Refresh before paying."};
+    }
+    const response=await call("embedded_shop_orders",{...args,p_confirm:m.op==="pay"?m.version:null}) as Row;
+    return {orderResult:response};
+  }
   if(stores.length!==1)return {error:"For multiple connected stores, manage shared prices and imports in the Octopus portal."};
   const id=m.id;
   if(m.op==="add"){

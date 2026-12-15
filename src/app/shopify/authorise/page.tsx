@@ -20,7 +20,7 @@ export default function Authorise(){
         const result=await run(shop,{...e.data,email:request?.email});
         if(op==="start" && result.email)show({shop,email:result.email,verified:!!result.verified});
         else if(!allowed)set(result.error||"Sign in and try again.");
-        else peer.postMessage({type:"octopus-result",op,...result},origin);
+        else peer.postMessage({type:"octopus-result",op,...result,...("orderResult" in result ? result.orderResult : {})},origin);
       }catch{
         if(allowed)peer.postMessage({type:"octopus-result",error:"Could not verify the result. Refresh the list before retrying."},origin);
         else set("Check your account and try again.");
@@ -33,11 +33,11 @@ export default function Authorise(){
     return ()=>{clearTimeout(timer);window.removeEventListener("message",receive);};
   },[allowed,request]);
   return <main className="mx-auto max-w-lg space-y-5 p-8">
-    <h1 className="text-2xl font-bold text-[#19184c]">Shopify product tools</h1>
+    <h1 className="text-2xl font-bold text-[#19184c]">Shopify store tools</h1>
     {!request?<><p>{message}</p><a href="/sign-in?next=%2Fshopify%2Fauthorise">Sign in to Octopus</a></>:<>
     <p>{request.email} · {request.shop}</p>
     {allowed?<p>Return to Shopify. Keep this window open while using product tools. Access ends after 15 minutes.</p>:<>
-    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing and submit listings for 15 minutes. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
+    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, submit listings, review orders and pay for fulfilment for 15 minutes. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
     <button className="rounded-lg bg-[#19184c] p-3 text-white" onClick={()=>{allow(true);window.opener?.focus();}}>Allow and return to Shopify</button></>}</>}
     <button className="block underline" onClick={()=>window.close()}>Close and stop access</button>
   </main>;
