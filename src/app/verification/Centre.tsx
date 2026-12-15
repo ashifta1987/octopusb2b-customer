@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { callingPrefix, internationalPhone, localInput } from "./phone";
 import { PostalAddress } from "./PostalAddress";
 import { countries, countryCode, countryName } from "./countries";
 import { createClient } from "@/lib/supabase/client";
@@ -16,7 +17,7 @@ const labels: Details = {
 };
 const groups = [
   { company: "Registered business name", registration: "Registration number", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
-  { contact: "Authorised representative", phone: "Phone with country code", email: "Email" },
+  { contact: "Authorised representative", phone: "Phone number", email: "Email" },
 ] as const;
 const documents: Details = {
   business_registration: "Business registration certificate",
@@ -40,6 +41,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
   const [client] = useState(() => createClient());
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [fields, setFields] = useState<Details>({});
+  const prefix = callingPrefix(fields.country ?? "");
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
@@ -149,6 +151,13 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       e.preventDefault();
       if (busy) return;
       void run(async () => {
+        if (step === 1) {
+          const phone = internationalPhone(fields.country, fields.phone ?? "");
+          if (!phone) throw new Error(prefix
+            ? "Enter a valid phone number for " + countryName(fields.country) + " (" + prefix + ")."
+            : "Enter a complete international phone number starting with +.");
+          if (phone !== fields.phone) change("phone", phone);
+        }
         await flush();
         if (step === 2 && (!current.current.business_registration || !current.current.tax_registration)) throw new Error("Upload both required certificates.");
         if (step < 3) { setStep(step + 1); return; }
@@ -167,15 +176,31 @@ export default function Centre({ org, user }: { org: string; user: string }) {
           key === "city" || key === "postal" ? null : <label key={key} className="block font-medium">{label}
           {key === "country" ? (
             <select required autoComplete="country" value={fields.country ?? ""}
-              onChange={e => update({country:e.target.value, state:"", postal:"", city:""})}
+              onChange={e => update({country:e.target.value, state:"", postal:"", city:"", phone:""})}
               className="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 font-normal">
               <option value="">Select a country</option>
               {countries.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
+          ) : key === "phone" ? (
+            <>
+              <span className="mt-1 flex overflow-hidden rounded-md border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-600">
+                {prefix && <span aria-hidden="true" className="flex items-center border-r border-slate-300 bg-slate-50 px-3 font-semibold text-blue-950">{prefix}</span>}
+                <input required type="tel" inputMode="tel" autoComplete={prefix ? "tel-national" : "tel"}
+                  maxLength={30} aria-label="Phone number" aria-describedby="representative-phone-help"
+                  className="min-w-0 flex-1 p-2 font-normal outline-none"
+                  placeholder={prefix ? "Local phone number" : "International number with +"}
+                  value={localInput(fields.country, fields.phone ?? "")}
+                  onChange={e => change("phone", localInput(fields.country, e.target.value))} />
+              </span>
+              <span id="representative-phone-help" className="mt-1 block text-xs font-normal text-slate-600">
+                {prefix ? countryName(fields.country) + " (" + prefix + ") · Enter the number without the country code." :
+                  "This territory has no standard calling code. Include the full international prefix."}
+              </span>
+            </>
           ) : (
-          <input required maxLength={key === "phone" ? 30 : 500}
-            type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
-            pattern={key === "phone" ? "(?=(?:[^0-9]*[0-9]){6})[+0-9 \\(\\)\\-]+" : ".*\\S.*"}
+          <input required maxLength={500}
+            type={key === "email" ? "email" : "text"}
+            pattern={".*\\S.*"}
             className="mt-1 block w-full rounded-md border border-slate-300 p-2 font-normal"
             value={fields[key] ?? ""} onChange={e => change(key, e.target.value)} />
           )}
