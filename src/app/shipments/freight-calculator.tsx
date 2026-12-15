@@ -7,17 +7,18 @@ const countries="AW AF AO AI AX AL AD AE AR AM AS AQ TF AG AU AT AZ BI BE BJ BQ 
   .sort((a,b)=>a.name.localeCompare(b.name,"en"));
 type Rate={serviceName:string;serviceCode:string;currency:string;priceMinor:number;daysMin?:number|null;daysMax?:number|null;source:string;carrier?:string;cnyMinor?:number;fxDate?:string};
 const staff=false;
-const goods=["General","With battery","Cosmetics","Clothing","Special goods"];
+const goods=["General","With battery","Liquid / cosmetics","Clothing","Special goods"];
 const money=(n:number,c:string)=>new Intl.NumberFormat("en-US",{style:"currency",currency:c}).format(n/100);
 const transit=(r:Rate)=>r.daysMin==null?"Transit time unavailable":r.daysMin+(r.daysMax && r.daysMax!==r.daysMin?"–"+r.daysMax:"")+" days";
 const kg=(n:number)=>Number(n.toFixed(3)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3})+" kg";
 const S=styles;
-export function FreightCalculator(){
+export type SavedParcel = { title:string; country:string; grams:number; box:number[]; kind:number };
+export function FreightCalculator({initial}:{initial?:SavedParcel}){
   const active=useRef<AbortController|null>(null);
   const [rows,setRows]=useState<Rate[]>([]);
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
-  const [goodsType,choose]=useState(0);
+  const [goodsType,choose]=useState(initial?.kind ?? 0);
   const [fast,sort]=useState(false);
   const [cny,setCurrency]=useState(false);
   const [all,showAll]=useState(false);
@@ -25,10 +26,10 @@ export function FreightCalculator(){
   const [focus,detail]=useState<Rate|null>(null);
   const [markup,setMarkup]=useState<number|null>(null);
   const [compact,collapse]=useState(false);
-  const [dest,setDest]=useState("");
+  const [dest,setDest]=useState(countries.find(c=>c.code===initial?.country)?.code ?? "");
   const [post,setPost]=useState("");
-  const [weight,setWeight]=useState(0);
-  const [box,setBox]=useState([0,0,0]);
+  const [weight,setWeight]=useState((initial?.grams ?? 0)/1000);
+  const [box,setBox]=useState(initial?.box ?? [0,0,0]);
   const [value,setValue]=useState(0);
   const [savedAt,stamp]=useState("");
   const volume=box.reduce((a,b)=>a*b,1)/5000;
@@ -115,6 +116,7 @@ export function FreightCalculator(){
   }
   return <section id="shipping-calculator" className={S.pc}>
     <h2>{staff?"Rate comparison — cost and margin":"Global Price Checker"}</h2>
+    {initial && <p><strong>{initial.title}</strong> · One piece. Check the packed measurements before requesting rates. <a href="/shipments#shipping-calculator">Clear product</a></p>}
     <p>Foshan warehouse · One parcel · Live rates may be cached for 5 minutes.</p>
     <div className={S.layout}>
       {compact&&<div className={S.summary}><div><b>{where}</b><p>{kg(weight)} · {dims} · {goods[goodsType]}</p></div><button className={S.link} onClick={()=>collapse(false)}>Edit</button></div>}
@@ -126,7 +128,7 @@ export function FreightCalculator(){
           if(form && form.matches(":valid") && !["AU","MY","AR","PH"].includes(e.target.value))setTimeout(()=>form.requestSubmit(),0);
         }}><option value="">Select destination</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</select></label>
         <label>Postcode<input value={post} placeholder={needPost?"Enter postcode":"If applicable"} maxLength={20} onChange={e=>setPost(e.target.value)}/></label>
-        <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
+        <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" disabled={!!initial?.kind && i!==initial.kind} aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
           <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" defaultValue={weight||""} placeholder="1.20" onChange={e=>setWeight(Number(e.target.value))}/></label>
