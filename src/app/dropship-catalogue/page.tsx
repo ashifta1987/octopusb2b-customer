@@ -1,7 +1,5 @@
 import { Shell } from "@/components/shell/Shell";
 import {
-  ButtonLink,
-  CatalogueSwitcher,
   Chip,
   EmptyState,
   FilterTabs,
@@ -66,14 +64,6 @@ function Header() {
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship catalogue</h1>
         <Chip tone="green">Minimum order 1 pc</Chip>
         <Chip tone="grey">Ships from Foshan</Chip>
-        <div className="grow" />
-        <ButtonLink href="/dropship">My dropship store</ButtonLink>
-        <ButtonLink href="/dropship/new" primary>
-          Request a product
-        </ButtonLink>
-      </div>
-      <div className="mt-3">
-        <CatalogueSwitcher active="dropship" />
       </div>
     </>
   );
@@ -171,8 +161,8 @@ async function Catalogue({
       </form>
 
       <p className="mt-2 text-[12px] text-[#6B7280]">
-        {rows.length} of {total.toLocaleString()} · prices are goods only, ex-warehouse · shipping is
-        added per order by the route your buyer picks
+        {rows.length} of {total.toLocaleString()} · Product prices exclude shipping.
+        Choose a product to calculate profit including shipping.
       </p>
 
       {error ? (
@@ -180,38 +170,25 @@ async function Catalogue({
       ) : rows.length === 0 ? (
         <EmptyState
           title={q ? `Nothing in stock matches “${q}”.` : "Nothing is in stock for this destination yet."}
-          body="Ask us to carry it, or buy a run yourself and we store it."
-          action={{ label: "Request a product", href: "/dropship/new" }}
+          body="Try another search or destination."
         />
       ) : (
         <div className="mt-4 grid catalogue-grid gap-4">
           {rows.map((p) => (
-            <DropshipCard key={p.product_id} p={p} />
+          <DropshipCard key={p.product_id} p={p} country={country} />
           ))}
         </div>
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-3.5 pb-3">
-        <div className="flex min-w-0 flex-[1_1_420px] flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4">
-          <div className="min-w-0 grow">
-            <div className="text-[13px] font-[650] text-heading">Want something stocked that is not here?</div>
-            <div className="text-[13px] text-[#6B7280]">
-              Buy a run yourself and we store it, or ask us to carry it. Your own stock ships on the same
-              rails and is never mixed with ours.
-            </div>
-          </div>
-          <ButtonLink href="/dropship/new" primary>
-            Request a product
-          </ButtonLink>
-        </div>
         <Pager page={page} pages={pages} hrefFor={hrefFor} />
       </div>
     </>
   );
 }
 
-function DropshipCard({ p }: { p: DropshipCatalogueRow }) {
-  const href = `${PATH}/${encodeURIComponent(p.product_id)}`;
+function DropshipCard({ p, country }: { p: DropshipCatalogueRow; country: string }) {
+  const href = withParams(`${PATH}/${encodeURIComponent(p.product_id)}`, { country });
   const chip = stockChip(p);
   const price = unitPriceCents(p);
   const stock = onHand(p);
@@ -252,13 +229,10 @@ function DropshipCard({ p }: { p: DropshipCatalogueRow }) {
         </div>
         <div className="mt-2.5 flex gap-[7px]">
           <Link
-            href={href}
+              href={`${href}#profit`}
             className="grow rounded-control bg-primary px-2.5 py-1.5 text-center text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-            Open product
-          </Link>
-          <Link href={`${href}#routes`} className="px-2 py-1.5 text-[12px] font-semibold text-primary">
-            Routes
+              Profit calculator
           </Link>
         </div>
       </div>
