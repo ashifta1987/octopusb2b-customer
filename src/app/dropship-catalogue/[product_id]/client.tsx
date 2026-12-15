@@ -210,7 +210,7 @@ export function CountryPicker({
   );
 }
 
-export type Freight = { carrier: string; service: string; zone: string; grams: number; fen: number; date: string };
+export type Freight = { carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
 
 export function ShippingEstimate({ quotes, goods, grams, destination }: {
   quotes: Freight[]; goods: number | null; grams: number | null; destination: string;
@@ -226,7 +226,7 @@ export function ShippingEstimate({ quotes, goods, grams, destination }: {
   const amount = (v: string) => /^\d{1,8}([.,]\d{1,4})?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
   const g = amount(weight);
   const shipping = quote
-    ? amount(fx) > 0 ? Math.round(quote.fen / amount(fx)) : NaN
+    ? quote.usdCents ?? (amount(fx) > 0 ? Math.round(quote.fen / amount(fx)) : NaN)
     : g > 0 && (fixed || rate) ? Math.ceil(((amount(fixed || "0") + amount(rate || "0") * g / 1000) * 100) - 1e-8) : NaN;
   const total = goods == null ? NaN : goods + shipping + Math.round(amount(extras || "0") * 100);
   const retail = Math.round(amount(sale) * 100);
@@ -239,13 +239,18 @@ export function ShippingEstimate({ quotes, goods, grams, destination }: {
   );
   return <div className="space-y-4 rounded-card border border-line bg-white p-4">
     <p className="text-sm font-semibold">Shipping estimate to {destination} · one piece</p>
-    <p className="text-xs">{quotes.length ? "Indicative rates only. Confirm service, parcel eligibility and duties before shipping." : "No published rate for this destination. Enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
-    {quotes.length > 0 && <select aria-label="Carrier service" className="w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.carrier} · {q.service} · {q.zone} · {q.grams} g · CNY {(q.fen/100).toFixed(2)} · {q.date}</option>)}
+    <p className="text-xs">{quotes.length ? "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "No published rate for this destination. Enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
+    {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
+      {quotes.map((q,i)=><option key={i} value={i}>{q.carrier === "4px" ? "4PX" : "YunExpress"} · {q.service}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">
-      {quote ? field("Exchange rate (CNY per US$)",fx,setFx,"Enter rate") : <>
+      {quote ? quote.usdCents != null ? (
+        <div className="text-xs">Automatic shipping estimate
+          <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
+          {quote.grams} g billable · FX as of {quote.fxDate}
+        </div>
+      ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
         {field("Billable weight (g)",weight,setWeight,"Weight")}
         {field("Rate per kg (US$)",rate,setRate)}
         {field("Flat shipping fee (US$)",fixed,setFixed)}
@@ -259,6 +264,6 @@ export function ShippingEstimate({ quotes, goods, grams, destination }: {
       <strong>Estimated cost · {Number.isFinite(total) ? usd(total) : "—"}</strong>
       <strong>Profit · {Number.isFinite(profit) && retail > 0 ? usd(profit) + " · " + (100*profit/retail).toFixed(1) + "%" : "—"}</strong>
     </div>
-    <p className="text-xs">Only entered costs are included. Use the carrier’s rounded billable weight when it exceeds the product weight.</p>
+    <p className="text-xs">{quote ? "Includes goods, estimated freight and any additional costs entered above. This is not a booking." : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
   </div>;
 }
