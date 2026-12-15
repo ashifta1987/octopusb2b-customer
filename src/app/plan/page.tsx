@@ -20,10 +20,7 @@ export default async function PlanPage() {
   return (
     <Shell>
       <PageHead title="Plan" actions={<ButtonLink href="/invoices">Invoices</ButtonLink>} />
-      <Intro>
-        A plan covers the dropship and warehouse services you use month to month. Sourcing, RFQs, MOQ pools, samples,
-        Make My Brand and Visit China are never on a plan — those are quoted per job.
-      </Intro>
+      <Intro>Monthly plans cover dropshipping and warehousing. We quote separately for sourcing, RFQs, MOQ pools, samples, Make My Brand and Visit China.</Intro>
       {!user ? (
         <SignInState what="your plan" />
       ) : orgIds.length === 0 ? (

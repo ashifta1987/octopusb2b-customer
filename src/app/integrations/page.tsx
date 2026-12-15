@@ -56,9 +56,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
   const head = (
     <>
       <PageHead title="My sales channels" />
-      <Intro>
-        Manage your stores, see upcoming integrations and request channels for your business.
-      </Intro>
+      <Intro>Manage your stores and request new sales channels.</Intro>
     </>
   );
   const gate = gateState(user, orgIds, "your sales channels", "Sales channels");
@@ -80,7 +78,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
     <Shell>
       {head}
       {result === "saved" && <p role="status">Channel preferences saved.</p>}
-      {result === "failed" && <p role="alert">Could not save. Check your setup permissions and plan or contact Support.</p>}
+      {result === "failed" && <p role="alert">Couldn’t save changes. Check your permissions and plan, or contact support.</p>}
       <nav aria-label="Commerce shortcuts" className="my-4 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-white p-3 text-sm font-semibold text-blue-900">
         <Link className="rounded bg-blue-900 px-3 py-2 text-white" href="/support/new?topic=channel">Request store setup</Link>
         <Link className="hover:underline" href="/dropship">Orders and listings</Link>
@@ -104,7 +102,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                   {problems>0&&<Link className="rounded bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900" href="/dropship/pushed">{problems} listing {problems===1?"issue":"issues"} · Review →</Link>}
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-3 text-xs lg:grid-cols-4">
-                  {Object.entries({"Linked products":String(v.linked),"Pending pushes":String(v.pending),"Store orders":String(v.orders),"Open channel tasks":String(v.tasks),"Last product push":time(v.last_push),"Last stock update":time(v.last_stock),"Last tracking sent":time(v.tracking),"Last store sync":time(c.lastSyncAt)}).map(([key,value])=><div key={key}><dt className="text-slate-600">{key}</dt><dd className="mt-1 font-semibold text-heading">{value}</dd></div>)}
+                  {Object.entries({"Linked products":String(v.linked),"Queued updates":String(v.pending),"Store orders":String(v.orders),"Open tasks":String(v.tasks),"Last product update sent":time(v.last_push),"Last stock update":time(v.last_stock),"Last tracking sent":time(v.tracking),"Last store sync":time(c.lastSyncAt)}).map(([key,value])=><div key={key}><dt className="text-slate-600">{key}</dt><dd className="mt-1 font-semibold text-heading">{value}</dd></div>)}
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-primary"><Link href="/dropship/pushed?tab=linked">Linked products →</Link><Link href="/dropship">Order activity →</Link></div>
               </section>
@@ -120,9 +118,9 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
               </div>
               {connections.length === 0 ? (
                 <EmptyState
-                  title="No channels connected yet."
-                  body="Request store setup to get started."
-                  action={{ label: "Ask Support to connect", href: "/support/new?topic=channel" }}
+                  title="No connected stores"
+                  body="Support can help you connect a store."
+                  action={{ label: "Request store setup", href: "/support/new?topic=channel" }}
                 />
               ) : (
                 <div className="overflow-x-auto"><Table
