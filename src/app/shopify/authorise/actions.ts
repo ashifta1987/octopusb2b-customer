@@ -32,6 +32,18 @@ export async function run(shop:string, m:Input) {
     return {markets,country,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
   }
   if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(m.op==="cases"||m.op==="casePhoto"){
+    try{
+      if(m.op==="casePhoto"){
+        const preview=await call("embedded_shop_cases",{p_store:store.id,p_input:{number:m.number}}) as {photoFolder?:string;aftercare?:Row};
+        if(!preview.photoFolder||preview.aftercare?.version!==m.version)return {error:"Reopen the order to check its claim window."};
+        return {folder:preview.photoFolder};
+      }
+      const reply=await call("embedded_shop_cases",{p_store:store.id,p_input:{...m,photos:JSON.parse(m.photoPaths||"[]")}}) as Row;
+      delete reply.photoFolder;
+      return {orderResult:reply};
+    }catch{return {error:"Check eligibility, quantities and evidence. Refresh the order before retrying."};}
+  }
   if(m.op==="inventory"){
     const action=m.action??"view";
     if(!["view","pause","resume"].includes(action)|| (action!=="view"&&(m.confirm!==shop||!/^\d+$/.test(m.revision))))return {error:"Confirm the stock change for this store."};
