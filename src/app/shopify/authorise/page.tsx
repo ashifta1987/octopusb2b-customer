@@ -1,5 +1,6 @@
 "use client";
 import {useState,useEffect} from "react";
+import {createClient} from "@/lib/supabase/client";
 import {run} from "./actions";
 const origin="https://shopify.octopusb2b.com";
 export default function Authorise(){
@@ -17,7 +18,27 @@ export default function Authorise(){
       if(allowed && (request?.shop!==shop||op==="start"))return;
       busy=true;
       try{
-        const result=await run(shop,{...e.data,email:request?.email});
+        const {evidence,...fields}=e.data;
+        const input={...fields,email:request?.email};
+        if(op==="cases" && input.action==="damaged"){
+          const files:File[]=evidence;
+          const ext:Record<string,string>={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
+          if(!Array.isArray(files)||!files.length||files.length>6||files.some(f=>!(f instanceof File)||!ext[f.type]||f.size>5000000||!f.size)){
+            peer.postMessage({type:"octopus-result",op,error:"Add 1–6 JPEG, PNG or WebP photos up to 5 MB each."},origin);return;
+          }
+          const check=await run(shop,{...input,op:"casePhoto"});
+          if(!check.folder){peer.postMessage({type:"octopus-result",op,error:check.error||"Refresh the order."},origin);return;}
+          const db=createClient();
+          const paths:string[]=[];
+          for(const f of files){
+            const path=check.folder+"/"+crypto.randomUUID()+"."+ext[f.type];
+            const upload=await db.storage.from("ds-claims").upload(path,f,{contentType:f.type});
+            if(upload.error){peer.postMessage({type:"octopus-result",op,error:"Photo upload failed. Check your file and retry."},origin);return;}
+            paths.push(path);
+          }
+          input.photoPaths=JSON.stringify(paths);
+        }
+        const result=await run(shop,input);
         if(op==="start" && result.email)show({shop,email:result.email,verified:!!result.verified});
         else if(!allowed)set(result.error||"Sign in and try again.");
         else peer.postMessage({type:"octopus-result",op,...result,...("orderResult" in result ? result.orderResult : {})},origin);
@@ -37,7 +58,7 @@ export default function Authorise(){
     {!request?<><p>{message}</p><a href="/sign-in?next=%2Fshopify%2Fauthorise">Sign in to Octopus</a></>:<>
     <p>{request.email} · {request.shop}</p>
     {allowed?<p>Return to Shopify. Keep this window open while using store tools. Access ends after 15 minutes.</p>:<>
-    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, manage scheduled stock updates, submit listings, review orders, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment for 15 minutes. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
+    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, manage scheduled stock updates, submit listings, review orders, cancel fulfilment, submit returns, claims and disputes, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment for 15 minutes. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
     <button className="rounded-lg bg-[#19184c] p-3 text-white" onClick={()=>{allow(true);window.opener?.focus();}}>Allow and return to Shopify</button></>}</>}
     <button className="block underline" onClick={()=>window.close()}>Close and stop access</button>
   </main>;
