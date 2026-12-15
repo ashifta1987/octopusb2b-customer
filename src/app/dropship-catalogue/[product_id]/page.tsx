@@ -71,6 +71,7 @@ export default async function DropshipProductPage({
     : { data: null, error: null };
   if (error) console.error("[dropship-product] get_dropship_product failed:", error.message);
 
+  let parcelData = data;
   let p = readDropshipProduct(data);
 
   // get_dropship_product returns null — not an error — when the product has no
@@ -87,6 +88,7 @@ export default async function DropshipProductPage({
     if (retry.error) {
       console.error("[dropship-product] fallback fetch failed:", retry.error.message);
     } else {
+      parcelData = retry.data;
       p = readDropshipProduct(retry.data);
     }
   }
@@ -153,6 +155,12 @@ export default async function DropshipProductPage({
     if (res.error) console.error("Catalogue shipping estimate unavailable");
     if (Array.isArray(res.data)) quotes = res.data;
   }
+  const raw = parcelData as unknown as {dimensions_cm?:Record<string,number>;product?:{dimensions_cm?:Record<string,number>}} | null;
+  const box=raw?.product?.dimensions_cm ?? raw?.dimensions_cm;
+  const [lengthCm,widthCm,heightCm]=["l","w","h"].map(k=>Math.ceil(Number(box?.[k])));
+  const trial=!hereRoutes.length && !p.hasMagnet && !p.hasPowder && !(p.hasBattery && p.hasLiquid) &&
+    p.weightG && p.weightG>0 && [lengthCm,widthCm,heightCm].every(v=>v>0&&v<=300)
+    ? JSON.stringify({country,weightG:p.weightG,lengthCm,widthCm,heightCm,battery:!!p.hasBattery,liquid:!!p.hasLiquid}) : null;
   const bestLanded = Number.isFinite(minLanded) ? minLanded : null;
 
   const restricted = [
@@ -282,7 +290,7 @@ export default async function DropshipProductPage({
             {lanes.length > 0 ? (
               <LandedPanel key={country} lanes={lanes} countryLabel={countryLabel} />
             ) : (
-              <ShippingEstimate key={country} quotes={quotes} destination={countryLabel} goods={unitCents} grams={p.weightG ?? null} />
+              <ShippingEstimate trial={trial} key={id+country} quotes={quotes} destination={countryLabel} goods={unitCents} grams={p.weightG ?? null} />
             )}
 
             {bestLanded != null && <p className="mt-3 text-[12px] text-[#6B7280]">
