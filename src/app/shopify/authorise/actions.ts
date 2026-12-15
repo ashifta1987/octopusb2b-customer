@@ -32,6 +32,14 @@ export async function run(shop:string, m:Input) {
     return {markets,country,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
   }
   if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(m.op==="insights"){
+    try{
+      const days=Number(m.days||30);
+      if(![7,30,90].includes(days))return {error:"Choose a valid reporting period."};
+      const insights=await call("embedded_shop_insights",{p_store:store.id,p_days:days,p_seen:m.seen||null});
+      return {orderResult:{insights}};
+    }catch{return {error:"Could not load store activity. Refresh to check your access."};}
+  }
   if(m.op==="cases"||m.op==="casePhoto"){
     try{
       if(m.op==="casePhoto"){
