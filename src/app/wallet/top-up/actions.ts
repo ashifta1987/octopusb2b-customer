@@ -10,10 +10,11 @@ import { TOPUP_METHODS, TOPUP_MIN_MINOR } from "@/lib/topup";
  * p_amount is in minor units (cents); see src/lib/topup.ts for what was
  * confirmed against the function source.
  */
-export type TopupState = { ok: boolean; message: string; topupId?: string; reference?: string } | null;
+export type TopupState = { ok: boolean; message: string; bank?:{account:string;swift:string;holder:string;bank:string}; amount?:string; topupId?: string; reference?: string } | null;
 
 export async function requestTopup(_prev: TopupState, form: FormData): Promise<TopupState> {
-  const raw = String(form.get("amount") ?? "").replace(/[^\d.]/g, "");
+  const raw = String(form.get("amount") ?? "").trim();
+  if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(raw))return {ok:false,message:"Enter a USD amount with up to two decimal places."};
   const amountMinor = Math.round(Number.parseFloat(raw) * 100);
   const method = String(form.get("method") ?? "");
   const reference = String(form.get("reference") ?? "").trim().slice(0, 64);
@@ -32,6 +33,8 @@ export async function requestTopup(_prev: TopupState, form: FormData): Promise<T
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "Sign in to top up." };
 
+  const {data:bank,error:bankError}=await supabase.rpc("wallet_topup_destination" as never);
+  if(bankError||!bank)return {ok:false,message:"USD top-ups require a verified company, authorised access and an active receiving account. Contact support if you need help."};
   const { data, error } = await rpc(supabase, "request_topup", {
     p_amount: amountMinor,
     p_method: method,
@@ -42,7 +45,7 @@ export async function requestTopup(_prev: TopupState, form: FormData): Promise<T
     if (error.message.includes("WALLET_DISABLED")) {
       return {
         ok: false,
-        message: "Your company's wallet is switched off, so it cannot take a top-up. Nothing was sent — contact Support.",
+        message: "Bank transfer requests are paused. Contact support.",
       };
     }
     if (error.message.includes("NO_ORG")) {
@@ -56,6 +59,7 @@ export async function requestTopup(_prev: TopupState, form: FormData): Promise<T
   revalidatePath("/wallet");
   return {
     ok: true,
+    bank:bank as NonNullable<TopupState>["bank"],amount:(amountMinor/100).toFixed(2),
     topupId: data ?? undefined,
     reference,
     message: "Top-up request recorded. Your wallet is credited once finance confirms the transfer has arrived.",

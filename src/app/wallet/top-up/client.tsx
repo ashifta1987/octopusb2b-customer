@@ -19,7 +19,7 @@ export function TopupForm({
   const usd = (c: number) => money(c, currency);
   const [state, action, pending] = useActionState<TopupState, FormData>(requestTopup, null);
   const [raw, setRaw] = useState(initialAmount);
-  const amountMinor = Math.round((Number.parseFloat(raw.replace(/[^\d.]/g, "")) || 0) * 100);
+  const amountMinor = Math.round((Number(raw) || 0) * 100);
 
   if (state?.ok) {
     return (
@@ -27,8 +27,14 @@ export function TopupForm({
         <h2 className="text-[14px] font-[650] text-heading">Top-up request recorded</h2>
         <p className="mt-1 text-[13px] text-[#374151]">{state.message}</p>
         <p className="mt-2 text-[13px] text-[#374151]">
-          Put this reference on your transfer: <strong className="font-mono">{state.reference}</strong>
+          Send US$ {state.amount} by bank transfer. Include this reference  <strong className="font-mono">{state.reference}</strong>
         </p>
+        {state.bank&&<dl className="mt-4 grid gap-2 break-all rounded-lg border border-blue-200 p-4">
+          <dt>Account holder</dt><dd className="font-semibold">{state.bank.holder}</dd>
+          <dt>Bank</dt><dd>{state.bank.bank}</dd>
+          <dt>USD account number</dt><dd className="font-mono">{state.bank.account}</dd>
+          <dt>SWIFT</dt><dd className="font-mono">{state.bank.swift}</dd>
+        </dl>}
         <div className="mt-3">
           <Link href="/wallet" className="text-[13px] font-semibold text-primary">
             Back to wallet
@@ -49,7 +55,7 @@ export function TopupForm({
           <input
             id="amt"
             name="amount"
-            inputMode="decimal"
+            inputMode="decimal" pattern="[0-9]{1,9}([.][0-9]{1,2})?"
             required
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
@@ -95,7 +101,7 @@ export function TopupForm({
             <input
               id="ref"
               name="reference"
-              defaultValue={reference}
+              readOnly value={reference}
               className="mt-1 h-9 w-56 rounded-control border border-[#CBD2DC] bg-white px-2.5 font-mono text-[13px]"
             />
             <p className="mt-1 text-[11px] text-[#6B7280]">Put this on your transfer so finance can match it.</p>
