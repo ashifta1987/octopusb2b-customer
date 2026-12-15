@@ -29,8 +29,9 @@ async function retry(id:string,key:string,form:FormData){
 
 export default async function Listings({searchParams}:{searchParams:Promise<{tab?:string;result?:string}>}){
   const {user,supabase}=await getViewer();
-  if(!user) redirect("/sign-in?next="+path);
-  const {tab="issues",result}=await searchParams;
+  const {tab: requested, result}=await searchParams;
+  const tab = requested === "import" || requested === "linked" || requested === "pricing" ? requested : "issues";
+  if (!user) redirect("/sign-in?next=" + encodeURIComponent(path + "?tab=" + tab));
   const imports=tab==="import";
   const {data,error}=tab==="issues"?await snapshot(supabase):tab==="pricing"?await rpc(supabase,"ds_pricing_get"):imports?await rpc(supabase,"ds_import_list"):await rpc(supabase,"ds_pushed_list");
   const info=isObj(data)?data:{};
@@ -40,6 +41,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
   return <Shell>
     <Link className="text-sm text-primary" href="/dropship">← My dropship store</Link>
     <h1 className="my-3 text-xl font-bold text-heading">Store listings</h1>
+    {info.limited === true && <p role="status" className="mb-3 rounded-md bg-blue-50 p-3 text-sm">Read-only review. Retry and per-store diagnostics are unavailable here.</p>}
     {store && <p className="mb-3 break-all text-sm">{store}</p>}
     <nav aria-label="Store listings" className="mb-4 flex flex-wrap gap-2">
       {[["issues","Failed pushes"],["linked","Linked products"],["import","Import list"],["pricing","Pricing rules"]].map(([id,name])=><Link key={id} href={path+"?tab="+id} aria-current={id===tab?"page":undefined} className={"rounded-md border border-blue-300 px-4 py-2 text-sm font-semibold "+(id===tab?"bg-blue-900 text-white":"bg-white text-blue-900")}>{name}</Link>)}
