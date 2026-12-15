@@ -32,6 +32,14 @@ export async function run(shop:string, m:Input) {
     return {markets,country,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
   }
   if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(m.op==="inventory"){
+    const action=m.action??"view";
+    if(!["view","pause","resume"].includes(action)|| (action!=="view"&&(m.confirm!==shop||!/^\d+$/.test(m.revision))))return {error:"Confirm the stock change for this store."};
+    try{
+      const inventory=await call("embedded_shop_inventory",{p_store:store.id,p_action:action,p_revision:action==="view"?null:Number(m.revision),p_page:Math.max(1,parseInt(m.page)||1)});
+      return {orderResult:{inventory}};
+    }catch{return {error:"Check store permissions and refresh stock automation before trying again."};}
+  }
   if(m.op==="wallet"){
     try{return {orderResult:{wallet:await call("embedded_shop_wallet",{p_store:store.id})}};}
     catch{return {error:"Wallet unavailable. Check your company payment permissions and try again."};}
