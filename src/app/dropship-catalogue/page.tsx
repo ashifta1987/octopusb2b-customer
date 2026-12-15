@@ -112,15 +112,21 @@ async function Catalogue({
     console.error("[dropship-catalogue] get_dropship_catalogue failed:", error.message);
   }
 
-  const rows: DropshipCatalogueRow[] = data ?? [];
-  const total = rows[0]?.total_count ?? 0;
+  const results: DropshipCatalogueRow[] = data ?? [];
+  // The RPC paginates before filtering, so keep its page count for navigation.
+  const total = results[0]?.total_count ?? 0;
+  const rows = results.filter((row) => {
+    const qty = onHand(row);
+    return row.stock_status !== "out" && row.stock_status !== "out_of_stock" &&
+      (qty == null || qty >= Math.max(1, row.min_order_qty));
+  });
   const pages = Math.ceil(total / PAGE_SIZE);
   const hrefFor = (p: number) => withParams(PATH, { country, q, page: p > 1 ? p : undefined });
 
   return (
     <>
       <FilterTabs
-        tabs={[{ label: "All ready to ship", href: withParams(PATH, { country }), count: total, on: true }]}
+        tabs={[{ label: pages > 1 ? "Ready to ship on this page" : "Ready to ship", href: withParams(PATH, { country }), count: rows.length, on: true }]}
       />
 
       <form action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
@@ -161,7 +167,7 @@ async function Catalogue({
       </form>
 
       <p className="mt-2 text-[12px] text-[#6B7280]">
-        {rows.length} of {total.toLocaleString()} · Product prices exclude shipping.
+        Product prices exclude shipping.
         Choose a product to calculate profit including shipping.
       </p>
 
@@ -169,7 +175,7 @@ async function Catalogue({
         <LoadFailed what="The dropship catalogue" />
       ) : rows.length === 0 ? (
         <EmptyState
-          title={q ? `Nothing in stock matches “${q}”.` : "Nothing is in stock for this destination yet."}
+          title={pages > 1 ? "No available products on this page. Try another page." : q ? `Nothing in stock matches “${q}”.` : "Nothing is in stock for this destination yet."}
           body="Try another search or destination."
         />
       ) : (
