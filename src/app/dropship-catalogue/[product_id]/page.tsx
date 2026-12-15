@@ -1,11 +1,11 @@
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed, firstParam } from "@/components/catalogue/parts";
-import { Breadcrumb, Card, Facts, Muted, PlainText, Table, usdCents } from "@/components/detail";
+import { Breadcrumb, Card, Facts, PlainText, Table, usdCents } from "@/components/detail";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { methodLabel, readDropshipProduct } from "@/lib/dropship";
-import { CountryPicker, LandedPanel, type LaneRow } from "./client";
+import { CountryPicker, LandedPanel, ShippingEstimate, type Freight, type LaneRow } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -54,15 +54,19 @@ export default async function DropshipProductPage({
 
   const { data: countries, error: cErr } = await rpc(supabase, "get_dropship_countries");
   if (cErr) console.error("[dropship-product] get_dropship_countries failed:", cErr.message);
-  const markets = countries ?? [];
-  const served = markets.filter((c) => c.has_active_routes);
-  const wanted = firstParam(sp.country);
+  const listed = countries ?? [];
+  const codes = "AW AF AO AI AX AL AD AE AR AM AS AQ TF AG AU AT AZ BI BE BJ BQ BF BD BG BH BS BA BL BY BZ BM BO BR BB BN BT BV BW CF CA CC CH CL CN CI CM CD CG CK CO KM CV CR CU CW CX KY CY CZ DE DJ DM DK DO DZ EC EG ER EH ES EE ET FI FJ FK FR FO FM GA GB GE GG GH GI GN GP GM GW GQ GR GD GL GT GF GU GY HK HM HN HR HT HU ID IM IN IO IE IR IQ IS IL IT JM JE JO JP KZ KE KG KH KI KN KR KW LA LB LR LY LC LI LK LS LT LU LV MO MF MA MC MD MG MV MX MH MK ML MT MM ME MN MP MZ MR MS MQ MU MW MY YT NA NC NE NF NG NI NU NL NO NP NR NZ OM PK PA PN PE PH PW PG PL PR KP PT PY PS PF QA RE RO RU RW SA SD SN SG GS SH SJ SB SL SV SM SO PM RS SS ST SR SK SI SE SZ SX SC SY TC TD TG TH TJ TK TM TL TO TT TN TR TV TW TZ UG UA UM UY US UZ VA VC VE VG VI VN VU WF WS YE ZA ZM ZW".split(" ");
+  const markets = Array.from(new Set([...codes, ...listed.map(c => c.country)]))
+    .map(country => ({country, has_active_routes: listed.some(c => c.country === country && c.has_active_routes)}))
+    .sort((a,b) => (countryName(a.country) ?? a.country).localeCompare(countryName(b.country) ?? b.country, "en"));
+  const served = listed.filter((c) => c.has_active_routes);
+  const wanted = firstParam(sp.country)?.toUpperCase();
   // Honour an explicit choice even when that market has no route yet, so the
   // picker can say so instead of silently snapping back to another country.
   const country =
     markets.find((c) => c.country === wanted)?.country ?? served[0]?.country ?? markets[0]?.country;
 
-  const { data, error } = country
+  const { data, error } = served.some(c => c.country === country)
     ? await rpc(supabase, "get_dropship_product", { p_country: country, p_product_id: id })
     : { data: null, error: null };
   if (error) console.error("[dropship-product] get_dropship_product failed:", error.message);
@@ -140,6 +144,15 @@ export default async function DropshipProductPage({
     .sort((a, b) => (a.landedCents ?? Infinity) - (b.landedCents ?? Infinity));
 
   const countryLabel = countryName(country) ?? country;
+  let quotes: Freight[] = [];
+  if (!hereRoutes.length && !p.hasMagnet && !p.hasPowder) {
+    const client = supabase as unknown as {
+      rpc(name: "catalogue_shipping_estimates", args: {p_product:string; p_country:string}): Promise<{data:Freight[] | null;error:unknown}>;
+    };
+    const res = await client.rpc("catalogue_shipping_estimates", {p_product:id, p_country:country});
+    if (res.error) console.error("Catalogue shipping estimate unavailable");
+    if (Array.isArray(res.data)) quotes = res.data;
+  }
   const bestLanded = Number.isFinite(minLanded) ? minLanded : null;
 
   const restricted = [
@@ -234,15 +247,16 @@ export default async function DropshipProductPage({
           {/* The headline number is destination-dependent, so the picker sits
               with the price rather than further down beside the table. */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-4 py-3">
+            <h2 className="font-bold text-heading">Worldwide shipping calculator</h2>
             <CountryPicker
               current={country}
               options={markets.map((c) => ({
                 country: c.country,
-                label: countryName(c.country) ? `${c.country} — ${countryName(c.country)}` : c.country,
-                hasRoutes: c.has_active_routes,
+                label: countryName(c.country) ? `${countryName(c.country)} (${c.country})` : c.country,
+                hasRoutes: routeRows.some(r => r.country === c.country),
               }))}
             />
-            <div className="flex items-center gap-4">
+            {bestLanded != null && <div className="flex flex-wrap items-center gap-4">
               <div className="text-right">
                 <div className="text-[11px] text-[#6B7280]">
                   Landed to {countryLabel}, from
@@ -254,33 +268,31 @@ export default async function DropshipProductPage({
               {bestLanded != null && (
                 <Chip tone="green">Duty paid, nothing to pay at the door</Chip>
               )}
-            </div>
+            </div>}
           </div>
 
           <section id="profit" className="scroll-mt-24">
             <div className="mb-2">
               <h2 className="text-[15px] font-bold text-heading">Profit calculator · {countryLabel}</h2>
               <p className="text-[12px] text-[#6B7280]">
-                Choose a shipping route and enter your selling price. Estimated profit per piece excludes selling fees and advertising.
+                {lanes.length > 0 ? "Choose a shipping route and enter your selling price." : "Enter your shipping assumptions below."} Estimated profit per piece excludes selling fees and advertising.
               </p>
             </div>
 
             {lanes.length > 0 ? (
               <LandedPanel key={country} lanes={lanes} countryLabel={countryLabel} />
             ) : (
-              <Muted>
-                No open lane to {countryLabel} yet. Pick another destination above, or ask us to open this one.
-              </Muted>
+              <ShippingEstimate key={country} quotes={quotes} destination={countryLabel} goods={unitCents} grams={p.weightG ?? null} />
             )}
 
-            <p className="mt-3 text-[12px] text-[#6B7280]">
+            {bestLanded != null && <p className="mt-3 text-[12px] text-[#6B7280]">
               Duty and import tax are cleared by our shipping partner and are already inside the shipping figure, so
               your buyer pays nothing at the door. Rates follow the carrier rate card in force; when it changes you
               see the new landed cost before it reaches your pricing.
-            </p>
+            </p>}
           </section>
 
-          {otherRoutes.length > 0 && (
+          {lanes.length > 0 && otherRoutes.length > 0 && (
             <section>
               <h2 className="mb-2 text-[14px] font-[650] text-heading">Other markets you can reach</h2>
               <Table
