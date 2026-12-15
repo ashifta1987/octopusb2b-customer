@@ -5,6 +5,7 @@ import {readDsChannels} from "@/lib/untyped";
 import {shopName} from "@/lib/shopify-links";
 
 type Input = Record<string,string>;
+const destinations=new Set("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" "));
 type Row = Record<string,unknown>;
 export async function run(shop:string, m:Input) {
   const {supabase,user,orgIds}=await getViewer();
@@ -27,13 +28,27 @@ export async function run(shop:string, m:Input) {
   if(m.op==="find"){
     const countries=await call("get_dropship_countries") as Row[];
     const markets=countries.filter(c=>c.has_active_routes).map(c=>String(c.country));
-    const country=markets.includes(m.country)?m.country:markets[0];
-    if(!country)return {error:"No shipping destinations are available."};
+    const country=m.country||"WORLD";
+    if(country!=="WORLD"&&!destinations.has(country))return {error:"Choose a valid destination."};
+    const source=markets.includes(country)?country:markets[0];
+    if(!source)return {markets,country,page:1,total:0,products:[]};
     const page=Math.max(1,parseInt(m.page)||1);
-    const rows=await call("get_dropship_catalogue",{p_country:country,p_search:String(m.q||"").trim().slice(0,100)||null,p_page:page}) as Row[];
-    return {markets,country,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
+    const rows=await call("get_dropship_catalogue",{p_country:source,p_search:String(m.q||"").trim().slice(0,100)||null,p_page:page}) as Row[];
+    return {markets,country,source,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
   }
   if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(m.op==="routeRequest"){
+    const sku=String(m.sku||"").trim();
+    if(!destinations.has(m.country)||!/^[\w. /-]{1,90}$/.test(sku)||m.confirm!==sku+"@"+m.country)
+      return {error:"Confirm the destination and model before requesting a quote."};
+    try{
+      const ticket=await call("ds10_ticket_create",{
+        p_subject:"Shipping quote · "+sku+" to "+m.country,p_category:"product_request",
+        p_order_ref:null,p_body:"Shopify store "+shop+" requests a shipping quote for one unit of "+sku+" to "+m.country+". Please confirm service, landed cost and delivery time before enabling the route."
+      }) as Row;
+      return ticket.ok?{notice:"Shipping request submitted · "+ticket.code}:{error:"Check support tickets before retrying."};
+    }catch{return {error:"Could not confirm the quote request. Check support tickets before retrying."};}
+  }
   if(m.op==="insights"){
     try{
       const days=Number(m.days||30);
@@ -106,7 +121,7 @@ export async function run(shop:string, m:Input) {
   const target=list.store as Row;
   if(target?.id!==store.id)return {error:"The default store changed. Check My sales channels."};
   const currency=target.shop_currency||(list.rules as Row).store_currency;
-  const items=(list.rows as Row[]).map(p=>({id:p.product_id,title:p.title,ready:p.ready,linked:p.linked,min:p.price_min,max:p.price_max,mode:p.price_mode,variants:p.variants_included,margin:p.lowest_profit_bp}));
+  const items=(list.rows as Row[]).map(p=>({id:p.product_id,title:p.title,ready:p.ready,linked:p.linked,min:p.price_min,max:p.price_max,mode:p.price_mode,variants:p.variants_included,totalVariants:p.variants_total,stockBlocked:Array.isArray(p.problems)&&p.problems.some(x=>x?.code==="OUT_OF_STOCK"),margin:p.lowest_profit_bp}));
   if(m.op==="list")return {items,currency};
   const item=items.find(p=>p.id===id);
   if(!item || item.linked || !item.ready || item.min==null || !currency)return {error:"Check listing details and pricing in Octopus before sending."};

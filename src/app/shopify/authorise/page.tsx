@@ -9,6 +9,14 @@ export default function Authorise(){
   const [allowed,allow]=useState(false);
   const [extended,extend]=useState(false);
   const [inline,setInline]=useState(false);
+  const [needsSession,showSession]=useState(false);
+  async function resume(){
+    if(!document.requestStorageAccess){set("Use the separate window to sign in.");return;}
+    try{
+      await document.requestStorageAccess();
+      window.location.reload();
+    }catch{set("Your browser blocked session access. Use the separate window to sign in.");}
+  }
   function end(){
     if(window.parent!==window)window.parent.postMessage({type:"octopus-ended"},origin);
     else window.close();
@@ -68,12 +76,12 @@ export default function Authorise(){
         if(op==="start" && result.email && "binding" in result && typeof result.binding==="string")show({shop,email:result.email,verified:!!result.verified,binding:result.binding});
         else if(!allowed){
           set(result.error||"Sign in and try again.");
-          if(framed)peer.postMessage({type:"octopus-signin"},origin);
+          if(framed){showSession(true);peer.postMessage({type:"octopus-signin"},origin);}
         }
         else peer.postMessage({type:"octopus-result",op,...result,...("orderResult" in result ? result.orderResult : {})},origin);
       }catch{
         if(allowed)peer.postMessage({type:"octopus-result",error:"Could not verify the result. Refresh the list before retrying."},origin);
-        else {set("Check your account and try again.");if(framed)peer.postMessage({type:"octopus-signin"},origin);}
+        else {set("Check your account and try again.");if(framed){showSession(true);peer.postMessage({type:"octopus-signin"},origin);}}
       }finally{busy=false;}
     };
     window.addEventListener("message",receive);
@@ -84,10 +92,10 @@ export default function Authorise(){
   },[allowed,request,extended]);
   return <main className="mx-auto max-w-lg space-y-5 p-8">
     <h1 className="text-2xl font-bold text-[#19184c]">Shopify store tools</h1>
-    {!request?<><p>{message}</p>{inline?<p>If sign-in is required, use the separate window option in Shopify.</p>:<a href="/sign-in?next=%2Fshopify%2Fauthorise">Sign in to Octopus</a>}</>:<>
+    {!request?<><p>{message}</p>{inline?<>{needsSession&&typeof document.requestStorageAccess==="function"&&<button className="rounded-lg bg-[#19184c] p-3 text-white" onClick={resume}>Use existing Octopus session</button>}<p>If you are signed out, use the separate window option in Shopify.</p></>:<a href="/sign-in?next=%2Fshopify%2Fauthorise">Sign in to Octopus</a>}</>:<>
     <p>{request.email} · {request.shop}</p>
     {allowed?<p>{inline?"Access approved.":"Return to Shopify. Keep this window open while using store tools."} {extended?"Access ends after 30 minutes without a tool request or after 8 hours, whichever comes first.":"Access ends after 15 minutes."}</p>:<>
-    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, manage scheduled stock updates, submit listings, review orders, cancel fulfilment, submit returns, claims and disputes, view store analytics and notifications, mark alerts read, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
+    <p>{request.verified?"Allow this Shopify window to browse products, request shipping quotes, import, change company pricing, manage scheduled stock updates, submit listings, review orders, cancel fulfilment, submit returns, claims and disputes, view store analytics and notifications, mark alerts read, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
     <label className="block"><input type="checkbox" checked={extended} onChange={e=>extend(e.target.checked)}/> Extend this session from 15 minutes to up to 8 hours. Access ends after 30 minutes without a tool request. Use only on a private device.</label>
     <button className="rounded-lg bg-[#19184c] p-3 text-white" onClick={()=>{allow(true);if(!inline)window.opener?.focus();}}>{inline?"Allow store tools":"Allow and return to Shopify"}</button></>}</>}
     <button className="block underline" onClick={end}>Close and stop access</button>
