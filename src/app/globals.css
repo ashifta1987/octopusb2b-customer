@@ -2,13 +2,13 @@
 
 @theme {
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --color-navy: #1A1947;
+  --color-navy: #1A174A;
   --color-navy-active: #262559;
   --color-side-text: #D6D6E6;
   --color-side-group: #8A89B0;
   --color-heading: #1A174A;
-  --color-primary: #2563EB;
-  --color-primary-hover: #1D4ED8;
+  --color-primary: #2A6FD1;
+  --color-primary-hover: #1F5BB0;
   --color-page: #F5F7FA;
   --color-line: #E4E7EC;
   --color-danger: #E0263C;
@@ -37,7 +37,7 @@
 @layer base {
   a { color: inherit; text-decoration: none; }
   :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-  ::selection { background: #DBEAFE; color: #1D4ED8; }
+  ::selection { background: #DBEAFE; color: #1F5BB0; }
   tbody tr:hover { background: #FAFBFD; }
   * { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
 }
@@ -46,11 +46,11 @@
    the original global tokens. */
 @layer components {
   .customer-content {
-    --color-primary: #1a1947;
+    --color-primary: #1A174A;
     --color-primary-hover: #143665;
-    --color-heading: #1a1947;
-    --color-line: #dce3ef;
-    --color-band: #142c55;
+    --color-heading: #1A174A;
+    --color-line: #aabfdf;
+    --color-band: #1A174A;
     --radius-card: 12px;
     --radius-button: 8px;
     min-width: 0;
@@ -118,4 +118,57 @@
 @media(max-width:420px) {
   header img, header kbd {display:none}
   header a[aria-label="Search"] { min-height:40px }
+}
+
+/* Match the Octopus HQ heading panel. Keep forms, status chips and menus independent. */
+@media screen {
+  .customer-content h1:not(.sr-only) {
+    font: 800 clamp(1.55rem, 2.3vw, 2.125rem)/1.1 Figtree, var(--font-sans);
+    letter-spacing: -.02em;
+    overflow-wrap: anywhere;
+    color: white;
+    background: var(--color-navy);
+    border-radius: 8px;
+    padding: .875rem 1.125rem;
+    min-width: 0;
+  }
+  .customer-content :is(.customer-title, .flex:has(> h1.text-heading)) {
+    background: var(--color-navy);
+    color: #d1d1df;
+    border: 0;
+    border-radius: 8px;
+    padding: clamp(1rem,1.6vw,1.5rem);
+    align-items: flex-end;
+  }
+  .customer-content :is(.customer-title, .flex:has(> h1.text-heading)) h1:not(.sr-only) {
+    padding: 0;
+    margin: 0;
+  }
+  .customer-content .customer-title > div > p,
+  .customer-content .customer-title > a:not([class*="rounded"]) {
+    color: #d1d1df;
+    font-family: Figtree, var(--font-sans);
+  }
+  .customer-content .customer-title:has(+ .customer-intro) {
+    margin-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    padding-bottom: .625rem;
+  }
+  .customer-content .customer-title + .customer-intro {
+    margin-top: 0;
+    padding: 0 clamp(1rem,1.6vw,1.5rem) 1.125rem;
+    border-radius: 0 0 8px 8px;
+    max-width: none;
+    background: var(--color-navy);
+    color: #d1d1df;
+    font: 400 .9375rem/1.5 Figtree, var(--font-sans);
+  }
+  .customer-content .customer-title > :is(a,button)[class*="rounded"]:not(:disabled) {
+    background: white;
+    color: #1d4e9a;
+    border: 1px solid #2a6fd1;
+    font-weight: 600;
+  }
+  .customer-content .customer-title > :is(a,button)[class*="rounded"]:hover { background: #eaf1fc; }
+  .customer-content thead { background: #eaf1fc; color: var(--color-navy); }
 }

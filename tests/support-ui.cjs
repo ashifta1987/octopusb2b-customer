@@ -14,6 +14,7 @@ function component(path, mocks) {
 }
 
 const { TopBar } = component("src/components/shell/TopBar.tsx", {
+  "./LiveBell": { LiveBell: () => null },
   "next/link": { default: "a" },
   "@/app/auth/actions": { signOut() {} },
 });
@@ -22,7 +23,7 @@ const guest = render({ signInHref: "/sign-in?next=/octo" });
 assert.equal(guest.match(/>Sign in</g)?.length, 1);
 assert.match(guest, /next=\/octo/);
 assert.doesNotMatch(guest, /Buyer|Not signed in|Sign out/);
-const buyer = render({ email: "test@example.org", name: "Test Buyer" });
+const buyer = render({ email: "test@example.org", name: "Test Buyer", role: "Buyer" });
 assert.match(buyer, /Test Buyer/);
 assert.match(buyer, />Buyer</);
 assert.match(buyer, /Sign out/);

@@ -148,7 +148,7 @@ export function PageHead({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="customer-title flex flex-wrap items-center gap-3">
       <h1 className="text-[19px] leading-7 font-bold text-heading">{title}</h1>
       {chips}
       <div className="grow" />
@@ -158,7 +158,7 @@ export function PageHead({
 }
 
 export function Intro({ children }: { children: React.ReactNode }) {
-  return <p className="mt-1 max-w-[900px] text-[13px] text-[#6B7280]">{children}</p>;
+  return <p className="customer-intro mt-1 max-w-[900px] text-[13px] text-[#6B7280]">{children}</p>;
 }
 
 /** Two-column layout: content + 320px aside (BRIEF §5). */

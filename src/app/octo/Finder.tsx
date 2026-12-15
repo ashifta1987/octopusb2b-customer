@@ -14,7 +14,7 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
   const [index, setIndex] = useState(0);
   const [, path, hint] = modes[index];
   return (
-    <section className="rounded-2xl bg-linear-to-br from-navy via-[#122b57] to-[#102145] px-5 py-9 md:px-8 md:py-11">
+    <section className="rounded-2xl bg-navy px-5 py-9 md:px-8 md:py-11">
       <div className="mx-auto max-w-4xl">
         <div className="mb-7 text-center">
           <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
