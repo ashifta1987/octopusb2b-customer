@@ -1,5 +1,6 @@
 "use client";
 
+import { draftFields, readDraft } from "./draft";
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { sendRfq, type ActionState } from "./actions";
@@ -23,21 +24,78 @@ function usd(c: number) {
 
 export function RfqForm({
   product,
+  draftKey,
   initialQty,
   countries,
   idem,
 }: {
+  draftKey: string;
   product: Product;
   initialQty: number | null;
   countries: string[];
   idem: string;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(sendRfq, null);
+  const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, data) => {
+    const result = await sendRfq(prev, data);
+    if (result?.ok) {
+      if (editing) {
+        try { sessionStorage.removeItem(draftKey); } catch { /* The RFQ was already sent. */ }
+      }
+      window.location.assign("/requests?path=rfq");
+    }
+    return result;
+  }, null);
   const formRef = useRef<HTMLFormElement>(null);
   const [dirty, setDirty] = useState(false);
   const [qtyRaw, setQtyRaw] = useState(String(initialQty ?? product?.moq ?? ""));
   const qty = Number.parseInt(qtyRaw.replace(/[^\d]/g, ""), 10) || 0;
   const below = product ? qty > 0 && qty < product.moq : false;
+
+  function manageDraft(action: "save" | "resume" | "delete") {
+    const form = formRef.current;
+    if (!form || pending) return;
+    try {
+      const existing = readDraft(sessionStorage.getItem(draftKey), Date.now());
+      if (action === "save") {
+        if (existing && !editing && !window.confirm("Replace the saved draft for this product or request?")) return;
+        sessionStorage.setItem(draftKey, JSON.stringify({ saved: Date.now(), values: draftFields(new FormData(form)) }));
+        setEditing(true);
+        setDirty(false);
+        setNotice("Draft saved in this tab for 8 hours. Nothing sent.");
+        return;
+      }
+      if (!existing) {
+        sessionStorage.removeItem(draftKey);
+        setNotice("No saved draft for this request.");
+        return;
+      }
+      if (action === "delete") {
+        if (!window.confirm("Delete the saved draft? The current form will stay open.")) return;
+        sessionStorage.removeItem(draftKey);
+        if (editing) setDirty(true);
+        setEditing(false);
+        setNotice("Draft deleted.");
+        return;
+      }
+      if (dirty && !window.confirm("Replace your unsaved changes with the draft?")) return;
+      for (const [name, value] of Object.entries(existing)) {
+        const control = form.elements.namedItem(name);
+        if (name === "qty") setQtyRaw(value);
+        else if (control instanceof RadioNodeList) {
+          for (const item of Array.from(control)) {
+            if (item instanceof HTMLInputElement) item.checked = item.value === value;
+          }
+        } else if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) control.value = value;
+      }
+      setEditing(true);
+      setDirty(false);
+      setNotice("Draft restored. Check the details before sending.");
+    } catch {
+      setNotice("Cannot access drafts. Check your browser storage.");
+    }
+  }
 
   let unitCents: number | null = null;
   for (const t of product?.tiers ?? []) if (qty >= t.min_qty) unitCents = t.cents;
@@ -47,8 +105,10 @@ export function RfqForm({
     <form data-kyc="rfq"
       ref={formRef}
       action={action}
-      onChange={() => setDirty(true)}
+      onChange={() => { setDirty(true); setNotice(""); }}
       onReset={() => {
+        setEditing(false);
+        setNotice("");
         setDirty(false);
         setQtyRaw(String(initialQty ?? product?.moq ?? ""));
       }}
@@ -64,13 +124,7 @@ export function RfqForm({
           <button type="reset" className="rounded-button px-3 py-1.5 font-semibold text-white/80 hover:bg-white/10">
             Discard
           </button>
-          {/* STUB: there is no RFQ draft function. See GAPS.md. */}
-          <button
-            type="button"
-            disabled
-            title="Saving a draft is not available yet"
-            className="rounded-button border border-white/25 px-3 py-1.5 font-semibold text-white/50"
-          >
+          <button type="button" disabled={pending} onClick={() => manageDraft("save")} className="rounded-button border border-white/50 px-3 py-1.5 font-semibold text-white">
             Save draft
           </button>
         </div>
@@ -87,6 +141,11 @@ export function RfqForm({
         >
           {pending ? "Sending…" : "Send RFQ"}
         </button>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+        <button type="button" disabled={pending} className="font-semibold text-primary underline" onClick={() => manageDraft("resume")}>Resume draft</button>
+        <button type="button" disabled={pending} className="font-semibold text-red-800 underline" onClick={() => manageDraft("delete")}>Delete draft</button>
+        <span role="status">{notice || "One draft per product or custom request. This tab only, for 8 hours."}</span>
       </div>
       {state && !state.ok && (
         <p role="alert" className="mt-2 text-[13px] text-[#854D0E]">
