@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+
 import { createClient } from "@/lib/supabase/server";
 import { rpc } from "@/lib/rpc";
 
@@ -67,5 +67,5 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
     };
   }
   revalidatePath("/requests");
-  redirect("/requests?path=rfq");
+  return { ok: true, message: "Request sent." };
 }

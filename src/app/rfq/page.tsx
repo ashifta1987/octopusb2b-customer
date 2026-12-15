@@ -65,6 +65,8 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
   return (
     <Shell>
       <RfqForm
+        key={[user.id, ...orgIds, product?.id].join(":")}
+        draftKey={["rfq-v1", user.id, ...[...orgIds].sort(), product?.id ?? "custom"].join(":")}
         product={product}
         initialQty={Number.isFinite(qtyParam) && qtyParam > 0 ? qtyParam : null}
         countries={countries}
