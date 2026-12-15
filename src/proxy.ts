@@ -37,7 +37,8 @@ export async function proxy(request: NextRequest) {
   // Touching the user is what triggers the refresh and the Set-Cookie above.
   const {data:{user}}=await supabase.auth.getUser();
   const path=request.nextUrl.pathname;
-  if(user && path!=="/verify-account" && path!=="/auth/callback" && user.factors?.some(f=>f.status==="verified")){
+  // A receipt must be removed from the URL before the MFA redirect. The start handler only sets an HttpOnly cookie.
+  if(user && path!=="/integrations/shopify/start" && path!=="/verify-account" && path!=="/auth/callback" && user.factors?.some(f=>f.status==="verified")){
     const {data}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if(data?.currentLevel!=="aal2"){
       const url=request.nextUrl.clone();
