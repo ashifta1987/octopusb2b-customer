@@ -58,7 +58,7 @@ export default function Authorise(){
     {!request?<><p>{message}</p><a href="/sign-in?next=%2Fshopify%2Fauthorise">Sign in to Octopus</a></>:<>
     <p>{request.email} · {request.shop}</p>
     {allowed?<p>Return to Shopify. Keep this window open while using store tools. Access ends after 15 minutes.</p>:<>
-    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, manage scheduled stock updates, submit listings, review orders, cancel fulfilment, submit returns, claims and disputes, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment for 15 minutes. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
+    <p>{request.verified?"Allow this Shopify window to browse products, import, change company pricing, manage scheduled stock updates, submit listings, review orders, cancel fulfilment, submit returns, claims and disputes, view store analytics and notifications, mark alerts read, view the shared company wallet and transaction history, compare rates, change delivery, record courier collections and pay for fulfilment for 15 minutes. Each wallet payment requires separate confirmation. Review each change in Shopify.":"Browse products only. Verify your company to make changes."}</p>
     <button className="rounded-lg bg-[#19184c] p-3 text-white" onClick={()=>{allow(true);window.opener?.focus();}}>Allow and return to Shopify</button></>}</>}
     <button className="block underline" onClick={()=>window.close()}>Close and stop access</button>
   </main>;
