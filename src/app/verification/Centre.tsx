@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PostalAddress } from "./PostalAddress";
 import { countries, countryCode, countryName } from "./countries";
 import { createClient } from "@/lib/supabase/client";
 
@@ -14,7 +15,7 @@ const labels: Details = {
   verified: "Verified", more_info: "More information requested", rejected: "Rejected",
 };
 const groups = [
-  { company: "Registered business name", registration: "Registration number", country: "Country", city: "City", address: "Street, state and postal code" },
+  { company: "Registered business name", registration: "Registration number", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
   { contact: "Authorised representative", phone: "Phone with country code", email: "Email" },
 ] as const;
 const documents: Details = {
@@ -102,7 +103,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
     return job;
   }
   function change(key: string, value: string) {
-    current.current = { ...current.current, [key]: value };
+    update({ [key]: value });
+  }
+  function update(changes: Details) {
+    current.current = { ...current.current, ...changes };
     setFields(current.current);
     setConsent(false);
     dirty.current = true;
@@ -158,10 +162,12 @@ export default function Centre({ org, user }: { org: string; user: string }) {
           className={"rounded px-3 py-2 font-medium " + (i === step ? "bg-blue-700 text-white" : "text-slate-600")}>{i+1}. {name}</li>)}
       </ol>
       <fieldset disabled={busy} className="space-y-4 p-5">
-        {step < 2 && Object.entries(groups[step]).map(([key,label]) => <label key={key} className="block font-medium">{label}
+        {step < 2 && Object.entries(groups[step]).map(([key,label]) =>
+          key === "state" ? <PostalAddress key={fields.country || "region"} fields={fields} update={update} /> :
+          key === "city" || key === "postal" ? null : <label key={key} className="block font-medium">{label}
           {key === "country" ? (
             <select required autoComplete="country" value={fields.country ?? ""}
-              onChange={e => change("country", e.target.value)}
+              onChange={e => update({country:e.target.value, state:"", postal:"", city:""})}
               className="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 font-normal">
               <option value="">Select a country</option>
               {countries.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
@@ -176,7 +182,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
         </label>)}
         {step === 2 && <p>PDF, JPEG or PNG up to 2 MB each. {fields.country === "IN" ? "For example, a GST registration certificate." : fields.country === "AE" ? "For example, a trade licence and VAT certificate with TRN." : "Use the equivalent certificates issued in your country."} Contact support if a document does not apply.</p>}
         {step === 3 && <dl className="space-y-2">{groups.flatMap(group => Object.entries(group).map(([key,label]) =>
-          <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : fields[key]}</dd></div>))}</dl>}
+          <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : fields[key] || "—"}</dd></div>))}</dl>}
         {step >= 2 && Object.entries(documents).map(([key,label]) => <div className="space-y-2 border-t border-slate-200 pt-3" key={key}>
           <p className="font-medium">{label}</p>
           {fields[key] && <button type="button" className={secondary} onClick={() => void run(() => view(fields[key]))}>Preview {fields[key].split(".").pop()?.toUpperCase()}</button>}
