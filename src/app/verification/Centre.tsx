@@ -1,0 +1,197 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+type Details = Record<string, string>;
+type Snapshot = {
+  status: string; owner: boolean; editable: boolean; submitted?: string;
+  message?: string; revision: string | null; details: Details | null;
+};
+const labels: Details = {
+  not_started: "Ready to start", submitted: "Submitted for review", in_review: "Under review",
+  verified: "Verified", more_info: "More information requested", rejected: "Rejected",
+};
+const groups = [
+  { company: "Registered business name", registration: "Registration number", country: "Country (two-letter code)", city: "City", address: "Street, state and postal code" },
+  { contact: "Authorised representative", phone: "Phone with country code", email: "Email" },
+] as const;
+const documents: Details = {
+  business_registration: "Business registration certificate",
+  tax_registration: "Tax registration certificate",
+  authorised_id: "Representative ID (optional, only if requested)",
+};
+const steps = ["Business", "Representative", "Documents", "Review"];
+const primary = "rounded-md bg-blue-700 px-4 py-2 font-medium text-white disabled:opacity-50";
+const secondary = "rounded-md border border-slate-300 bg-white px-3 py-2 text-blue-800 disabled:opacity-50";
+
+async function format(file: Blob) {
+  const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const starts = (...prefix: number[]) => prefix.every((b,i) => bytes[i] === b);
+  if (file.type === "application/pdf" && starts(37,80,68,70,45)) return "pdf";
+  if (file.type === "image/jpeg" && starts(255,216,255)) return "jpg";
+  if (file.type === "image/png" && starts(137,80,78,71,13,10,26,10)) return "png";
+  throw new Error("Choose a valid PDF, JPEG or PNG.");
+}
+
+export default function Centre({ org, user }: { org: string; user: string }) {
+  const [client] = useState(() => createClient());
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [fields, setFields] = useState<Details>({});
+  const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState("");
+  const [error, setError] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [preview, setPreview] = useState("");
+  const revision = useRef<string | null>(null);
+  const pending = useRef(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const current = useRef<Details>({});
+  const dirty = useRef(false);
+
+  // Mother RPC is deployed separately from the generated schema snapshot.
+  async function request(action: string, details?: Details) {
+    const api = client as unknown as { rpc(name: string, args: object): Promise<{ data: Snapshot; error: { message: string } | null }> };
+    const { data, error } = await api.rpc("customer_verification", {
+      p_org: org, p_action: action, p_revision: revision.current,
+      p_details: details ?? null, p_declare: action === "submit" && consent,
+    });
+    if (error || !data) throw new Error(error?.message === "STALE_DRAFT"
+      ? "This draft changed elsewhere. Reload before continuing."
+      : "Could not complete this step. Check your connection and reload to confirm the latest status.");
+    return data;
+  }
+
+  useEffect(() => {
+    let live = true;
+    request("read").then(data => {
+      if (!live) return;
+      revision.current = data.revision;
+      current.current = Object.fromEntries(Object.entries(data.details ?? {}).filter(([,v]) => typeof v === "string"));
+      setFields(current.current);
+      setSnapshot(data);
+      if (data.revision) setSaved("Saved draft restored");
+    }).catch(() => { if (live) setError("Verification is unavailable. Reload or contact support."); });
+    function warn(e: BeforeUnloadEvent) {
+      if (dirty.current) { e.preventDefault(); e.returnValue = true; }
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => { live = false; window.removeEventListener("beforeunload", warn); };
+    // Read once for the signed-in company. Writes use the current revision.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org, user, client]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  function flush() {
+    clearTimeout(timer.current);
+    const job = pending.current.then(async () => {
+      if (!dirty.current) return;
+      const payload = current.current;
+      const data = await request("save", payload);
+      revision.current = data.revision;
+      if (payload === current.current) {
+        dirty.current = false;
+        setSaved("Draft saved");
+        setError("");
+      }
+    });
+    pending.current = job.catch((e: Error) => { setSaved("Unsaved changes"); setError(e.message); });
+    return job;
+  }
+  function change(key: string, value: string) {
+    current.current = { ...current.current, [key]: value };
+    setFields(current.current);
+    setConsent(false);
+    dirty.current = true;
+    setSaved("Saving…");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => { void flush(); }, 650);
+  }
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try { await work(); } catch (e) {
+      setError(e instanceof Error ? e.message : "Please retry.");
+    } finally { setBusy(false); }
+  }
+  async function upload(key: string, file: File) {
+    if (file.size > 2097152) throw new Error("Maximum file size is 2 MB.");
+    const ext = await format(file);
+    const path = [org, "drafts", user, key + "-" + crypto.randomUUID() + "." + ext].join("/");
+    const result = await client.storage.from("kyc").upload(path, file, { contentType: file.type });
+    if (result.error) throw new Error("Upload failed. Check your connection and retry.");
+    change(key, path);
+    await flush();
+  }
+  async function view(path: string) {
+    const { data, error } = await client.storage.from("kyc").download(path);
+    if (error || !data) throw new Error("Cannot open the file. Try uploading it again.");
+    await format(data);
+    setPreview(URL.createObjectURL(data));
+  }
+  if (!snapshot) return <p role="status">{error || "Loading verification…"}</p>;
+  return <div className="space-y-4">
+    <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+      <h2 className="font-semibold text-blue-950">{labels[snapshot.status] ?? "Check with support"}</h2>
+      {snapshot.submitted && <p>Last submitted {new Date(snapshot.submitted).toLocaleString()}</p>}
+      {snapshot.message && <p className="mt-2 whitespace-pre-wrap">{snapshot.message}</p>}
+      {!snapshot.owner && <p>Your company owner manages verification.</p>}
+      {snapshot.editable && snapshot.submitted && <p>Submit a complete new set of details and documents for review.</p>}
+    </section>
+    {snapshot.editable && <form className="rounded-lg border border-slate-200 bg-white shadow-sm" onSubmit={e => {
+      e.preventDefault();
+      if (busy) return;
+      void run(async () => {
+        await flush();
+        if (step === 2 && (!current.current.business_registration || !current.current.tax_registration)) throw new Error("Upload both required certificates.");
+        if (step < 3) { setStep(step + 1); return; }
+        if (!consent) throw new Error("Please confirm the declaration.");
+        await request("submit");
+        window.location.reload();
+      });
+    }}>
+      <ol className="grid grid-cols-2 gap-1 border-b border-slate-200 p-3 sm:grid-cols-4">
+        {steps.map((name,i) => <li key={name} aria-current={i === step ? "step" : undefined}
+          className={"rounded px-3 py-2 font-medium " + (i === step ? "bg-blue-700 text-white" : "text-slate-600")}>{i+1}. {name}</li>)}
+      </ol>
+      <fieldset disabled={busy} className="space-y-4 p-5">
+        {step < 2 && Object.entries(groups[step]).map(([key,label]) => <label key={key} className="block font-medium">{label}
+          <input required maxLength={key === "country" ? 2 : key === "phone" ? 30 : 500}
+            type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
+            pattern={key === "country" ? "[A-Z]{2}" : key === "phone" ? "(?=(?:[^0-9]*[0-9]){6})[+0-9 \\(\\)\\-]+" : ".*\\S.*"}
+            placeholder={key === "country" ? "IN, AE, US…" : undefined}
+            className="mt-1 block w-full rounded-md border border-slate-300 p-2 font-normal"
+            value={fields[key] ?? ""} onChange={e => change(key,key === "country" ? e.target.value.toUpperCase() : e.target.value)} />
+        </label>)}
+        {step === 2 && <p>PDF, JPEG or PNG up to 2 MB each. {fields.country === "IN" ? "For example, a GST registration certificate." : fields.country === "AE" ? "For example, a trade licence and VAT certificate with TRN." : "Use the equivalent certificates issued in your country."} Contact support if a document does not apply.</p>}
+        {step === 3 && <dl className="space-y-2">{groups.flatMap(group => Object.entries(group).map(([key,label]) =>
+          <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{fields[key]}</dd></div>))}</dl>}
+        {step >= 2 && Object.entries(documents).map(([key,label]) => <div className="space-y-2 border-t border-slate-200 pt-3" key={key}>
+          <p className="font-medium">{label}</p>
+          {fields[key] && <button type="button" className={secondary} onClick={() => void run(() => view(fields[key]))}>Preview {fields[key].split(".").pop()?.toUpperCase()}</button>}
+          {step === 2 && <input className="block w-full" type="file" aria-label={label} accept="application/pdf,image/jpeg,image/png"
+            required={!fields[key] && key !== "authorised_id"} onChange={e => {
+              const file = e.target.files?.[0]; e.target.value = "";
+              if (file) void run(() => upload(key,file));
+            }} />}
+        </div>)}
+        {step === 3 && <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
+          <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
+          I am authorised to represent this business and confirm that these details and documents are accurate.
+        </label>}
+      </fieldset>
+      {error && <p role="alert" className="px-5 pb-3 text-red-700">{error}</p>}
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 p-4">
+        <span role="status" className="mr-auto text-slate-600">{busy ? "Working…" : saved}</span>
+        {step > 0 && <button type="button" className={secondary} disabled={busy} onClick={() => { setStep(step-1); setConsent(false); }}>Back</button>}
+        <button type="button" className={secondary} disabled={busy} onClick={() => void run(flush)}>Save draft</button>
+        <button className={primary} disabled={busy || (step === 3 && !consent)}>{step === 3 ? "Submit for manual review" : "Continue"}</button>
+      </div>
+    </form>}
+    {preview && <dialog open aria-label="Document preview" className="fixed inset-0 z-50 m-auto w-11/12 max-w-3xl rounded-lg border bg-white p-4 shadow-xl">
+      <button type="button" className={secondary} onClick={() => setPreview("")}>Close preview</button>
+      <iframe title="Document" className="mt-2 h-[65vh] w-full" src={preview} />
+    </dialog>}
+  </div>;
+}

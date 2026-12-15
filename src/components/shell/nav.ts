@@ -76,6 +76,7 @@ export const SECTION: Record<string, { label: string; href: string }> = {
   "/brand": { label: "Make My Brand", href: "/brand" },
   "/integrations": { label: "My channels", href: "/integrations" },
   "/visit-china": { label: "Visit China", href: "/visit-china" },
+  "/verification": { label: "Business verification", href: "/verification" },
   "/settings": { label: "Settings", href: "/settings" },
   "/octo": { label: "Ask Octo", href: "/octo" },
   "/support": { label: "Support", href: "/support" },
