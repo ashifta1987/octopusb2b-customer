@@ -24,14 +24,13 @@ export default async function DropshipStorePage() {
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead
-      title="My dropship store"
-      chips={<Chip tone="green">Minimum order 1 pc</Chip>}
+      title="Dropshipping"
       actions={
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
-          <ButtonLink href="/dropship/new">Request dropshipping</ButtonLink>
+          <ButtonLink href="/integrations">Manage stores</ButtonLink>
           <ButtonLink href="/dropship-catalogue" primary>
-            Add products
+            Find products
           </ButtonLink>
         </>
       }
@@ -61,9 +60,13 @@ export default async function DropshipStorePage() {
 
   const { connections } = readDsChannels(channels.data);
   const d = readDsDashboard(dash.data);
-  const failed = isObj(pushes.data) && Array.isArray(pushes.data.failed) ? pushes.data.failed.length : null;
+  const failed = isObj(pushes.data) && Array.isArray(pushes.data.failed)
+    ? new Set(pushes.data.failed.map((job, index) =>
+        isObj(job) && typeof job.product_id === "string" ? job.product_id : "unknown-" + index
+      )).size
+    : null;
   const linked = isObj(pushes.data) && Array.isArray(pushes.data.rows) ? pushes.data.rows.length : null;
-  const attention = d.attention.filter(a=>a.kind!=="push_failed" || !!failed).map(a=>a.kind==="push_failed"?{...a,count:failed,message:"Unresolved push attempts"}:a);
+  const attention = d.attention.filter(a=>a.kind!=="push_failed" || !!failed).map(a=>a.kind==="push_failed"?{...a,count:failed,message:"Products needing review"}:a);
   const orderIds = (orders.data ?? []).map((o) => o.id);
   const items = orderIds.length
     ? await supabase.from("store_order_items").select(STORE_ORDER_ITEM_COLUMNS).in("store_order_id", orderIds).returns<StoreOrderItem[]>()
@@ -96,9 +99,7 @@ export default async function DropshipStorePage() {
                   ))}
                 </ul>
               ) : <p className="text-sm">No stores connected yet.</p>}
-              <div className="mt-2">
-                <ButtonLink href="/integrations">My sales channels</ButtonLink>
-              </div>
+              {!connections.length && !channels.error && <div className="mt-2"><ButtonLink href="/integrations">Connect a store</ButtonLink></div>}
             </Card>
             {attention.length > 0 && (
               <Card title="Needs your attention">
@@ -111,6 +112,9 @@ export default async function DropshipStorePage() {
                 </ul>
               </Card>
             )}
+            <Card title="Product sourcing">
+              <ButtonLink href="/dropship/new">Request dropshipping</ButtonLink>
+            </Card>
             <Card title="Private stock">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 Stock you bought yourself and we store for you, kept separate from Octopus-owned stock.
@@ -124,15 +128,17 @@ export default async function DropshipStorePage() {
           </>
         }
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {pushes.error && <LoadFailed what="Product links and push issues" />}
+        {dash.error && <LoadFailed what="Payment and stock indicators" />}
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Stat label="Linked products" value={linked ?? "—"} />
-          <Stat label="Orders waiting on wallet" value={d.waitingOrders} sub={d.waitingCents != null ? money(d.waitingCents, "USD") : undefined} />
-          <Stat label="Low stock" value={d.low} />
-          <Link href="/dropship/pushed" className="rounded-md hover:ring-2 hover:ring-blue-400"><Stat label="Unresolved push attempts →" value={failed ?? "—"} /></Link>
+          <Stat label="Awaiting payment" value={dash.error ? "—" : d.waitingOrders} sub={d.waitingCents != null ? money(d.waitingCents, "USD") : undefined} />
+          <Stat label="Low stock" value={dash.error ? "—" : d.low} />
+          <Link href="/dropship/pushed" className="rounded-md hover:ring-2 hover:ring-blue-400"><Stat label="Products needing review →" value={failed ?? "—"} /></Link>
         </div>
 
         <section>
-          <h2 className="mb-2 text-[14px] font-[650] text-heading">Orders from your store</h2>
+          <h2 className="mb-2 text-[14px] font-[650] text-heading">Recent orders</h2>
           {orders.error ? (
             <LoadFailed what="Your store orders" />
           ) : (orders.data ?? []).length === 0 ? (
@@ -178,16 +184,16 @@ export default async function DropshipStorePage() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-[14px] font-[650] text-heading">Products on your store</h2>
-          {(listings.data ?? []).length === 0 ? (
+          <h2 className="mb-2 text-[14px] font-[650] text-heading">Saved listings</h2>
+          {listings.error ? <LoadFailed what="Saved listings" /> : (listings.data ?? []).length === 0 ? (
             <EmptyState
-              title="Nothing pushed to your store yet."
+              title="No listings saved yet."
               body="Pick products from the dropship catalogue and push them to your store."
               action={{ label: "Open the dropship catalogue", href: "/dropship-catalogue" }}
             />
           ) : (
             <Table
-              caption="Products pushed to your store"
+              caption="Saved product listings"
               head={[{ label: "Product" }, { label: "Price" }, { label: "Stock sync" }, { label: "Saved" }]}
             >
               {(listings.data ?? []).map((l) => (
