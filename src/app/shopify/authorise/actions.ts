@@ -32,6 +32,11 @@ export async function run(shop:string, m:Input) {
     return {markets,country,page,total:rows[0]?.total_count||0,products:rows.map(p=>({id:p.product_id,title:p.title,model:p.model_no,stock:p.stock_status,image:Array.isArray(p.images)?p.images[0]:null}))};
   }
   if(!verified)return {error:"Complete company verification in Octopus first."};
+  if(["shipping","rates","quote","delivery","collection"].includes(m.op)){
+    if(["delivery","collection"].includes(m.op)&&(!m.number||m.confirm!==m.number||!m.version))return {error:"Review and confirm the shipping change."};
+    const response=await call("embedded_shop_shipping",{p_store:store.id,p_input:m}) as Row;
+    return {orderResult:response};
+  }
   if(["orders","detail","pay"].includes(m.op)){
     if(m.op!=="orders" && (!m.number || typeof m.number!=="string"))return {error:"Select an order first."};
     if(m.op==="pay" && (!m.version || m.confirm!==m.number || !m.amount))return {error:"Review and confirm the order first."};
