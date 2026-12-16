@@ -1,3 +1,4 @@
+import { currentKyc } from "@/lib/current-kyc";
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -20,13 +21,13 @@ async function context() {
   if (typeof store?.shop !== 'string' || !/^[a-z0-9-]+\.myshopify\.com$/.test(store.shop) ||
       typeof store.receipt !== 'string' || !store.receipt || store.receipt.length > 1024) return null;
   const [org, settings] = await Promise.all([
-    supabase.from('organizations').select('id,name,kyc_status').eq('id',orgIds[0])
-      .returns<{id:string;name:string;kyc_status:string}[]>(),
+    supabase.from('organizations').select('id,name,kyc_status,kyc_valid_until,archived_at').eq('id',orgIds[0])
+      .returns<{id:string;name:string;kyc_status:string;kyc_valid_until:string|null;archived_at:string|null}[]>(),
     rpc(supabase,'ds_settings_page'),
   ]);
   const team = settings.data as {my_role?:string;dropship_status?:string}|null;
   const company = org.data?.[0];
-  if (!company || company.kyc_status !== 'verified' || team?.dropship_status !== 'on' ||
+  if (!company || currentKyc(company) !== 'verified' || team?.dropship_status !== 'on' ||
       !['owner','manager'].includes(team.my_role ?? '')) return null;
   return { supabase, company, shop:String(store.shop), receipt:String(store.receipt) };
 }

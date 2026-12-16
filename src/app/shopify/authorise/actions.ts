@@ -1,4 +1,5 @@
 "use server";
+import { currentKyc } from "@/lib/current-kyc";
 import {getViewer} from "@/lib/viewer";
 import {rpc} from "@/lib/rpc";
 import {readDsChannels} from "@/lib/untyped";
@@ -14,8 +15,8 @@ export async function run(shop:string, m:Input) {
   const stores=readDsChannels(data).connections.filter(c=>c.status==="active");
   const store=stores.find(c=>c.platform==="shopify" && c.shop===shop);
   if(error || !store?.id) return {error:"Check this store in My sales channels."};
-  const company=await supabase.from("organizations").select("kyc_status").eq("id",orgIds[0]).maybeSingle().returns<{kyc_status:string}|null>();
-  const verified=company.data?.kyc_status==="verified";
+  const company=await supabase.from("organizations").select("kyc_status,kyc_valid_until,archived_at").eq("id",orgIds[0]).maybeSingle().returns<{kyc_status:string;kyc_valid_until:string|null;archived_at:string|null}|null>();
+  const verified=currentKyc(company.data)==="verified";
   const binding=JSON.stringify([user.id,orgIds[0],store.id,verified]);
   if(m.op==="start")return {email:user.email,verified,binding};
   if(m.binding!==binding)return {error:"Store access changed. Reconnect to Octopus."};

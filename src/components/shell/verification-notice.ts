@@ -5,8 +5,14 @@ export function verificationNotice(status: string, owner: boolean) {
     href: "/settings#company", link: "Company settings",
   };
   if (status === "multiple") return {
-    title: "Confirm your company", body: "Contact support to check verification for the correct company.",
-    href: "/support/new", link: "Contact support",
+    title: "Choose a company", body: "Each company has its own verification record.",
+    href: "/verification", link: "Choose company",
+  };
+  if (status === "suspended") return {title:"Verification suspended",body:"Business actions are paused. Review the status and contact support.",href:"/verification",link:"View status"};
+  if (status === "expired" || status === "draft") return {
+    title:status==="expired" ? "Verification expired" : "Verification draft",
+    body:owner ? "Complete the details and provide valid documents for manual review." : "Your company owner can complete verification.",
+    href:"/verification",link:owner ? status==="expired" ? "Renew verification" : "Continue draft" : "View status",
   };
   const pending = status === "submitted" || status === "in_review";
   const correction = status === "more_info" || status === "rejected";

@@ -6,16 +6,23 @@ import Centre from "./Centre";
 
 export const dynamic = "force-dynamic";
 
-export default async function Verification() {
-  const { user, orgIds } = await getViewer();
+export default async function Verification({searchParams}:{searchParams:Promise<{org?:string}>}) {
+  const { user, orgIds, supabase } = await getViewer();
   if (!user) redirect("/sign-in?next=/verification");
+  const requested=(await searchParams).org;
+  const org=orgIds.length===1 ? orgIds[0] : requested && orgIds.includes(requested) ? requested : null;
+  const companies=orgIds.length>1 ? (await supabase.from("organizations").select("id,name")
+    .in("id",orgIds).is("archived_at",null).returns<{id:string;name:string}[]>()).data : null;
   return <Shell>
     <main className="mx-auto max-w-4xl space-y-4 p-5 text-sm text-slate-800">
       <Link className="text-blue-700" href="/settings">← Settings</Link>
       <h1 className="text-2xl font-semibold text-[#171c49]">Business verification</h1>
       <p>Explore Octopus while we review your business. An Octopus representative checks each submission.</p>
-      {orgIds.length === 1 ? <Centre org={orgIds[0]} user={user.id} /> :
-        orgIds.length ? <Link href="/support/new" className="text-blue-700">Contact support to verify the correct company</Link> :
+      {companies && <nav className="flex flex-wrap gap-3" aria-label="Select company">
+        {companies.map(c=><Link key={c.id} className="rounded border px-3 py-2 text-blue-800 aria-current:bg-blue-50" aria-current={org===c.id ? "page" : undefined} href={"/verification?org="+c.id}>{c.name}</Link>)}
+      </nav>}
+      {org ? <Centre key={org} org={org} user={user.id} /> :
+        orgIds.length ? <p>{companies?.length ? "Choose a company to view its verification." : "Company list unavailable. Reload or contact support."}</p> :
         <Link href="/settings" className="text-blue-700">Set up your company first</Link>}
     </main>
   </Shell>;

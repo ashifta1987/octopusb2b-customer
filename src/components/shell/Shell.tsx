@@ -1,3 +1,4 @@
+import { currentKyc } from "@/lib/current-kyc";
 import { rpc } from "@/lib/rpc";
 import { VerificationContent } from "./VerificationContent";
 import { Sidebar } from "./Sidebar";
@@ -11,10 +12,10 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
   const [membership, staff, company] = await Promise.all([
     user && orgIds.length === 1 ? supabase.from("org_members").select("member_role").eq("user_id",user.id).eq("org_id",orgIds[0]).maybeSingle().returns<{member_role:string}|null>() : null,
     user ? rpc(supabase, "is_staff") : null,
-    user && orgIds.length === 1 ? supabase.from("organizations").select("kyc_status").eq("id",orgIds[0]).maybeSingle().returns<{kyc_status:string}|null>() : null,
+    user && orgIds.length === 1 ? supabase.from("organizations").select("kyc_status,kyc_valid_until,archived_at").eq("id",orgIds[0]).maybeSingle().returns<{kyc_status:string;kyc_valid_until:string|null;archived_at:string|null}|null>() : null,
   ]);
   const status = !user || staff?.data ? null : orgIds.length === 0 ? "setup" :
-    orgIds.length > 1 ? "multiple" : company?.data?.kyc_status ?? "unknown";
+    orgIds.length > 1 ? "multiple" : currentKyc(company?.data);
 
   return (
     <div className="flex min-h-screen">

@@ -1,10 +1,20 @@
 "use server";
 
+import { draftScope,readFields } from "./drafts";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { rpc } from "@/lib/rpc";
+
+export async function saveDraft(form:FormData) {
+  const context=await draftScope(String(form.get("product_id")??""));
+  if(!context) return "Sign in with one company to save drafts.";
+  const fields=readFields(Object.fromEntries(form));
+  const version=new Date().toISOString();
+  const {error}=await context.table.upsert({...context.key,fields,saved_at:version});
+  return error ? "Draft could not be saved. Please retry." : {version};
+}
 
 export type ActionState = { ok: boolean; message: string; field?: string } | null;
 
@@ -35,6 +45,8 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "Sign in to send an RFQ." };
 
+  const context=await draftScope(product);
+  if(!context) return {ok:false,message:"Sign in with one company before sending a quote request."};
   const { error } = product
     ? await rpc(supabase, "shop_submit_rfq", {
         p_product: product,
@@ -60,12 +72,15 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
       });
 
   if (error) {
+    if (error.message.includes("KYC_")) return {ok:false,message:"Approval is required. Save your draft and complete business verification."};
     console.error("[rfq] submit failed:", error.message);
     return {
       ok: false,
       message: "We could not send your RFQ just now. Nothing was sent. If you have not joined a company yet, do that first.",
     };
   }
+  const savedAt=String(form.get("draft_version")??"");
+  if(savedAt) await context.table.delete().match(context.key).eq("saved_at",savedAt);
   revalidatePath("/requests");
   redirect("/requests?path=rfq");
 }

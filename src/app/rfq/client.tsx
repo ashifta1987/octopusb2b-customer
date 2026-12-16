@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
-import { sendRfq, type ActionState } from "./actions";
+import type { Draft } from "./drafts";
+import { saveDraft, sendRfq, type ActionState } from "./actions";
 
 type Product = {
   id: string;
@@ -22,20 +23,23 @@ function usd(c: number) {
 }
 
 export function RfqForm({
-  product,
+  product, draft, savedAt,
   initialQty,
   countries,
   idem,
 }: {
-  product: Product;
+  product: Product; draft: Draft; savedAt: string;
   initialQty: number | null;
   countries: string[];
   idem: string;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(sendRfq, null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [notice,setNotice]=useState(savedAt ? "Saved draft restored" : "");
+  const [saving,setSaving]=useState(false);
+  const [version,setVersion]=useState(savedAt);
   const [dirty, setDirty] = useState(false);
-  const [qtyRaw, setQtyRaw] = useState(String(initialQty ?? product?.moq ?? ""));
+  const [qtyRaw, setQtyRaw] = useState(String(draft.qty ?? initialQty ?? product?.moq ?? ""));
   const qty = Number.parseInt(qtyRaw.replace(/[^\d]/g, ""), 10) || 0;
   const below = product ? qty > 0 && qty < product.moq : false;
 
@@ -47,12 +51,14 @@ export function RfqForm({
     <form data-kyc="rfq"
       ref={formRef}
       action={action}
-      onChange={() => setDirty(true)}
+      onChange={() => {setDirty(true);setNotice("");}}
       onReset={() => {
         setDirty(false);
-        setQtyRaw(String(initialQty ?? product?.moq ?? ""));
+        setQtyRaw(String(draft.qty ?? initialQty ?? product?.moq ?? ""));
       }}
     >
+      <input type="hidden" name="draft_version" value={version} />
+      {notice && <p role="status" className="mb-3 text-sm font-medium text-blue-900">{notice}</p>}
       <input type="hidden" name="idem" value={idem} />
       {product && <input type="hidden" name="product_id" value={product.id} />}
 
@@ -64,14 +70,18 @@ export function RfqForm({
           <button type="reset" className="rounded-button px-3 py-1.5 font-semibold text-white/80 hover:bg-white/10">
             Discard
           </button>
-          {/* STUB: there is no RFQ draft function. See GAPS.md. */}
-          <button
-            type="button"
-            disabled
-            title="Saving a draft is not available yet"
-            className="rounded-button border border-white/25 px-3 py-1.5 font-semibold text-white/50"
-          >
-            Save draft
+          <button type="button" disabled={saving || pending} className="rounded-button border border-white/40 px-3 py-1.5 font-semibold"
+            onClick={async()=>{
+              if(!formRef.current) return;
+              setSaving(true);
+              try {
+                const result=await saveDraft(new FormData(formRef.current));
+                if(typeof result==="string") setNotice(result);
+                else {setNotice("Draft saved");setVersion(result.version);setDirty(false);}
+              } catch {setNotice("Draft could not be saved. Please retry.");}
+              finally {setSaving(false);}
+            }}>
+            {saving ? "Saving…" : "Save draft"}
           </button>
         </div>
       )}
@@ -82,7 +92,7 @@ export function RfqForm({
         <div className="grow" />
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || saving}
           className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? "Sending…" : "Send RFQ"}
@@ -111,7 +121,7 @@ export function RfqForm({
                     </Link>
                   </div>
                 ) : (
-                  <input id="title" name="title" required placeholder="What should the factory make?" className={`${input} mt-1`} />
+                  <input id="title" name="title" defaultValue={draft.title} required placeholder="What should the factory make?" className={`${input} mt-1`} />
                 )}
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -145,7 +155,7 @@ export function RfqForm({
                     Your target price (US$ per unit)
                   </label>
                   <div className={help}>We negotiate against this</div>
-                  <input id="target" name="target" inputMode="decimal" placeholder="optional" className={`${input} mt-1 tabular-nums`} />
+                  <input id="target" name="target" defaultValue={draft.target} inputMode="decimal" placeholder="optional" className={`${input} mt-1 tabular-nums`} />
                 </div>
               </div>
               <div>
@@ -154,7 +164,7 @@ export function RfqForm({
                 </label>
                 <textarea
                   id="spec"
-                  name="spec"
+                  name="spec" defaultValue={draft.spec}
                   rows={3}
                   placeholder="Logo, colours, retail box, units per carton…"
                   className="mt-1 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 py-2 text-[13px]"
@@ -177,13 +187,13 @@ export function RfqForm({
                 <label htmlFor="city" className={label}>
                   Destination port or city
                 </label>
-                <input id="city" name="city" placeholder="e.g. Jebel Ali" className={`${input} mt-1`} />
+                <input id="city" name="city" defaultValue={draft.city} placeholder="e.g. Jebel Ali" className={`${input} mt-1`} />
               </div>
               <div>
                 <label htmlFor="country" className={label}>
                   Country
                 </label>
-                <input id="country" name="country" list="rfq-countries" required placeholder="e.g. AE" className={`${input} mt-1`} />
+                <input id="country" name="country" defaultValue={draft.country} list="rfq-countries" required placeholder="e.g. AE" className={`${input} mt-1`} />
                 <datalist id="rfq-countries">
                   {countries.map((c) => (
                     <option key={c} value={c} />
@@ -194,7 +204,7 @@ export function RfqForm({
                 <label htmlFor="needed_by" className={label}>
                   Needed by
                 </label>
-                <input id="needed_by" name="needed_by" type="date" className={`${input} mt-1`} />
+                <input id="needed_by" name="needed_by" defaultValue={draft.needed_by} type="date" className={`${input} mt-1`} />
               </div>
             </div>
             <fieldset className="mt-4">
@@ -205,14 +215,14 @@ export function RfqForm({
               </p>
               <div className="mt-2 space-y-2 text-[13px]">
                 <label className="flex items-start gap-2">
-                  <input type="radio" name="incoterm" value="" defaultChecked className="mt-1" />
+                  <input type="radio" name="incoterm" value="" defaultChecked={draft.incoterm!=="DDP"} className="mt-1" />
                   <span>
                     <span className="font-semibold text-heading">As the factory quotes</span>
                     {product?.incoterm && <span className="text-[#6B7280]"> — this factory lists {product.incoterm}</span>}
                   </span>
                 </label>
                 <label className="flex items-start gap-2">
-                  <input type="radio" name="incoterm" value="DDP" className="mt-1" />
+                  <input type="radio" name="incoterm" value="DDP" defaultChecked={draft.incoterm==="DDP"} className="mt-1" />
                   <span>
                     <span className="font-semibold text-heading">DDP, delivered duty paid</span>
                     <span className="block text-[12px] text-[#6B7280]">We handle duty and last mile.</span>

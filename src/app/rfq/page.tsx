@@ -4,6 +4,7 @@ import { firstParam } from "@/components/catalogue/parts";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import type { PriceTier, ProductDetail } from "@/lib/types";
+import { draftScope,readFields } from "./drafts";
 import { RfqForm } from "./client";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,8 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
     }
   }
 
+  const scope=await draftScope(product?.id);
+  const draft=scope ? (await scope.table.select("fields,saved_at").match(scope.key).maybeSingle()).data : null;
   const past = await supabase
     .from("rfqs")
     .select("destination_country")
@@ -66,6 +69,8 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
     <Shell>
       <RfqForm
         product={product}
+        key={product?.id ?? "custom"}
+        draft={readFields(draft?.fields)} savedAt={draft?.saved_at ?? ""}
         initialQty={Number.isFinite(qtyParam) && qtyParam > 0 ? qtyParam : null}
         countries={countries}
         idem={randomUUID()}

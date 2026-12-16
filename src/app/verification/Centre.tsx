@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { documentsFor, expiryError, statusLabels } from "./requirements";
 import { callingPrefix, internationalPhone, localInput } from "./phone";
 import { PostalAddress } from "./PostalAddress";
 import { countries, countryCode, countryName } from "./countries";
@@ -9,21 +10,14 @@ import { createClient } from "@/lib/supabase/client";
 type Details = Record<string, string>;
 type Snapshot = {
   status: string; owner: boolean; editable: boolean; submitted?: string;
-  message?: string; revision: string | null; details: Details | null;
-};
-const labels: Details = {
-  not_started: "Ready to start", submitted: "Submitted for review", in_review: "Under review",
-  verified: "Verified", more_info: "More information requested", rejected: "Rejected",
+  message?: string; valid_until?: string;
+  history?: {type:string; date:string; expires:string|null; permanent:boolean; version:number}[];
+  revision: string | null; details: Details | null;
 };
 const groups = [
   { company: "Registered business name", registration: "Registration number", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
   { contact: "Authorised representative", phone: "Phone number", email: "Email" },
 ] as const;
-const documents: Details = {
-  business_registration: "Business registration certificate",
-  tax_registration: "Tax registration certificate",
-  authorised_id: "Representative ID (optional, only if requested)",
-};
 const steps = ["Business", "Representative", "Documents", "Review"];
 const primary = "rounded-md bg-blue-700 px-4 py-2 font-medium text-white disabled:opacity-50";
 const secondary = "rounded-md border border-slate-300 bg-white px-3 py-2 text-blue-800 disabled:opacity-50";
@@ -41,6 +35,8 @@ export default function Centre({ org, user }: { org: string; user: string }) {
   const [client] = useState(() => createClient());
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [fields, setFields] = useState<Details>({});
+  const documents = documentsFor(fields.country);
+  const today = new Date().toISOString().slice(0,10);
   const prefix = callingPrefix(fields.country ?? "");
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -61,6 +57,9 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       p_org: org, p_action: action, p_revision: revision.current,
       p_details: details ?? null, p_declare: action === "submit" && consent,
     });
+    if (error?.message === "DOCUMENT_EXPIRED") throw new Error("Replace expired files and check the expiry dates.");
+    if (error?.message === "INVALID_DOCUMENT") throw new Error("Upload a valid PDF, JPEG or PNG for each document.");
+    if (error?.message === "LOCKED") throw new Error("Verification changed. Reload to see its current status.");
     if (error || !data) throw new Error(error?.message === "STALE_DRAFT"
       ? "This draft changed elsewhere. Reload before continuing."
       : "Could not complete this step. Check your connection and reload to confirm the latest status.");
@@ -129,7 +128,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
     const path = [org, "drafts", user, key + "-" + crypto.randomUUID() + "." + ext].join("/");
     const result = await client.storage.from("kyc").upload(path, file, { contentType: file.type });
     if (result.error) throw new Error("Upload failed. Check your connection and retry.");
-    change(key, path);
+    update({ [key]: path, [key + "_expiry"]: "" });
     await flush();
   }
   async function view(path: string) {
@@ -141,12 +140,24 @@ export default function Centre({ org, user }: { org: string; user: string }) {
   if (!snapshot) return <p role="status">{error || "Loading verification…"}</p>;
   return <div className="space-y-4">
     <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-      <h2 className="font-semibold text-blue-950">{labels[snapshot.status] ?? "Check with support"}</h2>
+      <h2 className="font-semibold text-blue-950">{statusLabels[snapshot.status === "not_started" && saved === "Draft saved" ? "draft" : snapshot.status] ?? "Check with support"}</h2>
       {snapshot.submitted && <p>Last submitted {new Date(snapshot.submitted).toLocaleString()}</p>}
       {snapshot.message && <p className="mt-2 whitespace-pre-wrap">{snapshot.message}</p>}
+      {snapshot.valid_until && <p>Document validity through {snapshot.valid_until} (UTC)</p>}
+      {snapshot.status === "suspended" && <p>Business actions are paused. Contact support for a review.</p>}
+      {snapshot.status === "verified" && !snapshot.editable && <p>This approval applies to every linked channel for this company. Your role and service permissions still apply.</p>}
+      {snapshot.editable && snapshot.status === "verified" && <p className="mt-2 font-medium">Renewal is open. Saving a draft keeps current access. Submitting a renewal pauses business actions until approval.</p>}
       {!snapshot.owner && <p>Your company owner manages verification.</p>}
       {snapshot.editable && snapshot.submitted && <p>Submit a complete new set of details and documents for review.</p>}
     </section>
+    {snapshot.owner && !!snapshot.history?.length && <details className="rounded-lg border border-slate-200 bg-white p-4">
+      <summary className="cursor-pointer font-semibold">Submitted document history</summary>
+      <ul className="mt-2 divide-y divide-slate-200">{snapshot.history.map(item =>
+        <li className="py-2" key={item.type+item.version}>
+          {documentsFor("")[item.type]?.split(" (")[0] ?? "Document"} · Version {item.version}
+          <p className="text-xs text-slate-600">Submitted {new Date(item.date).toLocaleDateString()} · {item.expires ? "Expires "+item.expires : item.permanent ? "No expiry" : "Expiry not recorded"}</p>
+        </li>)}</ul>
+    </details>}
     {snapshot.editable && <form className="rounded-lg border border-slate-200 bg-white shadow-sm" onSubmit={e => {
       e.preventDefault();
       if (busy) return;
@@ -159,7 +170,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
           if (phone !== fields.phone) change("phone", phone);
         }
         await flush();
-        if (step === 2 && (!current.current.business_registration || !current.current.tax_registration)) throw new Error("Upload both required certificates.");
+        if (step >= 2) {
+          const issue = expiryError(current.current, today);
+          if (issue) throw new Error(issue);
+        }
         if (step < 3) { setStep(step + 1); return; }
         if (!consent) throw new Error("Please confirm the declaration.");
         await request("submit");
@@ -205,7 +219,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
             value={fields[key] ?? ""} onChange={e => change(key, e.target.value)} />
           )}
         </label>)}
-        {step === 2 && <p>PDF, JPEG or PNG up to 2 MB each. {fields.country === "IN" ? "For example, a GST registration certificate." : fields.country === "AE" ? "For example, a trade licence and VAT certificate with TRN." : "Use the equivalent certificates issued in your country."} Contact support if a document does not apply.</p>}
+        {step === 2 && <p>Upload the documents for {countryName(fields.country)} as PDF, JPEG or PNG up to 2 MB each. Contact support if a certificate does not apply.</p>}
         {step === 3 && <dl className="space-y-2">{groups.flatMap(group => Object.entries(group).map(([key,label]) =>
           <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : fields[key] || "—"}</dd></div>))}</dl>}
         {step >= 2 && Object.entries(documents).map(([key,label]) => (
@@ -216,8 +230,18 @@ export default function Centre({ org, user }: { org: string; user: string }) {
                 {fields[key] ? "Uploaded · " + fields[key].split(".").pop()?.toUpperCase()
                   : key === "authorised_id" ? "No file selected" : "Required"}
               </p>
+              {fields[key] && (step === 2 ? <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                <label>Expiry date
+                  <input className="ml-2 rounded border border-slate-300 p-2" type="date" min={today}
+                    disabled={fields[key+"_expiry"] === "none"} required={fields[key+"_expiry"] !== "none"}
+                    aria-label={label+" expiry date"} value={fields[key+"_expiry"] === "none" ? "" : fields[key+"_expiry"] ?? ""}
+                    onChange={e=>change(key+"_expiry",e.target.value)} />
+                </label>
+                <label><input type="checkbox" checked={fields[key+"_expiry"] === "none"} onChange={e=>change(key+"_expiry",e.target.checked ? "none" : "")} /> No expiry printed</label>
+              </div> : <p className="text-sm">{fields[key+"_expiry"] === "none" ? "No expiry" : "Expires "+fields[key+"_expiry"]}</p>)}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {key === "authorised_id" && fields[key] && step === 2 && <button type="button" className={secondary} onClick={()=>update({[key]:"",[key+"_expiry"]:""})}>Remove</button>}
               {fields[key] && <button type="button" className={secondary} onClick={() => void run(() => view(fields[key]))}>Preview</button>}
               {step === 2 && (
                 <label className="relative inline-flex min-h-11 cursor-pointer items-center gap-2 overflow-hidden rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-2 has-disabled:opacity-50">
