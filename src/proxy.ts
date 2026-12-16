@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { legacyRedirect } from "@/lib/mother-links";
 
 /** Refreshes the Supabase session on every request.
  *
@@ -11,6 +12,10 @@ import { NextResponse, type NextRequest } from "next/server";
  *
  * Verified factors require a second step before portal access. */
 export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const target = legacyRedirect(request.method, pathname, search);
+  if (target) return NextResponse.redirect(new URL(target, request.url), 307);
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

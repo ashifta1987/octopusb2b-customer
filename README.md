@@ -3,7 +3,8 @@
 A **satellite** front end for the Octopus B2B platform. It has no backend of its own.
 
 - **Mother database:** Supabase `qrawnqpxvtjmgncxmffu` — 363 tables, 1,198 functions, shared with the main app
-- **Deployed at:** app.hostoctopus.com (later app.octopusb2b.com)
+- **Customer app:** https://app.octopusb2b.com (app.hostoctopus.com is an alias of the same deployment)
+- **Working website:** https://www.hostoctopus.com
 - **Design:** the 50-artboard customer design is the specification
 
 ## Rules

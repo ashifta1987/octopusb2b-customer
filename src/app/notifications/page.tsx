@@ -6,6 +6,7 @@ import { EmptyState, FilterTabs, Pager, pageParam, LoadFailed, firstParam, withP
 import { PageHead } from "@/components/detail";
 import { SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
+import { portalHref } from "@/lib/mother-links";
 
 import { humanise } from "@/lib/status";
 import Link from "next/link";
@@ -22,13 +23,6 @@ function ago(iso: string) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-/** Only relative links stay inside the portal; anything else is shown without a link. */
-function safeLink(link: string | null) {
-  if(!link || /[\\\x00-\x1f]/.test(link)) return null;
-  if(link==="/account/dropship/pushed") return "/dropship/pushed";
-  return link && link.startsWith("/") && !link.startsWith("//") ? link : null;
-}
-
 async function markRead(items:string[],target:string|null){
   "use server";
   const {user,supabase}=await getViewer();
@@ -36,7 +30,7 @@ async function markRead(items:string[],target:string|null){
   const {error}=await alerts(supabase).read(items);
   if(error)redirect("/notifications?failed=1");
   revalidatePath("/notifications");
-  const next=safeLink(target);
+  const next=portalHref(target);
   if(next)redirect(next);
 }
 async function save(form:FormData){
@@ -76,7 +70,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         {ids.length>0 && <form action={markRead.bind(null,ids,null)}><button className="rounded border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-primary">Mark this page read ({ids.length})</button></form>}
         <ul className="rounded-card border border-line bg-white">
           {rows.map(n=>{
-            const href=safeLink(n.link);
+            const href=portalHref(n.link);
             return <li key={n.item} className={"flex flex-wrap items-center gap-3 border-b border-line p-4 last:border-0 "+(!n.read_at?"bg-blue-50":"")}>
               <div className="min-w-0 flex-[1_1_260px] break-words">
                 <p className="text-xs text-slate-600">{!n.read_at && <strong className="text-primary">Unread · </strong>}{humanise(n.service||n.kind)} · {ago(n.created_at)}</p>
