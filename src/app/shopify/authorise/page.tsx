@@ -95,7 +95,7 @@ function ShopifyAuthorise(){
     const timer=setInterval(()=>{if(peer.closed||expired())stop();},5000);
     return ()=>{stopped=true;clearInterval(timer);window.removeEventListener("message",receive);};
   },[allowed,request,extended]);
-  return <main className="mx-auto max-w-lg space-y-5 p-8">
+  return <main className="customer-content mx-auto max-w-lg space-y-5 p-8">
     <h1 className="text-2xl font-bold text-[#19184c]">Shopify store tools</h1>
     {!request?<><p>{message}</p>{inline?<>{needsSession&&typeof document.requestStorageAccess==="function"&&<button className="rounded-lg bg-[#19184c] p-3 text-white" onClick={resume}>Use existing Octopus session</button>}<p>If you are signed out, use the separate window option in Shopify.</p></>:<a href="/sign-in?next=%2Fshopify%2Fauthorise">Sign in to Octopus</a>}</>:<>
     <p>{request.email} · {request.shop}</p>

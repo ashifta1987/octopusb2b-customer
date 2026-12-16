@@ -14,6 +14,8 @@ if (env || process.env.VERCEL || process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
+  // The embedded Shopify page needs the same deployment target in the browser as on the server.
+  env: { NEXT_PUBLIC_PORTAL_ENV: env ?? "development" },
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
   async headers() {
     return [{
