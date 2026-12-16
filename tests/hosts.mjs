@@ -3,10 +3,10 @@ import { appOrigin, appUrl, appHost } from "../src/lib/hosts.ts";
 import { portalHref } from "../src/lib/mother-links.ts";
 
 assert.equal(appOrigin("hq", "production"), "https://hq.octopusb2b.com");
-assert.equal(appOrigin("hq", "preview"), "https://octopus-b2b-git-staging-sanford1.vercel.app");
-assert.equal(appOrigin("hq", undefined), "https://octopus-b2b-git-staging-sanford1.vercel.app");
+assert.equal(appOrigin("hq", "preview"), "https://octopus-b2b-git-phase1-closure-verification-sanford1.vercel.app");
+assert.equal(appOrigin("hq", undefined), "https://octopus-b2b-git-phase1-closure-verification-sanford1.vercel.app");
 assert.equal(appOrigin("shopify", "production"), "https://shopify.octopusb2b.com");
-assert.equal(appOrigin("shopify", "preview"), "https://octopus-dropship-staging.vercel.app");
+assert.equal(appOrigin("shopify", "preview"), "https://shopify-preview.invalid");
 assert.equal(appHost("hq", "production"), "hq.octopusb2b.com");
 assert.equal(appUrl("hq", "/api/v1/shipping-trial", "production"), "https://hq.octopusb2b.com/api/v1/shipping-trial");
 assert.equal(appUrl("hq", "api/v1/x", "production"), "https://hq.octopusb2b.com/api/v1/x");

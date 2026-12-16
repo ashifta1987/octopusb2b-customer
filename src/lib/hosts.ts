@@ -10,9 +10,9 @@
  * override for a specific environment.
  */
 const HOSTS = {
-  hq: { production: "hq.octopusb2b.com", staging: "octopus-b2b-git-staging-sanford1.vercel.app" },
-  shopify: { production: "shopify.octopusb2b.com", staging: "octopus-dropship-staging.vercel.app" },
-  customer: { production: "app.octopusb2b.com", staging: "octopusb2b-customer-1719c0dqv-sanford1.vercel.app" },
+  hq: { production: "hq.octopusb2b.com", staging: "octopus-b2b-git-phase1-closure-verification-sanford1.vercel.app" },
+  shopify: { production: "shopify.octopusb2b.com", staging: "shopify-preview.invalid" },
+  customer: { production: "app.octopusb2b.com", staging: "octopusb2b-customer-git-phase1-closure-verification-sanford1.vercel.app" },
 } as const;
 export type AppId = keyof typeof HOSTS;
 
@@ -27,7 +27,7 @@ export const isProduction = (env: string | undefined = process.env.NEXT_PUBLIC_V
 /** https origin of an application for this environment. */
 export function appOrigin(id: AppId, env: string | undefined = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV): string {
   const override = OVERRIDE[id]?.replace(/\/+$/, "");
-  if (override && /^https:\/\/[a-z0-9.-]+$/i.test(override)) return override;
+  if (isProduction(env) && override && /^https:\/\/[a-z0-9.-]+$/i.test(override)) return override;
   return "https://" + HOSTS[id][isProduction(env) ? "production" : "staging"];
 }
 /** Host name only (for cookie / CSP rules). */

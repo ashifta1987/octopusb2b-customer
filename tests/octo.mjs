@@ -19,11 +19,11 @@ assert.deepEqual(
   JSON.parse(Buffer.from(cookie.split("base64-")[1], "base64url")),
   { ...sample, refresh_token: "" },
 );
-assert.throws(() => requestForOcto("preview", prod, sample, null, "hello", "octopus-b2b-git-staging-sanford1.vercel.app"));
+assert.throws(() => requestForOcto("preview", prod, sample, null, "hello", "octopus-b2b-git-phase1-closure-verification-sanford1.vercel.app"));
 assert.throws(() => requestForOcto("production", stage, sample, null, "hello", "hq.octopusb2b.com"));
 assert.match(
-  requestForOcto("preview", stage, sample, null, "hello", "octopus-b2b-git-staging-sanford1.vercel.app").url,
-  /staging-sanford1\.vercel\.app/,
+  requestForOcto("preview", stage, sample, null, "hello", "octopus-b2b-git-phase1-closure-verification-sanford1.vercel.app").url,
+  /closure-verification-sanford1\.vercel\.app/,
 );
 for (const file of ["page.tsx", "Chat.tsx"])
   assert.doesNotMatch(

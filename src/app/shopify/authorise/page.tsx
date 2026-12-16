@@ -5,6 +5,10 @@ import {run} from "./actions";
 import {appOrigin} from "@/lib/hosts";
 const origin=appOrigin("shopify");
 export default function Authorise(){
+  if (origin.endsWith(".invalid")) return <main>Shopify authorisation is disabled until a test store is connected.</main>;
+  return <ShopifyAuthorise />;
+}
+function ShopifyAuthorise(){
   const [message,set]=useState("Waiting for Shopify…");
   const [request,show]=useState<{shop:string;email:string;verified:boolean;binding:string}|null>(null);
   const [allowed,allow]=useState(false);

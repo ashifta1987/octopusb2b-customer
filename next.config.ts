@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
     return [{
       source: "/shopify/authorise",
       headers: [
-        { key: "Content-Security-Policy", value: "frame-ancestors https://shopify.octopusb2b.com https://admin.shopify.com" },
+        { key: "Content-Security-Policy", value: env !== "production" ? "frame-ancestors 'none'" : "frame-ancestors https://shopify.octopusb2b.com https://admin.shopify.com" },
         { key: "Cache-Control", value: "private, no-store" },
       ],
     }];
