@@ -12,7 +12,7 @@
 const HOSTS = {
   hq: { production: "hq.octopusb2b.com", staging: "octopus-b2b-git-staging-sanford1.vercel.app" },
   shopify: { production: "shopify.octopusb2b.com", staging: "octopus-dropship-staging.vercel.app" },
-  customer: { production: "app.octopusb2b.com", staging: "app.hostoctopus.com" },
+  customer: { production: "app.octopusb2b.com", staging: "octopusb2b-customer-1719c0dqv-sanford1.vercel.app" },
 } as const;
 export type AppId = keyof typeof HOSTS;
 
@@ -22,10 +22,10 @@ const OVERRIDE: Record<AppId, string | undefined> = {
   customer: process.env.NEXT_PUBLIC_CUSTOMER_PORTAL_URL,
 };
 
-export const isProduction = (env: string | undefined = process.env.VERCEL_ENV ?? process.env.NEXT_PUBLIC_VERCEL_ENV) => env === "production";
+export const isProduction = (env: string | undefined = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV) => env === "production";
 
 /** https origin of an application for this environment. */
-export function appOrigin(id: AppId, env: string | undefined = process.env.VERCEL_ENV ?? process.env.NEXT_PUBLIC_VERCEL_ENV): string {
+export function appOrigin(id: AppId, env: string | undefined = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV): string {
   const override = OVERRIDE[id]?.replace(/\/+$/, "");
   if (override && /^https:\/\/[a-z0-9.-]+$/i.test(override)) return override;
   return "https://" + HOSTS[id][isProduction(env) ? "production" : "staging"];

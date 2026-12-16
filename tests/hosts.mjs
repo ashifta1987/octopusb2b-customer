@@ -25,3 +25,10 @@ assert.equal(portalHref("//evil.example"), null);
 assert.equal(portalHref("https://evil.example"), null);
 assert.equal(portalHref(null), null);
 console.log("hosts + mother-links checks passed");
+
+assert.equal(portalHref("/account/dropship/catalogue?list=1"), "/dropship/pushed?tab=import");
+assert.equal(portalHref("/account/dropship/stores/finish?shop=test.myshopify.com&receipt=a%2Bb&extra=1"), "/integrations/shopify/start?shop=test.myshopify.com&receipt=a%2Bb");
+assert.equal(portalHref("/account/dropship/stores/finish?shop=invalid&receipt=a"), "/integrations");
+assert.equal(portalHref("/account/constructor"), "/dashboard");
+assert.equal(portalHref("/\\invalid.test"), null);
+assert.notEqual(appOrigin("customer","preview"),"https://app.hostoctopus.com");
