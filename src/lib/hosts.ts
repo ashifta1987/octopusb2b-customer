@@ -11,8 +11,8 @@
  */
 const HOSTS = {
   hq: { production: "hq.octopusb2b.com", staging: "octopus-b2b-git-staging-sanford1.vercel.app" },
-  shopify: { production: "shopify.octopusb2b.com", staging: "octopus-dropship-staging.vercel.app" },
-  customer: { production: "app.octopusb2b.com", staging: "app.hostoctopus.com" },
+  shopify: { production: "shopify.octopusb2b.com", staging: "shopify.staging.hostoctopus.com" },
+  customer: { production: "app.octopusb2b.com", staging: "app.staging.hostoctopus.com" },
 } as const;
 export type AppId = keyof typeof HOSTS;
 
