@@ -2,7 +2,8 @@
 import {useState,useEffect} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {run} from "./actions";
-const origin="https://shopify.octopusb2b.com";
+import {appOrigin} from "@/lib/hosts";
+const origin=appOrigin("shopify");
 export default function Authorise(){
   const [message,set]=useState("Waiting for Shopify…");
   const [request,show]=useState<{shop:string;email:string;verified:boolean;binding:string}|null>(null);

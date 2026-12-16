@@ -1,3 +1,5 @@
+import { appHost } from "../../lib/hosts";
+
 // The mother app reads Supabase SSR cookies. Delegate only the short-lived
 // access token, never the browser's cookie header or its refresh credentials.
 export function requestForOcto(
@@ -11,9 +13,7 @@ export function requestForOcto(
   const ref = production ? "qrawnqpxvtjmgncxmffu" : "ydbxqrizjxpduqbgnwxg";
   if (url?.replace(/\/$/, "") !== "https://" + ref + ".supabase.co")
     throw Error("Wrong environment");
-  const host = production
-    ? "hq.octopusb2b.com"
-    : "octopus-b2b-git-staging-sanford1.vercel.app";
+  const host = appHost("hq", env);
   const encoded = Buffer.from(
     JSON.stringify({
       access_token: session.access_token,

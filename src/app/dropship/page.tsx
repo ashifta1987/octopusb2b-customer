@@ -18,6 +18,7 @@ import {
   storeOrderStatus,
 } from "@/lib/storeorders";
 import Link from "next/link";
+import { portalHref } from "@/lib/mother-links";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +108,7 @@ export default async function DropshipStorePage() {
               <Card title="Needs your attention">
                 <ul className="space-y-1.5 text-[13px]">
                   {attention.map((a, i) => {
-                    const href = a.href?.startsWith("/account/dropship/pushed") ? "/dropship/pushed" : a.href?.startsWith("/account/") ? null : a.href && a.href.startsWith("/") && !a.href.startsWith("//") ? a.href : null;
+                    const href = portalHref(a.href);
                     const text = `${a.message ?? humanise(a.kind)}${a.count != null ? ` (${a.count})` : ""}`;
                     return <li key={i}>{href ? <Link href={href} className="text-primary">{text}</Link> : <span className="text-heading">{text}</span>}</li>;
                   })}

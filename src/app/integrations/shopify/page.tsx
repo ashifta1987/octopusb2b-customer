@@ -5,6 +5,7 @@ import { Shell } from '@/components/shell/Shell';
 import { PageHead } from '@/components/detail';
 import { getViewer } from '@/lib/viewer';
 import { rpc } from '@/lib/rpc';
+import { appUrl } from '@/lib/hosts';
 
 const key = '__Host-shopify-link';
 const failed = '/integrations/shopify?failed=1';
@@ -36,7 +37,7 @@ async function confirm(company: string, shop: string) {
   if (!ctx || ctx.company.id !== company || ctx.shop !== shop || process.env.VERCEL_ENV !== 'production') redirect(failed);
   const {data:{session}} = await ctx.supabase.auth.getSession();
   if (!session) redirect(failed);
-  const response = await fetch('https://hq.octopusb2b.com/api/v1/shopify/confirm', {
+  const response = await fetch(appUrl('hq', '/api/v1/shopify/confirm'), {
     method:'POST', redirect:'error', cache:'no-store',
     headers:{'Content-Type':'application/json', Authorization:'Bearer '+session.access_token},
     body:JSON.stringify({company,shop,receipt:ctx.receipt}),
