@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV } from "./nav";
+import { NAV, sectionFor } from "./nav";
 import { Icon } from "./Icon";
 
 export function Sidebar() {
   const pathname = usePathname();
 
+  const selected=sectionFor(pathname).href;
+  const [closed,setClosed]=useState<string[]>([]);
   const [compact,setCompact] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -34,7 +36,7 @@ export function Sidebar() {
     return ()=>document.removeEventListener("click",resume,true);
   },[pathname,router]);
   const content = (
-    <div className="bg-navy text-side-text flex flex-col h-full">
+    <div className="customer-rail bg-navy text-side-text flex flex-col h-full">
       <div className="p-[14px]">
         {/* The logo is the way home. prefetch={false} so clicking it while
             already on Ask Octo refetches rather than replaying a cached
@@ -54,17 +56,18 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav className="px-2.5 pb-20 flex-1 overflow-y-auto">
+      <nav aria-label="Customer workspace" className="px-2.5 pb-20 flex-1 overflow-y-auto" ref={node=>{ if(node){const item=node.querySelector('[aria-current="page"]');if(item && item instanceof HTMLElement && item.offsetTop>node.scrollTop+node.clientHeight) node.scrollTop=item.offsetTop-100;} }}>
         {NAV.map((g, gi) => (
           <div key={gi} className="mb-1">
             {g.group && (
-              <div className="px-3 pt-4 pb-1.5 text-[10.5px] font-semibold tracking-[.09em] text-side-group">
-                {g.group}
-              </div>
+              <button type="button" aria-expanded={!closed.includes(g.group)} onClick={()=>setClosed(old=>old.includes(g.group!)?old.filter(x=>x!==g.group):[...old,g.group!])}
+                className="flex w-full items-center justify-between px-3 pt-3 pb-1.5 text-[11px] uppercase font-bold tracking-[.1em] text-side-group hover:text-white">
+                {g.group}<span aria-hidden>{closed.includes(g.group)?"+":"−"}</span>
+              </button>
             )}
-            {g.items.map((it) => {
+            {(!g.group || !closed.includes(g.group)) && g.items.map((it) => {
               const on =
-                pathname === it.href || pathname.startsWith(it.href + "/");
+                selected === it.href;
               return (
                 <Link
                   key={it.href}
@@ -81,7 +84,7 @@ export function Sidebar() {
                 >
                   <Icon name={it.label} color={on ? "#FFFFFF" : "#A8A7C2"} />
                   <span className="flex-1 truncate">{it.label}</span>
-                  {it.href === "/octo" && <span className="text-xs">Support</span>}
+
                   {it.badge && (
                     <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-white">
                       {it.badge}
@@ -99,7 +102,7 @@ export function Sidebar() {
     <>
       <aside className={compact ? "hidden" : "sticky top-0 hidden h-dvh w-[248px] shrink-0 lg:block"}>{content}</aside>
       <button type="button" aria-label={compact?"Expand navigation":"Collapse navigation"} aria-expanded={!compact} className="fixed bottom-4 left-3 z-30 hidden rounded border border-blue-300 bg-blue-950 px-3 py-2 text-sm text-white lg:block" onClick={()=>setCompact(!compact)}>{compact?"☰ Menu":"‹ Collapse"}</button>
-      <button aria-label="Open navigation" className="fixed top-2 left-2 z-30 rounded bg-blue-950 px-3 py-2 text-white lg:hidden" onClick={()=>drawer.current?.showModal()}>☰</button>
+      <button aria-label="Open navigation" className="fixed top-2 left-2 z-30 rounded bg-blue-950 px-3 py-2 text-white lg:hidden" onClick={()=>{drawer.current?.showModal();drawer.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});}}>☰</button>
       <dialog ref={drawer} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[290px] max-w-[90vw] bg-navy p-0 backdrop:bg-blue-950/50" onClick={e=>{if(e.target===drawer.current || (e.target as Element).closest("a"))drawer.current?.close()}}>
         <button className="w-full p-3 text-right text-white" onClick={()=>drawer.current?.close()}>Close menu ×</button>
         <div className="h-[calc(100dvh-48px)]">{content}</div>

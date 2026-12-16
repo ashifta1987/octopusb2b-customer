@@ -64,7 +64,7 @@ export function LineForm({
 export function SubmitForm({ countries, idem }: { countries: string[]; idem: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(submitList, null);
   return (
-    <form action={action} id="send-rfq" className="space-y-3">
+    <form data-kyc="rfq" action={action} id="send-rfq" className="space-y-3">
       <input type="hidden" name="idem" value={idem} />
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div>

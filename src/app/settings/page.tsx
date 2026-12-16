@@ -10,7 +10,7 @@ import { humanise } from "@/lib/status";
 import { readAccountTeam } from "@/lib/untyped";
 import type { Database } from "@/lib/database.types";
 import Link from "next/link";
-import { completeOnboarding } from "./onboarding";
+import { completeOnboarding, saveProfile } from "./onboarding";
 import { saveInterests } from "./interests";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export default async function SettingsPage() {
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<Address[]>(),
     rpc(supabase, "my_active_sessions"),
     rpc(supabase, "my_account_team"),
-    supabase.from("profiles").select("id, full_name, email").eq("id", user.id).maybeSingle().returns<Person | null>(),
+    supabase.from("profiles").select("id, full_name, email, phone").eq("id", user.id).maybeSingle().returns<(Person & {phone:string|null}) | null>(),
     // company_interests: direct read approved (BRIEF §3d — RLS on, one policy).
     supabase.from("company_interests").select("service").returns<{ service: string }[]>(),
   ]);
@@ -60,7 +60,8 @@ export default async function SettingsPage() {
     ? await supabase.from("profiles").select("id, full_name, email").in("id", userIds).returns<Person[]>()
     : { data: [] as Person[], error: null };
   const personBy = new Map((people.data ?? []).map((p) => [p.id, p]));
-  const org = (orgs.data ?? [])[0];
+  const org = orgIds.length===1 ? orgs.data?.find(o=>o.id===orgIds[0]) : undefined;
+  const canManage = !orgIds.length || (!!org && members.data?.some(m=>m.org_id===org.id && m.user_id===user.id && m.member_role==="owner"));
   const managers = readAccountTeam(team.data);
   const saved = new Set((interests.data ?? []).map((i) => i.service));
 
@@ -112,6 +113,7 @@ export default async function SettingsPage() {
         <section id="company" className="scroll-mt-4">
           <Card title="Company details">
             <div className="mb-3"><ButtonLink href="/verification" primary>Business verification</ButtonLink></div>
+            {canManage ? <>
             {/* Everyone has an account from the moment they sign in, named
                 after them. This form is how that name becomes a registered
                 company name. Only the two name fields are required: the rest
@@ -123,14 +125,14 @@ export default async function SettingsPage() {
               Octopus instead, ask its owner to add you.
             </p>
             <ActionForm action={completeOnboarding} submit="Save company details">
-              <div className="grid max-w-[760px] grid-cols-2 gap-3">
+              <div className="grid max-w-[760px] sm:grid-cols-2 gap-3">
                 <Field label="Your full name">
                   <input name="full_name" required defaultValue={me.data?.full_name ?? ""} className={field} />
                 </Field>
                 <Field label="Phone" help="Needed before your first order">
-                  <input name="phone" type="tel" className={field} />
+                  <input name="phone" type="tel" defaultValue={me.data?.phone??""} className={field} />
                 </Field>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <Field label="Registered company name" help="Your own name is fine until you have one">
                     <input name="company" required defaultValue={org?.name ?? ""} className={field} />
                   </Field>
@@ -152,6 +154,12 @@ export default async function SettingsPage() {
                 </Field>
               </div>
             </ActionForm>
+            </> : <>
+            <p className="mb-3 text-sm">The company owner manages billing details. You can update your own profile here.</p>
+            <ActionForm action={saveProfile} submit="Save my profile" className="grid gap-3">
+              <Field label="Full name"><input name="full_name" className={field} required maxLength={200} defaultValue={me.data?.full_name??""}/></Field>
+              <Field label="Phone"><input type="tel" name="phone" maxLength={40} className={field} defaultValue={me.data?.phone??""}/></Field>
+            </ActionForm></>}
             {org && (
               <div className="mt-4 border-t border-line pt-3">
                 <KV
@@ -216,7 +224,8 @@ export default async function SettingsPage() {
               </Table>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
-              {orgIds.length===1 ? <ButtonLink href="/settings/team" primary>Team access and invitations</ButtonLink> : <ButtonLink href="/support/new">Multi-company support</ButtonLink>}
+              <ButtonLink href="/settings/team" primary>Team access and invitations</ButtonLink>
+              <ButtonLink href="/orders/approvals">Approvals and spending limits</ButtonLink>
               <ButtonLink href="/account/invitations">My invitations</ButtonLink>
             </div>
           </Card>

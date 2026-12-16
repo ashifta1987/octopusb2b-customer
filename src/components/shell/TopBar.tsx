@@ -38,11 +38,11 @@ export function TopBar({
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd>
       </Link>
-      <Link href="/shipments#shipping-calculator" className="whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900">Price Checker</Link>
+      <Link href="/shipments#shipping-calculator" className="hidden sm:block whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900">Price Checker</Link>
 
       <details className="relative">
         <summary className="cursor-pointer list-none whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
-        <div className="absolute left-0 top-full z-40 mt-1 w-52 rounded-md border border-blue-200 bg-white p-1 shadow-md">
+        <div className="absolute right-0 top-full z-40 mt-1 w-52 rounded-md border border-blue-200 bg-white p-1 shadow-md">
           {[["/rfq","Request a quote"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
         </div>
       </details>

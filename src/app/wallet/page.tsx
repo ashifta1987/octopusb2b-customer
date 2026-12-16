@@ -1,3 +1,4 @@
+import {Statements} from "./Statements";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
 import { Card } from "@/components/detail";
@@ -21,7 +22,14 @@ export default async function WalletPage() {
     );
   }
 
-  const [w, due] = await Promise.all([loadWallet(supabase), loadDueOnOrders(supabase)]);
+  if(orgIds.length>1)return <Shell>
+    <h1 className="mb-3 text-xl font-bold text-heading">Wallet</h1>
+    <p className="mb-4 text-sm">Balances are separate for each company. Select a company statement below to view its activity and closing balance.</p>
+    <Statements/>
+  </Shell>;
+
+  const [w, due] = await Promise.all([loadWallet(supabase), loadDueOnOrders(supabase,orgIds[0])]);
+  if(!w.currency)return <Shell><h1 className="text-xl font-bold text-heading">Wallet</h1><p className="my-3" role="alert">Wallet totals are unavailable. Please refresh before adding funds.</p><Statements/></Shell>;
   const cur = w.currency;
   const dueSame = due.byCurrency.get(cur) ?? 0;
   const dueOther = [...due.byCurrency.entries()].filter(([c]) => c !== cur);
@@ -32,7 +40,7 @@ export default async function WalletPage() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Wallet</h1>
         <div className="grow" />
-        <ButtonLink href="/documents">Download statement</ButtonLink>
+        <ButtonLink href="#statements">Download statement</ButtonLink>
         <ButtonLink href="/refund">Request a refund</ButtonLink>
         <ButtonLink href="/wallet/top-up" primary>
           Top up
@@ -84,11 +92,11 @@ export default async function WalletPage() {
               {w.pendingTransfersMinor != null && w.pendingTransfersMinor > 0
                 ? `${money(w.pendingTransfersMinor, cur)} of top-ups are waiting for finance to confirm receipt. `
                 : ""}
-              Your full wallet statement is issued under Documents.
+              Choose a month and currency below for the transaction history.
             </p>
             <div className="mt-2">
-              <Link href="/documents" className="text-[12px] font-semibold text-primary">
-                Open Documents
+              <Link href="#statements" className="text-[12px] font-semibold text-primary">
+                Choose a statement
               </Link>
             </div>
           </section>
@@ -117,11 +125,11 @@ export default async function WalletPage() {
 
           <Card title="Paying an order">
             <p className="text-[12px] leading-5 text-[#6B7280]">
-              Paying an order&apos;s advance or balance from the wallet is not available in the portal yet.
+              Review pending orders and request payment instructions from the finance team.
             </p>
             <div className="mt-2">
               <Link href="/pay" className="text-[12px] font-semibold text-primary">
-                Why →
+                View payments →
               </Link>
             </div>
           </Card>
@@ -131,13 +139,14 @@ export default async function WalletPage() {
               A refund goes back to the account the money came from. Ask through Support and finance approves it.
             </p>
             <div className="mt-2">
-              <Link href="/support" className="text-[12px] font-semibold text-primary">
+              <Link href="/refund" className="text-[12px] font-semibold text-primary">
                 Request a refund
               </Link>
             </div>
           </Card>
         </div>
       </div>
+      <div className="mt-4"><Statements/></div>
     </Shell>
   );
 }

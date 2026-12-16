@@ -48,6 +48,7 @@ export function invoiceState(d: {
   const s = (d.status ?? "").toLowerCase();
   if (s === "void" || s === "voided" || s === "cancelled") return { label: "Void", tone: "grey" };
   if (/credit/.test(d.doc_type)) return { label: humanise(d.status) === "—" ? "Credit" : humanise(d.status), tone: "blue" };
+  if (s==="paid"||/receipt/i.test(d.doc_type))return {label:"Paid",tone:"green"};
   if (d.amount_cents != null && d.paid_cents >= d.amount_cents && d.amount_cents > 0) return { label: "Paid", tone: "green" };
   if (d.due_at && new Date(d.due_at).getTime() < Date.now()) return { label: "Overdue", tone: "red" };
   if (d.paid_cents > 0) return { label: "Part paid", tone: "amber" };

@@ -38,16 +38,26 @@ export function LiveBell({uid}:{uid?:string}){
     };
     const queue=()=>{clearTimeout(timer);timer=setTimeout(()=>void sync(true),250)};
     window.addEventListener("portal-read",queue);
+    let refreshTimer:ReturnType<typeof setTimeout>;
+    const refreshRecord=()=>{
+      clearTimeout(refreshTimer);
+      refreshTimer=setTimeout(()=>{if(!gone && !document.hidden && !document.querySelector("form:focus-within"))router.refresh()},650);
+    };
     const channel=db.channel("customer-alerts-"+uid)
       .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},queue)
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"ticket_messages",filter:"is_staff=eq.true"},queue)
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"portal_alert_reads",filter:"user_id=eq."+uid},queue)
       .on("postgres_changes",{event:"*",schema:"public",table:"portal_alert_preferences",filter:"user_id=eq."+uid},queue)
-      .subscribe(status=>{if(status==="SUBSCRIBED")void sync(false)});
+      ;
+    if(/^\/(orders|quotes|shipments|dashboard)(\/|$)/.test(path)){
+      for(const table of ["order_events","tracking_events","quotes"])channel.on("postgres_changes",{event:"*",schema:"public",table},refreshRecord);
+    }
+    channel.subscribe(status=>{if(status==="SUBSCRIBED")void sync(false)});
+    window.addEventListener("online",queue);
     void sync(false);
     document.addEventListener("visibilitychange",queue);
     const fallback=setInterval(()=>void sync(false),90000);
-    return ()=>{gone=true;window.removeEventListener("portal-read",queue);clearTimeout(timer);clearTimeout(dismiss);clearInterval(fallback);document.removeEventListener("visibilitychange",queue);void db.removeChannel(channel)};
+    return ()=>{gone=true;clearTimeout(refreshTimer);window.removeEventListener("online",queue);window.removeEventListener("portal-read",queue);clearTimeout(timer);clearTimeout(dismiss);clearInterval(fallback);document.removeEventListener("visibilitychange",queue);void db.removeChannel(channel)};
   },[uid,router,path]);
   return <>
     <Link href="/notifications" aria-label={count==null?"Notifications":count+" unread notifications"} className="relative grid size-9 place-items-center rounded-md text-primary hover:bg-blue-50">

@@ -2,12 +2,12 @@
 
 @theme {
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --color-navy: #1A174A;
-  --color-navy-active: #262559;
-  --color-side-text: #D6D6E6;
-  --color-side-group: #8A89B0;
-  --color-heading: #1A174A;
-  --color-primary: #2A6FD1;
+  --color-navy: #102e54;
+  --color-navy-active: #173e6d;
+  --color-side-text: #e8f0fc;
+  --color-side-group: #a8c8eb;
+  --color-heading: #102e54;
+  --color-primary: #18539b;
   --color-primary-hover: #1F5BB0;
   --color-page: #F5F7FA;
   --color-line: #E4E7EC;
@@ -46,11 +46,11 @@
    the original global tokens. */
 @layer components {
   .customer-content {
-    --color-primary: #1A174A;
+    --color-primary: #102e54;
     --color-primary-hover: #143665;
-    --color-heading: #1A174A;
-    --color-line: #aabfdf;
-    --color-band: #1A174A;
+    --color-heading: #102e54;
+    --color-line: #c9d8e8;
+    --color-band: #102e54;
     --radius-card: 12px;
     --radius-button: 8px;
     min-width: 0;
@@ -171,4 +171,36 @@
   }
   .customer-content .customer-title > :is(a,button)[class*="rounded"]:hover { background: #eaf1fc; }
   .customer-content thead { background: #eaf1fc; color: var(--color-navy); }
+}
+
+.customer-rail nav {scrollbar-width:thin;scrollbar-color:#57769d transparent;position:relative}
+.customer-rail a[aria-current] {background:#22568f;border-left-color:#9ed5ff}
+.customer-rail :focus-visible {outline:2px solid white;outline-offset:-2px}
+.customer-content {overflow-wrap:anywhere}
+.customer-content :is(h2,h3){letter-spacing:-.012em}
+.customer-content :is(button,a)[class*="rounded"]:not(.rounded-card){line-height:1.35}
+.customer-content :is(form,fieldset,header,section,article,.grid>*,.flex>div){min-width:0}
+.customer-content :is(.rounded-card,table,form){max-width:100%}
+.customer-content nav {overflow-x:auto;scrollbar-width:thin}
+.customer-content :is(button,a):disabled {cursor:not-allowed}
+.customer-content :is(td,th){padding-block:12px}
+.customer-content :is(.customer-title,.flex:has(>h1.text-heading)) {align-items:center;flex-wrap:wrap;gap:12px}
+.customer-content :is(.customer-title,.flex:has(>h1.text-heading)) :is(a,button)[class*="rounded"] {background:white;color:#123b6c;border-color:#d5e5f6}
+.customer-content :is(h1,h2,h3) a {text-decoration-thickness:1px;text-underline-offset:3px}
+@media(max-width:767px) {
+ .customer-rail nav a,.customer-rail nav button {min-height:42px}
+ .customer-content {padding:12px}
+ .customer-content :is(.customer-title,.flex:has(>h1.text-heading)) {padding:16px}
+ .customer-content :is(.customer-title,.flex:has(>h1.text-heading)) h1 {font-size:1.45rem}
+ .customer-content :is(.customer-title,.flex:has(>h1.text-heading)) > div {flex-wrap:wrap}
+ .customer-content :is(a,button)[class*="rounded"]:not(.rounded-card) {min-height:40px;white-space:normal;height:auto;padding-block:9px}
+ .customer-content :is(form,section,article) :is(input,textarea,select):not([type=checkbox],[type=radio]) {min-height:44px}
+ .customer-content :has(>table) {overflow-x:auto;max-width:100%}
+ .customer-content th {white-space:nowrap}
+ .customer-content td {min-width:90px;overflow-wrap:normal}
+ .customer-content nav a {white-space:nowrap}
+}
+@media print {
+ .customer-rail,body>div>aside,body>div>button,header,nav,.no-print {display:none!important}
+ .customer-content {padding:0;color:#102e54}
 }

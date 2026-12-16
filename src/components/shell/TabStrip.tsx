@@ -14,12 +14,13 @@ export function TabStrip() {
   if (!tabs.some((t) => t.label === current.label)) tabs.push(current);
 
   return (
-    <nav className="flex items-end gap-1 bg-navy px-3.5 pt-2.5 overflow-x-auto">
+    <nav aria-label="Open sections" className="flex items-end gap-1 bg-navy px-3.5 pt-2.5 overflow-x-auto">
       {tabs.map((tab) => {
         const on = tab.label === current.label;
         return (
           <Link
             key={tab.href}
+            ref={node=>{if(on && node?.parentElement){const bar=node.parentElement;const edge=node.getBoundingClientRect().right-bar.getBoundingClientRect().right;if(edge>0)bar.scrollLeft+=edge+12;}}}
             href={tab.href}
             aria-current={on ? "page" : undefined}
             className={[

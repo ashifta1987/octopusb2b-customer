@@ -8,7 +8,7 @@ import { Chip, LoadFailed, withParams } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, Table, formatDate } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
-import { money, quoteStatus } from "@/lib/status";
+import { humanise, money, quoteStatus } from "@/lib/status";
 import {
   QUOTE_COLUMNS,
   QUOTE_FACTORY_COLUMNS,
@@ -70,7 +70,7 @@ async function accept(id:string, snapshot:string, form:FormData) {
 export default async function QuotePage({ params,searchParams }: { params: Promise<{ code: string }>; searchParams:Promise<{review?:string}> }) {
   const notice=(await searchParams).review;
   const { code } = await params;
-  const quoteCode = decodeURIComponent(code);
+  const quoteCode = code;
   const { supabase, user, orgIds } = await getViewer();
   const crumbs = [{ label: "Quotes", href: "/quotes" }, { label: quoteCode }];
 
@@ -127,7 +127,10 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
   const st = quoteStatus(quote.status, quote.valid_until);
   const awaiting = st.group === "awaiting";
   const goods = quote.unit_price_cents * quote.quantity;
-  const preview=awaiting ? await review(quote.id) : null;
+  const [preview,placed]=await Promise.all([
+    awaiting ? review(quote.id) : null,
+    supabase.from("orders").select("code,status,created_at").eq("quote_id",quote.id).order("created_at",{ascending:false}).returns<{code:string;status:string;created_at:string}[]>()
+  ]);
   const target = rfq.data?.target_price_cents ?? null;
   const unit = rfq.data?.unit ?? "pcs";
 
@@ -144,6 +147,11 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
 
       <div className="mt-4 grid workspace-split gap-4">
         <div className="flex min-w-0 flex-col gap-4">
+          <Card title="Quotation progress">
+            <p className="text-sm">{quote.code} · {st.label} · Valid until {formatDate(quote.valid_until)??"Not specified"}</p>
+            {placed.error ? <p role="alert">Linked orders could not be loaded.</p> : placed.data?.map(o=><Link className="mt-2 block text-sm font-semibold text-primary underline" href={"/orders/"+encodeURIComponent(o.code)} key={o.code}>{o.code} · {humanise(o.status)} · {formatDate(o.created_at)}</Link>)}
+            {awaiting && <Link className="mt-2 block text-sm font-semibold text-primary underline" href="/orders/approvals">Purchase approvals and limits</Link>}
+          </Card>
           <Card title="What Octopus negotiated">
             <p className="mb-3 text-[12px] text-[#6B7280]">
               {options.length === 1 ? "One factory" : `${options.length} factories`} quoted
@@ -222,11 +230,11 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
               </dl>
               <PurchaseGate kind="sourcing" id={quote.id}/>
               {!preview.auth.direct ? preview.auth.pending ? <Link className="mt-3 block text-primary" href="/orders/approvals">Awaiting owner review · View approvals</Link> :
-              <form action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
+              <form data-kyc="order" action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
                 <p>Owner authorization is required for this purchase. Sending a request creates no order or charge.</p>
                 <button name="request" value="yes" className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">Request owner approval</button>
               </form> :
-              <form action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
+              <form data-kyc="order" action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
                 <p>Accepting creates an order and a proforma invoice and closes the other offers for this RFQ. Payment is separate.</p>
                 <label className="block"><input required type="checkbox" name="agree" value="yes"/> I am authorized to order and accept the <Link className="text-primary underline" target="_blank" href={"/terms?kind=general&v="+encodeURIComponent(preview.terms.version)}>terms (v{preview.terms.version})</Link>.</label>
                 <button className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">{preview.auth.pending?"Approve request and create order":"Accept and create order"}</button>

@@ -1,3 +1,4 @@
+import {workspace} from "@/lib/customer-workspace";
 import { snapshot, destination } from "@/lib/account-security";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -49,6 +50,8 @@ async function ensureAccount(supabase: Awaited<ReturnType<typeof createClient>>)
       return;
     }
     if ((data ?? []).length > 0) return;
+    const direct=await workspace(supabase,"invitations");
+    if(direct.data?.length || direct.error)return "/account/invitations";
     const invites = await rpc(supabase, "ds_team_invites_for_me");
     if (Array.isArray(invites.data) && invites.data.length) return "/account/invitations";
     const result = await openAccount();

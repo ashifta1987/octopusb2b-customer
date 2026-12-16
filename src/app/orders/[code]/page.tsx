@@ -1,3 +1,4 @@
+import {documentRows} from "@/lib/issued-documents";
 import { Shell } from "@/components/shell/Shell";
 import { Chip, ButtonLink, LoadFailed } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, KV, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
@@ -5,10 +6,8 @@ import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { humanise, invoiceState, money, orderStatus, shipmentStatus } from "@/lib/status";
 import {
-  DOCUMENT_COLUMNS,
   ORDER_COLUMNS,
   SHIPMENT_COLUMNS,
-  type DocumentRow,
   type OrderRow,
   type ShipmentRow,
 } from "@/lib/types";
@@ -40,7 +39,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   const { data, error } = await supabase
     .from("orders")
     .select(ORDER_COLUMNS)
-    .eq("code", decodeURIComponent(code))
+    .eq("code", code)
     .limit(1)
     .returns<OrderRow[]>();
 
@@ -57,19 +56,15 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   const order = data?.[0];
   if (!order) notFound();
 
-  const [docs, shipments] = await Promise.all([
-    supabase
-      .from("documents")
-      .select(DOCUMENT_COLUMNS)
-      .eq("order_id", order.id)
-      .order("created_at", { ascending: false })
-      .returns<DocumentRow[]>(),
+  const [docs, shipments,history] = await Promise.all([
+    documentRows(supabase,order.id),
     supabase
       .from("shipments")
       .select(SHIPMENT_COLUMNS)
       .eq("order_id", order.id)
       .order("created_at", { ascending: false })
       .returns<ShipmentRow[]>(),
+    supabase.from("order_events").select("id,title,created_at").eq("order_id",order.id).order("created_at",{ascending:false}).returns<{id:string;title:string;created_at:string}[]>(),
   ]);
   if (docs.error) console.error("[order] documents failed:", docs.error.message);
   if (shipments.error) console.error("[order] shipments failed:", shipments.error.message);
@@ -151,8 +146,15 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
           </p>
         </Card>
 
+        <Card title="Order activity" aside={<Link href="/pay" className="text-primary">Payments</Link>}>
+          {history.error ? <p role="alert">Order history could not be loaded.</p> :
+           <ol className="space-y-3 border-l-2 border-line pl-4 text-sm">
+             {history.data?.map(event=><li key={event.id}><strong>{event.title}</strong> · {formatDate(event.created_at)}</li>)}
+             <li>Order created · {formatDate(order.created_at)}</li>
+           </ol>}
+        </Card>
         <Card title="Documents" aside={<Link href="/documents" className="text-primary">All documents</Link>}>
-          {(docs.data ?? []).length === 0 ? (
+          {docs.error ? <LoadFailed what="Documents"/> : (docs.data ?? []).length === 0 ? (
             <p className="text-[13px] text-[#6B7280]">
               No document on this order yet. Proformas and invoices appear here as they are issued.
             </p>
@@ -171,7 +173,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
                 const state = invoiceState(d);
                 return (
                   <tr key={d.id}>
-                    <td className="font-semibold text-heading">{d.number ?? "—"}</td>
+                    <td className="font-semibold text-heading"><Link className="text-primary underline" href={"/documents/"+d.id}>{d.number ?? "Open"}</Link></td>
                     <td>{humanise(d.doc_type)}</td>
                     <td>
                       <Chip tone={state.tone}>{state.label}</Chip>

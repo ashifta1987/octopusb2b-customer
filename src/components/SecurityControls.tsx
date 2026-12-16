@@ -1,6 +1,7 @@
 "use client";
 import {useState,useEffect} from "react";
 import {createClient} from "@/lib/supabase/client";
+import {workspace} from "@/lib/customer-workspace";
 import {destination,snapshot} from "@/lib/account-security";
 
 const button="rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -51,6 +52,8 @@ export function SecurityControls({verify=false,others=false}:{verify?:boolean;ot
       if(action==="verify"){
         const saved=await snapshot(client,true);
         if(!saved){setError("Couldn’t confirm your session. Please sign in again.");return}
+        const pending=await workspace(client,"invitations");
+        if(pending.data?.length){window.location.replace("/account/invitations");return;}
         window.location.replace(destination(new URLSearchParams(window.location.search).get("next")));return;
       }
       if(action==="remove"){

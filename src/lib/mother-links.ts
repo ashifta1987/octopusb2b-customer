@@ -9,6 +9,7 @@
 const PAGES: Record<string, string> = {
   "": "/dashboard", assistant: "/octo", action: "/dashboard", services: "/dashboard",
   kyc: "/verification", settings: "/settings", "settings/security": "/settings/security", "settings/team": "/settings/team",
+  shipments: "/shipments", documents: "/documents", payments: "/pay", refund: "/refund", samples:"/sample", "orders/approvals":"/orders/approvals",
   notifications: "/notifications", wallet: "/wallet", ledger: "/wallet", invoices: "/invoices", orders: "/orders",
   support: "/support", warehouse: "/warehouse", shipping: "/shipping", brand: "/brand", pools: "/pools",
   sourcing: "/requests", rfqs: "/requests", requests: "/requests", quotes: "/quotes",
@@ -37,7 +38,7 @@ export function portalHref(href: string | null | undefined): string | null {
     const project = new URLSearchParams(query).get("project");
     return project ? "/brand?project=" + encodeURIComponent(project) : "/brand";
   }
-  if (/^(orders|quotes|pools|dropship\/orders)\/[a-zA-Z0-9_-]+$/.test(key)) return "/" + key;
+  if (/^(orders|quotes|pools|shipments|documents|dropship\/orders)\/[a-zA-Z0-9_-]+$/.test(key)) return "/" + key;
   if (key.startsWith("dropship/orders/")) return "/dropship#orders";
   const detail = /^(support|dropship\/catalogue)\/([a-zA-Z0-9_-]+)$/.exec(key);
   if (detail) return (detail[1] === "support" ? "/support/" : "/dropship-catalogue/") + detail[2];

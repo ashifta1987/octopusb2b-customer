@@ -1,3 +1,4 @@
+import {documentRows} from "@/lib/issued-documents";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, Muted, Table, formatDate } from "@/components/detail";
@@ -22,6 +23,7 @@ const TABS = [
 
 function bucket(d: DocumentRow): "paid" | "unpaid" | "credit" | "void" {
   if (/credit/i.test(d.doc_type)) return "credit";
+  if(/receipt/i.test(d.doc_type) || d.status?.toLowerCase()==="paid")return "paid";
   const s = invoiceState(d).label;
   if (s === "Paid") return "paid";
   if (s === "Void") return "void";
@@ -37,8 +39,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     <Shell>
       <h1 className="text-[19px] leading-7 font-bold text-heading">Invoices</h1>
       <p className="mt-1 text-[13px] text-[#6B7280]">
-        Issued by the Hong Kong entity. Octopus is the seller on every order, so your invoice, payment and any claim
-        run through Octopus.
+        Review issued invoices, payments and credit notes. Open the document for the issuing entity and original file.
       </p>
       {!user ? (
         <SignInState what="your invoices" />
@@ -60,12 +61,7 @@ async function Body({
 }) {
   // Org-scoped reads. RLS restricts both tables to the viewer's organisations.
   const [docs, orgs] = await Promise.all([
-    supabase
-      .from("documents")
-      .select(DOCUMENT_COLUMNS)
-      .order("created_at", { ascending: false })
-      .limit(500)
-      .returns<DocumentRow[]>(),
+    documentRows(supabase),
     supabase.from("organizations").select(ORG_BILLING_COLUMNS).returns<OrgBilling[]>(),
   ]);
   if (orgs.error) console.error("[invoices] organizations query failed:", orgs.error.message);
@@ -89,7 +85,7 @@ async function Body({
   const dueNow = new Map<string, number>();
   const dueSoon = new Map<string, number>();
   for (const d of invoices) {
-    if (bucket(d) !== "unpaid" || d.amount_cents == null) continue;
+    if (/receipt|credit|proforma|packing/i.test(d.doc_type) || bucket(d) !== "unpaid" || d.amount_cents == null) continue;
     const open = d.amount_cents - d.paid_cents;
     if (open <= 0) continue;
     const cur = d.currency.trim();
@@ -154,7 +150,8 @@ async function Body({
                       <Chip tone={st.tone}>{st.label}</Chip>
                     </td>
                     <td className="text-right">
-                      <Link className="text-sm font-semibold text-primary" href={"/support/new?document="+encodeURIComponent(d.number ?? d.id)}>Request PDF</Link>
+                      <Link className="text-sm font-semibold text-primary underline" href={"/documents/"+d.id}>View summary</Link>
+                      {d.pdf_path&&<a className="ml-2 text-sm font-semibold text-primary underline" href={"/documents/"+d.id+"/file"} download>Download</a>}
                     </td>
                   </tr>
                 );

@@ -1,3 +1,4 @@
+import {issuedStatuses} from "@/lib/statement";
 import { Shell } from "@/components/shell/Shell";
 import { Chip, FilterTabs, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, PageHead, TwoCol } from "@/components/detail";
@@ -40,7 +41,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         ? supabase.from("quotes").select("id, code, status").ilike("code", `%${q}%`).limit(10).returns<{ id: string; code: string; status: string }[]>()
         : Promise.resolve({ data: [], error: null }),
       company
-        ? supabase.from("documents").select("id, number, doc_type").ilike("number", `%${q}%`).limit(10)
+        ? supabase.from("documents").select("id, number, doc_type").in("org_id",orgIds).in("status",issuedStatuses).ilike("number", `%${q}%`).limit(10)
             .returns<{ id: string; number: string; doc_type: string }[]>()
         : Promise.resolve({ data: [], error: null }),
     ]);
@@ -50,7 +51,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/products/${p.slug}` });
     for (const o of orders.data ?? []) hits.push({ kind: "Order", title: o.code, sub: o.title, href: `/orders/${encodeURIComponent(o.code)}` });
     for (const x of quotes.data ?? []) hits.push({ kind: "Quote", title: x.code, sub: x.status, href: `/quotes/${encodeURIComponent(x.code)}` });
-    for (const d of docs.data ?? []) hits.push({ kind: "Document", title: d.number, sub: d.doc_type, href: withParams("/documents", { q: d.number }) });
+    for (const d of docs.data ?? []) hits.push({ kind: "Document", title: d.number, sub: d.doc_type, href: "/documents/"+d.id });
   }
 
   const kinds = ["Product", "Order", "Quote", "Document"] as const;

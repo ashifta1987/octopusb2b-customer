@@ -1,5 +1,6 @@
 "use server";
 
+import { workspace } from "@/lib/customer-workspace";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rpc } from "@/lib/rpc";
@@ -41,10 +42,16 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "Sign in first." };
 
+  const memberships=await rpc(supabase,"my_org_ids");
+  if(memberships.error || (memberships.data?.length??0)>1)return {ok:false,message:"Company details require one active company."};
+  if(!memberships.data?.length){
+    const invitations=await workspace(supabase,"invitations");
+    if(invitations.error || invitations.data?.length)return {ok:false,message:"Check your invitations before opening a separate company."};
+  }
   // What is stored now, so a blank field keeps it instead of wiping it.
   const [me, orgs] = await Promise.all([
     supabase.from("profiles").select("phone, country").eq("id", user.id).maybeSingle<{ phone: string | null; country: string | null }>(),
-    supabase.from("organizations").select("country, business_type").limit(1).maybeSingle<{ country: string | null; business_type: string | null }>(),
+    supabase.from("organizations").select("country, business_type").eq("id",memberships.data?.[0]??"00000000-0000-0000-0000-000000000000").maybeSingle<{ country: string | null; business_type: string | null }>(),
   ]);
 
   const { error } = await rpc(supabase, "complete_onboarding", {
@@ -60,5 +67,13 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
     return { ok: false, message: "We could not save those details just now. Nothing was changed — try again." };
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: "Company details saved. Continue to Business verification to review your KYC status." };
+}
+
+export async function saveProfile(_:FormState,form:FormData):Promise<FormState>{
+ const supabase=await createClient();
+ const {data}=await workspace(supabase,"profile",{name:String(form.get("full_name")??"").trim(),phone:String(form.get("phone")??"").trim()});
+ if(!data?.ok)return {ok:false,message:"Check your name and phone, then try again."};
+ revalidatePath("/","layout");
+ return {ok:true,message:"Your profile has been saved."};
 }

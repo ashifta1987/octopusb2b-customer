@@ -1,5 +1,6 @@
 "use server";
 
+import {workspace} from "@/lib/customer-workspace";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rpc } from "@/lib/rpc";
@@ -52,6 +53,8 @@ export async function openAccount(): Promise<FormState> {
     };
   }
 
+  const pending=await workspace(supabase,"invitations");
+  if(pending.error||pending.data?.length)return {ok:false,message:"Check your company invitations before creating an account."};
   const { data: me } = await supabase
     .from("profiles")
     .select("full_name, phone, country")

@@ -1,3 +1,4 @@
+import {documentRows} from "@/lib/issued-documents";
 import { Shell } from "@/components/shell/Shell";
 import { EmptyState, FilterTabs, LoadFailed, buttonClass, firstParam, withParams } from "@/components/catalogue/parts";
 import { Table, formatDate } from "@/components/detail";
@@ -61,16 +62,8 @@ async function List({
     orderId = data?.id ?? "00000000-0000-0000-0000-000000000000"; // unknown code → no rows
   }
 
-  let query = supabase
-    .from("documents")
-    .select(DOCUMENT_COLUMNS)
-    .order("created_at", { ascending: false })
-    .limit(500);
-  if (orderId) query = query.eq("order_id", orderId);
   const clean = q.replace(/[,()*%\\:"']/g, " ").trim();
-  if (clean) query = query.ilike("number", `%${clean}%`);
-
-  const { data, error } = await query.returns<DocumentRow[]>();
+  const {data,error}=await documentRows(supabase,orderId,clean);
   if (error) {
     console.error("[documents] documents query failed:", error.message);
     return <LoadFailed what="Your documents" />;
@@ -163,7 +156,8 @@ async function List({
                   <td>{formatDate(d.created_at) ?? "—"}</td>
                   <td>{DOC_GROUPS.find((g) => g.key === docGroup(d.doc_type))?.label ?? "Other"}</td>
                   <td className="text-right">
-                    <Link className="text-sm font-semibold text-primary" href={"/support/new?document="+encodeURIComponent(d.number ?? d.id)}>Request PDF</Link>
+                    <Link className="text-sm font-semibold text-primary underline" href={"/documents/"+d.id}>View summary</Link>
+                      {d.pdf_path&&<a className="ml-2 text-sm font-semibold text-primary underline" href={"/documents/"+d.id+"/file"} download>Download</a>}
                   </td>
                 </tr>
               );

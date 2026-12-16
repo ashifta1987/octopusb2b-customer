@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CancelOrderPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const order_code = decodeURIComponent(code);
+  const order_code = code;
   const { supabase, user, orgIds } = await getViewer();
   const crumbs = [
     { label: "Orders", href: "/orders" },

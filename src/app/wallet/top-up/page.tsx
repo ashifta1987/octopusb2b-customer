@@ -30,6 +30,7 @@ export default async function TopupPage({ searchParams }: { searchParams: Promis
   const {data:enabled,error}=await supabase.rpc("wallet_topup_destination" as never);
   if(error||!enabled)return <Shell><Breadcrumb items={crumbs}/><h1 className="font-bold">USD bank transfer unavailable</h1><p>Check company verification and wallet permissions. If both are complete, contact support before sending funds.</p></Shell>;
   const w = await loadWallet(supabase);
+  if(w.currency!=="USD"||w.partial)return <Shell><Breadcrumb items={crumbs}/><h1 className="font-bold">Wallet details unavailable</h1><p>We could not confirm a single USD wallet. Contact support before sending funds.</p></Shell>;
   // A short reference the customer writes on their bank transfer.
   const reference = `TU-${randomBytes(10).toString("hex").toUpperCase()}`;
 

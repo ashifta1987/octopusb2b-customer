@@ -72,7 +72,7 @@ export default async function InboundPage() {
               up a SKU first.
             </Muted>
           ) : (
-            <ActionForm action={bookInbound} submit="Book the inbound">
+            <ActionForm requireVerification action={bookInbound} submit="Book the inbound">
               <h2 className="mb-2 text-[14px] font-[650] text-heading">What is arriving</h2>
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">

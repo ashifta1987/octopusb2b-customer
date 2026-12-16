@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PoolPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const poolCode = decodeURIComponent(code);
+  const poolCode = code;
   const { supabase, user, orgIds } = await getViewer();
   const crumbs = [{ label: "MOQ pools", href: "/pools" }, { label: poolCode }];
 

@@ -1,103 +1,62 @@
 export type NavItem = { href: string; label: string; badge?: string };
 export type NavGroup = { group: string | null; items: NavItem[] };
 
-/** Sidebar structure — matches the customer design exactly. */
 export const NAV: NavGroup[] = [
-  { group: null, items: [{ href: "/octo", label: "Ask Octo" }, { href: "/dashboard", label: "Dashboard" }] },
-  {
-    group: "CATALOGUE",
-    items: [
-      { href: "/products", label: "Sourcing catalogue" },
-      { href: "/dropship-catalogue", label: "Dropship catalogue" },
-      { href: "/turnkey", label: "Turnkey catalogue" },
-    ],
-  },
-  {
-    group: "BUYING",
-    items: [
-      { href: "/requests", label: "Requests" },
-      { href: "/quotes", label: "Quotes" },
-      { href: "/orders", label: "Orders" },
-    ],
-  },
-  {
-    group: "MY BUSINESS",
-    items: [
-      { href: "/dropship", label: "My dropship store" },
-      { href: "/warehouse", label: "My stock (3PL)" },
-      { href: "/turnkey-projects", label: "My turnkey projects" },
-      { href: "/shipments", label: "My shipments" },
-      { href: "/integrations", label: "My sales channels" },
-    ],
-  },
-  {
-    group: "SERVICES",
-    items: [
-      { href: "/pools", label: "MOQ pools" },
-      { href: "/brand", label: "Make My Brand" },
-      { href: "/visit-china", label: "Visit China" },
-    ],
-  },
-  {
-    group: "ACCOUNTS",
-    items: [
-      { href: "/wallet", label: "Wallet" },
-      { href: "/invoices", label: "Invoices" },
-      { href: "/plan", label: "Plan" },
-      { href: "/support", label: "Support" },
-    ],
-  },
+  { group: "Home", items: [
+    { href: "/octo", label: "Ask Octo" },
+    { href: "/dashboard", label: "Dashboard" },
+  ] },
+  { group: "Sourcing", items: [
+    { href: "/products", label: "Products" },
+    { href: "/requests", label: "RFQs" },
+    { href: "/quotes", label: "Quotes" },
+    { href: "/sample", label: "Samples" },
+    { href: "/pools", label: "MOQ pools" },
+  ] },
+  { group: "Commerce", items: [
+    { href: "/orders", label: "Orders" },
+    { href: "/orders/approvals", label: "Approvals & limits" },
+    { href: "/dropship", label: "Dropshipping" },
+    { href: "/integrations", label: "Sales channels" },
+  ] },
+  { group: "Manufacturing", items: [
+    { href: "/brand/new", label: "Private label" },
+    { href: "/brand", label: "Brand projects" },
+    { href: "/turnkey", label: "Turnkey" },
+    { href: "/turnkey-projects", label: "Turnkey projects" },
+    { href: "/visit-china", label: "Visit China" },
+  ] },
+  { group: "Logistics", items: [
+    { href: "/warehouse", label: "Warehouse" },
+    { href: "/shipping", label: "Shipping" },
+    { href: "/shipments", label: "Tracking" },
+  ] },
+  { group: "Finance", items: [
+    { href: "/wallet", label: "Wallet" },
+    { href: "/pay", label: "Payments" },
+    { href: "/invoices", label: "Invoices" },
+    { href: "/refund", label: "Refunds" },
+  ] },
+  { group: "Account", items: [
+    { href: "/settings", label: "Settings" },
+    { href: "/verification", label: "KYC" },
+    { href: "/settings/team", label: "Team" },
+    { href: "/settings/security", label: "Security" },
+    { href: "/plan", label: "Subscription" },
+  ] },
+  { group: "Support", items: [
+    { href: "/support", label: "Tickets" },
+    { href: "/documents", label: "Documents" },
+    { href: "/notifications", label: "Notifications" },
+  ] },
 ];
-
-/** Which tab a route belongs to. The active tab must always match the page. */
-export const SECTION: Record<string, { label: string; href: string }> = {
-  "/": { label: "Ask Octo", href: "/octo" },
-  "/search": { label: "Dashboard", href: "/dashboard" },
-  "/notifications": { label: "Dashboard", href: "/dashboard" },
-  "/products": { label: "Sourcing", href: "/products" },
-  "/dashboard": { label: "Dashboard", href: "/dashboard" },
-  "/cart": { label: "Sourcing", href: "/products" },
-  "/dropship-catalogue": { label: "Dropship", href: "/dropship-catalogue" },
-  "/turnkey": { label: "Turnkey", href: "/turnkey" },
-  "/requests": { label: "Requests", href: "/requests" },
-  "/rfq": { label: "Requests", href: "/requests" },
-  "/quotes": { label: "Quotes", href: "/quotes" },
-  "/orders": { label: "Orders", href: "/orders" },
-  "/shipments": { label: "My shipments", href: "/shipments" },
-  "/wallet": { label: "Wallet", href: "/wallet" },
-  "/pay": { label: "Wallet", href: "/wallet" },
-  "/invoices": { label: "Invoices", href: "/invoices" },
-  "/documents": { label: "Documents", href: "/documents" },
-  "/plan": { label: "Plan", href: "/plan" },
-  "/pools": { label: "MOQ pools", href: "/pools" },
-  "/dropship": { label: "My store", href: "/dropship" },
-  "/warehouse": { label: "My stock", href: "/warehouse" },
-  "/turnkey-projects": { label: "My projects", href: "/turnkey-projects" },
-  "/brand": { label: "Make My Brand", href: "/brand" },
-  "/integrations": { label: "My channels", href: "/integrations" },
-  "/visit-china": { label: "Visit China", href: "/visit-china" },
-  "/verification": { label: "Business verification", href: "/verification" },
-  "/settings": { label: "Settings", href: "/settings" },
-  "/octo": { label: "Ask Octo", href: "/octo" },
-  "/support": { label: "Support", href: "/support" },
-  "/help": { label: "Support", href: "/support" },
-  "/terms": { label: "Settings", href: "/settings" },
-  "/style": { label: "Buttons", href: "/style/buttons" },
-};
-
-/** Pinned tabs followed by the current page when needed. */
-export const PINNED = [
-  SECTION["/octo"],
-  { label: "Dashboard", href: "/dashboard" },
-  { label: "Sourcing", href: "/products" },
-  { label: "Quotes", href: "/quotes" },
-  { label: "Orders", href: "/orders" },
-  { label: "Wallet", href: "/wallet" },
-];
-
-export function sectionFor(pathname: string) {
-  const exact = SECTION[pathname];
-  if (exact) return exact;
-  const base = "/" + (pathname.split("/")[1] ?? "");
-  return SECTION[base] ?? SECTION["/"];
+const modules = NAV.flatMap(g => g.items).sort((a,b)=>b.href.length-a.href.length);
+export const SECTION: Record<string,{label:string;href:string}> = Object.fromEntries(modules.map(m=>[m.href,m]));
+export const PINNED = ["/octo","/dashboard","/products","/quotes","/orders","/wallet"].map(p=>SECTION[p]);
+export function sectionFor(path:string) {
+  const aliases:Record<string,string> = {"/rfq":"/requests","/cart":"/products","/dropship-catalogue":"/dropship","/account/invitations":"/settings/team","/help":"/support","/terms":"/settings","/verify-account":"/settings/security"};
+  const first = Object.keys(aliases).find(k=>path===k||path.startsWith(k+"/"));
+  if(first)return SECTION[aliases[first]];
+  if(path==="/search")return {href:path,label:"Search"};
+  return modules.find(m=>path===m.href||path.startsWith(m.href+"/")) ?? SECTION["/octo"];
 }

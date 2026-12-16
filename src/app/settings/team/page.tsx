@@ -1,3 +1,4 @@
+import {BusinessTeam} from "./BusinessTeam";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
 import {Shell} from "@/components/shell/Shell";
@@ -26,7 +27,7 @@ async function load(){
   const team=settings.data as unknown as Team|null;
   if(settings.error||members.error||!team||!Array.isArray(team.team)||!Array.isArray(team.invites))return null;
   const roles=new Map(members.data?.map(m=>[m.user_id,m.member_role]));
-  const owner=team.my_role==="owner" && roles.has(user.id);
+  const owner=team.my_role==="owner" && roles.get(user.id)==="owner";
   return {team,roles,owner,canEdit:owner&&["on","paused"].includes(team.dropship_status),supabase,user};
 }
 async function change(kind:string,id:string,_:FormState,form:FormData):Promise<FormState>{
@@ -62,16 +63,16 @@ async function change(kind:string,id:string,_:FormState,form:FormData):Promise<F
   redirect(path+"?done="+(kind==="invite"&&form.has("deliver")?"queued":kind));
 }
 function Roles({value="support"}:{value?:string}){
-  return <select className={field} name="role" aria-label="Dropshipping role" defaultValue={value}><option value="support">Support</option><option value="manager">Manager</option></select>;
+  return <select className={field} name="role" aria-label="Dropshipping role" defaultValue={value}>{value==="unassigned"&&<option value="unassigned" disabled>Choose a role to grant access</option>}<option value="support">Support</option><option value="manager">Manager</option></select>;
 }
-export default async function TeamPage({searchParams}:{searchParams:Promise<{done?:string}>}){
+export default async function TeamPage({searchParams}:{searchParams:Promise<{done?:string;business?:string}>}){
  const ctx=await load();
- const {done}=await searchParams;
+ const {done,business}=await searchParams;
  const head=<PageHead title="Team access" actions={<ButtonLink href="/settings#team">Settings</ButtonLink>}/>;
- if(!ctx)return <Shell>{head}<Card title="Team management unavailable"><p className="mb-3 text-sm">This page needs a single company with dropshipping settings available. Check your company members in Settings or contact support.</p><ButtonLink href="/support/new">Contact support</ButtonLink></Card></Shell>;
+ if(!ctx)return <Shell>{head}<BusinessTeam done={business}/></Shell>
  const {team,roles,owner,canEdit,supabase}=ctx;
  const activity=owner?await (supabase.rpc.bind(supabase) as unknown as (name:"customer_team_activity")=>PromiseLike<{data:Activity[]|null;error:unknown}>)("customer_team_activity"):null;
- return <Shell>{head}
+ return <Shell>{head}<BusinessTeam done={business}/><h2 className="mb-2 text-lg font-bold">Dropshipping team</h2>
  <p className="mb-3 text-sm">Your dropshipping role · <strong>{humanise(team.my_role)}</strong></p>
  {done && <p role="status" className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">{done==="queued"?"Invitation created and queued for email delivery.":done==="invite"?"Invitation created. Share the sign-in instructions below.":done==="cancel"?"Invitation cancelled.":done==="remove"?"Company membership removed.":"Dropshipping role updated."}</p>}
  <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,36%)]">
@@ -100,6 +101,7 @@ export default async function TeamPage({searchParams}:{searchParams:Promise<{don
  </div>
  <div className="min-w-0 space-y-4">
  <Card title="Dropshipping permissions"><div className="space-y-2 text-sm">
+ <p><strong>Unassigned</strong> gives no dropshipping role. Company permissions are managed separately above.</p>
  <p><strong>Support</strong> can view records, correct addresses and handle requests.</p>
  <p><strong>Manager</strong> also manages products, pricing, setup, branding, order payments and cancellations.</p>
  <p><strong>Owner</strong> has full dropshipping access and manages the team.</p>

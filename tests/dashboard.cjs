@@ -64,6 +64,7 @@ test("guest, single buyer, multi-company, unauthorized selector and partial read
     walletReads = 0;
   const data = load("app/dashboard/data.ts", {
     "./metrics": metrics,
+    "@/lib/statement": load("lib/statement.ts"),
     "@/lib/wallet": {
       loadWallet: async () => {
         walletReads++;

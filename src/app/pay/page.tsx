@@ -1,37 +1,49 @@
-import { Shell } from "@/components/shell/Shell";
-import { ButtonLink } from "@/components/catalogue/parts";
-import { Breadcrumb } from "@/components/detail";
+import Link from "next/link";
+import {Shell} from "@/components/shell/Shell";
+import {ButtonLink,LoadFailed} from "@/components/catalogue/parts";
+import {Card,PageHead,formatDate} from "@/components/detail";
+import {getViewer} from "@/lib/viewer";
+import {NoCompanyState,SignInState} from "@/components/states";
+import {humanise,money} from "@/lib/status";
+import {orderRefs} from "@/lib/orders";
 
-export const dynamic = "force-dynamic";
-
-/**
- * STUB — Pay an order. Deliberately not built.
- *
- * There is no customer-callable function that charges the wallet for GOODS
- * without creating an escrow hold (GAPS.md, "Blocking: paying for goods from
- * the wallet"). pay_with_protection_wallet creates a hold; pay_service_proforma
- * refuses documents with an order_id; wallet_charge is service-role only.
- * This page calls no function. Build it when pay_order_from_wallet() exists.
- */
-export default function PayStub() {
-  return (
-    <Shell>
-      <Breadcrumb items={[{ label: "Wallet", href: "/wallet" }, { label: "Pay an order" }]} />
-      <h1 className="text-[19px] leading-7 font-bold text-heading">Pay an order</h1>
-      <div className="mt-4 max-w-[760px] rounded-card border border-line bg-white p-4">
-        <p className="text-[13px] font-semibold text-heading">
-          Paying an order from your wallet is not available in the portal yet.
-        </p>
-        <p className="mt-1 text-[13px] text-[#6B7280]">
-          Nothing has been charged. Select your order and request payment instructions from its details page.
-        </p>
-        <div className="mt-3 flex gap-2">
-          <ButtonLink href="/orders" primary>
-            Select order
-          </ButtonLink>
-          <ButtonLink href="/invoices">See invoices</ButtonLink>
-        </div>
+type Payment={id:string;order_id:string|null;purpose:string;method:string;amount_cents:number;currency:string;status:string;created_at:string;confirmed_at:string|null};
+type Due={code:string;status:string;total_cents:number;paid_cents:number;currency:string;deposit_cents:number;balance_due_at:string|null};
+export default async function Payments({searchParams}:{searchParams:Promise<{page?:string}>}){
+ const {user,orgIds,supabase}=await getViewer();
+ const heading=<PageHead title="Payments" actions={<><ButtonLink href="/wallet#statements">Statements</ButtonLink><ButtonLink href="/invoices">Invoices</ButtonLink></>}/>;
+ if(!user||!orgIds.length)return <Shell>{heading}{!user?<SignInState what="payments"/>:<NoCompanyState what="payments"/>}</Shell>;
+ const page=Math.min(100000,Math.max(1,Number.parseInt((await searchParams).page??"1",10)||1));
+ const [payments,orders]=await Promise.all([
+  supabase.from("payments").select("id,order_id,purpose,method,amount_cents,currency,status,created_at,confirmed_at",{count:"exact"}).in("org_id",orgIds).order("created_at",{ascending:false}).order("id").range((page-1)*30,page*30-1).returns<Payment[]>(),
+  supabase.from("orders").select("code,status,total_cents,paid_cents,currency,deposit_cents,balance_due_at").in("org_id",orgIds).in("status",["pi_issued","deposit_pending","balance_pending"]).order("created_at",{ascending:false}).returns<Due[]>()
+ ]);
+ const refs=await orderRefs(supabase,(payments.data??[]).map(p=>p.order_id),"payments");
+ const outstanding=(orders.data??[]).filter(o=>o.total_cents>o.paid_cents);
+ return <Shell>{heading}
+  <div className="space-y-4">
+    <Card title="Orders awaiting payment">
+      {orders.error?<LoadFailed what="Outstanding orders"/>:!outstanding.length?<p className="text-sm">No orders are awaiting payment.</p>:outstanding.map(o=>
+        <article key={o.code} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 text-sm">
+          <div><Link className="font-semibold text-primary underline" href={"/orders/"+encodeURIComponent(o.code)}>{o.code}</Link> · {humanise(o.status)}
+          <p>Outstanding {money(o.total_cents-o.paid_cents,o.currency)}{o.status==="deposit_pending"&&" · Deposit remaining "+money(Math.max(0,o.deposit_cents-o.paid_cents),o.currency)}{o.balance_due_at&&" · Balance due "+formatDate(o.balance_due_at)}</p></div>
+          <ButtonLink href={"/support/new?payment="+encodeURIComponent(o.code)}>Request payment instructions</ButtonLink>
+        </article>)}
+    </Card>
+    <Card title="Payment history" aside={<Link href="/refund" className="text-primary underline">Refunds</Link>}>
+      {payments.error?<LoadFailed what="Payments"/>:!payments.data?.length?<p className="text-sm">No payments on this page.</p>:payments.data.map(p=>{
+        const order=p.order_id?refs.get(p.order_id):null;
+        return <article key={p.id} className="flex flex-wrap justify-between gap-3 border-b border-line py-3 text-sm">
+          <div><strong>{humanise(p.purpose)}</strong>{order&&<> · <Link className="text-primary underline" href={"/orders/"+encodeURIComponent(order.code)}>{order.code}</Link></>}
+          <p>{formatDate(p.confirmed_at??p.created_at)} · {humanise(p.method)}</p></div>
+          <div><strong>{money(p.amount_cents,p.currency)}</strong><p>{humanise(p.status)}</p></div>
+        </article>
+      })}
+      <div className="mt-3 flex flex-wrap gap-3">
+        {page>1&&<ButtonLink href={"/pay?page="+(page-1)}>Previous</ButtonLink>}
+        {page*30<(payments.count??0)&&<ButtonLink href={"/pay?page="+(page+1)}>Next</ButtonLink>}
       </div>
-    </Shell>
-  );
+    </Card>
+  </div>
+ </Shell>;
 }

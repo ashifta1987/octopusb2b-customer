@@ -1,3 +1,4 @@
+import {issuedStatuses} from "@/lib/statement";
 import type { Row } from "@/lib/types";
 import type { getViewer } from "@/lib/viewer";
 import { collect } from "./metrics";
@@ -96,6 +97,7 @@ export async function readAccount(db: Client, org: string, single: boolean) {
             "id,number,status,doc_type,amount_cents,paid_cents,currency,due_at",
             count,
           )
+          .in("status",issuedStatuses)
           .eq("org_id", org)
           .order("id")
           .range(i, i + 499)

@@ -1,5 +1,13 @@
 const P: Record<string, string> = {
   "Ask Octo": "M4 4h16v13H9l-5 4zM8 10h1M12 10h1M16 10h1",
+  Tracking:"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0zM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  Payments:"M2 5h20v14H2zM2 10h20M6 15h3",
+  Refunds:"M3 10h12a6 6 0 0 1 0 12h-3M9 4l-6 6 6 6",
+  KYC:"M3 4h18v16H3zM7 10h3M7 14h4M14 12l2 2 3-4",
+  Team:"M14 21v-2a6 6 0 0 0-12 0v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4a4 4 0 0 1 0 7M17 14q5 1 5 7",
+  Security:"M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5",
+  Notifications:"M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 21h4",
+  "Approvals & limits":"M4 4h16v16H4zM8 12l3 3 5-6",
   Dashboard:
     "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   "Sourcing catalogue": "M21 8l-9-5-9 5 9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
@@ -47,6 +55,8 @@ export function Icon({
   size?: number;
   color?: string;
 }) {
+  const aliases:Record<string,string> = {Products:"Sourcing",RFQs:"Requests",Samples:"Sourcing catalogue",Dropshipping:"Dropship","Sales channels":"My channels","Private label":"Make My Brand","Brand projects":"My projects","Turnkey projects":"My turnkey projects",Warehouse:"My stock",Shipping:"My shipments",Subscription:"Plan",Tickets:"Support",Documents:"Requests"};
+  name=aliases[name]??name;
   const d = P[name] ?? P.Dashboard;
   const c = CIRCLE[name];
   return (
