@@ -1,3 +1,4 @@
+import { destinations, productParcel, isDutyPaid } from "@/lib/shipping-parcel";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, PlainText, Table, usdCents } from "@/components/detail";
@@ -55,11 +56,10 @@ export default async function DropshipProductPage({
   const { data: countries, error: cErr } = await rpc(supabase, "get_dropship_countries");
   if (cErr) console.error("[dropship-product] get_dropship_countries failed:", cErr.message);
   const listed = countries ?? [];
-  const codes = "AW AF AO AI AX AL AD AE AR AM AS AQ TF AG AU AT AZ BI BE BJ BQ BF BD BG BH BS BA BL BY BZ BM BO BR BB BN BT BV BW CF CA CC CH CL CN CI CM CD CG CK CO KM CV CR CU CW CX KY CY CZ DE DJ DM DK DO DZ EC EG ER EH ES EE ET FI FJ FK FR FO FM GA GB GE GG GH GI GN GP GM GW GQ GR GD GL GT GF GU GY HK HM HN HR HT HU ID IM IN IO IE IR IQ IS IL IT JM JE JO JP KZ KE KG KH KI KN KR KW LA LB LR LY LC LI LK LS LT LU LV MO MF MA MC MD MG MV MX MH MK ML MT MM ME MN MP MZ MR MS MQ MU MW MY YT NA NC NE NF NG NI NU NL NO NP NR NZ OM PK PA PN PE PH PW PG PL PR KP PT PY PS PF QA RE RO RU RW SA SD SN SG GS SH SJ SB SL SV SM SO PM RS SS ST SR SK SI SE SZ SX SC SY TC TD TG TH TJ TK TM TL TO TT TN TR TV TW TZ UG UA UM UY US UZ VA VC VE VG VI VN VU WF WS YE ZA ZM ZW".split(" ");
-  const markets = Array.from(new Set([...codes, ...listed.map(c => c.country)]))
+  const markets = destinations
     .map(country => ({country, has_active_routes: listed.some(c => c.country === country && c.has_active_routes)}))
     .sort((a,b) => (countryName(a.country) ?? a.country).localeCompare(countryName(b.country) ?? b.country, "en"));
-  const served = listed.filter((c) => c.has_active_routes);
+  const served = listed.filter((c) => c.has_active_routes && destinations.includes(c.country));
   const wanted = firstParam(sp.country)?.toUpperCase();
   // Honour an explicit choice even when that market has no route yet, so the
   // picker can say so instead of silently snapping back to another country.
@@ -137,9 +137,7 @@ export default async function DropshipProductPage({
       daysMax: r.daysMax,
       handlingDaysMin: r.handlingDaysMin,
       handlingDaysMax: r.handlingDaysMax,
-      // Octopus ships duty paid: the carrier clears and the duty sits inside
-      // the shipping figure, so the merchant owes nothing at the border.
-      dutyPaid: true,
+      dutyPaid: isDutyPaid(r.incoterm),
       cheapest: r.landedCents != null && r.landedCents === minLanded,
       fastest: r.daysMax != null && r.daysMax === minDays,
     }))
@@ -147,7 +145,7 @@ export default async function DropshipProductPage({
 
   const countryLabel = countryName(country) ?? country;
   let quotes: Freight[] = [];
-  if (!hereRoutes.length && !p.hasMagnet && !p.hasPowder) {
+  if (!hereRoutes.length && !p.hasMagnet && !p.hasPowder && !(p.hasBattery && p.hasLiquid)) {
     const client = supabase as unknown as {
       rpc(name: "catalogue_shipping_estimates", args: {p_product:string; p_country:string}): Promise<{data:Freight[] | null;error:unknown}>;
     };
@@ -160,10 +158,9 @@ export default async function DropshipProductPage({
   }
   const raw = parcelData as unknown as {dimensions_cm?:Record<string,number>;product?:{dimensions_cm?:Record<string,number>}} | null;
   const box=raw?.product?.dimensions_cm ?? raw?.dimensions_cm;
-  const [lengthCm,widthCm,heightCm]=["l","w","h"].map(k=>Math.ceil(Number(box?.[k])));
-  const trial=!hereRoutes.length && !p.hasMagnet && !p.hasPowder && !(p.hasBattery && p.hasLiquid) &&
-    p.weightG && p.weightG>0 && [lengthCm,widthCm,heightCm].every(v=>v>0&&v<=300)
-    ? JSON.stringify({country,weightG:p.weightG,lengthCm,widthCm,heightCm,battery:!!p.hasBattery,liquid:!!p.hasLiquid}) : null;
+  const packed = productParcel(p, box, country);
+  const trial = packed?.trial ?? null;
+  const allDdp = lanes.length > 0 && lanes.every(lane => lane.dutyPaid);
   const bestLanded = Number.isFinite(minLanded) ? minLanded : null;
 
   const restricted = [
@@ -211,6 +208,11 @@ export default async function DropshipProductPage({
                 { label: "Customs code (HS)", value: p.hsCode },
                 { label: "Country of origin", value: p.origin },
                 { label: "Weight", value: p.weightG != null ? `${p.weightG.toLocaleString()} g` : null },
+                {
+                  label: "Packed dimensions", value: packed ? packed.cm.join(" × ") + " cm" : null,
+                },
+                { label: "Volumetric weight", value: packed ? packed.volumeG + " g" : null },
+                { label: "Reference chargeable weight", value: packed ? packed.referenceG + " g" : null },
                 {
                   label: "Who can see it",
                   value: p.onlyForYou ? "Only your company" : "Merchants with dropshipping",
@@ -276,8 +278,8 @@ export default async function DropshipProductPage({
                   {bestLanded != null ? usdCents(bestLanded) : "—"}
                 </div>
               </div>
-              {bestLanded != null && (
-                <Chip tone="green">Duty paid, nothing to pay at the door</Chip>
+              {allDdp && (
+                <Chip tone="green">Delivered duty paid (DDP)</Chip>
               )}
             </div>}
           </div>
@@ -291,15 +293,23 @@ export default async function DropshipProductPage({
             </div>
 
             {lanes.length > 0 ? (
-              <LandedPanel key={country} lanes={lanes} countryLabel={countryLabel} />
+              <>
+                <LandedPanel key={country} lanes={lanes} countryLabel={countryLabel} />
+                {trial && <details className="mt-3" key={country + id}>
+                  <summary className="cursor-pointer text-sm font-semibold">Compare live parcel estimates</summary>
+                  <p className="my-2 text-xs">This comparison does not change your published route or its terms.</p>
+                  <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} manualStart />
+                </details>}
+              </>
             ) : (
-              <ShippingEstimate trial={trial} key={id+country} quotes={quotes} destination={countryLabel} goods={unitCents} grams={p.weightG ?? null} />
+              <ShippingEstimate trial={trial} key={id+country} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} />
             )}
 
+            {packed && <p className="mt-2 text-xs text-[#52647A]">Reference weight uses the larger of actual and volumetric weight (cm³ ÷ 5,000 in kg), rounded up to 100 g. Live prices use the carrier’s own rules and whole-centimetre box dimensions.</p>}
             {bestLanded != null && <p className="mt-3 text-[12px] text-[#6B7280]">
-              Duty and import tax are cleared by our shipping partner and are already inside the shipping figure, so
-              your buyer pays nothing at the door. Rates follow the carrier rate card in force; when it changes you
-              see the new landed cost before it reaches your pricing.
+              {allDdp ? "These routes include import duties under DDP terms." :
+                "Check each route’s terms. Import duties and taxes may be due on delivery for routes without DDP."}
+              {" "}Confirm the latest shipping price before listing.
             </p>}
           </section>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { needsPostcode, validPostcode, type TrialParcel } from "@/lib/shipping-parcel";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition, useEffect } from "react";
 function usd(cents: number) {
@@ -212,44 +213,58 @@ export function CountryPicker({
 
 export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
 
-export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial }: {
-  trial: string | null;
+export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false }: {
+  trial: TrialParcel | null; manualStart?: boolean;
   quotes: Freight[]; goods: number | null; grams: number | null; destination: string;
 }) {
+  const required = !!trial && needsPostcode(trial.country);
+  const [postcode, setPostcode] = useState("");
+  const [request, setRequest] = useState<{ postcode: string } | null>(
+    trial && !required && !manualStart ? { postcode: "" } : null
+  );
   const [live, setLive] = useState<Freight[]>([]);
-  const [checking, setChecking] = useState(Boolean(trial));
+  const [checking, setChecking] = useState(!!request);
   const [notice, setNotice] = useState("");
-  const quotes = live.length ? [...live, ...cards.filter(c=>c.carrier!=="primary")].sort((a,b)=>(a.usdCents??Infinity)-(b.usdCents??Infinity)) : cards;
-  useEffect(()=>{
-    if(!trial) return;
-    const ctl=new AbortController();
-    async function loadRates(){
-      try{
-        const res=await fetch("/api/shipping-trial",{method:"POST",headers:{"Content-Type":"application/json"},body:trial,signal:ctl.signal});
-        if(!res.ok){
-          if(!ctl.signal.aborted)setNotice(res.status===403?"Company verification is required for live rates.":"Live pricing unavailable. Check My Shipments to retry.");
+  const quotes = live.length ? live : cards;
+  const [index, setIndex] = useState(cards.length ? 0 : -1);
+  // Depend on the payload, not the server component's object identity.
+  const payload = trial && request ? JSON.stringify({ ...trial, postcode: request.postcode }) : null;
+  const actualG = trial?.weightG;
+  const [retry, refresh] = useState(0);
+  useEffect(() => {
+    if (!payload) return;
+    const ctl = new AbortController();
+    async function loadRates() {
+      try {
+        const res = await fetch("/api/shipping-trial", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: ctl.signal,
+        });
+        if (!res.ok) {
+          if (!ctl.signal.aborted) setNotice(res.status === 403 ? "Verify your company to see live prices." :
+            res.status === 429 ? "Too many checks. Wait a minute and try again." :
+            res.status === 400 ? "Check the postcode and parcel details." : "Live pricing unavailable. Retry the check.");
           return;
         }
-        const {options}=await res.json();
-        if(ctl.signal.aborted) return;
-        if(!options.length){setNotice("No eligible live rate for this parcel.");return;}
-        setLive(options.map((o:{serviceName:string;serviceCode:string;priceMinor:number})=>({
-          carrier:"primary",title:o.serviceName,service:o.serviceCode,zone:"",grams:grams??0,fen:0,usdCents:o.priceMinor,date:"Live API",live:true
+        const { options } = await res.json();
+        if (ctl.signal.aborted) return;
+        if (!options.length) { setNotice("No eligible live rate for this parcel and destination."); return; }
+        setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number}) => ({
+          carrier:"primary", title:o.serviceName, service:o.serviceCode, zone:"", grams:actualG, fen:0,
+          usdCents:o.priceMinor, date:"Live API", live:true
         })));
         setIndex(0);
-      }catch{if(!ctl.signal.aborted)setNotice("Live pricing unavailable. Check My Shipments to retry.");}
-      finally{if(!ctl.signal.aborted)setChecking(false);}
+      } catch { if (!ctl.signal.aborted) setNotice("Live prices unavailable. Retry the check."); }
+      finally { if (!ctl.signal.aborted) setChecking(false); }
     }
     void loadRates();
-    return ()=>ctl.abort();
-  },[trial,grams]);
+    return () => ctl.abort();
+  }, [payload, actualG, retry]);
   const [rate, setRate] = useState("");
   const [fixed, setFixed] = useState("");
   const [weight, setWeight] = useState(grams ? String(grams) : "");
   const [extras, setExtras] = useState("");
   const [sale, setSale] = useState("");
   const [fx, setFx] = useState("");
-  const [index, setIndex] = useState(quotes.length ? 0 : -1);
   const quote = quotes[index];
   const amount = (v: string) => /^\d{1,8}([.,]\d{1,4})?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
   const g = amount(weight);
@@ -265,13 +280,30 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
     </label>
   );
-  if(checking) return <p role="status" className="p-4 text-sm">Checking live shipping prices to {destination}…</p>;
   return <div className="space-y-4 rounded-card border border-line bg-white p-4">
     <p className="text-sm font-semibold">Shipping estimate to {destination} · one piece</p>
+    {trial ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => {
+      e.preventDefault();
+      if (!validPostcode(trial.country, postcode)) { setNotice("Enter a valid destination postcode."); return; }
+      setNotice(""); setLive([]); setIndex(cards.length ? 0 : -1); setChecking(true);
+      setRequest({ postcode: postcode.trim() }); refresh(n => n + 1);
+    }}>
+      <label className="grid min-w-0 flex-1 gap-1 text-xs">Destination postcode {required ? "(required)" : "(optional)"}
+        <input className="h-10 rounded-control border border-line px-2" autoComplete="postal-code" maxLength={20}
+          value={postcode} required={required} onChange={e=>{
+            setPostcode(e.target.value); setLive([]); setIndex(cards.length ? 0 : -1);
+            setChecking(false); setRequest(null); setNotice("");
+          }} />
+      </label>
+      <button type="submit" disabled={checking} className="h-10 rounded-control bg-[#153B68] px-4 text-sm font-semibold text-white disabled:opacity-60">
+        {checking ? "Checking…" : "Check live rates"}
+      </button>
+    </form> : <p className="text-xs">Live pricing needs confirmed parcel measurements and eligible goods. Request a manual review before shipping.</p>}
+    {checking && <p role="status" className="text-xs">Checking rates to {destination}…</p>}
     {notice && <p role="status" className="text-xs">{notice}</p>}
-    <p className="text-xs">{quotes.length ? "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "No published rate for this destination. Enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
+    <p className="text-xs">{quotes.length ? (live.length ? "Live selling rates. " : "Reviewed rate card estimates. ") + "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
+      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g {q.live ? "actual" : "billable"} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">

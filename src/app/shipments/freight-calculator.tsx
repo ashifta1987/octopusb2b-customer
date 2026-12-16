@@ -1,9 +1,10 @@
 "use client";
+import { destinations, referenceWeight, needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import styles from "./price-checker.module.css";
 import { useRef, useState, type FormEvent } from "react";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
-const countries="AW AF AO AI AX AL AD AE AR AM AS AQ TF AG AU AT AZ BI BE BJ BQ BF BD BG BH BS BA BL BY BZ BM BO BR BB BN BT BV BW CF CA CC CH CL CN CI CM CD CG CK CO KM CV CR CU CW CX KY CY CZ DE DJ DM DK DO DZ EC EG ER EH ES EE ET FI FJ FK FR FO FM GA GB GE GG GH GI GN GP GM GW GQ GR GD GL GT GF GU GY HK HM HN HR HT HU ID IM IN IO IE IR IQ IS IL IT JM JE JO JP KZ KE KG KH KI KN KR KW LA LB LR LY LC LI LK LS LT LU LV MO MF MA MC MD MG MV MX MH MK ML MT MM ME MN MP MZ MR MS MQ MU MW MY YT NA NC NE NF NG NI NU NL NO NP NR NZ OM PK PA PN PE PH PW PG PL PR KP PT PY PS PF QA RE RO RU RW SA SD SN SG GS SH SJ SB SL SV SM SO PM RS SS ST SR SK SI SE SZ SX SC SY TC TD TG TH TJ TK TM TL TO TT TN TR TV TW TZ UG UA UM UY US UZ VA VC VE VG VI VN VU WF WS YE ZA ZM ZW".split(" ").map(code=>({code,name:names.of(code)??code}))
+const countries=destinations.map(code=>({code,name:names.of(code)??code}))
   .sort((a,b)=>a.name.localeCompare(b.name,"en"));
 type Rate={serviceName:string;serviceCode:string;currency:string;priceMinor:number;daysMin?:number|null;daysMax?:number|null;source:string;carrier?:string;cnyMinor?:number;fxDate?:string};
 const staff=false;
@@ -31,11 +32,12 @@ export function FreightCalculator(){
   const [box,setBox]=useState([0,0,0]);
   const [value,setValue]=useState(0);
   const [savedAt,stamp]=useState("");
-  const volume=box.reduce((a,b)=>a*b,1)/5000;
+  const weights=referenceWeight(Math.round(weight*1000),box);
+  const volume=(weights?.volumeG ?? 0)/1000;
   const dims=box.join(" × ")+" cm";
   const where=dest?[names.of(dest),post].filter(Boolean).join(" · "):"";
   const parcel=[where,kg(weight),dims,goods[goodsType]].join(" · ");
-  const needPost=["AU","MY","AR","PH"].includes(dest)&&!post.trim();
+  const needPost=needsPostcode(dest)&&!post.trim();
   const supported=goodsType!==4;
   function clear(){
     active.current?.abort();active.current=null;setRows([]);setMessage("");setBusy(false);
@@ -45,17 +47,18 @@ export function FreightCalculator(){
     e.preventDefault();clear();
     if(!supported){setMessage("Special goods need a shipping review. Include the material and parcel details in your request.");return}
     if(needPost){setMessage("This destination has multiple delivery zones. Add a postcode to check the price.");return}
+    if(!weights || !validPostcode(dest,post)){setMessage("Check the packed dimensions, weight and postcode.");return}
     const data=new FormData(e.currentTarget);
     const country=String(data.get("country"));
     const body={country,weightG:Math.round(weight*1000),postcode:post.trim(),
-      lengthCm:box[0],widthCm:box[1],heightCm:box[2],
+      lengthCm:Math.ceil(box[0]),widthCm:Math.ceil(box[1]),heightCm:Math.ceil(box[2]),
       battery:goodsType===1,liquid:goodsType===2,...(staff?{warehouse:"FS-01"}:{})};
     const ctl=new AbortController();active.current=ctl;setBusy(true);
     try{
       const response=await fetch(staff?"/api/logistics/quotes":"/api/shipping-trial",{
         method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify(body)
       });
-      if(!response.ok) throw Error(response.status===403?(staff?"Staff access and two-factor sign-in required.":"Verify your company before requesting live prices."):
+      if(!response.ok) throw Error(response.status===401?"Sign in again to check rates.":response.status===403?(staff?"Staff access and two-factor sign-in required.":"Verify your company before requesting live prices."):
         response.status===429?"Too many checks. Try again in a minute.":response.status===400?"Check your parcel details and postcode.":"Live pricing is unavailable. Please retry.");
       const result=await response.json();
       if(!Array.isArray(result.options)) throw Error("Sign in again to check rates.");
@@ -80,8 +83,8 @@ export function FreightCalculator(){
   const other=(r:Rate)=>r.cnyMinor?"≈ "+(cny?money(r.priceMinor,"USD"):money(r.cnyMinor,"CNY")):"";
   const speed=(r:Rate)=>shortest!==Infinity && (r.daysMax??r.daysMin)===shortest;
   const request="/support/new?topic=shipping-check&parcel="+encodeURIComponent([names.of(dest||"CN"),kg(weight),dims,goods[goodsType],focus?.serviceName,focus?.serviceCode,focus?price(focus):""].filter(Boolean).join(" · "));
-  const summary=<div className={S.dims}>{[["Actual",kg(weight)],["Volumetric*",kg(volume)],["Reference*",kg(Math.max(weight,volume))]].map(([title,n])=><div key={title}><small>{title}</small><b>{n}</b></div>)}</div>;
-  const note=<p>* Reference only, using {dims} ÷ 5,000. Service-specific rounding and final billed weight may differ.</p>;
+  const summary=<div className={S.dims}>{[["Actual",kg(weight)],["Volumetric*",kg(volume)],["Reference*",kg((weights?.referenceG ?? 0)/1000)]].map(([title,n])=><div key={title}><small>{title}</small><b>{n}</b></div>)}</div>;
+  const note=<p>* Reference only, using {dims} ÷ 5,000 and rounding up to 100 g. The carrier receives actual grams and whole centimetres rounded up. Final weight can vary by service.</p>;
   if(focus){
     const quote=[focus.serviceName,focus.serviceCode,parcel,savedAt,value>0?"Declared value "+money(Math.round(value*100),"CNY"):"","Shipping estimate "+price(focus),other(focus),transit(focus),"Subject to reweighing, duties and any remote area fees. No booking or payment."].join("\n");
     return <section className={S.pc}>
@@ -123,16 +126,16 @@ export function FreightCalculator(){
         <label>Destination<select required name="country" value={dest} onChange={e=>{
           const form=e.currentTarget.form;setDest(e.target.value);
           if(post && dest){setPost("");return}
-          if(form && form.matches(":valid") && !["AU","MY","AR","PH"].includes(e.target.value))setTimeout(()=>form.requestSubmit(),0);
+          if(form && form.matches(":valid") && !needsPostcode(e.target.value))setTimeout(()=>form.requestSubmit(),0);
         }}><option value="">Select destination</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</select></label>
-        <label>Postcode<input value={post} placeholder={needPost?"Enter postcode":"If applicable"} maxLength={20} onChange={e=>setPost(e.target.value)}/></label>
+        <label>Postcode<input autoComplete="postal-code" required={needsPostcode(dest)} value={post} placeholder={needPost?"Enter postcode":"If applicable"} maxLength={20} onChange={e=>setPost(e.target.value)}/></label>
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
           <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" defaultValue={weight||""} placeholder="1.20" onChange={e=>setWeight(Number(e.target.value))}/></label>
           <label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>
         </div>
-        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" defaultValue={box[i]||""} placeholder={n} min="1" max="300" step="1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
+        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" defaultValue={box[i]||""} placeholder={n} min="0.1" max="300" step="0.1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
         {volume>0&&<p>Volumetric estimate {kg(volume)} (÷5,000). {weight>0&&(weight>=volume?"Actual weight is higher or equal.":"Volumetric weight is higher.")}</p>}
         {box.some(n=>n>100)&&<div className={S.warn}>Large parcel · Confirm size limits and oversize charges before booking.</div>}
         {value>0&&<p>Insurance requires confirmation. The declared value is recorded in the estimate only.</p>}
