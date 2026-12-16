@@ -33,6 +33,17 @@ export function portalHref(href: string | null | undefined): string | null {
     return href;
   }
   const key = clean.slice("/account/".length);
+  if (key === "dropship/catalogue" && new URLSearchParams(query).get("list") === "1") {
+    return "/dropship/pushed?tab=import";
+  }
+  if (key === "dropship/stores/finish") {
+    const params = new URLSearchParams(query);
+    const shop = params.get("shop")?.toLowerCase() ?? "";
+    const receipt = params.get("receipt") ?? "";
+    if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) || shop.length > 255 ||
+        !receipt || receipt.length > 1024) return "/integrations";
+    return "/integrations/shopify/start?" + new URLSearchParams({ shop, receipt });
+  }
   if (key === "brand") {
     const project = new URLSearchParams(query).get("project");
     return project ? "/brand?project=" + encodeURIComponent(project) : "/brand";
