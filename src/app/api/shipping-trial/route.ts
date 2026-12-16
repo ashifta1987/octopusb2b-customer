@@ -1,4 +1,5 @@
 import { getViewer } from "@/lib/viewer";
+import { appUrl } from "@/lib/hosts";
 
 export async function POST(request:Request) {
   const {user,supabase}=await getViewer();
@@ -11,7 +12,7 @@ export async function POST(request:Request) {
     if(error || !ticket) throw Error();
     if(ticket==="verification") return Response.json({}, {status:403});
     if(ticket==="limited") return Response.json({}, {status:429});
-    const r=await fetch("https://hq.octopusb2b.com/api/v1/shipping-trial",{
+    const r=await fetch(appUrl("hq","/api/v1/shipping-trial"),{
       method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",redirect:"error",
       signal:AbortSignal.timeout(25000),body:JSON.stringify({ticket,parcel:JSON.parse(raw)})
     });

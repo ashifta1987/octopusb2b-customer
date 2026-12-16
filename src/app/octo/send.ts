@@ -2,6 +2,7 @@
 
 import { getViewer } from "@/lib/viewer";
 import { requestForOcto } from "./bridge";
+import { appHost } from "@/lib/hosts";
 
 type Row = { id: string; author: string; content: string };
 type Result =
@@ -48,6 +49,7 @@ export async function send(
         session,
         id,
         message.trim(),
+        appHost("hq", process.env.VERCEL_ENV),
       ),
     );
     const body = await response.json();
