@@ -11,7 +11,10 @@ async function request(action: "start" | "verify", proof?: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ proof }), signal: AbortSignal.timeout(30000),
   });
-  if (!res.ok) throw Error("Sandbox unavailable");
+  if (!res.ok) {
+    const info = await res.json().catch(() => ({}));
+    throw new Error(info.code || "session-"+res.status);
+  }
   return res.json();
 }
 
@@ -62,10 +65,10 @@ export function SampleDemoCard() {
         setMessage("Payment incomplete. Check your sandbox card details and try again.");
         setPhase("ready");
       } else setPhase("pending");
-    } catch {
+    } catch (error) {
       if (session.current) setPhase("pending");
       else {
-        setMessage("Could not start the test. Please retry.");
+        setMessage("Could not start the test. Please retry. (" + (error instanceof Error && /^(gateway-\w+|session-\d+|network)$/.test(error.message) ? error.message : "connection") + ")");
         setPhase("ready");
       }
     } finally { locked.current = false; }
