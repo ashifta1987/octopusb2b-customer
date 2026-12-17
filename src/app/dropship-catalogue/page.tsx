@@ -14,12 +14,13 @@ import { getViewer } from "@/lib/viewer";
 import { DropshipNoCompanyState } from "@/components/states";
 import { rpc } from "@/lib/rpc";
 import type { DropshipCatalogueRow, DropshipCountry } from "@/lib/types";
-import { imageUrl, marketPrices, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
+import { baseCosts, imageUrl, marketPrices, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
 import { Flag } from "@/components/catalogue/DestinationPicker";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
 import { COUNTRY_COOKIE, resolveDestination } from "@/lib/destination-memory";
+import { destinations } from "@/lib/shipping-parcel";
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 function countryName(code: string) {
@@ -109,22 +110,42 @@ async function Catalogue({
     );
   }
 
-  // URL choice, then the market remembered from the merchant's last visit,
-  // then the UK default, then the first served market.
+  // Any destination can be chosen. URL choice, then the market remembered
+  // from the merchant's last visit, then the UK default, then the first
+  // served market.
+  const servedCodes = served.map((c) => c.country);
   const country = resolveDestination({
     param: countryParam,
     cookie: (await cookies()).get(COUNTRY_COOKIE)?.value,
-    allowed: served.map((c) => c.country),
+    allowed: destinations,
+    fallback: servedCodes[0],
   }) ?? served[0].country;
+  const isServed = servedCodes.includes(country);
 
+  // Markets without a published lane still get a price: load the products
+  // through a served market (the catalogue RPC needs one) and price freight
+  // to the chosen market from the rate card in a single batch call.
+  const loadCountry = isServed ? country : servedCodes[0];
   const { data, error } = await rpc(supabase, "get_dropship_catalogue", {
-    p_country: country,
+    p_country: loadCountry,
     p_page: page,
     ...(q ? { p_search: q } : {}),
   });
 
   if (error) {
     console.error("[dropship-catalogue] get_dropship_catalogue failed:", error.message);
+  }
+
+  // Cheapest rate-card shipping per product for an estimate-only market.
+  const estimates = new Map<string, number>();
+  if (!isServed && data && data.length) {
+    const client = supabase as unknown as {
+      rpc(name: "catalogue_landed_estimates", args: { p_country: string; p_products: string[] }):
+        Promise<{ data: { product_id: string; shipping_cents: number | null }[] | null; error: { message: string } | null }>;
+    };
+    const res = await client.rpc("catalogue_landed_estimates", { p_country: country, p_products: data.map((r) => r.product_id) });
+    if (res.error) console.error("[dropship-catalogue] catalogue_landed_estimates failed:", res.error.message);
+    for (const e of res.data ?? []) if (e.shipping_cents != null) estimates.set(e.product_id, e.shipping_cents);
   }
 
   const results: DropshipCatalogueRow[] = data ?? [];
@@ -162,9 +183,9 @@ async function Catalogue({
             showPostcode={false}
             label="Ships to"
             current={country}
-            options={[...served]
-              .sort((a, b) => countryName(a.country).localeCompare(countryName(b.country), "en"))
-              .map((c) => ({ country: c.country, label: countryName(c.country), hasRoutes: true }))}
+            options={[...destinations]
+              .sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))
+              .map((c) => ({ country: c, label: countryName(c), hasRoutes: servedCodes.includes(c) }))}
           />
         </div>
         <button type="submit" className={buttonClass.secondary}>
@@ -185,7 +206,11 @@ async function Catalogue({
           {q && <> matching “{q}”</>}
           {pages > 1 && <span className="text-[#6B7280]"> · page {page} of {pages}</span>}
         </p>
-        <p className="text-[12px] text-[#6B7280]">Landed = goods + Octopus processing + shipping, per piece.</p>
+        <p className="text-[12px] text-[#6B7280]">
+          {isServed
+            ? "Landed = goods + Octopus processing + shipping, per piece."
+            : "No published lane yet: landed is estimated from the rate card. Open a product for live rates."}
+        </p>
       </div>
 
       {error ? (
@@ -198,7 +223,7 @@ async function Catalogue({
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3 @min-[640px]/workspace:grid-cols-3 @min-[900px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
           {rows.map((p) => (
-            <DropshipCard key={p.product_id} p={p} country={country} />
+            <DropshipCard key={p.product_id} p={p} country={country} estimate={isServed ? undefined : (estimates.get(p.product_id) ?? null)} />
           ))}
         </div>
       )}
@@ -212,14 +237,25 @@ async function Catalogue({
   );
 }
 
-function DropshipCard({ p, country }: { p: DropshipCatalogueRow; country: string }) {
+function DropshipCard({ p, country, estimate }: {
+  p: DropshipCatalogueRow;
+  country: string;
+  /** Estimate-only market: cheapest rate-card shipping in cents, null when
+   *  the product cannot be estimated, undefined when the market has lanes. */
+  estimate?: number | null;
+}) {
   const href = withParams(`${PATH}/${encodeURIComponent(p.product_id)}`, { country });
   const chip = stockChip(p);
-  const market = marketPrices(p, country);
-  const goods = market.goodsCents ?? unitPriceCents(p);
+  const estimating = estimate !== undefined;
+  const market = estimating ? null : marketPrices(p, country);
+  const base = baseCosts(p);
+  const goods = market?.goodsCents ?? base.goodsCents ?? unitPriceCents(p);
+  const landed = estimating
+    ? estimate != null && goods != null ? goods + (base.processingCents ?? 0) + estimate : null
+    : market?.landedCents ?? null;
   const stock = onHand(p);
   const img = imageUrl(p);
-  const transit = market.daysMin != null && market.daysMax != null ? `${market.daysMin}–${market.daysMax} days` : null;
+  const transit = market && market.daysMin != null && market.daysMax != null ? `${market.daysMin}–${market.daysMax} days` : null;
   const meta = [transit, stock != null ? `${stock.toLocaleString()} on hand` : null, p.min_order_qty > 1 ? `min ${p.min_order_qty.toLocaleString()} pc` : null]
     .filter(Boolean)
     .join(" · ");
@@ -248,10 +284,10 @@ function DropshipCard({ p, country }: { p: DropshipCatalogueRow; country: string
         <div className="mt-3 flex items-end justify-between gap-2 border-t border-line pt-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
-              <Flag code={country} className="!h-[10px] !w-[14px]" /> Landed
+              <Flag code={country} className="!h-[10px] !w-[14px]" /> Landed{estimating ? " · est." : ""}
             </div>
             <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">
-              {market.landedCents != null ? usd(market.landedCents) : "—"}
+              {landed != null ? (estimating ? "~" : "") + usd(landed) : estimating ? <span className="text-[12px] font-semibold text-[#6B7280]">Quote on product page</span> : "—"}
             </div>
           </div>
           <div className="shrink-0 text-right">
