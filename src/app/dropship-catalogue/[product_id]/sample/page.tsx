@@ -81,7 +81,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
             No variant of this product is available for a sample right now. <Link href={"/support/new?sample=" + id} className="font-semibold text-primary">Ask us</Link>
           </p>
         ) : (
-          <SampleQuote
+          <SampleQuote scope={user.id + ":" + orgIds[0]}
             productId={id}
             title={title}
             variants={variants}
@@ -115,4 +115,3 @@ export default async function Sample({ params, searchParams }: { params: Promise
     </Shell>
   );
 }
-
