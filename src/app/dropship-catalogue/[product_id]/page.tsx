@@ -224,6 +224,8 @@ export default async function DropshipProductPage({
   const doorLo = Math.min(...lanes.map((l) => (l.daysMin ?? Infinity) + (l.handlingDaysMin ?? 0)));
   const doorHi = Math.max(...lanes.map((l) => (l.daysMax ?? -Infinity) + (l.handlingDaysMax ?? 0)));
   const doorDays = Number.isFinite(doorLo) && Number.isFinite(doorHi) ? `${doorLo}–${doorHi} days` : null;
+  // Only claim door-to-door when every lane carries warehouse handling days.
+  const doorKnown = lanes.length > 0 && lanes.every((l) => l.handlingDaysMin != null && l.handlingDaysMax != null);
 
   const pickerOptions = markets.map((c) => ({
     country: c.country,
@@ -237,38 +239,39 @@ export default async function DropshipProductPage({
     <Shell>
       <Breadcrumb items={[...crumbs, { label: title }]} />
 
-      {/* ───────── Hero: photo, title, the four numbers a merchant checks first, actions ───────── */}
+      {/* ───────── Hero: title band first (what is it), then photo, the four
+          numbers a merchant checks, and the actions ───────── */}
       <section className="overflow-hidden rounded-card border border-line bg-white">
-        <div className="grid @min-[640px]/workspace:grid-cols-[minmax(200px,260px)_minmax(0,1fr)]">
-          <div className="relative flex items-center justify-center border-b border-line bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-5 @min-[640px]/workspace:border-b-0 @min-[640px]/workspace:border-r">
-            <div className="aspect-square w-full max-w-[260px] @min-[640px]/workspace:max-w-none">
+        <div className="customer-title flex flex-col !items-start gap-2 !rounded-b-none">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">
+            Dropship · ships from Foshan · minimum {p.minOrder ?? 1} pc
+          </div>
+          <h1 className="text-heading">{title}</h1>
+          <div className="flex flex-wrap gap-1.5">
+            {p.modelNo && <Chip tone="grey">Model {p.modelNo}</Chip>}
+            {allDdp && <Chip tone="green">Delivered duty paid</Chip>}
+            {!anyRestricted && restricted.length > 0 && <Chip tone="green">No restricted goods</Chip>}
+            {anyRestricted && <Chip tone="amber">Restricted goods</Chip>}
+            {p.onlyForYou && <Chip tone="blue">Only your company</Chip>}
+          </div>
+        </div>
+
+        <div className="grid gap-4 p-4 @min-[560px]/workspace:grid-cols-[180px_minmax(0,1fr)] @min-[560px]/workspace:p-5">
+          <div className="flex items-start gap-4 @min-[560px]/workspace:block">
+            <div className="relative h-[120px] w-[120px] shrink-0 overflow-hidden rounded-card border border-line bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-2 @min-[560px]/workspace:h-auto @min-[560px]/workspace:w-full @min-[560px]/workspace:aspect-square @min-[560px]/workspace:p-3">
               {img ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={img} alt={title} className="h-full w-full object-contain mix-blend-multiply" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">Product photo</div>
+                <div className="flex h-full w-full items-center justify-center text-[11px] text-[#6B7280]">No photo</div>
               )}
             </div>
-            <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#102e54] shadow-sm">
-              Octopus stock
-            </span>
+            <p className="text-[12px] leading-5 text-[#6B7280] @min-[560px]/workspace:mt-2">
+              Octopus stock in Foshan, packed and shipped white-label under your brand.
+            </p>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4 p-5">
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">
-                Dropship · ships from Foshan · minimum {p.minOrder ?? 1} pc
-              </div>
-              <h1 className="mt-1 text-[22px] leading-7 font-bold tracking-tight text-heading">{title}</h1>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {p.modelNo && <Chip tone="grey">Model {p.modelNo}</Chip>}
-                {allDdp && <Chip tone="green">Delivered duty paid</Chip>}
-                {!anyRestricted && restricted.length > 0 && <Chip tone="green">No restricted goods</Chip>}
-                {anyRestricted && <Chip tone="amber">Restricted goods</Chip>}
-                {p.onlyForYou && <Chip tone="blue">Only your company</Chip>}
-              </div>
-            </div>
-
+          <div className="flex min-w-0 flex-col gap-4">
             <dl className="grid grid-cols-2 gap-2 @min-[520px]/workspace:grid-cols-4">
               <HeroStat label="Goods price" value={unitCents != null ? usdCents(unitCents) : "—"} sub="per piece, ex-works" />
               <HeroStat
@@ -278,7 +281,11 @@ export default async function DropshipProductPage({
                 accent
               />
               <HeroStat label="Available" value={onHand != null ? onHand.toLocaleString() : "—"} sub="pcs in Foshan" />
-              <HeroStat label="At the door" value={doorDays ?? "—"} sub={doorDays ? "incl. dispatch" : "no lane yet"} />
+              <HeroStat
+                label={doorKnown ? "At the door" : "Transit"}
+                value={doorDays ?? "—"}
+                sub={doorDays ? (doorKnown ? "incl. dispatch" : "after dispatch") : "no lane yet"}
+              />
             </dl>
 
             <div className="mt-auto flex flex-wrap items-center gap-2">
@@ -469,6 +476,13 @@ export default async function DropshipProductPage({
             </Card>
           )}
         </div>
+      </div>
+      <div className="sticky bottom-0 z-20 -mx-3.5 -mb-3.5 mt-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,37,70,0.08)] backdrop-blur @min-[640px]/workspace:hidden">
+        <div className="min-w-0">
+          <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
+          <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">{bestLanded != null ? usdCents(bestLanded) : "—"}</div>
+        </div>
+        <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>
       </div>
     </Shell>
   );

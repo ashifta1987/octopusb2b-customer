@@ -99,10 +99,10 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
                   {l.fastest && lanes.length > 1 && <Tag tone="blue">Fastest</Tag>}
                   {l.dutyPaid && <Tag tone="violet">Duty paid</Tag>}
                 </span>
-                <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[#6B7280]">
-                  <span>Goods <b className="font-semibold text-heading">{l.productCents != null ? usd(l.productCents) : "—"}</b></span>
-                  <span>Processing <b className="font-semibold text-heading">{l.processingCents != null ? usd(l.processingCents) : "—"}</b></span>
-                  <span>Shipping <b className="font-semibold text-heading">{l.shippingCents != null ? usd(l.shippingCents) : "—"}</b></span>
+                <span className="mt-2 grid max-w-[360px] grid-cols-3 gap-2 text-[12px] text-[#6B7280]">
+                  <span className="min-w-0"><span className="block text-[10px] uppercase tracking-wide">Goods</span><b className="font-semibold text-heading tabular-nums">{l.productCents != null ? usd(l.productCents) : "—"}</b></span>
+                  <span className="min-w-0"><span className="block text-[10px] uppercase tracking-wide">Processing</span><b className="font-semibold text-heading tabular-nums">{l.processingCents != null ? usd(l.processingCents) : "—"}</b></span>
+                  <span className="min-w-0"><span className="block text-[10px] uppercase tracking-wide">Shipping</span><b className="font-semibold text-heading tabular-nums">{l.shippingCents != null ? usd(l.shippingCents) : "—"}</b></span>
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#6B7280]">
                   <span className="inline-flex items-center gap-1">

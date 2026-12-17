@@ -15,7 +15,8 @@ import { getViewer } from "@/lib/viewer";
 import { DropshipNoCompanyState } from "@/components/states";
 import { rpc } from "@/lib/rpc";
 import type { DropshipCatalogueRow, DropshipCountry } from "@/lib/types";
-import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
+import { imageUrl, marketPrices, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
+import { Flag } from "@/components/catalogue/DestinationPicker";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
@@ -208,49 +209,59 @@ async function Catalogue({
 function DropshipCard({ p, country }: { p: DropshipCatalogueRow; country: string }) {
   const href = withParams(`${PATH}/${encodeURIComponent(p.product_id)}`, { country });
   const chip = stockChip(p);
-  const price = unitPriceCents(p);
+  const market = marketPrices(p, country);
+  const price = market.goodsCents ?? unitPriceCents(p);
   const stock = onHand(p);
   const img = imageUrl(p);
+  const transit = market.daysMin != null && market.daysMax != null ? `${market.daysMin}–${market.daysMax} days` : null;
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-card border border-line bg-white">
-      <div className="flex aspect-square items-center justify-center bg-[#F1F3F7] text-[12px] text-[#6B7280]">
+    <article className="group flex flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-[0_4px_16px_#142c5512]">
+      <Link href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-4">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt={p.title} className="h-full w-full object-cover" loading="lazy" />
+          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform group-hover:scale-[1.03]" loading="lazy" />
         ) : (
-          (p.category ?? "Product photo")
+          <span className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">{p.category ?? "Product photo"}</span>
         )}
-      </div>
+        <span className="absolute left-2.5 top-2.5"><Chip tone={chip.tone}>{chip.label}</Chip></span>
+      </Link>
       <div className="flex grow flex-col px-3.5 py-3">
-        <Chip tone={chip.tone}>{chip.label}</Chip>
-        <h3 className="mt-2 line-clamp-2 text-[13px] leading-[18px] font-[650]">
+        <h3 className="line-clamp-2 text-[13px] leading-[18px] font-[650]">
           <Link href={href} className="text-heading hover:text-primary">
             {p.title}
           </Link>
         </h3>
         <div className="mt-[3px] font-mono text-[11px] text-[#6B7280]">{sku(p)}</div>
         <div className="grow" />
-        <div className="mt-2.5 text-[15px] font-bold text-heading tabular-nums">
-          {price != null ? (
-            <>
-              {usd(price)}{" "}
-              <span className="text-[11px] font-normal text-[#6B7280]">/ pc, ex-warehouse</span>
-            </>
-          ) : (
-            <span className="text-[13px] font-[650]">Price on the product page</span>
-          )}
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="min-w-0 rounded-control border border-line bg-[#FAFBFD] px-2.5 py-1.5">
+            <div className="text-[10px] uppercase tracking-wide text-[#6B7280]">Goods</div>
+            <div className="text-[14px] font-bold tabular-nums text-heading">{price != null ? usd(price) : "—"}</div>
+          </div>
+          <div className="min-w-0 rounded-control border border-[#BFD3EE] bg-[#EEF4FC] px-2.5 py-1.5">
+            <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-[#6B7280]"><Flag code={country} className="!h-[10px] !w-[14px]" /> Landed</div>
+            <div className="text-[14px] font-bold tabular-nums text-heading">{market.landedCents != null ? usd(market.landedCents) : "—"}</div>
+          </div>
         </div>
-        <div className="mt-0.5 text-[11px] text-[#6B7280]">
-          Minimum order {p.min_order_qty.toLocaleString()} pc
+        <div className="mt-1.5 text-[11px] text-[#6B7280]">
+          {transit ? `${transit} transit` : "Transit on the product page"}
           {stock != null && <> · {stock.toLocaleString()} on hand</>}
+          {p.min_order_qty > 1 && <> · min {p.min_order_qty.toLocaleString()} pc</>}
         </div>
         <div className="mt-2.5 flex gap-[7px]">
           <Link
-              href={`${href}#profit`}
+            href={`${href}#profit`}
             className="grow rounded-control bg-primary px-2.5 py-1.5 text-center text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-              Profit calculator
+            Price it
+          </Link>
+          <Link
+            href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
+            className="rounded-control border border-[#CBD2DC] bg-white px-2.5 py-1.5 text-center text-[12px] font-semibold text-heading hover:border-navy"
+          >
+            Sample
           </Link>
         </div>
       </div>

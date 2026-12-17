@@ -38,6 +38,30 @@ export function unitPriceCents(row: DropshipCatalogueRow): number | null {
   return prices.length ? Math.min(...prices) : null;
 }
 
+/**
+ * Prices for the chosen market from the catalogue row's `routes` column.
+ * Rows may carry the country on each route or omit it (the RPC was already
+ * filtered by p_country); either way only routes for `country` count.
+ * Returns null figures rather than guessing when the keys are absent.
+ */
+export function marketPrices(row: DropshipCatalogueRow, country: string): {
+  goodsCents: number | null; landedCents: number | null; daysMin: number | null; daysMax: number | null; lanes: number;
+} {
+  const rows = (Array.isArray(row.routes) ? row.routes.filter(isObj) : []).filter((r) => {
+    const c = r.destination_country ?? r.country;
+    return typeof c !== "string" || c.toUpperCase() === country.toUpperCase();
+  });
+  const pick = (k: string) => rows.map((r) => num(r[k])).filter((n): n is number => n != null);
+  const goods = pick("product_cents"), landed = pick("landed_price_cents"), lo = pick("est_days_min"), hi = pick("est_days_max");
+  return {
+    goodsCents: goods.length ? Math.min(...goods) : null,
+    landedCents: landed.length ? Math.min(...landed) : null,
+    daysMin: lo.length ? Math.min(...lo) : null,
+    daysMax: hi.length ? Math.max(...hi) : null,
+    lanes: rows.length,
+  };
+}
+
 /** Units on hand across variants, or null when the stock figure is not supplied. */
 export function onHand(row: DropshipCatalogueRow): number | null {
   const qty = variants(row)
