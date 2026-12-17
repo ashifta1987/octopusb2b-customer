@@ -54,3 +54,18 @@ for (const path of ["/account/invitations", "/shopify/authorise", "/auth/callbac
   assert.equal(legacyRedirect("GET", path, "?next=/orders"), null);
 }
 console.log("hosts + mother-links checks passed");
+
+const catalogue = "/account/dropship/catalogue";
+for (const method of ["GET","HEAD"]) {
+  assert.equal(legacyRedirect(method, catalogue, "?list=1&next=ignored"), "/dropship/pushed?tab=import");
+  assert.equal(legacyRedirect(method, catalogue+"/", "?list=1"), "/dropship/pushed?tab=import");
+  assert.equal(legacyRedirect(method, catalogue, "?list=0"), "/dropship-catalogue");
+  assert.equal(legacyRedirect(method, catalogue+"/ABC", "?list=1"), "/dropship-catalogue/ABC");
+}
+assert.equal(legacyRedirect("POST",catalogue,"?list=1"),null);
+assert.equal(portalHref(catalogue+"?list=1#old"),"/dropship/pushed?tab=import");
+const finish="/account/dropship/stores/finish";
+assert.equal(portalHref(finish+"?shop=test.myshopify.com&receipt=a%2Bb&extra=x"),"/integrations/shopify/start?shop=test.myshopify.com&receipt=a%2Bb");
+assert.equal(portalHref(finish+"?shop=wrong&receipt=test"),"/integrations");
+assert.equal(portalHref(finish+"?shop=test.myshopify.com"),"/integrations");
+assert.equal(portalHref(finish+"?shop=test.myshopify.com&receipt="+"x".repeat(1025)),"/integrations");
