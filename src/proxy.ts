@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { legacyRedirect } from "@/lib/mother-links";
+import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
 
 /** Refreshes the Supabase session on every request.
  *
@@ -13,6 +13,8 @@ import { legacyRedirect } from "@/lib/mother-links";
  * Verified factors require a second step before portal access. */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const bookmark = customerBookmark(request.method, request.nextUrl.hostname, pathname, search);
+  if (bookmark) return NextResponse.redirect(bookmark, 307);
   const target = legacyRedirect(request.method, pathname, search);
   if (target) return NextResponse.redirect(new URL(target, request.url), 307);
 
