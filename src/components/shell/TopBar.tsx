@@ -5,6 +5,7 @@ import { signOut } from "@/app/auth/actions";
 export function TopBar({
   signInHref = "/sign-in",
   uid,
+  badge,
   email,
   role,
   avatar,
@@ -12,6 +13,7 @@ export function TopBar({
 }: {
   signInHref?: string;
   uid?:string;
+  badge?: { label: string; code: string } | null;
   email?: string | null;
   role?: string;
   avatar?: string | null;
@@ -38,7 +40,12 @@ export function TopBar({
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd>
       </Link>
-      <Link href="/shipments#shipping-calculator" className="hidden sm:block whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900">Price Checker</Link>
+      {uid && badge && (
+        <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          <span className="whitespace-nowrap">{badge.label}</span>
+          <strong className="break-all">{badge.code}</strong>
+        </span>
+      )}
 
       <details className="relative">
         <summary className="cursor-pointer list-none whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
