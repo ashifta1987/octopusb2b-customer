@@ -17,7 +17,7 @@ export type DestinationOption = {
   hasRoutes: boolean;
 };
 
-function setCookie(name: string, value: string) {
+export function setDestinationCookie(name: string, value: string) {
   try {
     const secure = typeof location !== "undefined" && location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${DESTINATION_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
@@ -100,8 +100,8 @@ export function DestinationPicker({
     const clean = cleanPostcode(pc);
     if (clean) params.set("postcode", clean);
     else params.delete("postcode");
-    setCookie(COUNTRY_COOKIE, country);
-    setCookie(POSTCODE_COOKIE, clean);
+    setDestinationCookie(COUNTRY_COOKIE, country);
+    setDestinationCookie(POSTCODE_COOKIE, clean);
     startTransition(() => router.replace(`${pathname}?${params.toString()}`, { scroll: false }));
   };
 
