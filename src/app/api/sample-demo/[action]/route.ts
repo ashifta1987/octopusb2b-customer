@@ -1,5 +1,15 @@
-import { getVercelOidcToken } from "@vercel/oidc";
 import { getViewer } from "@/lib/viewer";
+
+// Resolve per invocation from the Vercel function context. Never accept a browser token.
+function projectIdentity(): string {
+  const key = Symbol.for("@vercel/request-context");
+  const runtime = globalThis as typeof globalThis & {
+    [key]?: { get?: () => { headers?: Record<string,string> } | undefined };
+  };
+  const identity = runtime[key]?.get?.()?.headers?.["x-vercel-oidc-token"] ?? process.env.VERCEL_OIDC_TOKEN;
+  if (!identity) throw new Error("Project identity unavailable");
+  return identity;
+}
 
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 const deny = () => Response.json({ accepted: false }, { status: 403, headers });
@@ -23,7 +33,7 @@ export async function POST(req: Request) {
   const fail = (code="network") => Response.json({ok:false,code}, {status:502, headers});
   const call = async (op: "embedded" | "verify", body: Record<string,string>) =>
     fetch("https://octopusb2b-payments-git-feature-airwallex-demo-hk-sanford1.vercel.app/api/airwallex/test-launch?sample="+op, {
-      method:"POST", headers:{"Content-Type":"application/json","x-vercel-trusted-oidc-idp-token":await getVercelOidcToken()}, body:JSON.stringify(body),
+      method:"POST", headers:{"Content-Type":"application/json","x-vercel-trusted-oidc-idp-token":projectIdentity()}, body:JSON.stringify(body),
       redirect:"manual", cache:"no-store", signal:AbortSignal.timeout(25000)
     });
   try {
