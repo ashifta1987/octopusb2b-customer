@@ -74,16 +74,21 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
       if (!card) throw Error("Card unavailable");
       cleanup = () => { card.destroy(); };
       if (disposed) return cleanup();
-      card.on("ready",()=>{
-        if (disposed) return;
+      card.mount("octo-sample-card");
+      // The SDK attaches the event target during mount. A change notification
+      // also establishes readiness if the initial ready notification raced us.
+      const ready=()=>{
+        if (disposed || confirm.current) return;
         window.clearTimeout(timeout);
         confirm.current = async ({intent_id,client_secret}) => card.confirm({intent_id,client_secret});
         setPhase("ready");
-      });
+      };
+      card.on("ready",ready);
       card.on("change",event=>{
-        if (!disposed) setComplete(event.detail.completed===true && !event.detail.error);
+        if (disposed) return;
+        ready();
+        setComplete(event.detail.completed===true && !event.detail.error?.code);
       });
-      card.mount("octo-sample-card");
     }
     mount().catch(() => { if (!disposed) { reset(); setPhase("failed"); } });
     return () => { disposed = true; window.clearTimeout(timeout); confirm.current = null; cleanup(); };

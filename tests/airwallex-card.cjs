@@ -7,7 +7,7 @@ const code=ts.transpileModule(fs.readFileSync("src/components/catalogue/SampleDe
 }).outputText;
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function render({restore=false}={}){
-  let index=0,timer,launches=0,destroyed=0;
+  let index=0,timer,launches=0,destroyed=0,mounted=false;
   const state=[],handlers={},requests=[],mod={};
   function slot(initial){const i=index++;if(i>=state.length)state.push(initial);return i;}
   const imports={
@@ -20,8 +20,8 @@ function render({restore=false}={}){
     "@airwallex/components-sdk":{
       init:async()=>({}),
       createElement:async()=>({
-        on:(name,fn)=>handlers[name]=fn,
-        mount(){},destroy(){destroyed++},confirm:async()=>{launches++},
+        on:(name,fn)=>{if(mounted)handlers[name]=fn},
+        mount(){mounted=true},destroy(){destroyed++},confirm:async()=>{launches++},
       }),
     },
   };
