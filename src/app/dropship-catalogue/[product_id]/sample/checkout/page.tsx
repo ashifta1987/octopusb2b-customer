@@ -54,10 +54,9 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   const countryLabel = countryName(country);
   if (orgIds.length !== 1) redirect(productHref + "/sample?country=" + country);
 
-  const sandbox = user.id === "28b1ad94-2d6a-4f9e-b685-421de5789c32" && orgIds[0] === "cceddf27-e5d9-49a7-b853-f4361fe6cc55" &&
-            variant === "5bbf23a0-72ba-45c7-bfcf-ffb6f539b712" && country === "IN" && qty === 1 &&
+  const testBasket = variant === "5bbf23a0-72ba-45c7-bfcf-ffb6f539b712" && country === "IN" && qty === 1 &&
             process.env.VERCEL_ENV === "production";
-  const [products, walletRes, addrRes, orgRes, optRes, providerReady, lastRes] = await Promise.all([
+  const [products, walletRes, addrRes, orgRes, optRes, providerReady, access, lastRes] = await Promise.all([
     customerProducts(supabase, { p_id: id }),
     rpc(supabase, "my_wallet_summary"),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
@@ -65,14 +64,18 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     // "Pay for this order" is offered only when HQ has pay-now switched on for
     // dropship and an online provider enabled; otherwise wallet only.
     supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
-    sandbox ? false : samplePaymentReady(),
+    samplePaymentReady(),
+    testBasket ? (supabase as unknown as {
+      rpc(name: string, args: { p_ref: null }): Promise<{data: unknown; error: unknown}>;
+    }).rpc("sample_sandbox_access", { p_ref: null }) : null,
     // Memory: the most recent sample orders (cancelled ones excluded) — the
     // latest gives the recipient; the latest to this country gives the address.
     supabase.from("store_orders").select("order_number, buyer_name, buyer_phone, shipping_address, destination_country")
       .eq("kind", "sample").is("cancelled_at", null).order("created_at", { ascending: false }).limit(12)
       .returns<{ order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[]>(),
   ]);
-  const onlinePayments = optRes.data?.enabled === true && providerReady;
+  const sandbox = access?.data === true && !access.error;
+  const onlinePayments = !sandbox && optRes.data?.enabled === true && providerReady;
   const remembered = rememberDelivery(lastRes.data ?? [], country);
   const data = products.data?.[0];
   const p = isObj(data) && data.product_id === id ? readDropshipProduct(data) : null;

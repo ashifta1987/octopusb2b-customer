@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   }
   const action = new URL(req.url).pathname;
   if (!["/api/sample-demo/start", "/api/sample-demo/verify"].includes(action) || req.headers.get("origin") !== "https://app.octopusb2b.com" ||
-      user?.id !== "28b1ad94-2d6a-4f9e-b685-421de5789c32" || orgIds.length !== 1 || orgIds[0] !== "cceddf27-e5d9-49a7-b853-f4361fe6cc55") return deny();
+      !user || orgIds.length !== 1) return deny();
   const fail = (code="network") => Response.json({ok:false,code}, {status:502, headers});
   const call = async (op: "basket" | "receipt", body: Record<string,string>) =>
     fetch("https://octopusb2b-payments-git-feature-airwallex-demo-hk-sanford1.vercel.app/api/airwallex/test-launch?sample="+op, {
@@ -45,6 +45,10 @@ export async function POST(req: Request) {
     if (action.endsWith("/verify")) {
       const {proof,total}=await req.json();
       if (typeof proof !== "string" || proof.length > 320) return deny();
+      const ref = proof.split(".")[1];
+      if (!ref || !/^[a-f0-9-]{36}$/.test(ref)) return deny();
+      const access = await db.rpc("sample_sandbox_access", { p_ref: ref });
+      if (access.error || access.data !== true) return deny();
       const res = await call("receipt",{proof});
       if (!res.ok) return fail("gateway-"+res.status);
       const j = await res.json();
