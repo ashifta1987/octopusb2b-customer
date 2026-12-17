@@ -14,7 +14,7 @@ import { getViewer } from "@/lib/viewer";
 import { DropshipNoCompanyState } from "@/components/states";
 import { rpc } from "@/lib/rpc";
 import type { DropshipCatalogueRow, DropshipCountry } from "@/lib/types";
-import { baseCosts, imageUrl, onHand, sku, stockChip, unitPriceCents } from "@/lib/dropship";
+import { baseCosts, imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
 import { Flag } from "@/components/catalogue/DestinationPicker";
 import Link from "next/link";
 import { cookies } from "next/headers";
