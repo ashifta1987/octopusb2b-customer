@@ -1,16 +1,27 @@
 import { getViewer } from "@/lib/viewer";
+import { appOrigin } from "@/lib/hosts";
+import { startSampleOnlineCheckout } from "@/lib/sample-pay.server";
 
 /**
- * Places a sample order against a recorded live quote and pays it from the
- * wallet. All pricing is recomputed by the database function from the quote
- * id and service code; the figures the browser showed are never trusted.
+ * Places a sample order against a recorded live quote.
+ *
+ * Two ways to pay, chosen by the merchant at checkout:
+ *  - wallet  — the database function debits the wallet and the order is paid
+ *              at once (as before).
+ *  - online  — the order is created unpaid, then HQ opens a hosted card /
+ *              local-transfer checkout for it and we return the redirect.
+ *              The provider's webhook marks the order paid.
+ *
+ * All pricing is recomputed by the database function from the quote id and
+ * service code; the figures the browser showed are never trusted.
  */
 type Body = {
-  quoteId?: unknown; service?: unknown; variant?: unknown; qty?: unknown; idempotencyKey?: unknown;
+  quoteId?: unknown; service?: unknown; variant?: unknown; qty?: unknown; idempotencyKey?: unknown; payMode?: unknown;
   name?: unknown; phone?: unknown; address?: { line1?: unknown; line2?: unknown; city?: unknown; region?: unknown; postalCode?: unknown; country?: unknown } | null;
 };
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+const noStore = { "Cache-Control": "private, no-store" };
 
 export async function POST(request: Request) {
   const { user, orgIds, supabase } = await getViewer();
@@ -22,6 +33,7 @@ export async function POST(request: Request) {
   const quoteId = uuid(b.quoteId), variant = uuid(b.variant), idem = uuid(b.idempotencyKey);
   const service = str(b.service, 16).toUpperCase();
   const qty = typeof b.qty === "number" && [1, 2, 3].includes(b.qty) ? b.qty : null;
+  const payMode = b.payMode === "online" ? "online" : "wallet";
   const a = b.address && typeof b.address === "object" ? b.address : {};
   const address = {
     name: str(b.name, 80), line1: str(a.line1, 120), line2: str(a.line2, 120), city: str(a.city, 80), region: str(a.region, 80),
@@ -33,10 +45,12 @@ export async function POST(request: Request) {
 
   const db = supabase as unknown as {
     rpc: (name: "create_dropship_sample_order_live", args: Record<string, unknown>) => Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }>;
+    auth: { getSession: () => Promise<{ data: { session: { access_token: string } | null } }> };
   };
   const { data, error } = await db.rpc("create_dropship_sample_order_live", {
     p_variant_id: variant, p_qty: qty, p_quote_id: quoteId, p_service_code: service,
     p_buyer_name: address.name, p_buyer_phone: address.phone || null, p_shipping_address: address, p_idempotency_key: idem,
+    p_pay_mode: payMode,
   });
   if (error) {
     const m = error.message || "";
@@ -44,7 +58,23 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, code, message: code === "VERIFICATION" ? "Verify your company before ordering samples." : code === "DROPSHIP" ? "Dropshipping is not enabled for your company yet." : "The order could not be placed. Nothing was charged." }, { status: 409 });
   }
   if (!data || data.ok !== true) {
-    return Response.json({ ok: false, code: String(data?.code ?? "FAILED"), message: String(data?.message ?? "The order could not be placed."), ...data }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ ok: false, code: String(data?.code ?? "FAILED"), message: String(data?.message ?? "The order could not be placed."), ...data }, { status: 409, headers: noStore });
   }
-  return Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
+
+  // Wallet: paid. Online: the order exists unpaid — or, on a repeat of the
+  // same idempotency key, may already be paid — so open (or skip) checkout.
+  if (payMode === "wallet" || data.payment_state === "paid") return Response.json(data, { headers: noStore });
+
+  const { data: { session } } = await db.auth.getSession();
+  const token = session?.access_token;
+  const orderId = String(data.store_order_id);
+  // Where the provider sends the merchant back. Production pins the public
+  // host; previews use the request's own origin.
+  const origin = process.env.VERCEL_ENV === "production" ? appOrigin("customer") : new URL(request.url).origin;
+  const site = new URL("/dropship-catalogue/sample/done", origin);
+  site.searchParams.set("order", orderId);
+  if (!token) return Response.json({ ...data, checkout: { ok: false, code: "session", message: "Sign in again to pay for this order." } }, { headers: noStore });
+
+  const checkout = await startSampleOnlineCheckout(token, orderId, site.toString());
+  return Response.json({ ...data, checkout }, { headers: noStore });
 }

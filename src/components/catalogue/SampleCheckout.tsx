@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
+import { goToHostedPayment, type OnlineCheckout } from "@/lib/pay-online";
 import { Flag } from "./DestinationPicker";
 
 type Option = { serviceCode: string; serviceName: string; shipping: number; daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null; subtotal: number; vat: number; total: number };
@@ -16,13 +17,17 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
 
 /**
  * Sample checkout: a fresh live quote for the chosen variant/qty/destination,
- * the chosen service preselected, the recipient address, the wallet balance,
- * and one Pay button. The server recomputes every figure from the quote id;
- * an idempotency key kept in sessionStorage makes a retry safe.
+ * the chosen service preselected, the recipient address, and two ways to pay:
+ * from the wallet, or online for this order (card / local transfer on the
+ * provider's hosted page). The server recomputes every figure from the
+ * quote id; an idempotency key kept in sessionStorage makes a retry safe.
  */
-export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref }: {
+type PayMode = "wallet" | "online";
+
+export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments }: {
   productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
   wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
+  email: string | null; onlinePayments: boolean;
 }) {
   const [q, setQ] = useState<Quote | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
@@ -34,9 +39,12 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
     region: preset?.region ?? "", postalCode: postcode || preset?.postal_code || "", country,
   });
   const [paying, setPaying] = useState(false);
-  const [payErr, setPayErr] = useState<{ message: string; shortfall?: number } | null>(null);
+  const [payErr, setPayErr] = useState<{ message: string; shortfall?: number; orderId?: string } | null>(null);
   const [done, setDone] = useState<{ orderNumber: string; total: number; balance: number | null } | null>(null);
-  const storageKey = `sample-idem:${productId}:${variant}:${qty}:${country}:${service}`;
+  const [payMode, setPayMode] = useState<PayMode | null>(null);
+  // One key per way of paying: an online attempt leaves an unpaid order
+  // behind, and a wallet payment must never be answered with that order.
+  const storageKey = `sample-idem:${productId}:${variant}:${qty}:${country}:${service}:${payMode ?? "wallet"}`;
   const idem = useMemo(() => {
     if (typeof window === "undefined") return newKey();
     const saved = sessionStorage.getItem(storageKey);
@@ -72,27 +80,51 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
 
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? null;
   const short = chosen && wallet.available != null ? Math.max(0, chosen.total - wallet.available) : 0;
-  const canPay = !!q?.quoteId && !!chosen && !paying && short === 0 && addr.name.trim() && addr.line1.trim() && addr.city.trim();
+  const walletCovers = !!chosen && wallet.available != null && short === 0;
+  // Default to the wallet when it covers the order, otherwise to paying online.
+  const mode: PayMode = payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
+  const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim());
+  const canPay = !!q?.quoteId && !!chosen && !paying && addressOk && (mode === "online" ? onlinePayments : short === 0);
 
   const pay = async () => {
     if (!q?.quoteId || !chosen) return;
     setPaying(true); setPayErr(null);
+    let leaving = false;
     try {
       const r = await fetch("/api/dropship-sample/order", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quoteId: q.quoteId, service: chosen.serviceCode, variant, qty, idempotencyKey: idem, name: addr.name, phone: addr.phone,
+        body: JSON.stringify({ quoteId: q.quoteId, service: chosen.serviceCode, variant, qty, idempotencyKey: idem, payMode: mode, name: addr.name, phone: addr.phone,
           address: { line1: addr.line1, line2: addr.line2, city: addr.city, region: addr.region, postalCode: addr.postalCode, country: addr.country } }),
       });
-      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; code?: string; message?: string; order_number?: string; total_cents?: number; wallet_balance_cents?: number; shortfall_cents?: number };
-      if (j.ok) {
-        sessionStorage.removeItem(storageKey);
-        setDone({ orderNumber: String(j.order_number), total: Number(j.total_cents ?? chosen.total), balance: typeof j.wallet_balance_cents === "number" ? j.wallet_balance_cents : null });
-      } else {
+      const j = (await r.json().catch(() => ({}))) as {
+        ok?: boolean; code?: string; message?: string; order_number?: string; store_order_id?: string; payment_state?: string;
+        total_cents?: number; wallet_balance_cents?: number; shortfall_cents?: number; checkout?: OnlineCheckout;
+      };
+      if (!j.ok) {
         setPayErr({ message: j.message ?? "The order could not be placed. Nothing was charged.", shortfall: typeof j.shortfall_cents === "number" ? j.shortfall_cents : undefined });
         if (j.code === "QUOTE_EXPIRED" || j.code === "QUOTE_NOT_FOUND" || j.code === "QUOTE_MISMATCH") { sessionStorage.removeItem(storageKey); }
+        return;
       }
-    } catch { setPayErr({ message: "Could not reach the server. If you were charged, the order appears in your history; otherwise try again." }); }
-    finally { setPaying(false); }
+      if (mode === "wallet" || j.payment_state === "paid") {
+        sessionStorage.removeItem(storageKey);
+        setDone({ orderNumber: String(j.order_number), total: Number(j.total_cents ?? chosen.total), balance: typeof j.wallet_balance_cents === "number" ? j.wallet_balance_cents : null });
+        return;
+      }
+      // Online: the order exists unpaid; hand over to the provider's page.
+      const orderId = String(j.store_order_id);
+      if (!j.checkout || !j.checkout.ok) {
+        setPayErr({ message: (j.checkout && !j.checkout.ok && j.checkout.message) || "Online checkout could not be started. Nothing was charged.", orderId });
+        return;
+      }
+      const done = new URL("/dropship-catalogue/sample/done", window.location.origin);
+      done.searchParams.set("order", orderId);
+      const back = new URL(window.location.href);
+      leaving = true;
+      await goToHostedPayment(j.checkout, { successUrl: done.toString(), cancelUrl: back.toString(), country: addr.country, email });
+    } catch {
+      setPayErr({ message: leaving ? "The payment page could not be opened. Open your orders to pay for this order." : "Could not reach the server. If you were charged, the order appears in your history; otherwise try again." });
+    }
+    finally { if (!leaving) setPaying(false); }
   };
 
   const field = "mt-1 h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] font-normal";
@@ -169,23 +201,43 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Sample processing fee</dt><dd className="tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Shipping · {chosen?.serviceName ?? "—"}</dt><dd className="tabular-nums text-heading">{chosen ? usd(chosen.shipping) : "—"}</dd></div>
             {chosen && chosen.vat > 0 && <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">VAT</dt><dd className="tabular-nums text-heading">{usd(chosen.vat)}</dd></div>}
-            <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total from wallet</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
+            <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
           </dl>
         ) : <p className="mt-2 text-[13px] text-[#6B7280]">Pricing…</p>}
-        <div className="mt-3 rounded-control border border-line bg-white px-3 py-2 text-[12px]">
-          <div className="flex justify-between gap-3"><span className="text-[#6B7280]">Wallet balance</span><span className="font-semibold tabular-nums text-heading">{wallet.available != null ? usd(wallet.available) : "—"}</span></div>
-          {short > 0 && <div className="mt-1 flex justify-between gap-3 text-[#B45309]"><span>Short by</span><span className="font-semibold tabular-nums">{usd(short)}</span></div>}
-        </div>
+        <fieldset className="mt-3">
+          <legend className="text-[12px] font-semibold uppercase tracking-wide text-[#6B7280]">Pay with</legend>
+          <div className="mt-1.5 space-y-1.5">
+            <label className={`flex cursor-pointer items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${mode === "wallet" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
+              <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "wallet"} onChange={() => { setPayMode("wallet"); setPayErr(null); }} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-3 text-[13px]"><span className="font-semibold text-heading">Wallet</span><span className="tabular-nums text-[#6B7280]">{wallet.available != null ? usd(wallet.available) : "—"}</span></span>
+                <span className="block text-[11px] text-[#6B7280]">{short > 0 ? <span className="text-[#B45309]">Short by {usd(short)} · <Link href="/wallet" className="underline">top up</Link></span> : "Taken from your balance now; order starts at once."}</span>
+              </span>
+            </label>
+            <label className={`flex items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${!onlinePayments ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${mode === "online" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
+              <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "online"} disabled={!onlinePayments} onChange={() => { setPayMode("online"); setPayErr(null); }} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-semibold text-heading">Pay for this order</span>
+                <span className="block text-[11px] text-[#6B7280]">{onlinePayments ? "Card or local bank transfer on a secure payment page. Order starts once the payment is confirmed." : "Online payment is not available right now."}</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
         {chosen && <p className="mt-2 text-[11px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long}</p>}
-        {payErr && <p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">{payErr.message}{payErr.shortfall ? ` Short by ${usd(payErr.shortfall)}.` : ""}</p>}
-        {short > 0 ? (
+        {payErr && (
+          <p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">
+            {payErr.message}{payErr.shortfall ? ` Short by ${usd(payErr.shortfall)}.` : ""}
+            {payErr.orderId && <> <Link href={`/dropship-catalogue/sample/done?order=${payErr.orderId}`} className="font-semibold underline">Pay for the order</Link>.</>}
+          </p>
+        )}
+        {mode === "wallet" && short > 0 ? (
           <Link href="/wallet" className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet</Link>
         ) : (
           <button type="button" onClick={pay} disabled={!canPay} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
-            {paying ? "Placing order…" : chosen ? `Pay ${usd(chosen.total)} from wallet` : "Pay from wallet"}
+            {paying ? (mode === "online" ? "Opening payment page…" : "Placing order…") : chosen ? (mode === "online" ? `Pay ${usd(chosen.total)} online` : `Pay ${usd(chosen.total)} from wallet`) : "Pay"}
           </button>
         )}
-        <p className="mt-2 text-[11px] text-[#6B7280]">Paid on order; we book the carrier and ship from Foshan. Goods are not returnable as samples.</p>
+        <p className="mt-2 text-[11px] text-[#6B7280]">{mode === "online" ? "You will be taken to the payment page and brought back after paying. Once confirmed, we" : "Paid on order; we"} book the carrier and ship from Foshan. Goods are not returnable as samples.</p>
       </aside>
     </div>
   );

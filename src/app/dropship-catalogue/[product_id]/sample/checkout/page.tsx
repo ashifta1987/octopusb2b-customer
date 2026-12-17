@@ -36,12 +36,17 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   }
   const countryLabel = countryName(country);
 
-  const [countries, walletRes, addrRes, orgRes] = await Promise.all([
+  const [countries, walletRes, addrRes, orgRes, optRes, provRes] = await Promise.all([
     rpc(supabase, "get_dropship_countries"),
     rpc(supabase, "my_wallet_summary"),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
     supabase.from("organizations").select("name").limit(1).maybeSingle<{ name: string }>(),
+    // "Pay for this order" is offered only when HQ has pay-now switched on for
+    // dropship and an online provider enabled; otherwise wallet only.
+    supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
+    supabase.from("payment_provider_settings").select("provider").eq("enabled", true).neq("provider", "mock").limit(1),
   ]);
+  const onlinePayments = optRes.data?.enabled === true && (provRes.data?.length ?? 0) > 0;
   const served = (countries.data ?? []).filter((c) => c.has_active_routes).map((c) => c.country);
   const loadCountry = served.includes(country) ? country : served[0];
   const { data } = loadCountry ? await rpc(supabase, "get_dropship_product", { p_product_id: id, p_country: loadCountry }) : { data: null };
@@ -60,7 +65,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
         { label: "Checkout" },
       ]} />
       <div className="customer-title flex flex-col !items-start gap-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample checkout · paid from your wallet</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample checkout · pay from your wallet or online</div>
         <h1 className="text-heading">{qty} × {v ? [v.sku, v.options].filter(Boolean).join(" ") : "sample"} · {title}</h1>
       </div>
 
@@ -82,6 +87,8 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             addresses={addrRes.data ?? []}
             companyName={orgRes.data?.name ?? ""}
             productHref={productHref}
+            email={user.email ?? null}
+            onlinePayments={onlinePayments}
           />
         )}
       </div>
