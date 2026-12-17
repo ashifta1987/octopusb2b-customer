@@ -1,0 +1,192 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
+import { Flag } from "./DestinationPicker";
+
+type Option = { serviceCode: string; serviceName: string; shipping: number; daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null; subtotal: number; vat: number; total: number };
+type Quote = { quoteId: string | null; title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; sampleFee: number; postcode: string | null; country: string; options: Option[] };
+export type SavedAddress = { id: string; label: string | null; line1: string; line2: string | null; city: string; region: string | null; postal_code: string | null; country: string; is_default: boolean };
+
+function usd(c: number) {
+  return `US$ ${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+
+/**
+ * Sample checkout: a fresh live quote for the chosen variant/qty/destination,
+ * the chosen service preselected, the recipient address, the wallet balance,
+ * and one Pay button. The server recomputes every figure from the quote id;
+ * an idempotency key kept in sessionStorage makes a retry safe.
+ */
+export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref }: {
+  productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
+  wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
+}) {
+  const [q, setQ] = useState<Quote | null>(null);
+  const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
+  const [err, setErr] = useState<string>("");
+  const [picked, setPicked] = useState(service);
+  const preset = addresses.find((a) => a.country === country) ?? addresses.find((a) => a.is_default) ?? addresses[0] ?? null;
+  const [addr, setAddr] = useState({
+    name: companyName, phone: "", line1: preset?.line1 ?? "", line2: preset?.line2 ?? "", city: preset?.city ?? "",
+    region: preset?.region ?? "", postalCode: postcode || preset?.postal_code || "", country,
+  });
+  const [paying, setPaying] = useState(false);
+  const [payErr, setPayErr] = useState<{ message: string; shortfall?: number } | null>(null);
+  const [done, setDone] = useState<{ orderNumber: string; total: number; balance: number | null } | null>(null);
+  const storageKey = `sample-idem:${productId}:${variant}:${qty}:${country}:${service}`;
+  const idem = useMemo(() => {
+    if (typeof window === "undefined") return newKey();
+    const saved = sessionStorage.getItem(storageKey);
+    if (saved) return saved;
+    const k = newKey();
+    sessionStorage.setItem(storageKey, k);
+    return k;
+  }, [storageKey]);
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    setPhase("loading");
+    (async () => {
+      try {
+        const r = await fetch("/api/dropship-sample/quote", {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+          body: JSON.stringify({ product: productId, variant, qty, country, postcode }),
+        });
+        if (ctl.signal.aborted) return;
+        const j = (await r.json().catch(() => ({}))) as Quote & { error?: string };
+        if (!r.ok) {
+          setErr({ verification: "Live prices are shown once your company is verified.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
+          setPhase("error"); return;
+        }
+        setQ(j);
+        if (!j.options.some((o) => o.serviceCode === picked)) setPicked(j.options[0]?.serviceCode ?? "");
+        setPhase("ready");
+      } catch { if (!ctl.signal.aborted) { setErr("Live prices are unavailable right now."); setPhase("error"); } }
+    })();
+    return () => ctl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId, variant, qty, country, postcode]);
+
+  const chosen = q?.options.find((o) => o.serviceCode === picked) ?? null;
+  const short = chosen && wallet.available != null ? Math.max(0, chosen.total - wallet.available) : 0;
+  const canPay = !!q?.quoteId && !!chosen && !paying && short === 0 && addr.name.trim() && addr.line1.trim() && addr.city.trim();
+
+  const pay = async () => {
+    if (!q?.quoteId || !chosen) return;
+    setPaying(true); setPayErr(null);
+    try {
+      const r = await fetch("/api/dropship-sample/order", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quoteId: q.quoteId, service: chosen.serviceCode, variant, qty, idempotencyKey: idem, name: addr.name, phone: addr.phone,
+          address: { line1: addr.line1, line2: addr.line2, city: addr.city, region: addr.region, postalCode: addr.postalCode, country: addr.country } }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; code?: string; message?: string; order_number?: string; total_cents?: number; wallet_balance_cents?: number; shortfall_cents?: number };
+      if (j.ok) {
+        sessionStorage.removeItem(storageKey);
+        setDone({ orderNumber: String(j.order_number), total: Number(j.total_cents ?? chosen.total), balance: typeof j.wallet_balance_cents === "number" ? j.wallet_balance_cents : null });
+      } else {
+        setPayErr({ message: j.message ?? "The order could not be placed. Nothing was charged.", shortfall: typeof j.shortfall_cents === "number" ? j.shortfall_cents : undefined });
+        if (j.code === "QUOTE_EXPIRED" || j.code === "QUOTE_NOT_FOUND" || j.code === "QUOTE_MISMATCH") { sessionStorage.removeItem(storageKey); }
+      }
+    } catch { setPayErr({ message: "Could not reach the server. If you were charged, the order appears in your history; otherwise try again." }); }
+    finally { setPaying(false); }
+  };
+
+  const field = "mt-1 h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] font-normal";
+
+  if (done) {
+    return (
+      <section className="rounded-card border border-[#A7F3D0] bg-[#ECFDF5] p-5">
+        <h2 className="text-[18px] font-bold text-heading">Sample ordered · {done.orderNumber}</h2>
+        <p className="mt-1 text-[13px] text-heading">{usd(done.total)} was taken from your wallet{done.balance != null ? ` · balance now ${usd(done.balance)}` : ""}. We pick, pack and ship from Foshan; tracking appears in your orders once it leaves.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href="/orders" className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">View orders</Link>
+          <Link href={productHref} className="inline-flex h-10 items-center rounded-button border border-[#CBD2DC] bg-white px-4 text-[13px] font-semibold text-heading">Back to product</Link>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="grid gap-4 @min-[880px]/workspace:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="flex flex-col gap-4">
+        <section className="rounded-card border border-line bg-white">
+          <div className="border-b border-line px-4 py-3">
+            <h2 className="text-[15px] font-bold text-heading">Delivery service · live price</h2>
+            <p className="text-[12px] text-[#6B7280]">To <span className="inline-flex items-center gap-1 align-middle"><Flag code={country} /> {countryLabel}</span>{postcode ? ` · postcode ${postcode}` : ""}. Prices hold for 30 minutes.</p>
+          </div>
+          <div className="p-4">
+            {phase === "loading" && <div className="space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}</div>}
+            {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} <Link href={productHref + "/sample"} className="font-semibold text-primary">Back</Link></p>}
+            {phase === "ready" && q && (
+              <div role="radiogroup" className="grid gap-2">
+                {q.options.map((o) => {
+                  const on = o.serviceCode === chosen?.serviceCode; const d = dutyLabel(o.dutyTerms);
+                  return (
+                    <label key={o.serviceCode} className={`flex cursor-pointer items-center gap-3 rounded-card border p-3 ${on ? "border-[#102e54] shadow-[0_0_0_3px_#E3ECF8]" : "border-line hover:border-[#9FB0CC]"}`}>
+                      <input type="radio" name="service" className="sr-only" checked={on} onChange={() => setPicked(o.serviceCode)} />
+                      <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-[#102e54]" : "border-[#CBD2DC]"}`}>{on && <span className="h-2 w-2 rounded-full bg-[#102e54]" />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-heading">{o.serviceName}<span title={d.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span></span>
+                        <span className="mt-0.5 block text-[12px] text-[#6B7280]">{o.daysMin != null && o.daysMax != null ? `${o.daysMin}–${o.daysMax} days after dispatch · ` : ""}shipping {usd(o.shipping)}</span>
+                      </span>
+                      <span className="text-[15px] font-bold tabular-nums text-heading">{usd(o.total)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-card border border-line bg-white">
+          <div className="border-b border-line px-4 py-3">
+            <h2 className="text-[15px] font-bold text-heading">Deliver to</h2>
+            <p className="text-[12px] text-[#6B7280]">{preset ? "Prefilled from your saved company address — change anything you need." : "Where the sample should be delivered."}</p>
+          </div>
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <label className="block text-[12px] font-semibold text-heading">Recipient name<input className={field} value={addr.name} onChange={(e) => setAddr({ ...addr, name: e.target.value })} autoComplete="name" required /></label>
+            <label className="block text-[12px] font-semibold text-heading">Phone<input className={field} value={addr.phone} onChange={(e) => setAddr({ ...addr, phone: e.target.value })} autoComplete="tel" placeholder="For the courier" /></label>
+            <label className="block text-[12px] font-semibold text-heading sm:col-span-2">Street address<input className={field} value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} autoComplete="address-line1" required /></label>
+            <label className="block text-[12px] font-semibold text-heading sm:col-span-2">Building, floor, unit<input className={field} value={addr.line2} onChange={(e) => setAddr({ ...addr, line2: e.target.value })} autoComplete="address-line2" /></label>
+            <label className="block text-[12px] font-semibold text-heading">City<input className={field} value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} autoComplete="address-level2" required /></label>
+            <label className="block text-[12px] font-semibold text-heading">State / region<input className={field} value={addr.region} onChange={(e) => setAddr({ ...addr, region: e.target.value })} autoComplete="address-level1" /></label>
+            <label className="block text-[12px] font-semibold text-heading">Postcode<input className={field} value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value })} autoComplete="postal-code" /></label>
+            <div className="block text-[12px] font-semibold text-heading">Country<div className={`${field} flex items-center gap-2 bg-[#FAFBFD]`}><Flag code={country} /> {countryLabel}</div></div>
+          </div>
+        </section>
+      </div>
+
+      <aside className="h-fit rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-4 @min-[880px]/workspace:sticky @min-[880px]/workspace:top-4">
+        <h2 className="text-[15px] font-bold text-heading">Order summary</h2>
+        {q ? (
+          <dl className="mt-2 space-y-1 text-[13px]">
+            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">{q.qty} × {q.variant.label}</dt><dd className="tabular-nums text-heading">{usd(q.goods * q.qty)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Pick & pack</dt><dd className="tabular-nums text-heading">{usd(q.processing * q.qty)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Sample processing fee</dt><dd className="tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Shipping · {chosen?.serviceName ?? "—"}</dt><dd className="tabular-nums text-heading">{chosen ? usd(chosen.shipping) : "—"}</dd></div>
+            {chosen && chosen.vat > 0 && <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">VAT</dt><dd className="tabular-nums text-heading">{usd(chosen.vat)}</dd></div>}
+            <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total from wallet</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
+          </dl>
+        ) : <p className="mt-2 text-[13px] text-[#6B7280]">Pricing…</p>}
+        <div className="mt-3 rounded-control border border-line bg-white px-3 py-2 text-[12px]">
+          <div className="flex justify-between gap-3"><span className="text-[#6B7280]">Wallet balance</span><span className="font-semibold tabular-nums text-heading">{wallet.available != null ? usd(wallet.available) : "—"}</span></div>
+          {short > 0 && <div className="mt-1 flex justify-between gap-3 text-[#B45309]"><span>Short by</span><span className="font-semibold tabular-nums">{usd(short)}</span></div>}
+        </div>
+        {chosen && <p className="mt-2 text-[11px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long}</p>}
+        {payErr && <p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">{payErr.message}{payErr.shortfall ? ` Short by ${usd(payErr.shortfall)}.` : ""}</p>}
+        {short > 0 ? (
+          <Link href="/wallet" className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet</Link>
+        ) : (
+          <button type="button" onClick={pay} disabled={!canPay} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
+            {paying ? "Placing order…" : chosen ? `Pay ${usd(chosen.total)} from wallet` : "Pay from wallet"}
+          </button>
+        )}
+        <p className="mt-2 text-[11px] text-[#6B7280]">Paid on order; we book the carrier and ship from Foshan. Goods are not returnable as samples.</p>
+      </aside>
+    </div>
+  );
+}
