@@ -62,6 +62,18 @@ export function marketPrices(row: DropshipCatalogueRow, country: string): {
   };
 }
 
+/**
+ * Goods and Octopus processing per piece. Both are the same on every lane
+ * of a product, so any route row will do; used when pricing a market that
+ * has no lane of its own yet.
+ */
+export function baseCosts(row: DropshipCatalogueRow): { goodsCents: number | null; processingCents: number | null } {
+  const rows = Array.isArray(row.routes) ? row.routes.filter(isObj) : [];
+  const pick = (k: string) => rows.map((r) => num(r[k])).filter((n): n is number => n != null);
+  const goods = pick("product_cents"), proc = pick("processing_cents");
+  return { goodsCents: goods.length ? Math.min(...goods) : null, processingCents: proc.length ? Math.min(...proc) : null };
+}
+
 /** Units on hand across variants, or null when the stock figure is not supplied. */
 export function onHand(row: DropshipCatalogueRow): number | null {
   const qty = variants(row)
