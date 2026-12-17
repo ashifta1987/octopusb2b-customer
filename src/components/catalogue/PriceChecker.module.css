@@ -55,3 +55,8 @@
   .layout {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 }
 .details dl div:nth-child(4) dt.negative::before {background:#c33131}
+
+.field .stepper {padding-right:5px;gap:5px}
+.stepper button {display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:7px;background:#edf4ff;border:1px solid #d2e1f7}
+.stepper button:hover:enabled {color:white;background:var(--blue)}
+.stepper button:disabled {opacity:.4;cursor:default}
