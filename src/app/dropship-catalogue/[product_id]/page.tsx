@@ -2,9 +2,9 @@ import { destinations, productParcel, isDutyPaid } from "@/lib/shipping-parcel";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, PlainText, Table, usdCents } from "@/components/detail";
-import { DropshipNoCompanyState, SignInState } from "@/components/states";
+import { SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
-import { rpc } from "@/lib/rpc";
+import { customerProducts } from "@/lib/customer-products";
 import { readDropshipProduct } from "@/lib/dropship";
 import { DestinationPicker, Flag } from "@/components/catalogue/DestinationPicker";
 import { LiveHeadline, LiveHeadlineSub, LiveMarketsTable, LiveRoutesPanel, LiveServicesBadge, LiveTransitTile, ProductLiveRates, type LiveMarket } from "@/components/catalogue/ProductLiveRates";
@@ -41,59 +41,24 @@ function countryName(code: string): string | null {
  * title costs no extra round trip.
  */
 const loadPage = cache(async (id: string, wantedCountry: string | undefined, wantedPostcode: string | undefined) => {
-  const { supabase, user, orgIds } = await getViewer();
-  if (!user || orgIds.length === 0) {
-    return { supabase, user, orgIds, ready: false as const };
-  }
-
-  const { data: countries, error: cErr } = await rpc(supabase, "get_dropship_countries");
-  if (cErr) console.error("[dropship-product] get_dropship_countries failed:", cErr.message);
-  const listed = countries ?? [];
-  const markets = destinations
-    .map(country => ({country, has_active_routes: listed.some(c => c.country === country && c.has_active_routes)}))
+  const { supabase, user } = await getViewer();
+  if (!user) return { ready: false as const };
+  const markets = destinations.map(country => ({country}))
     .sort((a,b) => (countryName(a.country) ?? a.country).localeCompare(countryName(b.country) ?? b.country, "en"));
-  const served = listed.filter((c) => c.has_active_routes && destinations.includes(c.country));
-  // URL choice first, then the market remembered from the merchant's last
-  // visit, then the UK default. An explicit choice is honoured even when that
-  // market has no route yet, so the picker can say so instead of silently
-  // snapping back to another country.
   const jar = await cookies();
   const country = resolveDestination({
     param: wantedCountry,
     cookie: jar.get(COUNTRY_COOKIE)?.value,
     allowed: markets.map((c) => c.country),
-    fallback: served[0]?.country ?? markets[0]?.country,
+    fallback: "GB",
   });
   const postcode = cleanPostcode(wantedPostcode ?? jar.get(POSTCODE_COOKIE)?.value);
 
-  const { data, error } = country && served.some(c => c.country === country)
-    ? await rpc(supabase, "get_dropship_product", { p_country: country, p_product_id: id })
-    : { data: null, error: null };
-  if (error) console.error("[dropship-product] get_dropship_product failed:", error.message);
-
-  let parcelData = data;
-  let p = readDropshipProduct(data);
-
-  // get_dropship_product returns null — not an error — when the product has no
-  // active route to the chosen country. That is a market without a lane yet,
-  // not a broken page, so fall back to a served market purely to load the
-  // product. `country` stays the merchant's choice: the lane list below comes
-  // out empty and says so.
-  const fallback = served.find((c) => c.country !== country)?.country ?? served[0]?.country;
-  if (!p && !error && country && fallback && fallback !== country) {
-    const retry = await rpc(supabase, "get_dropship_product", {
-      p_country: fallback,
-      p_product_id: id,
-    });
-    if (retry.error) {
-      console.error("[dropship-product] fallback fetch failed:", retry.error.message);
-    } else {
-      parcelData = retry.data;
-      p = readDropshipProduct(retry.data);
-    }
-  }
-
-  return { supabase, user, orgIds, ready: true as const, cErr, error, markets, served, country, postcode, parcelData, p };
+  const { data, error } = await customerProducts(supabase, { p_id: id });
+  if (error) console.error("[dropship-product] customer_product_browser failed:", error.message);
+  const parcelData = data?.[0] ?? null;
+  const p = readDropshipProduct(parcelData);
+  return { ready: true as const, error, markets, country, postcode, parcelData, p };
 });
 
 export async function generateMetadata({
@@ -128,16 +93,16 @@ export default async function DropshipProductPage({
       <Shell>
         <Breadcrumb items={[{ label: "Dropship catalogue", href: "/dropship-catalogue" }, { label: "Product" }]} />
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship product</h1>
-        {!d.user ? <SignInState what="dropship stock, routes and landed prices" /> : <DropshipNoCompanyState />}
+        <SignInState what="dropship stock, routes and landed prices" />
       </Shell>
     );
   }
 
-  const { supabase, cErr, error, markets, country, postcode, parcelData, p } = d;
+  const { error, markets, country, postcode, parcelData, p } = d;
   // Back to the list on the same market, so the merchant does not lose their place.
   const crumbs = [{ label: "Dropship catalogue", href: country ? `/dropship-catalogue?country=${country}` : "/dropship-catalogue" }];
 
-  if (error || cErr || !country || !p) {
+  if (error || !country || !p) {
     return (
       <Shell>
         <Breadcrumb items={[...crumbs, { label: "Product" }]} />
@@ -149,21 +114,9 @@ export default async function DropshipProductPage({
 
   const onHand = p.variants.reduce<number | null>((sum, v) => (v.stock == null ? sum : (sum ?? 0) + v.stock), null);
 
-  // Every destination the merchant can reach, not just the one in the picker.
-  const routeRows = p.allRoutes.length > 0 ? p.allRoutes : p.routes;
-
-  // Goods price is the per-piece product cost inside the quote; it is the same on every lane.
-  const price = [
-    ...routeRows.map((r) => r.productCents),
-    ...p.variants.map((v) => v.priceCents),
-  ].filter((n): n is number => n != null);
-  const unitCents = price.length ? Math.min(...price) : null;
-
-  // Octopus processing is charged per piece on every lane, so take it from
-  // any route row of this product (routes still carry the fee).
-  const processingKnown = routeRows.map((r) => r.processingCents).filter((n): n is number => n != null);
-  const processingCents = processingKnown.length ? Math.min(...processingKnown) : null;
-
+  const soldOut = p.stockStatus === "out" || p.stockStatus === "out_of_stock";
+  const unitCents = parcelData?.goods_cents ?? null;
+  const processingCents = parcelData?.processing_cents ?? null;
   const countryLabel = countryName(country) ?? country;
 
   // Parcel for live pricing (null for restricted goods or a missing box).
@@ -256,7 +209,7 @@ export default async function DropshipProductPage({
             </dl>
 
             <div className="mt-auto flex flex-wrap items-center gap-2">
-              <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>
+              {soldOut ? <Chip tone="grey">Out of stock</Chip> : <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>}
               <ButtonLink href="/integrations">Push to my store</ButtonLink>
               <a href="#profit" className="ml-auto text-[13px] font-semibold text-primary hover:underline">Profit calculator ↓</a>
             </div>
@@ -312,7 +265,7 @@ export default async function DropshipProductPage({
                 { label: "Customs code (HS)", value: p.hsCode },
                 { label: "Country of origin", value: p.origin ? <span className="inline-flex items-center gap-1.5"><Flag code={p.origin} />{countryName(p.origin) ?? p.origin}</span> : null },
                 { label: "Minimum order", value: p.minOrder != null ? `${p.minOrder} pc` : null },
-                { label: "Visibility", value: p.onlyForYou ? "Only your company" : "All dropship merchants" },
+                { label: "Visibility", value: p.onlyForYou ? "Only your company" : "All signed-in customers" },
               ]}
             />
             <div className="mt-4 border-t border-line pt-3">
@@ -378,7 +331,7 @@ export default async function DropshipProductPage({
           <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
           <div><LiveHeadline published={null} /></div>
         </div>
-        <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>
+        {soldOut ? <Chip tone="grey">Out of stock</Chip> : <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>}
       </div>
       </ProductLiveRates>
     </Shell>

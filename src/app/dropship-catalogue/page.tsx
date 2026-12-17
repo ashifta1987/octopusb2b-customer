@@ -11,10 +11,10 @@ import {
 } from "@/components/catalogue/parts";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
-import { DropshipNoCompanyState } from "@/components/states";
-import { rpc } from "@/lib/rpc";
-import type { DropshipCatalogueRow, DropshipCountry } from "@/lib/types";
-import { baseCosts, imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
+
+import { customerProducts, type BrowserProduct } from "@/lib/customer-products";
+
+import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
 import { Flag } from "@/components/catalogue/DestinationPicker";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -47,21 +47,19 @@ export default async function DropshipCatalogue({
   const q = firstParam(sp.q)?.trim() ?? "";
   const page = pageParam(sp.page);
 
-  const { user, orgIds } = await getViewer();
+  const { user } = await getViewer();
 
   return (
     <Shell>
       <Header />
 
       {!user ? (
-        // get_dropship_catalogue is granted to signed-in users only.
         <EmptyState
           title="Sign in to see dropship stock and prices."
           body="Dropship is open to every account — no company needed. A personal email is enough to sign up."
           action={{ label: "Sign in", href: "/sign-in" }}
         />
-      ) : orgIds.length === 0 ? (
-        <DropshipNoCompanyState />
+
       ) : (
         <Catalogue q={q} page={page} countryParam={firstParam(sp.country)} />
       )}
@@ -93,30 +91,6 @@ async function Catalogue({
 }) {
   const supabase = await createClient();
 
-  // Prices and routes depend on the destination, so the RPC needs one.
-  // Offer only the countries the backend says it serves.
-  const { data: countries, error: countriesError } = await rpc(supabase, "get_dropship_countries");
-
-  if (countriesError) {
-    console.error("[dropship-catalogue] get_dropship_countries failed:", countriesError.message);
-    return <LoadFailed what="The dropship catalogue" />;
-  }
-
-  const served: DropshipCountry[] = (countries ?? []).filter((c) => c.has_active_routes);
-  if (served.length === 0) {
-    return (
-      <EmptyState
-        title="No delivery routes are open right now."
-        body="Dropship stock is shown per destination country. Check back soon, or ask us which countries are next."
-        action={{ label: "Contact support", href: "/support" }}
-      />
-    );
-  }
-
-  // Any destination can be chosen. URL choice, then the market remembered
-  // from the merchant's last visit, then the UK default, then the first
-  // served market.
-  const servedCodes = served.map((c) => c.country);
   const jar = await cookies();
   const remembered = jar.get(COUNTRY_COOKIE)?.value;
   const postcode = cleanPostcode(jar.get(POSTCODE_COOKIE)?.value);
@@ -124,48 +98,36 @@ async function Catalogue({
     param: countryParam,
     cookie: remembered,
     allowed: destinations,
-    fallback: servedCodes[0],
-  }) ?? served[0].country;
+    fallback: "GB",
+  }) ?? "GB";
   // First visit with nothing remembered and no market in the link: ask once.
   const askDestination = !remembered && !countryParam;
   const pickerOptions = [...destinations]
     .sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))
     .map((c) => ({ country: c, label: countryName(c), hasRoutes: false }));
-  // Prices are live carrier prices for every market. The catalogue RPC still
-  // needs a market with routes to list the products, so load through the
-  // chosen market when it has them, else through the first that does.
-  const isServed = servedCodes.includes(country);
-  const loadCountry = isServed ? country : servedCodes[0];
-  const { data, error } = await rpc(supabase, "get_dropship_catalogue", {
-    p_country: loadCountry,
+  const { data, error } = await customerProducts(supabase, {
     p_page: page,
     ...(q ? { p_search: q } : {}),
   });
 
   if (error) {
-    console.error("[dropship-catalogue] get_dropship_catalogue failed:", error.message);
+    console.error("[dropship-catalogue] customer_product_browser failed:", error.message);
   }
 
   // Cheapest rate-card shipping per product: the fallback when live is down.
   const estimates = new Map<string, number>();
   if (data && data.length) {
     const client = supabase as unknown as {
-      rpc(name: "catalogue_landed_estimates", args: { p_country: string; p_products: string[] }):
+      rpc(name: "customer_browser_freight", args: { p_country: string; p_products: string[] }):
         Promise<{ data: { product_id: string; shipping_cents: number | null }[] | null; error: { message: string } | null }>;
     };
-    const res = await client.rpc("catalogue_landed_estimates", { p_country: country, p_products: data.map((r) => r.product_id) });
-    if (res.error) console.error("[dropship-catalogue] catalogue_landed_estimates failed:", res.error.message);
+    const res = await client.rpc("customer_browser_freight", { p_country: country, p_products: data.map((r) => r.product_id) });
+    if (res.error) console.error("[dropship-catalogue] customer_browser_freight failed:", res.error.message);
     for (const e of res.data ?? []) if (e.shipping_cents != null) estimates.set(e.product_id, e.shipping_cents);
   }
 
-  const results: DropshipCatalogueRow[] = data ?? [];
-  // The RPC paginates before filtering, so keep its page count for navigation.
-  const total = results[0]?.total_count ?? 0;
-  const rows = results.filter((row) => {
-    const qty = onHand(row);
-    return row.stock_status !== "out" && row.stock_status !== "out_of_stock" &&
-      (qty == null || qty >= Math.max(1, row.min_order_qty));
-  });
+  const rows = data ?? [];
+  const total = rows[0]?.total_count ?? 0;
   const pages = Math.ceil(total / PAGE_SIZE);
   const hrefFor = (p: number) => withParams(PATH, { country, q, page: p > 1 ? p : undefined });
 
@@ -194,7 +156,7 @@ async function Catalogue({
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
-          Search ready-to-ship stock
+          Search products
         </label>
         <input
           id="dq"
@@ -227,7 +189,7 @@ async function Catalogue({
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-[13px] text-heading">
           <strong className="font-bold">{shown.toLocaleString()}</strong>{" "}
-          {shown === 1 ? "product" : "products"} ready to ship to{" "}
+          {shown === 1 ? "product" : "products"} · Shipping destination{" "}
           <span className="inline-flex items-center gap-1.5 align-middle"><Flag code={country} /> <strong className="font-semibold">{marketLabel}</strong></span>
           {q && <> matching “{q}”</>}
           {pages > 1 && <span className="text-[#6B7280]"> · page {page} of {pages}</span>}
@@ -241,8 +203,8 @@ async function Catalogue({
         <LoadFailed what="The dropship catalogue" />
       ) : rows.length === 0 ? (
         <EmptyState
-          title={pages > 1 ? "No available products on this page. Try another page." : q ? `Nothing in stock matches “${q}”.` : `Nothing is in stock for ${marketLabel} yet.`}
-          body="Try another search or destination."
+          title={pages > 1 ? "No available products on this page. Try another page." : q ? `No products match “${q}”.` : "No products are published yet."}
+          body="Try another search or check back later."
         />
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3 @min-[640px]/workspace:grid-cols-3 @min-[900px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
@@ -262,7 +224,7 @@ async function Catalogue({
 }
 
 function DropshipCard({ p, country, estimate, liveParcel = false }: {
-  p: DropshipCatalogueRow;
+  p: BrowserProduct;
   country: string;
   /** Cheapest rate-card shipping in cents, the fallback when live is unavailable; null when none. */
   estimate: number | null;
@@ -270,9 +232,9 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
   liveParcel?: boolean;
 }) {
   const href = withParams(`${PATH}/${encodeURIComponent(p.product_id)}`, { country });
-  const chip = stockChip(p);
-  const base = baseCosts(p);
-  const goods = base.goodsCents ?? unitPriceCents(p);
+  const soldOut = p.stock_status === "out" || p.stock_status === "out_of_stock";
+  const chip = soldOut ? { tone: "grey" as const, label: "Out of stock" } : stockChip(p);
+  const goods = p.goods_cents ?? unitPriceCents(p);
   const stock = onHand(p);
   const img = imageUrl(p);
   const meta = [stock != null ? `${stock.toLocaleString()} on hand` : null, p.min_order_qty > 1 ? `min ${p.min_order_qty.toLocaleString()} pc` : null]
@@ -302,7 +264,7 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
 
         <div className="mt-3 flex items-end justify-between gap-2 border-t border-line pt-2.5">
           <div className="min-w-0">
-            <LiveLanded id={p.product_id} country={country} goodsCents={goods} processingCents={base.processingCents} estimateCents={estimate ?? null} hasParcel={liveParcel} />
+            <LiveLanded id={p.product_id} country={country} goodsCents={goods} processingCents={p.processing_cents} estimateCents={estimate ?? null} hasParcel={liveParcel} />
           </div>
           <div className="shrink-0 text-right">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">Goods</div>
@@ -318,12 +280,12 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
           >
             Price it
           </Link>
-          <Link
+          {!soldOut && <Link
             href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
             className="inline-flex h-8 items-center justify-center rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[12px] font-semibold text-heading hover:border-navy"
           >
             Sample
-          </Link>
+          </Link>}
         </div>
       </div>
     </article>
