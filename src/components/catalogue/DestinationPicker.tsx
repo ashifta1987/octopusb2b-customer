@@ -118,7 +118,11 @@ export function DestinationPicker({
       const i = byCode.indexOf(o.country);
       return i === -1 ? 1000 : i;
     };
-    const sorted = byCode.length ? [...matched].sort((a, b) => rank(a) - rank(b)) : matched;
+    // Postcode hits first; otherwise markets with a published route before the
+    // estimate-only ones, so the one real option is never buried among 248 others.
+    const sorted = byCode.length
+      ? [...matched].sort((a, b) => rank(a) - rank(b))
+      : [...matched].sort((a, b) => Number(b.hasRoutes) - Number(a.hasRoutes));
     return { rows: sorted, postcodeHit: byCode.length > 0 && matched.some((o) => hitSet.has(o.country)) };
   }, [options, query]);
 
@@ -247,10 +251,13 @@ export function DestinationPicker({
               {rows.map((o, i) => {
                 const on = o.country === current;
                 const hot = i === active;
+                const mixed = rows.some((r) => r.hasRoutes) && rows.some((r) => !r.hasRoutes);
+                const groupStart = !postcodeHit && mixed && (i === 0 || rows[i - 1].hasRoutes !== o.hasRoutes);
                 return (
                   <li
                     key={o.country}
                     id={`${listId}-${o.country}`}
+                    data-group={groupStart ? (o.hasRoutes ? "Published routes" : "All destinations · estimate only") : undefined}
                     role="option"
                     aria-selected={on}
                     data-index={i}
@@ -259,7 +266,9 @@ export function DestinationPicker({
                     onClick={() => choose(o)}
                     className={`flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-[13px] ${
                       hot ? "bg-[#F1F5FB]" : ""
-                    } ${on ? "font-semibold text-heading" : "text-heading"}`}
+                    } ${on ? "font-semibold text-heading" : "text-heading"} ${
+                      groupStart ? "mt-1 border-t border-line pt-6 first:mt-0 first:border-t-0 first:pt-6 relative before:absolute before:left-3 before:top-1.5 before:text-[10px] before:font-semibold before:uppercase before:tracking-wide before:text-[#6B7280] before:content-[attr(data-group)]" : ""
+                    }`}
                   >
                     <Flag code={o.country} />
                     <span className="min-w-0 flex-1 truncate">{o.label}</span>

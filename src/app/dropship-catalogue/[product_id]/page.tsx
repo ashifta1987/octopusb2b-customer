@@ -10,6 +10,8 @@ import { LandedPanel, ShippingEstimate, type Freight, type LaneRow } from "./cli
 import { DestinationPicker, Flag } from "@/components/catalogue/DestinationPicker";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
 import { cookies } from "next/headers";
+import { cache } from "react";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 
@@ -31,29 +33,15 @@ function countryName(code: string): string | null {
   }
 }
 
-export default async function DropshipProductPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ product_id: string }>;
-  searchParams: Promise<Search>;
-}) {
-  const { product_id } = await params;
-  const id = decodeURIComponent(product_id);
-  const sp = await searchParams;
-
+/**
+ * Everything the page and its <title> need, loaded once per request. React's
+ * cache() dedupes the call between generateMetadata and the page body, so the
+ * title costs no extra round trip.
+ */
+const loadPage = cache(async (id: string, wantedCountry: string | undefined, wantedPostcode: string | undefined) => {
   const { supabase, user, orgIds } = await getViewer();
-
-  const crumbs = [{ label: "Dropship catalogue", href: "/dropship-catalogue" }];
-
   if (!user || orgIds.length === 0) {
-    return (
-      <Shell>
-        <Breadcrumb items={[...crumbs, { label: "Product" }]} />
-        <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship product</h1>
-        {!user ? <SignInState what="dropship stock, routes and landed prices" /> : <DropshipNoCompanyState />}
-      </Shell>
-    );
+    return { supabase, user, orgIds, ready: false as const };
   }
 
   const { data: countries, error: cErr } = await rpc(supabase, "get_dropship_countries");
@@ -69,12 +57,12 @@ export default async function DropshipProductPage({
   // snapping back to another country.
   const jar = await cookies();
   const country = resolveDestination({
-    param: firstParam(sp.country),
+    param: wantedCountry,
     cookie: jar.get(COUNTRY_COOKIE)?.value,
     allowed: markets.map((c) => c.country),
     fallback: served[0]?.country ?? markets[0]?.country,
   });
-  const postcode = cleanPostcode(firstParam(sp.postcode) ?? jar.get(POSTCODE_COOKIE)?.value);
+  const postcode = cleanPostcode(wantedPostcode ?? jar.get(POSTCODE_COOKIE)?.value);
 
   const { data, error } = country && served.some(c => c.country === country)
     ? await rpc(supabase, "get_dropship_product", { p_country: country, p_product_id: id })
@@ -102,6 +90,50 @@ export default async function DropshipProductPage({
       p = readDropshipProduct(retry.data);
     }
   }
+
+  return { supabase, user, orgIds, ready: true as const, cErr, error, markets, served, country, postcode, parcelData, p };
+});
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ product_id: string }>;
+  searchParams: Promise<Search>;
+}): Promise<Metadata> {
+  const { product_id } = await params;
+  const sp = await searchParams;
+  const d = await loadPage(decodeURIComponent(product_id), firstParam(sp.country), firstParam(sp.postcode));
+  const name = d.ready ? d.p?.title : null;
+  return { title: name ? `${name} · Dropship · Octopus B2B` : "Dropship product · Octopus B2B" };
+}
+
+export default async function DropshipProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ product_id: string }>;
+  searchParams: Promise<Search>;
+}) {
+  const { product_id } = await params;
+  const id = decodeURIComponent(product_id);
+  const sp = await searchParams;
+
+  const d = await loadPage(id, firstParam(sp.country), firstParam(sp.postcode));
+
+  if (!d.ready) {
+    return (
+      <Shell>
+        <Breadcrumb items={[{ label: "Dropship catalogue", href: "/dropship-catalogue" }, { label: "Product" }]} />
+        <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship product</h1>
+        {!d.user ? <SignInState what="dropship stock, routes and landed prices" /> : <DropshipNoCompanyState />}
+      </Shell>
+    );
+  }
+
+  const { supabase, cErr, error, markets, country, postcode, parcelData, p } = d;
+  // Back to the list on the same market, so the merchant does not lose their place.
+  const crumbs = [{ label: "Dropship catalogue", href: country ? `/dropship-catalogue?country=${country}` : "/dropship-catalogue" }];
 
   if (error || cErr || !country || !p) {
     return (
@@ -154,6 +186,10 @@ export default async function DropshipProductPage({
     .sort((a, b) => (a.landedCents ?? Infinity) - (b.landedCents ?? Infinity));
 
   const countryLabel = countryName(country) ?? country;
+  // Octopus processing is charged per piece on every lane, so the estimate
+  // path must include it too: take it from any route row of this product.
+  const processingKnown = routeRows.map((r) => r.processingCents).filter((n): n is number => n != null);
+  const processingCents = processingKnown.length ? Math.min(...processingKnown) : null;
   let quotes: Freight[] = [];
   if (!hereRoutes.length && !p.hasMagnet && !p.hasPowder && !(p.hasBattery && p.hasLiquid)) {
     const client = supabase as unknown as {
@@ -296,17 +332,17 @@ export default async function DropshipProductPage({
                   <LandedPanel key={country} lanes={lanes} countryLabel={countryLabel} />
                   {trial && (
                     <details className="group mt-4 rounded-card border border-dashed border-[#CBD2DC] bg-[#FAFBFD] p-3" key={country + id}>
-                      <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-semibold text-heading">
+                      <summary className="flex min-h-6 cursor-pointer list-none items-center justify-between py-0.5 text-[13px] font-semibold text-heading">
                         Compare live parcel estimates
                         <span className="text-[11px] font-normal text-[#6B7280] group-open:hidden">Optional</span>
                       </summary>
                       <p className="my-2 text-[12px] text-[#6B7280]">This comparison does not change your published route or its terms.</p>
-                      <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} postcode={postcode} manualStart />
+                      <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} postcode={postcode} processing={processingCents} manualStart />
                     </details>
                   )}
                 </>
               ) : (
-                <ShippingEstimate trial={trial} key={id + country + postcode} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} postcode={postcode} />
+                <ShippingEstimate trial={trial} key={id + country + postcode} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} postcode={postcode} processing={processingCents} />
               )}
 
               <div className="mt-4 space-y-1.5 text-[12px] text-[#6B7280]">
@@ -373,7 +409,7 @@ export default async function DropshipProductPage({
                 { label: "Customs code (HS)", value: p.hsCode },
                 { label: "Country of origin", value: p.origin ? <span className="inline-flex items-center gap-1.5"><Flag code={p.origin} />{countryName(p.origin) ?? p.origin}</span> : null },
                 { label: "Minimum order", value: p.minOrder != null ? `${p.minOrder} pc` : null },
-                { label: "Who can see it", value: p.onlyForYou ? "Only your company" : "Merchants with dropshipping" },
+                { label: "Visibility", value: p.onlyForYou ? "Only your company" : "All dropship merchants" },
               ]}
             />
             <div className="mt-4 border-t border-line pt-3">

@@ -32,7 +32,7 @@ export function TopBar({
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA1AE" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
         </svg>
-        <span className="flex-1 truncate text-[13px] text-[#8A909C]">
+        <span className="flex-1 truncate text-[13px] text-[#6B7280]">
           Search orders, quotes, products, invoices…
         </span>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>

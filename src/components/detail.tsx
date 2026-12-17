@@ -9,7 +9,7 @@ export function Breadcrumb({ items }: { items: { label: string; href?: string }[
         <span key={i}>
           {i > 0 && <span className="mx-1.5">/</span>}
           {it.href ? (
-            <Link href={it.href} className="hover:text-primary">
+            <Link href={it.href} className="inline-block py-1.5 hover:text-primary">
               {it.label}
             </Link>
           ) : (

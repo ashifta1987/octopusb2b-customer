@@ -1,7 +1,7 @@
 "use client";
 
 import { needsPostcode, validPostcode, type TrialParcel } from "@/lib/shipping-parcel";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -224,10 +224,13 @@ function ClockIcon() {
 
 export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
 
-export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false, postcode: initialPostcode = "" }: {
+export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false, postcode: initialPostcode = "", processing = null }: {
   trial: TrialParcel | null; manualStart?: boolean; postcode?: string;
+  /** Octopus per-piece processing fee in cents, when the product's routes tell us. */
+  processing?: number | null;
   quotes: Freight[]; goods: number | null; grams: number | null; destination: string;
 }) {
+  const uid = useId();
   const required = !!trial && needsPostcode(trial.country);
   // Postcode comes pre-filled from the destination picker. A remembered
   // postcode lets a postcode-required market check live rates on load too.
@@ -264,7 +267,7 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         if (!options.length) { setNotice("No eligible live rate for this parcel and destination."); return; }
         setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number}) => ({
           carrier:"primary", title:o.serviceName, service:o.serviceCode, zone:"", grams:actualG, fen:0,
-          usdCents:o.priceMinor, date:"Live API", live:true
+          usdCents:o.priceMinor, date:"Live rate", live:true
         })));
         setIndex(0);
       } catch { if (!ctl.signal.aborted) setNotice("Live prices unavailable. Retry the check."); }
@@ -285,15 +288,21 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
   const shipping = quote
     ? quote.usdCents ?? (amount(fx) > 0 ? Math.round(quote.fen / amount(fx)) : NaN)
     : g > 0 && (fixed || rate) ? Math.ceil(((amount(fixed || "0") + amount(rate || "0") * g / 1000) * 100) - 1e-8) : NaN;
-  const total = goods == null ? NaN : goods + shipping + Math.round(amount(extras || "0") * 100);
+  const processingCents = processing ?? 0;
+  const total = goods == null ? NaN : goods + shipping + processingCents + Math.round(amount(extras || "0") * 100);
   const retail = Math.round(amount(sale) * 100);
   const profit = retail - total;
-  const field = (label: string, value: string, set: (s:string)=>void, placeholder="0.00") => (
-    <label className="grid gap-1 text-xs font-medium">{label}
-      <input inputMode="decimal" value={value} placeholder={placeholder}
-        onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
-    </label>
-  );
+  const field = (label: string, value: string, set: (s:string)=>void, placeholder="0.00") => {
+    const id = `${uid}-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+    return (
+      <div className="grid gap-1 text-xs font-medium">
+        <label htmlFor={id}>{label}</label>
+        <input id={id} inputMode="decimal" value={value} placeholder={placeholder}
+          onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
+      </div>
+    );
+  };
+  const hasChecked = live.length > 0;
   return <div className="space-y-4 rounded-card border border-line bg-white p-4">
     <p className="text-sm font-semibold">Shipping estimate to {destination} · one piece</p>
     {trial ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => {
@@ -303,43 +312,45 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
       setRequest({ postcode: postcode.trim() }); refresh(n => n + 1);
     }}>
       <label className="grid min-w-0 flex-1 gap-1 text-xs">Destination postcode {required ? "(required)" : "(optional)"}
-        <input className="h-10 rounded-control border border-line px-2" autoComplete="postal-code" maxLength={20}
+        <input className="h-10 rounded-control border border-line px-2" autoComplete="postal-code" maxLength={20} name="postcode"
           value={postcode} required={required} onChange={e=>{
             setPostcode(e.target.value); setLive([]); setIndex(cards.length ? 0 : -1);
             setChecking(false); setRequest(null); setNotice("");
           }} />
       </label>
       <button type="submit" disabled={checking} className="h-10 rounded-control bg-[#153B68] px-4 text-sm font-semibold text-white disabled:opacity-60">
-        {checking ? "Checking…" : "Check live rates"}
+        {checking ? "Checking…" : hasChecked ? "Re-check with postcode" : "Check live rates"}
       </button>
     </form> : <p className="text-xs">Live pricing needs confirmed parcel measurements and eligible goods. Request a manual review before shipping.</p>}
     {checking && <p role="status" className="text-xs">Checking rates to {destination}…</p>}
     {notice && <p role="status" className="text-xs">{notice}</p>}
-    <p className="text-xs">{quotes.length ? (live.length ? "Live selling rates. " : "Reviewed rate card estimates. ") + "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
+    <p className="text-xs">{quotes.length ? (live.length ? `Live rates for a ${quote?.grams ?? grams ?? "—"} g parcel. ` : "Rate-card estimates. ") + "The cheapest service is selected. Check service eligibility and duties before you ship." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g {q.live ? "actual" : "billable"} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
+      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)}{q.live ? "" : " · " + q.grams + " g billable · " + q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">
       {quote ? quote.usdCents != null ? (
         <div className="text-xs">Automatic shipping estimate
           <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
-          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · rates cached up to 5 minutes" : quote.grams+" g billable · FX as of "+quote.fxDate}
+          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · live rate" : quote.grams+" g billable · FX as of "+quote.fxDate}
         </div>
       ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
         {field("Billable weight (g)",weight,setWeight,"Weight")}
         {field("Rate per kg (US$)",rate,setRate)}
         {field("Flat shipping fee (US$)",fixed,setFixed)}
       </>}
-      {field("Processing, duties and other costs (US$)",extras,setExtras)}
+      {field(processing != null ? "Duties and other costs (US$)" : "Processing, duties and other costs (US$)",extras,setExtras)}
       {field("Selling price (US$)",sale,setSale,"Enter price")}
     </div>
     <div aria-live="polite" className="grid gap-3 rounded-card bg-[#F1F5FB] p-3 text-xs text-heading sm:grid-cols-2">
       <span>Goods · {goods == null ? "Unavailable" : usd(goods)}</span>
       <strong>Shipping · {Number.isFinite(shipping) ? usd(shipping) : "—"}</strong>
+      {processing != null && <span>Octopus processing · {usd(processing)}</span>}
+      {processing != null && <span>Duties &amp; other · {usd(Math.round(amount(extras || "0") * 100) || 0)}</span>}
       <strong>Estimated cost · {Number.isFinite(total) ? usd(total) : "—"}</strong>
       <strong>Profit · {Number.isFinite(profit) && retail > 0 ? usd(profit) + " · " + (100*profit/retail).toFixed(1) + "%" : "—"}</strong>
     </div>
-    <p className="text-xs">{quote ? "Includes goods, estimated freight and any additional costs entered above. This is not a booking." : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
+    <p className="text-xs">{quote ? (processing != null ? "Includes goods, Octopus processing, estimated freight and any costs entered above. This is not a booking." : "Includes goods, estimated freight and any additional costs entered above. This is not a booking.") : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
   </div>;
 }
