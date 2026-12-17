@@ -111,7 +111,7 @@ export function DestinationOnboarding({
               <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Dropship catalogue</div>
               <h2 id={titleId} className="mt-1 text-[20px] font-bold leading-6 tracking-tight">Where will you ship to?</h2>
               <p className="mt-1.5 text-[13px] leading-5 text-[#D1D9E6]">
-                Prices, routes and delivery times depend on the destination. Pick once — we remember it, and you can change it any time from “Ships to”.
+                Live prices and delivery times depend on the destination. Pick once — we remember it, and you can change it any time from “Ships to”.
               </p>
             </div>
             <button
@@ -186,11 +186,11 @@ export function DestinationOnboarding({
                   <Flag code={o.country} />
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
                   <span className="font-mono text-[11px] text-[#6B7280]">{o.country}</span>
-                  {o.hasRoutes ? (
+                  {options.some((x) => x.hasRoutes) && (o.hasRoutes ? (
                     <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">Routes</span>
                   ) : (
                     <span className="rounded-full bg-[#F3F4F6] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">Estimate</span>
-                  )}
+                  ))}
                 </li>
               </Fragment>
             );
@@ -199,7 +199,7 @@ export function DestinationOnboarding({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-[#FAFBFD] px-4 py-3">
           <span className="text-[12px] text-[#6B7280]">
-            {pending ? "Updating prices…" : "Green dot = Octopus has published routes there."}
+            {pending ? "Updating prices…" : "Live carrier prices for every destination."}
           </span>
           {fallback && (
             <button
