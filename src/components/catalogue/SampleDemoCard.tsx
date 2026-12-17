@@ -21,7 +21,6 @@ async function request(action: "start" | "verify" | "resume", body:object) {
 
 export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;storageKey:string;onBusy:(v:boolean)=>void}) {
   const amount = "US$ " + (basket.total/100).toFixed(2);
-  const [complete,setComplete]=useState(false);
   const [receipt,setReceipt]=useState("");
   const [phase,setPhase] = useState<Phase>("loading");
   const [message,setMessage] = useState("");
@@ -39,7 +38,6 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
     const reset = () => {
       window.clearTimeout(timeout);
       confirm.current = null;
-      setComplete(false);
     };
     let cleanup = () => {};
     async function mount() {
@@ -84,18 +82,16 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
         setPhase("ready");
       };
       card.on("ready",ready);
-      card.on("change",event=>{
-        if (disposed) return;
-        ready();
-        setComplete(event.detail.completed===true && !event.detail.error?.code);
-      });
+      // Card validation belongs to the SDK during confirm. Some SDK versions
+      // do not publish a completion flag for every valid test card.
+      card.on("change",ready);
     }
     mount().catch(() => { if (!disposed) { reset(); setPhase("failed"); } });
     return () => { disposed = true; window.clearTimeout(timeout); confirm.current = null; cleanup(); };
   },[attempt,current,currentKey,storageKey]);
 
   async function pay() {
-    if (!complete || locked.current || !confirm.current || phase!=="ready") return;
+    if (locked.current || !confirm.current || phase!=="ready") return;
     locked.current = true; onBusy(true);
     setMessage("");
     try {
@@ -142,10 +138,10 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
         {phase === "pending" && <p className="mt-2">Waiting for Airwallex confirmation. Check again without resubmitting.</p>}
         {phase === "done" && <p className="mt-3 rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-800">{amount} sandbox payment verified. Test receipt {receipt}</p>}
       </div>
-      {phase !== "done" && <button type="button" disabled={busy || phase==="loading" || (phase==="ready" && !complete)} onClick={() => {
+      {phase !== "done" && <button type="button" disabled={busy || phase==="loading"} onClick={() => {
         if (phase!=="ready") {
           if (phase==="cancelled") { submitted.current=false; setCurrentKey(crypto.randomUUID()); try { sessionStorage.removeItem(storageKey); } catch {} }
-          setComplete(false); setMessage(""); setPhase("loading"); setAttempt(a => a+1);
+          setMessage(""); setPhase("loading"); setAttempt(a => a+1);
         }
         else void pay();
       }} className="mt-3 w-full rounded-lg bg-[#102F50] px-2 py-3 text-sm font-semibold text-white hover:bg-[#194778] disabled:opacity-60">{label}</button>}

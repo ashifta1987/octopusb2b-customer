@@ -40,13 +40,11 @@ function render({restore=false}={}){
   }
   return {button,handlers,requests,timeout:()=>timer?.(),launches:()=>launches,destroyed:()=>destroyed};
 }
-test("no submit until SDK ready and complete, two rapid clicks confirm only once",async()=>{
+test("no submit until SDK ready, two rapid clicks confirm only once",async()=>{
   const f=render();
   assert.ok(f.button().disabled);
   await turn();
   f.handlers.ready();
-  assert.ok(f.button().disabled);
-  f.handlers.change({detail:{completed:true,error:null}});
   const pay=f.button();
   assert.equal(pay.disabled,false);
   pay.onClick();pay.onClick();await turn();
