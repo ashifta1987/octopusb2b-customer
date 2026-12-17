@@ -1,8 +1,7 @@
 "use client";
 
 import { needsPostcode, validPostcode, type TrialParcel } from "@/lib/shipping-parcel";
-import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition, useEffect } from "react";
+import { useState, useEffect } from "react";
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -165,62 +164,19 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
 }
 
 
-/**
- * Destination picker. Changing the select navigates straight away, so there is
- * no second click on a "Show" button. Markets the product cannot reach yet are
- * still listed and labelled, so the merchant sees every market on their
- * account rather than only the served ones.
- */
-export function CountryPicker({
-  current,
-  options,
-}: {
-  current: string;
-  options: { country: string; label: string; hasRoutes: boolean }[];
-}) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [pending, startTransition] = useTransition();
-  return (
-    <div className="flex w-full flex-wrap items-center gap-2">
-      <label htmlFor="pc" className="text-[12px] font-semibold text-heading">
-        Ship to
-      </label>
-      <select
-        id="pc"
-        name="country"
-        value={current}
-        disabled={pending}
-        onChange={(e) => {
-          const next = e.target.value;
-          startTransition(() => router.replace(`${pathname}?country=${encodeURIComponent(next)}`, { scroll: false }));
-        }}
-        className="h-10 min-w-0 max-w-full flex-1 rounded-control border border-[#CBD2DC] bg-white px-2 text-[13px] disabled:opacity-60"
-      >
-        {options.map((o) => (
-          <option key={o.country} value={o.country}>
-            {o.label}
-            {o.hasRoutes ? "" : " — estimate"}
-          </option>
-        ))}
-      </select>
-      <span aria-live="polite" className="text-[12px] text-[#6B7280]">
-        {pending ? "Loading…" : ""}
-      </span>
-    </div>
-  );
-}
-
 export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
 
-export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false }: {
-  trial: TrialParcel | null; manualStart?: boolean;
+export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false, postcode: initialPostcode = "" }: {
+  trial: TrialParcel | null; manualStart?: boolean; postcode?: string;
   quotes: Freight[]; goods: number | null; grams: number | null; destination: string;
 }) {
   const required = !!trial && needsPostcode(trial.country);
-  const [postcode, setPostcode] = useState("");
+  // Postcode comes pre-filled from the destination picker. A remembered
+  // postcode lets a postcode-required market check live rates on load too.
+  const [postcode, setPostcode] = useState(initialPostcode);
+  const startNow = !!trial && !manualStart && (!required || validPostcode(trial.country, initialPostcode));
   const [request, setRequest] = useState<{ postcode: string } | null>(
-    trial && !required && !manualStart ? { postcode: "" } : null
+    startNow ? { postcode: initialPostcode.trim() } : null
   );
   const [live, setLive] = useState<Freight[]>([]);
   const [checking, setChecking] = useState(!!request);

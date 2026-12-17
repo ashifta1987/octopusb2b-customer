@@ -17,6 +17,14 @@ import { rpc } from "@/lib/rpc";
 import type { DropshipCatalogueRow, DropshipCountry } from "@/lib/types";
 import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
+import { COUNTRY_COOKIE, resolveDestination } from "@/lib/destination-memory";
+
+const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+function countryName(code: string) {
+  try { const n = regionNames?.of(code.toUpperCase()); return n && n.toUpperCase() !== code.toUpperCase() ? n : code; } catch { return code; }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +109,13 @@ async function Catalogue({
     );
   }
 
-  const country = served.find((c) => c.country === countryParam)?.country ?? served[0].country;
+  // URL choice, then the market remembered from the merchant's last visit,
+  // then the UK default, then the first served market.
+  const country = resolveDestination({
+    param: countryParam,
+    cookie: (await cookies()).get(COUNTRY_COOKIE)?.value,
+    allowed: served.map((c) => c.country),
+  }) ?? served[0].country;
 
   const { data, error } = await rpc(supabase, "get_dropship_catalogue", {
     p_country: country,
@@ -130,7 +144,7 @@ async function Catalogue({
         tabs={[{ label: pages > 1 ? "Ready to ship on this page" : "Ready to ship", href: withParams(PATH, { country }), count: rows.length, on: true }]}
       />
 
-      <form action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
+      <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
           Search ready-to-ship stock
         </label>
@@ -142,21 +156,18 @@ async function Catalogue({
           placeholder="Search product or SKU"
           className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
-        <label htmlFor="dc" className="text-[12px] text-[#6B7280]">
-          Ships to
-        </label>
-        <select
-          id="dc"
-          name="country"
-          defaultValue={country}
-          className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
-        >
-          {served.map((c) => (
-            <option key={c.country} value={c.country}>
-              {c.country}
-            </option>
-          ))}
-        </select>
+        <input type="hidden" name="country" value={country} />
+        <div className="w-full sm:w-[260px]">
+          <DestinationPicker
+            compact
+            showPostcode={false}
+            label="Ships to"
+            current={country}
+            options={[...served]
+              .sort((a, b) => countryName(a.country).localeCompare(countryName(b.country), "en"))
+              .map((c) => ({ country: c.country, label: countryName(c.country), hasRoutes: true }))}
+          />
+        </div>
         <button type="submit" className={buttonClass.secondary}>
           Search
         </button>

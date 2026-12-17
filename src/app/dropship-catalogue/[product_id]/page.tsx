@@ -6,7 +6,10 @@ import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { methodLabel, readDropshipProduct } from "@/lib/dropship";
-import { CountryPicker, LandedPanel, ShippingEstimate, type Freight, type LaneRow } from "./client";
+import { LandedPanel, ShippingEstimate, type Freight, type LaneRow } from "./client";
+import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
+import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
+import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
@@ -60,13 +63,20 @@ export default async function DropshipProductPage({
     .map(country => ({country, has_active_routes: listed.some(c => c.country === country && c.has_active_routes)}))
     .sort((a,b) => (countryName(a.country) ?? a.country).localeCompare(countryName(b.country) ?? b.country, "en"));
   const served = listed.filter((c) => c.has_active_routes && destinations.includes(c.country));
-  const wanted = firstParam(sp.country)?.toUpperCase();
-  // Honour an explicit choice even when that market has no route yet, so the
-  // picker can say so instead of silently snapping back to another country.
-  const country =
-    markets.find((c) => c.country === wanted)?.country ?? served[0]?.country ?? markets[0]?.country;
+  // URL choice first, then the market remembered from the merchant's last
+  // visit, then the UK default. An explicit choice is honoured even when that
+  // market has no route yet, so the picker can say so instead of silently
+  // snapping back to another country.
+  const jar = await cookies();
+  const country = resolveDestination({
+    param: firstParam(sp.country),
+    cookie: jar.get(COUNTRY_COOKIE)?.value,
+    allowed: markets.map((c) => c.country),
+    fallback: served[0]?.country ?? markets[0]?.country,
+  });
+  const postcode = cleanPostcode(firstParam(sp.postcode) ?? jar.get(POSTCODE_COOKIE)?.value);
 
-  const { data, error } = served.some(c => c.country === country)
+  const { data, error } = country && served.some(c => c.country === country)
     ? await rpc(supabase, "get_dropship_product", { p_country: country, p_product_id: id })
     : { data: null, error: null };
   if (error) console.error("[dropship-product] get_dropship_product failed:", error.message);
@@ -259,29 +269,31 @@ export default async function DropshipProductPage({
 
           {/* The headline number is destination-dependent, so the picker sits
               with the price rather than further down beside the table. */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-4 py-3">
-            <h2 className="font-bold text-heading">Worldwide shipping calculator</h2>
-            <CountryPicker
-              current={country}
-              options={markets.map((c) => ({
-                country: c.country,
-                label: countryName(c.country) ? `${countryName(c.country)} (${c.country})` : c.country,
-                hasRoutes: routeRows.some(r => r.country === c.country),
-              }))}
-            />
-            {bestLanded != null && <div className="flex flex-wrap items-center gap-4">
-              <div className="text-right">
-                <div className="text-[11px] text-[#6B7280]">
-                  Landed to {countryLabel}, from
-                </div>
-                <div className="text-[19px] font-bold text-heading tabular-nums">
+          <div className="rounded-card border border-line bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <h2 className="font-bold text-heading">Worldwide shipping calculator</h2>
+              {allDdp && <Chip tone="green">Delivered duty paid (DDP)</Chip>}
+            </div>
+            <div className="grid gap-4 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+              <DestinationPicker
+                current={country}
+                postcode={postcode}
+                options={markets.map((c) => ({
+                  country: c.country,
+                  label: countryName(c.country) ?? c.country,
+                  hasRoutes: routeRows.some((r) => r.country === c.country),
+                }))}
+              />
+              <div className="md:min-w-[150px] md:text-right">
+                <div className="text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
+                <div className="text-[22px] leading-7 font-bold text-heading tabular-nums">
                   {bestLanded != null ? usdCents(bestLanded) : "—"}
                 </div>
+                {bestLanded == null && (
+                  <div className="text-[11px] text-[#6B7280]">No published lane yet · estimate below</div>
+                )}
               </div>
-              {allDdp && (
-                <Chip tone="green">Delivered duty paid (DDP)</Chip>
-              )}
-            </div>}
+            </div>
           </div>
 
           <section id="profit" className="scroll-mt-24">
@@ -298,11 +310,11 @@ export default async function DropshipProductPage({
                 {trial && <details className="mt-3" key={country + id}>
                   <summary className="cursor-pointer text-sm font-semibold">Compare live parcel estimates</summary>
                   <p className="my-2 text-xs">This comparison does not change your published route or its terms.</p>
-                  <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} manualStart />
+                  <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} postcode={postcode} manualStart />
                 </details>}
               </>
             ) : (
-              <ShippingEstimate trial={trial} key={id+country} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} />
+              <ShippingEstimate trial={trial} key={id+country+postcode} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} postcode={postcode} />
             )}
 
             {packed && <p className="mt-2 text-xs text-[#52647A]">Reference weight uses the larger of actual and volumetric weight (cm³ ÷ 5,000 in kg), rounded up to 100 g. Live prices use the carrier’s own rules and whole-centimetre box dimensions.</p>}
