@@ -19,6 +19,7 @@ import { Flag } from "@/components/catalogue/DestinationPicker";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
+import { DestinationOnboarding } from "@/components/catalogue/DestinationOnboarding";
 import { COUNTRY_COOKIE, resolveDestination } from "@/lib/destination-memory";
 import { destinations } from "@/lib/shipping-parcel";
 
@@ -114,12 +115,18 @@ async function Catalogue({
   // from the merchant's last visit, then the UK default, then the first
   // served market.
   const servedCodes = served.map((c) => c.country);
+  const remembered = (await cookies()).get(COUNTRY_COOKIE)?.value;
   const country = resolveDestination({
     param: countryParam,
-    cookie: (await cookies()).get(COUNTRY_COOKIE)?.value,
+    cookie: remembered,
     allowed: destinations,
     fallback: servedCodes[0],
   }) ?? served[0].country;
+  // First visit with nothing remembered and no market in the link: ask once.
+  const askDestination = !remembered && !countryParam;
+  const pickerOptions = [...destinations]
+    .sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))
+    .map((c) => ({ country: c, label: countryName(c), hasRoutes: servedCodes.includes(c) }));
   const isServed = servedCodes.includes(country);
 
   // Markets without a published lane still get a price: load the products
@@ -164,6 +171,7 @@ async function Catalogue({
 
   return (
     <>
+      {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
           Search ready-to-ship stock
@@ -183,9 +191,7 @@ async function Catalogue({
             showPostcode={false}
             label="Ships to"
             current={country}
-            options={[...destinations]
-              .sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))
-              .map((c) => ({ country: c, label: countryName(c), hasRoutes: servedCodes.includes(c) }))}
+            options={pickerOptions}
           />
         </div>
         <button type="submit" className={buttonClass.secondary}>
