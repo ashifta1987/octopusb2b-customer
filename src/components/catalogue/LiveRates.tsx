@@ -1,0 +1,124 @@
+"use client";
+
+import type { TrialParcel } from "@/lib/shipping-parcel";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Flag } from "./DestinationPicker";
+
+export type LiveItem = { id: string; parcel: (TrialParcel & { postcode?: string }) | null };
+type Cheapest = { serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null };
+type Result = { status: number; services: number; cheapest: Cheapest | null };
+type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error";
+
+const Ctx = createContext<{ phase: Phase; results: Map<string, Result> }>({ phase: "idle", results: new Map() });
+
+function usd(cents: number) {
+  return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
+ * Fetches live carrier prices for every card on the page in one request and
+ * hands them to the LiveLanded slots below. The page itself renders at once;
+ * prices fill in a moment later, so a slow carrier never blocks the list.
+ */
+export function LiveRatesProvider({ items, children }: { items: LiveItem[]; children: React.ReactNode }) {
+  const payload = useMemo(() => JSON.stringify({ items: items.filter((i) => i.parcel).map((i) => ({ id: i.id, parcel: i.parcel })) }), [items]);
+  const any = items.some((i) => i.parcel);
+  const [phase, setPhase] = useState<Phase>(any ? "loading" : "idle");
+  const [results, setResults] = useState<Map<string, Result>>(new Map());
+
+  useEffect(() => {
+    if (!any) return;
+    const ctl = new AbortController();
+    setPhase("loading");
+    (async () => {
+      try {
+        const res = await fetch("/api/shipping-trial/batch", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: ctl.signal,
+        });
+        if (ctl.signal.aborted) return;
+        if (res.status === 403) { setPhase("verification"); return; }
+        if (res.status === 429) { setPhase("limited"); return; }
+        if (!res.ok) { setPhase("error"); return; }
+        const { results } = (await res.json()) as { results: ({ id: string } & Result)[] };
+        const map = new Map<string, Result>();
+        for (const r of results ?? []) map.set(r.id, { status: r.status, services: r.services, cheapest: r.cheapest });
+        setResults(map);
+        setPhase("ready");
+      } catch {
+        if (!ctl.signal.aborted) setPhase("error");
+      }
+    })();
+    return () => ctl.abort();
+  }, [payload, any]);
+
+  const value = useMemo(() => ({ phase, results }), [phase, results]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** One line under the search bar saying where the prices come from. */
+export function LiveRatesStatus({ countryLabel }: { countryLabel: string }) {
+  const { phase } = useContext(Ctx);
+  const text = {
+    idle: `No published lane to ${countryLabel} yet. Open a product for a live price.`,
+    loading: `Checking live carrier prices to ${countryLabel}…`,
+    ready: `Live carrier prices to ${countryLabel}. Landed = goods + Octopus processing + cheapest live service, per piece.`,
+    verification: "Verify your company to see live prices.",
+    limited: "Live prices paused for a minute (too many checks). Showing rate-card estimates where available.",
+    error: "Live prices unavailable right now. Showing rate-card estimates where available.",
+  }[phase];
+  return <span aria-live="polite">{text}</span>;
+}
+
+/**
+ * The landed-price block of a catalogue card for a market without a
+ * published lane: live price when it arrives, rate-card estimate as the
+ * fallback, and a plain reason when neither is possible.
+ */
+export function LiveLanded({ id, country, goodsCents, processingCents, estimateCents, hasParcel }: {
+  id: string;
+  country: string;
+  goodsCents: number | null;
+  processingCents: number | null;
+  /** Rate-card shipping estimate in cents, when the batch function had one. */
+  estimateCents: number | null;
+  /** False when the product cannot be quoted live (restricted goods, no dimensions, postcode needed). */
+  hasParcel: boolean;
+}) {
+  const { phase, results } = useContext(Ctx);
+  const r = results.get(id);
+  const live = phase === "ready" && r?.cheapest ? r.cheapest : null;
+  const fixed = (goodsCents ?? 0) + (processingCents ?? 0);
+
+  let label = "Landed · est.";
+  let value: React.ReactNode = "—";
+  let meta: string | null = null;
+
+  if (live && goodsCents != null) {
+    label = "Landed · live";
+    value = usd(fixed + live.priceMinor);
+    meta = [live.daysMin != null && live.daysMax != null ? `${live.daysMin}–${live.daysMax} days` : null,
+      r && r.services > 1 ? `${r.services} services` : live.serviceName].filter(Boolean).join(" · ");
+  } else if (phase === "loading" && hasParcel) {
+    value = <span className="inline-block h-5 w-20 animate-pulse rounded bg-[#E4E7EC] align-middle" aria-label="Checking live price" />;
+  } else if (estimateCents != null && goodsCents != null) {
+    value = "~" + usd(fixed + estimateCents);
+    meta = "rate-card estimate";
+  } else if (phase === "verification") {
+    value = <Link href="/verification" className="text-[12px] font-semibold text-primary hover:underline">Verify to see live price</Link>;
+  } else if (!hasParcel) {
+    value = <span className="text-[12px] font-semibold text-[#6B7280]">Quote on product page</span>;
+  } else {
+    value = <span className="text-[12px] font-semibold text-[#6B7280]">Price on product page</span>;
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
+        <Flag code={country} className="!h-[10px] !w-[14px]" /> {label}
+      </div>
+      <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">{value}</div>
+      {meta && <div className="text-[11px] text-[#6B7280]">{meta}</div>}
+    </>
+  );
+}

@@ -20,8 +20,9 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
 import { DestinationOnboarding } from "@/components/catalogue/DestinationOnboarding";
-import { COUNTRY_COOKIE, resolveDestination } from "@/lib/destination-memory";
-import { destinations } from "@/lib/shipping-parcel";
+import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
+import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
+import { LiveLanded, LiveRatesProvider, LiveRatesStatus, type LiveItem } from "@/components/catalogue/LiveRates";
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 function countryName(code: string) {
@@ -115,7 +116,9 @@ async function Catalogue({
   // from the merchant's last visit, then the UK default, then the first
   // served market.
   const servedCodes = served.map((c) => c.country);
-  const remembered = (await cookies()).get(COUNTRY_COOKIE)?.value;
+  const jar = await cookies();
+  const remembered = jar.get(COUNTRY_COOKIE)?.value;
+  const postcode = cleanPostcode(jar.get(POSTCODE_COOKIE)?.value);
   const country = resolveDestination({
     param: countryParam,
     cookie: remembered,
@@ -169,8 +172,24 @@ async function Catalogue({
   const marketLabel = countryName(country);
   const shown = rows.length;
 
+  // Live carrier quotes for a market with no published lane: one parcel per
+  // card, priced in a single request from the browser once the page is up.
+  const liveItems: LiveItem[] = isServed ? [] : rows.map((row) => {
+    const flags = (row.restricted_flags && typeof row.restricted_flags === "object" && !Array.isArray(row.restricted_flags)
+      ? row.restricted_flags : {}) as Record<string, unknown>;
+    const packed = productParcel({
+      weightG: row.weight_g ?? null, billedWeightG: null,
+      hasBattery: row.has_battery ?? (flags.battery === true), hasLiquid: flags.liquid === true,
+      hasMagnet: flags.magnet === true, hasPowder: flags.powder === true,
+    }, row.dimensions_cm, country);
+    const trial = packed?.trial ?? null;
+    const needPc = needsPostcode(country);
+    const parcel = trial && (!needPc || validPostcode(country, postcode)) ? { ...trial, ...(postcode ? { postcode } : {}) } : null;
+    return { id: row.product_id, parcel };
+  });
+
   return (
-    <>
+    <LiveRatesProvider items={liveItems}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
@@ -215,7 +234,7 @@ async function Catalogue({
         <p className="text-[12px] text-[#6B7280]">
           {isServed
             ? "Landed = goods + Octopus processing + shipping, per piece."
-            : "No published lane yet: landed is estimated from the rate card. Open a product for live rates."}
+            : <LiveRatesStatus countryLabel={marketLabel} />}
         </p>
       </div>
 
@@ -229,7 +248,7 @@ async function Catalogue({
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3 @min-[640px]/workspace:grid-cols-3 @min-[900px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
           {rows.map((p) => (
-            <DropshipCard key={p.product_id} p={p} country={country} estimate={isServed ? undefined : (estimates.get(p.product_id) ?? null)} />
+            <DropshipCard key={p.product_id} p={p} country={country} estimate={isServed ? undefined : (estimates.get(p.product_id) ?? null)} liveParcel={isServed ? undefined : !!liveItems.find((i) => i.id === p.product_id)?.parcel} />
           ))}
         </div>
       )}
@@ -239,16 +258,18 @@ async function Catalogue({
           <Pager page={page} pages={pages} hrefFor={hrefFor} />
         </div>
       )}
-    </>
+    </LiveRatesProvider>
   );
 }
 
-function DropshipCard({ p, country, estimate }: {
+function DropshipCard({ p, country, estimate, liveParcel = false }: {
   p: DropshipCatalogueRow;
   country: string;
   /** Estimate-only market: cheapest rate-card shipping in cents, null when
    *  the product cannot be estimated, undefined when the market has lanes. */
   estimate?: number | null;
+  /** Estimate-only market: whether a live carrier quote was requested for this card. */
+  liveParcel?: boolean;
 }) {
   const href = withParams(`${PATH}/${encodeURIComponent(p.product_id)}`, { country });
   const chip = stockChip(p);
@@ -289,12 +310,16 @@ function DropshipCard({ p, country, estimate }: {
 
         <div className="mt-3 flex items-end justify-between gap-2 border-t border-line pt-2.5">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
-              <Flag code={country} className="!h-[10px] !w-[14px]" /> Landed{estimating ? " · est." : ""}
-            </div>
-            <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">
-              {landed != null ? (estimating ? "~" : "") + usd(landed) : estimating ? <span className="text-[12px] font-semibold text-[#6B7280]">Quote on product page</span> : "—"}
-            </div>
+            {estimating ? (
+              <LiveLanded id={p.product_id} country={country} goodsCents={goods} processingCents={base.processingCents} estimateCents={estimate ?? null} hasParcel={liveParcel} />
+            ) : (
+              <>
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
+                  <Flag code={country} className="!h-[10px] !w-[14px]" /> Landed
+                </div>
+                <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">{landed != null ? usd(landed) : "—"}</div>
+              </>
+            )}
           </div>
           <div className="shrink-0 text-right">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">Goods</div>
