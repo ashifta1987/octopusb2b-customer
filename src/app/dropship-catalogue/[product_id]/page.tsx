@@ -211,7 +211,7 @@ export default async function DropshipProductPage({
             <div className="mt-auto flex flex-wrap items-center gap-2">
               {soldOut ? <Chip tone="grey">Out of stock</Chip> : <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>}
               <ButtonLink href="/integrations">Push to my store</ButtonLink>
-              <a href="#profit" className="ml-auto text-[13px] font-semibold text-primary hover:underline">Profit calculator ↓</a>
+              <a href="#profit" className="ml-auto text-[13px] font-semibold text-primary hover:underline">Price & margin ↓</a>
             </div>
           </div>
         </div>
@@ -237,18 +237,20 @@ export default async function DropshipProductPage({
           <section id="profit" className="scroll-mt-24 rounded-card border border-line bg-white">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div>
-                <h2 className="text-[15px] font-bold text-heading">Shipping & profit · {countryLabel}</h2>
+                <h2 className="text-[15px] font-bold text-heading">Shipping & pricing · {countryLabel}</h2>
                 <p className="text-[12px] text-[#6B7280]">
-                  Live carrier prices for one piece. Pick a service, then enter your selling price. Profit per piece excludes selling fees and advertising.
+                  Choose a shipping service to calculate your selling price or profit per piece.
                 </p>
               </div>
             </div>
             <div className="p-4">
               <LiveRoutesPanel countryLabel={countryLabel} note={currentNote} />
-              <div className="mt-4 space-y-1.5 text-[12px] text-[#6B7280]">
-                {packed && <p>Reference weight uses the larger of actual and volumetric weight (cm³ ÷ 5,000 in kg), rounded up to 100 g. Live prices use the carrier’s own rules and whole-centimetre box dimensions.</p>}
-                <p>Landed = goods + Octopus processing + the selected service. Duties are as marked on each service; warehouse dispatch time is not included in transit days. Prices refresh every few minutes and are confirmed at order time.</p>
-              </div>
+              <details className="mt-4 space-y-2 text-[12px] text-[#536783]">
+                <summary className="cursor-pointer font-semibold text-heading">How costs and delivery times are calculated</summary>
+                <p>Landed cost includes goods, processing and selected shipping. Check the duty label for this service. Rates are confirmed at checkout.</p>
+                <p>Estimated profit deducts landed cost and the costs you enter. Margin is profit divided by selling price. The example target is editable and does not update your store.</p>
+                <p>Transit starts after warehouse dispatch.{packed && " Reference weight uses the greater of actual and volumetric weight (cm³ ÷ 5,000 in kg), rounded up to 100 g. Live rates follow carrier rules."}</p>
+              </details>
             </div>
           </section>
 

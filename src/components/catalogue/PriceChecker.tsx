@@ -1,0 +1,94 @@
+"use client";
+
+import {useState} from "react";
+import {estimate} from "./margin";
+import styles from "./PriceChecker.module.css";
+
+const money = (cents: number) => (cents / 100).toLocaleString("en-US", {
+  style:"currency", currency:"USD", minimumFractionDigits:2,
+});
+const percent = (n: number) => n.toLocaleString("en-US",{maximumFractionDigits:2}) + "%";
+
+function Field({label, value, set, unit = "$"}: {
+  label: string; value: string; set: (s: string) => void; unit?: string;
+}) {
+  return <label className={styles.field}>{label}
+    <span><i aria-hidden>{unit}</i>
+      <input aria-label={label} inputMode="decimal" autoComplete="off" value={value}
+        placeholder="0" onChange={e => set(e.target.value)} />
+    </span>
+  </label>;
+}
+
+export default function PriceChecker({landed}: {landed: number | null}) {
+  const [target, setTarget] = useState(true);
+  const [goal, setGoal] = useState("30");
+  const [sale, setSale] = useState("");
+  const [rate, setRate] = useState("");
+  const [ads, setAds] = useState("");
+  const [other, setOther] = useState("");
+  if (landed == null) return <p>Choose a service with a landed price to calculate profit.</p>;
+  const result = estimate(landed, target, target ? goal : sale, rate, ads, other);
+  const r = result.price == null ? null : result;
+  const loss = r && r.profit < 0;
+  function changeMode(next: boolean) {
+    if (!next && target && r) setSale((r.price/100).toFixed(2));
+    setTarget(next);
+  }
+  return <section aria-label="Price checker and margin calculator" className={styles.tool}>
+    <div className={styles.header}>
+      <strong>Price &amp; margin</strong>
+      <span>USD per piece</span>
+      <button type="button" onClick={() => {
+        setTarget(true); setGoal("30"); setSale(""); setRate(""); setAds(""); setOther("");
+      }}>Reset</button>
+    </div>
+    <div className={styles.layout}>
+      <div className={styles.controls}>
+        <div className={styles.tabs} role="group" aria-label="Calculation mode">
+          <button type="button" aria-pressed={target} onClick={()=>changeMode(true)}>Find a price</button>
+          <button type="button" aria-pressed={!target} onClick={()=>changeMode(false)}>Check margin</button>
+        </div>
+        {target ? <Field label="Target margin (%)" unit="%" value={goal} set={setGoal}/> :
+          <Field label="Selling price (USD)" value={sale} set={setSale}/>}
+        {target && <div className={styles.presets}>
+          {[20,30,40,50].map(n=><button type="button" key={n} aria-pressed={goal===String(n)}
+            onClick={()=>setGoal(String(n))}>{n}%</button>)}
+        </div>}
+        <div className={styles.costs}>
+          <Field label="Selling fee (%)" value={rate} set={setRate} unit="%"/>
+          <Field label="Ad cost ($)" value={ads} set={setAds}/>
+          <Field label="Other costs ($)" value={other} set={setOther}/>
+        </div>
+        <p>Blank costs count as zero. Include any duties you pay under other costs.</p>
+      </div>
+      <div className={styles.summary} aria-live="polite" aria-atomic="true">
+        {!r ? <p role="alert">{result.error}</p> : <>
+          <div className={styles.hero}>
+            <span>{target ? "Suggested selling price" : "Selling price"}</span>
+            <strong>{money(r.price)}</strong>
+            <div className={styles.metrics}>
+              <div><span>{loss ? "Estimated loss" : "Estimated profit"}</span>
+                <b className={loss?styles.loss:styles.gain}>{money(r.profit)}</b></div>
+              <div><span>Margin</span><b className={loss?styles.loss:styles.gain}>{percent(r.margin)}</b></div>
+            </div>
+          </div>
+          <div className={styles.details}>
+            {loss ? <p>Raise your price by {money(r.breakEven-r.price)} to cover costs.</p> :
+              <div className={styles.bar} aria-hidden>
+                {[landed,r.fees,r.advertising+r.extra,r.profit].map((v,i)=>
+                  <span key={i} style={{width:(100*v/r.price)+"%"}}/>)}
+              </div>}
+            <dl>
+              <div><dt>Landed cost</dt><dd>{money(landed)}</dd></div>
+              <div><dt>Selling fee</dt><dd>{money(r.fees)}</dd></div>
+              <div><dt>Ads &amp; other costs</dt><dd>{money(r.advertising+r.extra)}</dd></div>
+              <div><dt className={loss?styles.negative:undefined}>{loss?"Loss":"Profit"}</dt><dd>{money(r.profit)}</dd></div>
+              <div><dt>Break-even price</dt><dd>{money(r.breakEven)}</dd></div>
+            </dl>
+          </div>
+        </>}
+      </div>
+    </div>
+  </section>;
+}
