@@ -270,14 +270,14 @@ export default async function DropshipProductPage({
             </div>
 
             <dl className="grid grid-cols-2 gap-2 @min-[520px]/workspace:grid-cols-4">
-              <HeroStat label="Goods price" value={unitCents != null ? usdCents(unitCents) : "—"} sub="ex-warehouse" />
+              <HeroStat label="Goods price" value={unitCents != null ? usdCents(unitCents) : "—"} sub="per piece, ex-works" />
               <HeroStat
                 label={`Landed · ${country}`}
                 value={bestLanded != null ? usdCents(bestLanded) : "—"}
-                sub={bestLanded != null ? "from, per piece" : "estimate below"}
+                sub={bestLanded != null ? "from, per piece" : "see estimate"}
                 accent
               />
-              <HeroStat label="Available" value={onHand != null ? onHand.toLocaleString() : "—"} sub="pieces in Foshan" />
+              <HeroStat label="Available" value={onHand != null ? onHand.toLocaleString() : "—"} sub="pcs in Foshan" />
               <HeroStat label="At the door" value={doorDays ?? "—"} sub={doorDays ? "incl. dispatch" : "no lane yet"} />
             </dl>
 
@@ -477,9 +477,9 @@ export default async function DropshipProductPage({
 function HeroStat({ label, value, sub, accent = false }: { label: string; value: string; sub?: string; accent?: boolean }) {
   return (
     <div className={`min-w-0 rounded-control border px-3 py-2 ${accent ? "border-[#BFD3EE] bg-[#EEF4FC]" : "border-line bg-[#FAFBFD]"}`}>
-      <dt className="truncate text-[11px] text-[#6B7280]">{label}</dt>
-      <dd className="truncate text-[17px] font-bold leading-6 tabular-nums text-heading">{value}</dd>
-      {sub && <dd className="truncate text-[11px] text-[#6B7280]">{sub}</dd>}
+      <dt className="text-[11px] leading-4 text-[#6B7280]">{label}</dt>
+      <dd className="text-[17px] font-bold leading-6 tabular-nums text-heading">{value}</dd>
+      {sub && <dd className="text-[11px] leading-4 text-[#6B7280]">{sub}</dd>}
     </div>
   );
 }
