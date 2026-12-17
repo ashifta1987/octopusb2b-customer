@@ -10,6 +10,8 @@ function usd(cents: number) {
 export type LaneRow = {
   key: string;
   label: string;
+  /** DDP, DAP or null (not confirmed); dutyPaid stays for callers that only know DDP. */
+  dutyTerms?: "DDP" | "DAP" | null;
   landedCents: number | null;
   productCents: number | null;
   processingCents: number | null;
@@ -98,7 +100,7 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
                   <span className="text-[14px] font-semibold text-heading">{l.label}</span>
                   {l.cheapest && lanes.length > 1 && <Tag tone="green">Cheapest</Tag>}
                   {l.fastest && lanes.length > 1 && <Tag tone="blue">Fastest</Tag>}
-                  {l.dutyPaid && <Tag tone="violet">Duty paid</Tag>}
+                  {(() => { const d = dutyLabel(l.dutyTerms ?? (l.dutyPaid ? "DDP" : null)); return <span title={d.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span>; })()}
                 </span>
                 <span className="mt-2 grid max-w-[360px] grid-cols-3 gap-2 text-[12px] text-[#6B7280]">
                   <span className="min-w-0"><span className="block text-[10px] uppercase tracking-wide">Goods</span><b className="font-semibold text-heading tabular-nums">{l.productCents != null ? usd(l.productCents) : "—"}</b></span>
@@ -220,141 +222,4 @@ function ClockIcon() {
       <path d="M10 5.5V10l3 2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
-}
-
-
-export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null; daysMin?: number | null; daysMax?: number | null; dutyTerms?: "DDP" | "DAP" | null };
-
-export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false, postcode: initialPostcode = "", processing = null }: {
-  trial: TrialParcel | null; manualStart?: boolean; postcode?: string;
-  /** Octopus per-piece processing fee in cents, when the product's routes tell us. */
-  processing?: number | null;
-  quotes: Freight[]; goods: number | null; grams: number | null; destination: string;
-}) {
-  const uid = useId();
-  const required = !!trial && needsPostcode(trial.country);
-  // Postcode comes pre-filled from the destination picker. A remembered
-  // postcode lets a postcode-required market check live rates on load too.
-  const [postcode, setPostcode] = useState(initialPostcode);
-  const startNow = !!trial && !manualStart && (!required || validPostcode(trial.country, initialPostcode));
-  const [request, setRequest] = useState<{ postcode: string } | null>(
-    startNow ? { postcode: initialPostcode.trim() } : null
-  );
-  const [live, setLive] = useState<Freight[]>([]);
-  const [checking, setChecking] = useState(!!request);
-  const [notice, setNotice] = useState("");
-  const quotes = live.length ? live : cards;
-  const [index, setIndex] = useState(cards.length ? 0 : -1);
-  // Depend on the payload, not the server component's object identity.
-  const payload = trial && request ? JSON.stringify({ ...trial, postcode: request.postcode }) : null;
-  const actualG = trial?.weightG;
-  const [retry, refresh] = useState(0);
-  useEffect(() => {
-    if (!payload) return;
-    const ctl = new AbortController();
-    async function loadRates() {
-      try {
-        const res = await fetch("/api/shipping-trial", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: ctl.signal,
-        });
-        if (!res.ok) {
-          if (!ctl.signal.aborted) setNotice(res.status === 403 ? "Verify your company to see live prices." :
-            res.status === 429 ? "Too many checks. Wait a minute and try again." :
-            res.status === 400 ? "Check the postcode and parcel details." : "Live pricing unavailable. Retry the check.");
-          return;
-        }
-        const { options } = await res.json();
-        if (ctl.signal.aborted) return;
-        if (!options.length) { setNotice("No eligible live rate for this parcel and destination."); return; }
-        setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number; daysMin?:number|null; daysMax?:number|null; dutyTerms?:string|null}) => ({
-          carrier:"primary", title:o.serviceName, service:o.serviceCode, zone:"", grams:actualG, fen:0,
-          usdCents:o.priceMinor, date:"Live rate", live:true,
-          daysMin: Number.isInteger(o.daysMin) ? o.daysMin : null, daysMax: Number.isInteger(o.daysMax) ? o.daysMax : null,
-          dutyTerms: o.dutyTerms === "DDP" || o.dutyTerms === "DAP" ? o.dutyTerms : null,
-        })));
-        setIndex(0);
-      } catch { if (!ctl.signal.aborted) setNotice("Live prices unavailable. Retry the check."); }
-      finally { if (!ctl.signal.aborted) setChecking(false); }
-    }
-    void loadRates();
-    return () => ctl.abort();
-  }, [payload, actualG, retry]);
-  const [rate, setRate] = useState("");
-  const [fixed, setFixed] = useState("");
-  const [weight, setWeight] = useState(grams ? String(grams) : "");
-  const [extras, setExtras] = useState("");
-  const [sale, setSale] = useState("");
-  const [fx, setFx] = useState("");
-  const quote = quotes[index];
-  const amount = (v: string) => /^\d{1,8}([.,]\d{1,4})?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
-  const g = amount(weight);
-  const shipping = quote
-    ? quote.usdCents ?? (amount(fx) > 0 ? Math.round(quote.fen / amount(fx)) : NaN)
-    : g > 0 && (fixed || rate) ? Math.ceil(((amount(fixed || "0") + amount(rate || "0") * g / 1000) * 100) - 1e-8) : NaN;
-  const processingCents = processing ?? 0;
-  const total = goods == null ? NaN : goods + shipping + processingCents + Math.round(amount(extras || "0") * 100);
-  const retail = Math.round(amount(sale) * 100);
-  const profit = retail - total;
-  const field = (label: string, value: string, set: (s:string)=>void, placeholder="0.00") => {
-    const id = `${uid}-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
-    return (
-      <div className="grid gap-1 text-xs font-medium">
-        <label htmlFor={id}>{label}</label>
-        <input id={id} inputMode="decimal" value={value} placeholder={placeholder}
-          onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
-      </div>
-    );
-  };
-  const hasChecked = live.length > 0;
-  return <div className="space-y-4 rounded-card border border-line bg-white p-4">
-    <p className="text-sm font-semibold">Shipping estimate to {destination} · one piece</p>
-    {trial ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => {
-      e.preventDefault();
-      if (!validPostcode(trial.country, postcode)) { setNotice("Enter a valid destination postcode."); return; }
-      setNotice(""); setLive([]); setIndex(cards.length ? 0 : -1); setChecking(true);
-      setRequest({ postcode: postcode.trim() }); refresh(n => n + 1);
-    }}>
-      <label className="grid min-w-0 flex-1 gap-1 text-xs">Destination postcode {required ? "(required)" : "(optional)"}
-        <input className="h-10 rounded-control border border-line px-2" autoComplete="postal-code" maxLength={20} name="postcode"
-          value={postcode} required={required} onChange={e=>{
-            setPostcode(e.target.value); setLive([]); setIndex(cards.length ? 0 : -1);
-            setChecking(false); setRequest(null); setNotice("");
-          }} />
-      </label>
-      <button type="submit" disabled={checking} className="h-10 rounded-control bg-[#153B68] px-4 text-sm font-semibold text-white disabled:opacity-60">
-        {checking ? "Checking…" : hasChecked ? "Re-check with postcode" : "Check live rates"}
-      </button>
-    </form> : <p className="text-xs">Live pricing needs confirmed parcel measurements and eligible goods. Request a manual review before shipping.</p>}
-    {checking && <p role="status" className="text-xs">Checking rates to {destination}…</p>}
-    {notice && <p role="status" className="text-xs">{notice}</p>}
-    <p className="text-xs">{quotes.length ? (live.length ? `Live rates for a ${quote?.grams ?? grams ?? "—"} g parcel. ` : "Rate-card estimates. ") + "The cheapest service is selected. Check service eligibility and duties before you ship." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
-    {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)}{q.daysMin != null && q.daysMax != null ? ` · ${q.daysMin}–${q.daysMax} days` : ""}{q.live ? " · " + dutyLabel(q.dutyTerms).short : " · " + q.grams + " g billable · " + q.date}</option>)}
-      <option value={-1}>Enter my own quote</option>
-    </select>}
-    <div className="grid gap-3 sm:grid-cols-2">
-      {quote ? quote.usdCents != null ? (
-        <div className="text-xs">Automatic shipping estimate
-          <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
-          {quote.live && (() => { const d = dutyLabel(quote.dutyTerms); return <span title={d.long} className={`mb-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span>; })()}
-          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · live rate"+(quote.daysMin != null && quote.daysMax != null ? " · "+quote.daysMin+"–"+quote.daysMax+" days transit" : "") : quote.grams+" g billable · FX as of "+quote.fxDate}
-        </div>
-      ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
-        {field("Billable weight (g)",weight,setWeight,"Weight")}
-        {field("Rate per kg (US$)",rate,setRate)}
-        {field("Flat shipping fee (US$)",fixed,setFixed)}
-      </>}
-      {field(processing != null ? "Duties and other costs (US$)" : "Processing, duties and other costs (US$)",extras,setExtras)}
-      {field("Selling price (US$)",sale,setSale,"Enter price")}
-    </div>
-    <div aria-live="polite" className="grid gap-3 rounded-card bg-[#F1F5FB] p-3 text-xs text-heading sm:grid-cols-2">
-      <span>Goods · {goods == null ? "Unavailable" : usd(goods)}</span>
-      <strong>Shipping · {Number.isFinite(shipping) ? usd(shipping) : "—"}</strong>
-      {processing != null && <span>Octopus processing · {usd(processing)}</span>}
-      {processing != null && <span>Duties &amp; other · {usd(Math.round(amount(extras || "0") * 100) || 0)}</span>}
-      <strong>Estimated cost · {Number.isFinite(total) ? usd(total) : "—"}</strong>
-      <strong>Profit · {Number.isFinite(profit) && retail > 0 ? usd(profit) + " · " + (100*profit/retail).toFixed(1) + "%" : "—"}</strong>
-    </div>
-    <p className="text-xs">{quote ? (processing != null ? "Includes goods, Octopus processing, estimated freight and any costs entered above. " : "Includes goods, estimated freight and any additional costs entered above. ") + (quote.live ? dutyLabel(quote.dutyTerms).long + " " : "") + "This is not a booking." : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
-  </div>;
 }

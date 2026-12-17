@@ -4,11 +4,12 @@ import type { TrialParcel } from "@/lib/shipping-parcel";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Flag } from "./DestinationPicker";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
+import { LandedPanel, type LaneRow } from "@/app/dropship-catalogue/[product_id]/client";
 
 type Parcel = TrialParcel & { postcode?: string };
 export type LiveMarket = { country: string; label: string; parcel: Parcel | null; note?: string | null };
-type Cheapest = { serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null; dutyTerms?: "DDP" | "DAP" | null };
-type Result = { status: number; services: number; cheapest: Cheapest | null };
+type Cheapest = { serviceCode?: string; serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null; dutyTerms?: "DDP" | "DAP" | null };
+type Result = { status: number; services: number; cheapest: Cheapest | null; options: Cheapest[] };
 type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error";
 
 const Ctx = createContext<{
@@ -56,7 +57,7 @@ export function ProductLiveRates({ current, markets, goodsCents, processingCents
         if (!res.ok) { setPhase("error"); return; }
         const { results } = (await res.json()) as { results: ({ id: string } & Result)[] };
         const map = new Map<string, Result>();
-        for (const r of results ?? []) map.set(r.id, { status: r.status, services: r.services, cheapest: r.cheapest });
+        for (const r of results ?? []) map.set(r.id, { status: r.status, services: r.services, cheapest: r.cheapest, options: Array.isArray(r.options) ? r.options : r.cheapest ? [r.cheapest] : [] });
         setResults(map);
         setPhase("ready");
       } catch {
@@ -119,6 +120,98 @@ export function LiveHeadlineSub({ published, fallback }: { published: string | n
   if (live) return <>{live.daysMin != null && live.daysMax != null ? `${live.daysMin}–${live.daysMax} days · ` : ""}{live.serviceName}</>;
   if (phase === "verification") return <>verify your company for live prices</>;
   return <>{fallback}</>;
+}
+
+/** The hero tile for delivery time: fastest/slowest window across the live services. */
+export function LiveTransitTile() {
+  const { phase, results, current } = useContext(Ctx);
+  const r = results.get(current);
+  const opts = phase === "ready" ? r?.options ?? [] : [];
+  const withDays = opts.filter((o) => o.daysMin != null && o.daysMax != null);
+  const lo = withDays.length ? Math.min(...withDays.map((o) => o.daysMin!)) : null;
+  const hi = withDays.length ? Math.max(...withDays.map((o) => o.daysMax!)) : null;
+  return (
+    <div className="min-w-0 rounded-control border border-line bg-[#FAFBFD] px-3 py-2">
+      <dt className="text-[11px] leading-4 text-[#6B7280]">Transit</dt>
+      <dd className="text-[17px] font-bold leading-6 tabular-nums text-heading">
+        {lo != null && hi != null ? `${lo}–${hi} days` : phase === "loading" ? <span className="inline-block h-5 w-16 animate-pulse rounded bg-[#E4E7EC] align-middle" /> : "—"}
+      </dd>
+      <dd className="text-[11px] leading-4 text-[#6B7280]">{opts.length ? `${opts.length} live ${opts.length === 1 ? "service" : "services"} · after dispatch` : "live carrier time"}</dd>
+    </div>
+  );
+}
+
+/** Small badge for the destination bar: how many live services price this market. */
+export function LiveServicesBadge() {
+  const { phase, results, current } = useContext(Ctx);
+  const n = phase === "ready" ? results.get(current)?.options.length ?? 0 : 0;
+  if (phase === "loading") return <span className="rounded-full bg-[#EFF6FF] px-2 py-1 text-[11px] font-semibold text-[#1D4ED8]">Checking live prices…</span>;
+  if (phase === "verification") return <span className="rounded-full bg-[#FFF7ED] px-2 py-1 text-[11px] font-semibold text-[#B45309]">Verify to see prices</span>;
+  if (n > 0) return <span className="rounded-full bg-[#EFF6FF] px-2 py-1 text-[11px] font-semibold text-[#1D4ED8]">{n} live {n === 1 ? "service" : "services"}</span>;
+  return <span className="rounded-full bg-[#F3F4F6] px-2 py-1 text-[11px] font-semibold text-[#6B7280]">No live price</span>;
+}
+
+/**
+ * The shipping & profit panel: every live service to the current market as a
+ * selectable lane (cheapest first), then the selling-price calculator. Live
+ * prices are the price; there is no published-route tier any more.
+ */
+export function LiveRoutesPanel({ countryLabel, note }: { countryLabel: string; note?: string | null }) {
+  const { phase, results, current, goodsCents, processingCents } = useContext(Ctx);
+  const r = results.get(current);
+  const opts = phase === "ready" ? r?.options ?? [] : [];
+
+  if (phase === "loading") {
+    return (
+      <div className="space-y-2" aria-busy="true" aria-label="Checking live carrier prices">
+        {[0, 1, 2].map((i) => <div key={i} className="h-[92px] animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}
+        <p className="text-[12px] text-[#6B7280]">Checking live carrier prices to {countryLabel}…</p>
+      </div>
+    );
+  }
+  if (phase === "verification") {
+    return (
+      <div className="rounded-card border border-[#FDE68A] bg-[#FFFBEB] p-4 text-[13px] text-[#92400E]">
+        Live prices are shown once your company is verified.{" "}
+        <a href="/verification" className="font-semibold underline">Verify your company</a>
+      </div>
+    );
+  }
+  if (phase === "limited" || phase === "error" || phase === "idle" || opts.length === 0) {
+    return (
+      <div className="rounded-card border border-line bg-[#FAFBFD] p-4 text-[13px] text-[#6B7280]">
+        {phase === "limited" ? "Live prices are paused for a minute after many checks. " : phase === "idle" ? "This product cannot be priced live (restricted goods or missing box size). " : opts.length === 0 && phase === "ready" ? `No carrier service currently prices this parcel to ${countryLabel}. ` : "Live prices are unavailable right now. "}
+        <button type="button" onClick={() => location.reload()} className="font-semibold text-primary hover:underline">Try again</button>
+      </div>
+    );
+  }
+
+  const fixed = (goodsCents ?? 0) + (processingCents ?? 0);
+  const minPrice = Math.min(...opts.map((o) => o.priceMinor));
+  const fastest = opts.filter((o) => o.daysMax != null);
+  const minDays = fastest.length ? Math.min(...fastest.map((o) => o.daysMax!)) : null;
+  const lanes: LaneRow[] = opts.map((o, i) => ({
+    key: `${o.serviceCode ?? i}`,
+    label: o.serviceName,
+    productCents: goodsCents,
+    processingCents: processingCents,
+    shippingCents: o.priceMinor,
+    landedCents: goodsCents != null ? fixed + o.priceMinor : null,
+    daysMin: o.daysMin,
+    daysMax: o.daysMax,
+    handlingDaysMin: null,
+    handlingDaysMax: null,
+    dutyPaid: o.dutyTerms === "DDP",
+    dutyTerms: o.dutyTerms ?? null,
+    cheapest: o.priceMinor === minPrice,
+    fastest: minDays != null && o.daysMax === minDays,
+  }));
+  return (
+    <>
+      {note && <p className="mb-3 text-[12px] text-[#6B7280]">Priced for {note}. Change the postcode above for your own area.</p>}
+      <LandedPanel key={current + opts.length} lanes={lanes} countryLabel={countryLabel} />
+    </>
+  );
 }
 
 /** Live landed prices to the other key markets, one row each. */

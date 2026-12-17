@@ -5,10 +5,9 @@ import { Breadcrumb, Card, Facts, PlainText, Table, usdCents } from "@/component
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
-import { methodLabel, readDropshipProduct } from "@/lib/dropship";
-import { LandedPanel, ShippingEstimate, type Freight, type LaneRow } from "./client";
+import { readDropshipProduct } from "@/lib/dropship";
 import { DestinationPicker, Flag } from "@/components/catalogue/DestinationPicker";
-import { LiveHeadline, LiveHeadlineSub, LiveMarketsTable, ProductLiveRates, type LiveMarket } from "@/components/catalogue/ProductLiveRates";
+import { LiveHeadline, LiveHeadlineSub, LiveMarketsTable, LiveRoutesPanel, LiveServicesBadge, LiveTransitTile, ProductLiveRates, type LiveMarket } from "@/components/catalogue/ProductLiveRates";
 import { samplePostcode } from "@/lib/sample-postcodes";
 import { needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
@@ -160,57 +159,18 @@ export default async function DropshipProductPage({
   ].filter((n): n is number => n != null);
   const unitCents = price.length ? Math.min(...price) : null;
 
-  // Lanes for the destination in the picker. The chooser lives on these; the
-  // table below shows the other markets.
-  const hereRoutes = routeRows.filter((r) => r.country === country);
-  const otherRoutes = routeRows.filter((r) => r.country !== country);
-
-  const minLanded = Math.min(
-    ...hereRoutes.map((r) => r.landedCents).filter((n): n is number => n != null),
-  );
-  const minDays = Math.min(...hereRoutes.map((r) => r.daysMax).filter((n): n is number => n != null));
-
-  const lanes: LaneRow[] = hereRoutes
-    .map((r, i) => ({
-      key: `${r.method ?? "lane"}-${i}`,
-      label: methodLabel(r.method),
-      landedCents: r.landedCents,
-      productCents: r.productCents,
-      processingCents: r.processingCents,
-      shippingCents: r.shippingCents,
-      daysMin: r.daysMin,
-      daysMax: r.daysMax,
-      handlingDaysMin: r.handlingDaysMin,
-      handlingDaysMax: r.handlingDaysMax,
-      dutyPaid: isDutyPaid(r.incoterm),
-      cheapest: r.landedCents != null && r.landedCents === minLanded,
-      fastest: r.daysMax != null && r.daysMax === minDays,
-    }))
-    .sort((a, b) => (a.landedCents ?? Infinity) - (b.landedCents ?? Infinity));
-
-  const countryLabel = countryName(country) ?? country;
-  // Octopus processing is charged per piece on every lane, so the estimate
-  // path must include it too: take it from any route row of this product.
+  // Octopus processing is charged per piece on every lane, so take it from
+  // any route row of this product (routes still carry the fee).
   const processingKnown = routeRows.map((r) => r.processingCents).filter((n): n is number => n != null);
   const processingCents = processingKnown.length ? Math.min(...processingKnown) : null;
-  let quotes: Freight[] = [];
-  if (!hereRoutes.length && !p.hasMagnet && !p.hasPowder && !(p.hasBattery && p.hasLiquid)) {
-    const client = supabase as unknown as {
-      rpc(name: "catalogue_shipping_estimates", args: {p_product:string; p_country:string}): Promise<{data:Freight[] | null;error:unknown}>;
-    };
-    const res = await client.rpc("catalogue_shipping_estimates", {p_product:id, p_country:country});
-    if (res.error) console.error("Catalogue shipping estimate unavailable");
-    if (Array.isArray(res.data)) quotes = res.data.map((q,i)=>({
-      ...q, carrier:q.carrier==="yunexpress"?"primary":"secondary",
-      service:q.service==="THZXR"?"OCT-ECO":q.service==="BKDDTK"?"OCT-PRI":"OCT-"+(i+1)
-    }));
-  }
+
+  const countryLabel = countryName(country) ?? country;
+
+  // Parcel for live pricing (null for restricted goods or a missing box).
   const raw = parcelData as unknown as {dimensions_cm?:Record<string,number>;product?:{dimensions_cm?:Record<string,number>}} | null;
-  const box=raw?.product?.dimensions_cm ?? raw?.dimensions_cm;
+  const box = raw?.dimensions_cm ?? raw?.product?.dimensions_cm ?? null;
   const packed = productParcel(p, box, country);
   const trial = packed?.trial ?? null;
-  const allDdp = lanes.length > 0 && lanes.every(lane => lane.dutyPaid);
-  const bestLanded = Number.isFinite(minLanded) ? minLanded : null;
 
   const restricted = [
     p.hasBattery != null ? { label: "Battery", yes: !!p.hasBattery } : null,
@@ -223,18 +183,8 @@ export default async function DropshipProductPage({
   const img = p.images.find((u) => /^https:\/\//.test(u));
   const title = p.title ?? "Dropship product";
 
-  // Door-to-door range across the lanes to this market, for the hero tile.
-  const doorLo = Math.min(...lanes.map((l) => (l.daysMin ?? Infinity) + (l.handlingDaysMin ?? 0)));
-  const doorHi = Math.max(...lanes.map((l) => (l.daysMax ?? -Infinity) + (l.handlingDaysMax ?? 0)));
-  const doorDays = Number.isFinite(doorLo) && Number.isFinite(doorHi) ? `${doorLo}–${doorHi} days` : null;
-  // Only claim door-to-door when every lane carries warehouse handling days.
-  const doorKnown = lanes.length > 0 && lanes.every((l) => l.handlingDaysMin != null && l.handlingDaysMax != null);
-
-  const pickerOptions = markets.map((c) => ({
-    country: c.country,
-    label: countryName(c.country) ?? c.country,
-    hasRoutes: routeRows.some((r) => r.country === c.country),
-  }));
+  // Every destination is priced live; no market is "published" any more.
+  const pickerOptions = markets.map((c) => ({ country: c.country, label: countryName(c.country) ?? c.country, hasRoutes: false }));
 
   const sampleHref = `/dropship-catalogue/${encodeURIComponent(id)}/sample?country=${country}`;
 
@@ -250,15 +200,11 @@ export default async function DropshipProductPage({
     return sample ? { parcel: { ...base, postcode: sample.postcode }, note: `${sample.place} ${sample.postcode}` } : { parcel: null, note: "postcode needed" };
   };
   const KEY_MARKETS = ["GB", "US", "AE", "DE", "FR", "AU", "CA", "SA", "IN", "NL", "IT", "ES"];
-  const currentLive: LiveMarket[] = lanes.length === 0 ? [{ country, label: countryLabel, ...withPostcode(country) }] : [];
+  const currentLive: LiveMarket[] = [{ country, label: countryLabel, ...withPostcode(country) }];
   const otherLive: LiveMarket[] = KEY_MARKETS
-    .filter((c) => c !== country && !routeRows.some((r) => r.country === c) && markets.some((m) => m.country === c))
+    .filter((c) => c !== country && markets.some((m) => m.country === c))
     .map((c) => ({ country: c, label: countryName(c) ?? c, ...withPostcode(c) }));
   const liveMarkets = [...currentLive, ...otherLive];
-  const publishedLanded = bestLanded != null ? usdCents(bestLanded) : null;
-  // Postcode markets: start the live check with a representative postcode so
-  // a price appears at once; the merchant can replace it in the form.
-  const estimatePostcode = postcode || (needsPostcode(country) ? samplePostcode(country)?.postcode ?? "" : "");
   const currentNote = currentLive[0]?.note ?? null;
 
   return (
@@ -276,7 +222,6 @@ export default async function DropshipProductPage({
           <h1 className="text-heading">{title}</h1>
           <div className="flex flex-wrap gap-1.5">
             {p.modelNo && <Chip tone="grey">Model {p.modelNo}</Chip>}
-            {allDdp && <Chip tone="green">Delivered duty paid</Chip>}
             {!anyRestricted && restricted.length > 0 && <Chip tone="green">No restricted goods</Chip>}
             {anyRestricted && <Chip tone="amber">Restricted goods</Chip>}
             {p.onlyForYou && <Chip tone="blue">Only your company</Chip>}
@@ -303,15 +248,11 @@ export default async function DropshipProductPage({
               <HeroStat label="Goods price" value={unitCents != null ? usdCents(unitCents) : "—"} sub="per piece, ex-works" />
               <div className="min-w-0 rounded-control border border-[#BFD3EE] bg-[#EEF4FC] px-3 py-2">
                 <dt className="text-[11px] leading-4 text-[#6B7280]">Landed · {country}</dt>
-                <dd><LiveHeadline published={publishedLanded} /></dd>
-                <dd className="text-[11px] leading-4 text-[#6B7280]"><LiveHeadlineSub published={bestLanded != null ? "from, per piece" : null} fallback="see estimate" /></dd>
+                <dd><LiveHeadline published={null} /></dd>
+                <dd className="text-[11px] leading-4 text-[#6B7280]"><LiveHeadlineSub published={null} fallback="live carrier price" /></dd>
               </div>
               <HeroStat label="Available" value={onHand != null ? onHand.toLocaleString() : "—"} sub="pcs in Foshan" />
-              <HeroStat
-                label={doorKnown ? "At the door" : "Transit"}
-                value={doorDays ?? "—"}
-                sub={doorDays ? (doorKnown ? "incl. dispatch" : "after dispatch") : "no lane yet"}
-              />
+              <LiveTransitTile />
             </dl>
 
             <div className="mt-auto flex flex-wrap items-center gap-2">
@@ -330,15 +271,9 @@ export default async function DropshipProductPage({
           <div className="flex items-end justify-between gap-4 @min-[720px]/workspace:justify-end @min-[720px]/workspace:text-right">
             <div>
               <div className="text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
-              <div><LiveHeadline published={publishedLanded} size="lg" note={currentNote} /></div>
+              <div><LiveHeadline published={null} size="lg" note={currentNote} /></div>
             </div>
-            {lanes.length > 0 ? (
-              <span className="rounded-full bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#047857]">
-                {lanes.length} {lanes.length === 1 ? "route" : "routes"}
-              </span>
-            ) : (
-              <span className="rounded-full bg-[#FFF7ED] px-2 py-1 text-[11px] font-semibold text-[#B45309]">No published route</span>
-            )}
+            <LiveServicesBadge />
           </div>
         </div>
       </section>
@@ -349,87 +284,22 @@ export default async function DropshipProductPage({
           <section id="profit" className="scroll-mt-24 rounded-card border border-line bg-white">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div>
-                <h2 className="text-[15px] font-bold text-heading">
-                  {lanes.length > 0 ? "Shipping routes & profit" : "Shipping estimate & profit"} · {countryLabel}
-                </h2>
+                <h2 className="text-[15px] font-bold text-heading">Shipping & profit · {countryLabel}</h2>
                 <p className="text-[12px] text-[#6B7280]">
-                  {lanes.length > 0 ? "Pick a route, then enter your selling price." : "No published lane yet. Enter your shipping assumptions."} Profit per piece excludes selling fees and advertising.
+                  Live carrier prices for one piece. Pick a service, then enter your selling price. Profit per piece excludes selling fees and advertising.
                 </p>
               </div>
             </div>
             <div className="p-4">
-              {lanes.length > 0 ? (
-                <>
-                  <LandedPanel key={country} lanes={lanes} countryLabel={countryLabel} />
-                  {trial && (
-                    <details className="group mt-4 rounded-card border border-dashed border-[#CBD2DC] bg-[#FAFBFD] p-3" key={country + id}>
-                      <summary className="flex min-h-6 cursor-pointer list-none items-center justify-between py-0.5 text-[13px] font-semibold text-heading">
-                        Compare live parcel estimates
-                        <span className="text-[11px] font-normal text-[#6B7280] group-open:hidden">Optional</span>
-                      </summary>
-                      <p className="my-2 text-[12px] text-[#6B7280]">This comparison does not change your published route or its terms.</p>
-                      <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} postcode={estimatePostcode} processing={processingCents} manualStart />
-                    </details>
-                  )}
-                </>
-              ) : (
-                <ShippingEstimate trial={trial} key={id + country + postcode} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} postcode={estimatePostcode} processing={processingCents} />
-              )}
-
+              <LiveRoutesPanel countryLabel={countryLabel} note={currentNote} />
               <div className="mt-4 space-y-1.5 text-[12px] text-[#6B7280]">
                 {packed && <p>Reference weight uses the larger of actual and volumetric weight (cm³ ÷ 5,000 in kg), rounded up to 100 g. Live prices use the carrier’s own rules and whole-centimetre box dimensions.</p>}
-                {bestLanded != null && (
-                  <p>
-                    {allDdp ? "These routes include import duties under DDP terms." : "Check each route’s terms. Import duties and taxes may be due on delivery for routes without DDP."}{" "}
-                    Confirm the latest shipping price before listing.
-                  </p>
-                )}
+                <p>Landed = goods + Octopus processing + the selected service. Duties are as marked on each service; warehouse dispatch time is not included in transit days. Prices refresh every few minutes and are confirmed at order time.</p>
               </div>
             </div>
           </section>
 
           <LiveMarketsTable markets={otherLive} />
-
-          {lanes.length > 0 && otherRoutes.length > 0 && (
-            <section className="rounded-card border border-line bg-white">
-              <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                <h2 className="text-[15px] font-bold text-heading">Other markets you can reach</h2>
-                <span className="text-[12px] text-[#6B7280]">{otherRoutes.length} lanes</span>
-              </div>
-              <div className="p-2">
-                <Table
-                  caption="Landed cost in your other markets"
-                  head={[
-                    { label: "Country" },
-                    { label: "Lane" },
-                    { label: "Goods", align: "right" },
-                    { label: "Processing", align: "right" },
-                    { label: "Shipping", align: "right" },
-                    { label: "Landed", align: "right" },
-                    { label: "Transit" },
-                  ]}
-                >
-                  {otherRoutes.map((r, i) => (
-                    <tr key={`${r.country}-${r.method}-${i}`}>
-                      <td className="whitespace-nowrap">
-                        <span className="inline-flex items-center gap-2">
-                          <Flag code={r.country} />
-                          <span className="font-semibold text-heading">{countryName(r.country) ?? r.country}</span>
-                          <span className="text-[#6B7280]">{r.country}</span>
-                        </span>
-                      </td>
-                      <td>{methodLabel(r.method)}</td>
-                      <td className="text-right tabular-nums">{r.productCents != null ? usdCents(r.productCents) : "—"}</td>
-                      <td className="text-right tabular-nums">{r.processingCents != null ? usdCents(r.processingCents) : "—"}</td>
-                      <td className="text-right tabular-nums">{r.shippingCents != null ? usdCents(r.shippingCents) : "—"}</td>
-                      <td className="text-right font-semibold text-heading tabular-nums">{r.landedCents != null ? usdCents(r.landedCents) : "—"}</td>
-                      <td className="whitespace-nowrap">{r.daysMin != null && r.daysMax != null ? `${r.daysMin} to ${r.daysMax} days` : "—"}</td>
-                    </tr>
-                  ))}
-                </Table>
-              </div>
-            </section>
-          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -476,7 +346,7 @@ export default async function DropshipProductPage({
               </div>
               {(p.hasBattery || p.hasLiquid) && (
                 <p className="mt-3 text-[12px] text-[#6B7280]">
-                  Batteries and liquids rule out air on some lanes. The routes shown already leave out the ones that will not carry it.
+                  Batteries and liquids rule out some carrier services. The live prices shown already leave out the services that will not carry it.
                 </p>
               )}
             </Card>
@@ -506,7 +376,7 @@ export default async function DropshipProductPage({
       <div className="sticky bottom-0 z-20 -mx-3.5 -mb-3.5 mt-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,37,70,0.08)] backdrop-blur @min-[640px]/workspace:hidden">
         <div className="min-w-0">
           <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
-          <div><LiveHeadline published={publishedLanded} /></div>
+          <div><LiveHeadline published={null} /></div>
         </div>
         <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>
       </div>

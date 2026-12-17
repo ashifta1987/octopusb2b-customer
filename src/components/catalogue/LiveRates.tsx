@@ -61,7 +61,7 @@ export function LiveRatesProvider({ items, children }: { items: LiveItem[]; chil
 export function LiveRatesStatus({ countryLabel, note }: { countryLabel: string; note?: string | null }) {
   const { phase } = useContext(Ctx);
   const text = {
-    idle: `No published lane to ${countryLabel} yet. Open a product for a live price.`,
+    idle: `Open a product for a live price to ${countryLabel}.`,
     loading: `Checking live carrier prices to ${countryLabel}…`,
     ready: `Live carrier prices to ${countryLabel}. Landed = goods + Octopus processing + cheapest live service, per piece.`,
     verification: "Verify your company to see live prices.",
@@ -91,7 +91,7 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
   const live = phase === "ready" && r?.cheapest ? r.cheapest : null;
   const fixed = (goodsCents ?? 0) + (processingCents ?? 0);
 
-  let label = "Landed · est.";
+  let label = "Landed";
   let value: React.ReactNode = "—";
   let meta: string | null = null;
   let duty: ReturnType<typeof dutyLabel> | null = null;
@@ -104,7 +104,8 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
     duty = dutyLabel(live.dutyTerms);
   } else if (phase === "loading" && hasParcel) {
     value = <span className="inline-block h-5 w-20 animate-pulse rounded bg-[#E4E7EC] align-middle" aria-label="Checking live price" />;
-  } else if (estimateCents != null && goodsCents != null) {
+  } else if (estimateCents != null && goodsCents != null && phase !== "loading") {
+    label = "Landed · est.";
     value = "~" + usd(fixed + estimateCents);
     meta = "rate-card estimate";
   } else if (phase === "verification") {

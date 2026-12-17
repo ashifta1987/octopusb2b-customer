@@ -204,7 +204,7 @@ export function DestinationPicker({
           {selected ? <Flag code={selected.country} /> : null}
           <span className="min-w-0 flex-1 truncate">
             {selected ? selected.label : current}
-            {selected && !selected.hasRoutes && <span className="ml-1.5 text-[11px] font-normal text-[#6B7280]">estimate only</span>}
+            {selected && !selected.hasRoutes && options.some((o) => o.hasRoutes) && <span className="ml-1.5 text-[11px] font-normal text-[#6B7280]">estimate only</span>}
           </span>
           {pending ? (
             <span className="text-[11px] text-[#6B7280]">Loading…</span>
@@ -273,7 +273,7 @@ export function DestinationPicker({
                     <Flag code={o.country} />
                     <span className="min-w-0 flex-1 truncate">{o.label}</span>
                     <span className="font-mono text-[11px] text-[#6B7280]">{o.country}</span>
-                    {o.hasRoutes ? (
+                    {options.some((x) => x.hasRoutes) && (o.hasRoutes ? (
                       <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">
                         Routes
                       </span>
@@ -281,7 +281,7 @@ export function DestinationPicker({
                       <span className="rounded-full bg-[#F3F4F6] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
                         Estimate
                       </span>
-                    )}
+                    ))}
                     {on && (
                       <svg aria-hidden width="14" height="14" viewBox="0 0 20 20" className="text-primary">
                         <path d="m4 10.5 4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

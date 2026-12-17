@@ -68,18 +68,22 @@ export async function POST(request: Request) {
         .filter((o) => o?.source === "live" && o.currency === "USD" && typeof o.serviceCode === "string" &&
           Number.isSafeInteger(o.priceMinor) && (o.priceMinor as number) > 0)
         .sort((a, b) => (a.priceMinor as number) - (b.priceMinor as number));
+      const shape = (o: Option) => ({
+        serviceCode: o.serviceCode as string,
+        serviceName: titles[o.serviceCode as string] ?? "Octopus Logistics",
+        priceMinor: o.priceMinor as number,
+        daysMin: Number.isSafeInteger(o.daysMin) ? (o.daysMin as number) : null,
+        daysMax: Number.isSafeInteger(o.daysMax) ? (o.daysMax as number) : null,
+        dutyTerms: o.dutyTerms === "DDP" || o.dutyTerms === "DAP" ? o.dutyTerms : null,
+      });
       const best = options[0];
       return {
         id: String(res.id ?? ""),
         status: typeof res.status === "number" ? res.status : 503,
         services: options.length,
-        cheapest: best ? {
-          serviceName: titles[best.serviceCode as string] ?? "Octopus Logistics",
-          priceMinor: best.priceMinor as number,
-          daysMin: Number.isSafeInteger(best.daysMin) ? (best.daysMin as number) : null,
-          daysMax: Number.isSafeInteger(best.daysMax) ? (best.daysMax as number) : null,
-          dutyTerms: best.dutyTerms === "DDP" || best.dutyTerms === "DAP" ? best.dutyTerms : null,
-        } : null,
+        cheapest: best ? shape(best) : null,
+        // Every live service, cheapest first, for pages that let the merchant choose one.
+        options: options.map(shape),
       };
     });
     return Response.json({ results: out }, { headers: { "Cache-Control": "private, no-store" } });
