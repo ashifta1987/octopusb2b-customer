@@ -62,3 +62,14 @@ export function legacyRedirect(method: string, path: string, search: string): st
   const target = portalHref(href);
   return target === href ? null : target;
 }
+
+// The retired alias still receives old bookmarks. Keep callbacks, uploads,
+// API requests and server actions on the origin where they started.
+export function customerBookmark(method: string, host: string, path: string, search: string) {
+  if (host !== "app.hostoctopus.com" || (method !== "GET" && method !== "HEAD")) return null;
+  if (path !== "/" && !/^\/(octo|dashboard|products|dropship-catalogue|dropship|orders|quotes|requests|warehouse|shipping|wallet|invoices|notifications|support|settings|pools|brand|documents|shipments|account|shop|login|signup|sign-in)(\/|$)/.test(path)) return null;
+  const destination = new URL("https://app.octopusb2b.com");
+  destination.pathname = path === "/" ? "/octo" : path;
+  destination.search = search;
+  return destination;
+}
