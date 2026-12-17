@@ -3,10 +3,11 @@
 import type { TrialParcel } from "@/lib/shipping-parcel";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Flag } from "./DestinationPicker";
+import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 
 type Parcel = TrialParcel & { postcode?: string };
 export type LiveMarket = { country: string; label: string; parcel: Parcel | null; note?: string | null };
-type Cheapest = { serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null };
+type Cheapest = { serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null; dutyTerms?: "DDP" | "DAP" | null };
 type Result = { status: number; services: number; cheapest: Cheapest | null };
 type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error";
 
@@ -92,14 +93,16 @@ export function LiveHeadline({ published, size = "md", note }: {
   note?: string | null;
 }) {
   const { current } = useContext(Ctx);
-  const { phase, landed } = useLanded(current);
+  const { phase, landed, live } = useLanded(current);
   const cls = size === "lg" ? "text-[22px] leading-7" : "text-[17px] leading-6";
   if (published) return <span className={`${cls} font-bold tabular-nums text-heading`}>{published}</span>;
   if (landed != null) {
+    const duty = dutyLabel(live?.dutyTerms);
     return (
       <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
         <span className={`${cls} font-bold tabular-nums text-heading`}>{usd(landed)}</span>
-        <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">Live</span>
+        <span className="rounded-full bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#1D4ED8]">Live</span>
+        <span title={duty.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[duty.tone]}`}>{duty.short}</span>
         {note && <span className="text-[11px] text-[#6B7280]">{note}</span>}
       </span>
     );
@@ -126,7 +129,7 @@ export function LiveMarketsTable({ markets }: { markets: LiveMarket[] }) {
   const fixed = (goodsCents ?? 0) + (processingCents ?? 0);
   const status = {
     idle: "", loading: "Checking live carrier prices…",
-    ready: "Live carrier prices · goods + Octopus processing + cheapest live service, per piece.",
+    ready: "Live carrier prices · goods + Octopus processing + cheapest live service, per piece. Duties as marked per service.",
     verification: "Verify your company to see live prices.",
     limited: "Live prices paused for a minute (too many checks).",
     error: "Live prices unavailable right now.",
@@ -144,6 +147,7 @@ export function LiveMarketsTable({ markets }: { markets: LiveMarket[] }) {
               <th className="px-2 py-1.5 font-semibold">Country</th>
               <th className="px-2 py-1.5 font-semibold">Service</th>
               <th className="px-2 py-1.5 font-semibold">Transit</th>
+              <th className="px-2 py-1.5 font-semibold">Duties</th>
               <th className="px-2 py-1.5 text-right font-semibold">Shipping</th>
               <th className="px-2 py-1.5 text-right font-semibold">Landed</th>
             </tr>
@@ -165,6 +169,9 @@ export function LiveMarketsTable({ markets }: { markets: LiveMarket[] }) {
                     {c ? <>{c.serviceName}{r && r.services > 1 ? <span className="text-[11px]"> · {r.services} services</span> : null}</> : phase === "loading" ? <span className="inline-block h-4 w-24 animate-pulse rounded bg-[#E4E7EC]" /> : "—"}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-[#6B7280]">{c && c.daysMin != null && c.daysMax != null ? `${c.daysMin}–${c.daysMax} days` : "—"}</td>
+                  <td className="whitespace-nowrap px-2 py-2">
+                    {c ? (() => { const d = dutyLabel(c.dutyTerms); return <span title={d.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span>; })() : "—"}
+                  </td>
                   <td className="px-2 py-2 text-right tabular-nums">{c ? usd(c.priceMinor) : "—"}</td>
                   <td className="px-2 py-2 text-right font-semibold tabular-nums text-heading">{c && goodsCents != null ? usd(fixed + c.priceMinor) : "—"}</td>
                 </tr>

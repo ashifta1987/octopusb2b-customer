@@ -4,9 +4,10 @@ import type { TrialParcel } from "@/lib/shipping-parcel";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Flag } from "./DestinationPicker";
+import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 
 export type LiveItem = { id: string; parcel: (TrialParcel & { postcode?: string }) | null };
-type Cheapest = { serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null };
+type Cheapest = { serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null; dutyTerms?: "DDP" | "DAP" | null };
 type Result = { status: number; services: number; cheapest: Cheapest | null };
 type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error";
 
@@ -93,12 +94,14 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
   let label = "Landed · est.";
   let value: React.ReactNode = "—";
   let meta: string | null = null;
+  let duty: ReturnType<typeof dutyLabel> | null = null;
 
   if (live && goodsCents != null) {
     label = "Landed · live";
     value = usd(fixed + live.priceMinor);
     meta = [live.daysMin != null && live.daysMax != null ? `${live.daysMin}–${live.daysMax} days` : null,
       r && r.services > 1 ? `${r.services} services` : live.serviceName].filter(Boolean).join(" · ");
+    duty = dutyLabel(live.dutyTerms);
   } else if (phase === "loading" && hasParcel) {
     value = <span className="inline-block h-5 w-20 animate-pulse rounded bg-[#E4E7EC] align-middle" aria-label="Checking live price" />;
   } else if (estimateCents != null && goodsCents != null) {
@@ -119,6 +122,11 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
       </div>
       <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">{value}</div>
       {meta && <div className="text-[11px] text-[#6B7280]">{meta}</div>}
+      {duty && (
+        <span title={duty.long} className={`mt-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[duty.tone]}`}>
+          {duty.short}
+        </span>
+      )}
     </>
   );
 }
