@@ -1,3 +1,4 @@
+import { customerProducts } from "@/lib/customer-products";
 import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
@@ -33,20 +34,17 @@ export default async function Sample({ params, searchParams }: { params: Promise
   if (!user) redirect("/sign-in?next=" + encodeURIComponent(url(id)));
 
   const jar = await cookies();
-  const [markets, history] = await Promise.all([
-    rpc(supabase, "get_dropship_countries"),
+  const [products, history] = await Promise.all([
+    customerProducts(supabase, { p_id: id }),
     rpc(supabase, "list_my_dropship_sample_orders", { p_product_id: id }),
   ]);
-  const served = (markets.data ?? []).filter((m) => m.has_active_routes).map((m) => m.country);
   const country = resolveDestination({
-    param: first(sp.country), cookie: jar.get(COUNTRY_COOKIE)?.value, allowed: destinations, fallback: served[0],
-  }) ?? served[0] ?? "GB";
+    param: first(sp.country), cookie: jar.get(COUNTRY_COOKIE)?.value, allowed: destinations, fallback: "GB",
+  }) ?? "GB";
   const postcode = cleanPostcode(first(sp.postcode) ?? jar.get(POSTCODE_COOKIE)?.value);
   const countryLabel = countryName(country);
 
-  // The product RPC answers for a market with routes; prices are live regardless.
-  const loadCountry = served.includes(country) ? country : served[0];
-  const { data } = loadCountry ? await rpc(supabase, "get_dropship_product", { p_product_id: id, p_country: loadCountry }) : { data: null };
+  const data = products.data?.[0];
   const p = isObj(data) && data.product_id === id ? readDropshipProduct(data) : null;
   const title = p?.title ?? "Dropship product";
   const variants = (p?.variants ?? [])
@@ -117,3 +115,4 @@ export default async function Sample({ params, searchParams }: { params: Promise
     </Shell>
   );
 }
+

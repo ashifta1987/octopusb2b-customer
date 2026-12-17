@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type Session = { intent_id: string; client_secret: string; proof: string };
+type Basket = {quoteId:string;variant:string;country:string;qty:number;service:string;postcode:string;total:number;attempt:string};
+type Session = { confirmed:boolean; ref:string; intent_id: string; client_secret: string; proof: string };
 type Phase = "loading" | "ready" | "paying" | "verify" | "pending" | "done" | "failed";
 
-async function request(action: "start" | "verify", proof?: string) {
+async function request(action: "start" | "verify", body:object) {
   const res = await fetch("/api/sample-demo/" + action, {
     method: "POST", cache: "no-store", redirect: "error",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ proof }), signal: AbortSignal.timeout(30000),
+    body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
   });
   if (!res.ok) {
     const info = await res.json().catch(() => ({}));
@@ -18,7 +19,9 @@ async function request(action: "start" | "verify", proof?: string) {
   return res.json();
 }
 
-export function SampleDemoCard() {
+export function SampleDemoCard({basket, onBusy}:{basket:Basket;onBusy:(v:boolean)=>void}) {
+  const amount = "US$ " + (basket.total/100).toFixed(2);
+  const [receipt,setReceipt]=useState("");
   const [phase,setPhase] = useState<Phase>("loading");
   const [message,setMessage] = useState("");
   const [attempt,setAttempt] = useState(0);
@@ -49,32 +52,37 @@ export function SampleDemoCard() {
 
   async function pay() {
     if (locked.current || !confirm.current) return;
-    locked.current = true;
+    locked.current = true; onBusy(true);
     setMessage("");
     try {
       if (phase !== "pending") {
         setPhase("paying");
-        const s: Session = session.current ?? await request("start");
+        const s: Session = session.current ?? await request("start",basket);
         session.current = s;
-        try { await confirm.current(s); } catch { /* verify even after an interrupted confirmation */ }
+        try { if (!s.confirmed) await confirm.current(s); } catch { /* verify even after an interrupted confirmation */ }
       }
       setPhase("verify");
-      const result = await request("verify",session.current?.proof);
-      if (result.confirmed) setPhase("done");
+      const result = await request("verify",{proof:session.current?.proof,total:basket.total});
+      if(result.amount!==basket.total || result.ref!==session.current?.ref) throw Error("Mismatch");
+      if (result.confirmed) { setReceipt(result.ref); setPhase("done"); }
+      else if (result.cancelled) { setPhase("failed");setMessage("Test cancelled. Return to the sample to start again."); }
       else if (result.retry) {
         setMessage("Payment incomplete. Check your sandbox card details and try again.");
         setPhase("ready");
       } else setPhase("pending");
     } catch (error) {
-      if (session.current) setPhase("pending");
+      if (session.current) {
+        if (Number(session.current.proof.split(".")[3]) <= Date.now()) { session.current=null; setPhase("ready"); setMessage("Session expired. Reopen the test to check this payment."); }
+        else setPhase("pending");
+      }
       else {
         setMessage("Could not start the test. Please retry. (" + (error instanceof Error && /^(gateway-\w+|session-\d+|network)$/.test(error.message) ? error.message : "connection") + ")");
         setPhase("ready");
       }
-    } finally { locked.current = false; }
+    } finally { locked.current = false; onBusy(false); }
   }
 
-  const label = { loading:"Loading card fields…", ready:"Test US$5.53 in sandbox", paying:"Processing test…", verify:"Checking payment…", pending:"Check test status", failed:"Reload card fields", done:"Payment verified" }[phase];
+  const label = { loading:"Loading card fields…", ready:"Test "+amount+" in sandbox", paying:"Processing test…", verify:"Checking payment…", pending:"Check test status", failed:"Reload card fields", done:"Payment verified" }[phase];
   return (
     <section aria-label="Sandbox card payment" className="mt-3 rounded-xl border border-[#BFD3EE] bg-white p-3 text-[#102F50]">
       <div className="flex items-center justify-between gap-2">
@@ -91,13 +99,14 @@ export function SampleDemoCard() {
         {message && <p className="mt-2 text-red-700">{message}</p>}
         {phase === "failed" && <p className="mt-2">Secure fields could not load.</p>}
         {phase === "pending" && <p className="mt-2">Waiting for Airwallex confirmation. Check again without resubmitting.</p>}
-        {phase === "done" && <p className="mt-3 rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-800">US$5.53 sandbox payment verified</p>}
+        {phase === "done" && <p className="mt-3 rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-800">{amount} sandbox payment verified. Test receipt {receipt}</p>}
       </div>
       {phase !== "done" && <button type="button" disabled={busy || phase==="loading"} onClick={() => {
         if (phase==="failed") { setPhase("loading"); setAttempt(a => a+1); }
         else void pay();
       }} className="mt-3 w-full rounded-lg bg-[#102F50] px-2 py-3 text-sm font-semibold text-white hover:bg-[#194778] disabled:opacity-60">{label}</button>}
-      <p className="mt-2 text-[11px] leading-4 text-[#425573]">Airwallex test cards only. This fixed US$5.53 test leaves your live order unpaid and does not book shipping.</p>
+      <p className="mt-2 text-[11px] leading-4 text-[#425573]">Airwallex test cards only. This test uses your quoted total. It creates no live order, wallet entry or shipment.</p>
     </section>
   );
 }
+

@@ -1,3 +1,4 @@
+import { customerProducts } from "@/lib/customer-products";
 import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { SampleCheckout, type RememberedDelivery, type SavedAddress } from "@/components/catalogue/SampleCheckout";
@@ -30,9 +31,9 @@ function rememberDelivery(rows: { order_number: string; buyer_name: string | nul
   const address = a && txt(a.line1) && txt(a.city)
     ? { line1: txt(a.line1), line2: txt(a.line2), city: txt(a.city, 80), region: txt(a.region, 80), postalCode: txt(a.postal_code, 20) }
     : null;
-  const name = txt(latest.buyer_name, 80);
+  const name = txt((same ?? latest).buyer_name, 80);
   if (!name && !address) return null;
-  return { name, phone: txt(latest.buyer_phone, 32), address, orderNumber: (same ?? latest).order_number };
+  return { name, phone: txt((same ?? latest).buyer_phone, 32), address, orderNumber: (same ?? latest).order_number };
 }
 
 export default async function SampleCheckoutPage({ params, searchParams }: { params: Promise<{ product_id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -51,16 +52,20 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     redirect(`${productHref}/sample${country ? `?country=${country}` : ""}`);
   }
   const countryLabel = countryName(country);
+  if (orgIds.length !== 1) redirect(productHref + "/sample?country=" + country);
 
-  const [countries, walletRes, addrRes, orgRes, optRes, providerReady, lastRes] = await Promise.all([
-    rpc(supabase, "get_dropship_countries"),
+  const sandbox = user.id === "28b1ad94-2d6a-4f9e-b685-421de5789c32" && orgIds[0] === "cceddf27-e5d9-49a7-b853-f4361fe6cc55" &&
+            variant === "5bbf23a0-72ba-45c7-bfcf-ffb6f539b712" && country === "IN" && qty === 1 &&
+            process.env.VERCEL_ENV === "production";
+  const [products, walletRes, addrRes, orgRes, optRes, providerReady, lastRes] = await Promise.all([
+    customerProducts(supabase, { p_id: id }),
     rpc(supabase, "my_wallet_summary"),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
-    supabase.from("organizations").select("name").limit(1).maybeSingle<{ name: string }>(),
+    supabase.from("organizations").select("name").eq("id",orgIds[0]).limit(1).maybeSingle<{ name: string }>(),
     // "Pay for this order" is offered only when HQ has pay-now switched on for
     // dropship and an online provider enabled; otherwise wallet only.
     supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
-    samplePaymentReady(),
+    sandbox ? false : samplePaymentReady(),
     // Memory: the most recent sample orders (cancelled ones excluded) — the
     // latest gives the recipient; the latest to this country gives the address.
     supabase.from("store_orders").select("order_number, buyer_name, buyer_phone, shipping_address, destination_country")
@@ -69,12 +74,10 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   ]);
   const onlinePayments = optRes.data?.enabled === true && providerReady;
   const remembered = rememberDelivery(lastRes.data ?? [], country);
-  const served = (countries.data ?? []).filter((c) => c.has_active_routes).map((c) => c.country);
-  const loadCountry = served.includes(country) ? country : served[0];
-  const { data } = loadCountry ? await rpc(supabase, "get_dropship_product", { p_product_id: id, p_country: loadCountry }) : { data: null };
+  const data = products.data?.[0];
   const p = isObj(data) && data.product_id === id ? readDropshipProduct(data) : null;
   const title = p?.title ?? "Dropship product";
-  const v = p?.variants.find((x) => x.id === variant);
+  const v = p?.variants.find((x) => x.id === variant && x.stockStatus !== "out" && (x.stock == null || x.stock >= qty));
   const w = isObj(walletRes.data) ? walletRes.data : null;
   const available = w && typeof w.available_cents === "number" ? w.available_cents : null;
 
@@ -97,10 +100,8 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             This sample cannot be ordered from this account. <Link href={`${productHref}/sample`} className="font-semibold text-primary">Back to the sample page</Link>
           </p>
         ) : (
-          <SampleCheckout
-            sandbox={user.id === "28b1ad94-2d6a-4f9e-b685-421de5789c32" && orgIds[0] === "cceddf27-e5d9-49a7-b853-f4361fe6cc55" &&
-            variant === "5bbf23a0-72ba-45c7-bfcf-ffb6f539b712" && country === "IN" && qty === 1 &&
-            process.env.VERCEL_ENV === "production"}
+          <SampleCheckout key={[id,variant,qty,service,country,postcode].join(":")}
+            sandbox={sandbox}
             productId={id}
             country={country}
             countryLabel={countryLabel}
@@ -121,3 +122,4 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     </Shell>
   );
 }
+
