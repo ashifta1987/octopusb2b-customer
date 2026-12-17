@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   if (needsPostcode(country) && !validPostcode(country, postcode)) return Response.json({ error: "postcode" }, { status: 422 });
 
   const data = (await customerProducts(supabase,{p_id:product})).data?.[0];
-  const p = readDropshipProduct(data);
+  const p = readDropshipProduct(data ?? null);
   if (!p || !isObj(data) || data.product_id !== product) return Response.json({ error: "product" }, { status: 404 });
   const v = p.variants.find((x) => x.id === variant && x.stockStatus !== "out");
   if (!v) return Response.json({ error: "variant" }, { status: 404 });

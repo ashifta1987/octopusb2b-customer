@@ -99,7 +99,7 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
   const short = chosen && wallet.available != null ? Math.max(0, chosen.total - wallet.available) : 0;
   const walletCovers = !!chosen && wallet.available != null && short === 0;
   // Default to the wallet when it covers the order, otherwise to paying online.
-  const mode: PayMode = (sandbox && (payMode === null || payMode === "sandbox")) ? "sandbox" : payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
+  const mode: PayMode = payMode ?? (sandbox ? "sandbox" : walletCovers || !onlinePayments ? "wallet" : "online");
   const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim());
   const ready = phase==="ready" && !!q?.quoteId && !!chosen && addressOk &&
     postal===quotedPostal && (q.postcode ?? "")===postal && !paying;
@@ -131,7 +131,7 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
         total_cents?: number; wallet_balance_cents?: number; shortfall_cents?: number; checkout?: OnlineCheckout;
       };
       if (!j.ok) {
-        setPayErr({ message: j.message ?? "The order could not be placed. Nothing was charged.", shortfall: typeof j.shortfall_cents === "number" ? j.shortfall_cents : undefined });
+        setPayErr({ message: j.message ?? "Could not confirm the order. Check your order history before retrying.", shortfall: typeof j.shortfall_cents === "number" ? j.shortfall_cents : undefined });
         if (["QUOTE_EXPIRED","QUOTE_NOT_FOUND","QUOTE_MISMATCH","PRICE_CHANGED"].includes(j.code ?? "")) setRefresh(n=>n+1);
         return;
       }

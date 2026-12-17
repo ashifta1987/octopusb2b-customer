@@ -3,6 +3,7 @@ import type { OnlineCheckout } from "@/lib/pay-online";
 
 // An enabled provider row alone cannot establish that HQ can start a session.
 export async function samplePaymentReady(request = fetch): Promise<boolean> {
+  if (process.env.SAMPLE_HOSTED_PAYMENTS_ENABLED !== "true") return false;
   try {
     const response = await request(appUrl("hq", "/api/v1/payments/sample-checkout"), {
       method: "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
@@ -19,6 +20,7 @@ export async function samplePaymentReady(request = fetch): Promise<boolean> {
  * session token so HQ can verify the order is theirs.
  */
 export async function startSampleOnlineCheckout(accessToken: string, storeOrderId: string, returnUrl: string): Promise<OnlineCheckout> {
+  if (process.env.SAMPLE_HOSTED_PAYMENTS_ENABLED !== "true") return {ok:false,code:"unavailable",message:"Hosted checkout is disabled during sandbox testing."};
   try {
     const r = await fetch(appUrl("hq", "/api/v1/payments/sample-checkout"), {
       method: "POST", cache: "no-store", redirect: "error",
@@ -36,3 +38,4 @@ export async function startSampleOnlineCheckout(accessToken: string, storeOrderI
     return { ok: false, code: "failed", message: "Online checkout could not be started. Nothing was charged." };
   }
 }
+
