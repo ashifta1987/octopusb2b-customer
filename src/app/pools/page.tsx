@@ -78,7 +78,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
               />
               <div className="mt-3">
                 <Link href="/wallet" className="text-[12px] font-semibold text-primary">
-                  See holds in your wallet
+                  View wallet transactions
                 </Link>
               </div>
             </Card>
@@ -158,10 +158,10 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
         <Card title="How a pool works">
           <ol className="grid grid-cols-4 gap-3 text-[12px]">
             {[
-              ["Commit your quantity", "Wallet credit covering the deposit is held, not charged."],
+              ["Commit your quantity", "Joining debits the deposit from your wallet immediately."],
               ["The pool fills", "Other buyers add their quantities toward the target."],
-              ["Price locks, deposit charged", "Only once total pledges reach the target."],
-              ["Or it expires", "The hold is released back to your wallet."],
+              ["Price locks", "Only once total pledges reach the target."],
+              ["Or it expires", "Check your wallet for the returned deposit."],
             ].map(([t, b], i) => (
               <li key={t}>
                 <div className="text-[11px] font-semibold text-primary">0{i + 1}</div>
