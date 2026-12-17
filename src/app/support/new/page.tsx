@@ -22,7 +22,7 @@ function context(sp: Search) {
   if(brand && /^MB-\d+$/.test(brand))return {subject:"Brand project "+brand,body:(firstParam(sp.revision)?"Artwork revision request for ":"Question about ")+brand+"\n\n",category:"sourcing"};
   const sample=firstParam(sp.sample);
   const variant=firstParam(sp.variant);
-  if(sample && variant) return {subject:"Dropship sample · "+(firstParam(sp.item)||sample).slice(0,80),body:["Please confirm price and delivery before placing this sample order.","Product "+sample,"Variant "+variant,"Quantity "+firstParam(sp.qty),"Destination "+firstParam(sp.market),"Method "+firstParam(sp.method),"Terms "+firstParam(sp.terms)].join("\n"),category:"dropship"};
+  if(sample && variant) return {subject:"Dropship sample · "+(firstParam(sp.item)||sample).slice(0,80),body:["Please confirm price and delivery before placing this sample order.","Product "+sample,"Variant "+variant,"Quantity "+firstParam(sp.qty),"Destination "+firstParam(sp.market)+(firstParam(sp.postcode)?" · postcode "+firstParam(sp.postcode):""),"Service "+firstParam(sp.method),"Duties "+firstParam(sp.terms),...(firstParam(sp.price)?["Live quoted price "+firstParam(sp.price)]:[])].join("\n"),category:"dropship"};
   if(sample) return {subject:"Sample request · "+(firstParam(sp.item)||sample).slice(0,70),body:"Please confirm sample cost, availability and shipping before placing an order.\nProduct ID: "+sample+"\nQuantity: 1\nDestination: ", category:"sourcing"};
   const document=firstParam(sp.document);
   if(document) return {subject:"PDF request · "+document,body:"Please send me an authorized PDF copy of "+document+".",category:"payment"};
