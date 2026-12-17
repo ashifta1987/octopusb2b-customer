@@ -57,7 +57,7 @@ export function LiveRatesProvider({ items, children }: { items: LiveItem[]; chil
 }
 
 /** One line under the search bar saying where the prices come from. */
-export function LiveRatesStatus({ countryLabel }: { countryLabel: string }) {
+export function LiveRatesStatus({ countryLabel, note }: { countryLabel: string; note?: string | null }) {
   const { phase } = useContext(Ctx);
   const text = {
     idle: `No published lane to ${countryLabel} yet. Open a product for a live price.`,
@@ -67,7 +67,7 @@ export function LiveRatesStatus({ countryLabel }: { countryLabel: string }) {
     limited: "Live prices paused for a minute (too many checks). Showing rate-card estimates where available.",
     error: "Live prices unavailable right now. Showing rate-card estimates where available.",
   }[phase];
-  return <span aria-live="polite">{text}</span>;
+  return <span aria-live="polite">{text}{note && phase === "ready" ? ` ${note}` : ""}</span>;
 }
 
 /**
