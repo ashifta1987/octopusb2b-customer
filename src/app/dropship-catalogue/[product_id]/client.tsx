@@ -1,8 +1,7 @@
 "use client";
 
 import { needsPostcode, validPostcode, type TrialParcel } from "@/lib/shipping-parcel";
-import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -53,18 +52,27 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
   const marginPct = margin != null && validRetail ? Math.round((margin / retail) * 100) : null;
   const noHandling = lanes.some((l) => l.handlingDaysMin == null);
 
+  // Suggested price points so the merchant has a starting point: 2× and 3× landed.
+  const suggestions = landed != null ? [2, 2.5, 3].map((m) => Math.ceil((landed * m) / 100) * 100) : [];
+
   if (lanes.length === 0) return null;
+
+  const tone =
+    margin == null ? "neutral" : margin < 0 ? "loss" : (marginPct ?? 0) < 20 ? "thin" : (marginPct ?? 0) < 40 ? "ok" : "good";
+  const toneText = { neutral: "text-heading", loss: "text-[#B91C1C]", thin: "text-[#B45309]", ok: "text-heading", good: "text-[#047857]" }[tone];
+  const toneBar = { neutral: "bg-[#CBD2DC]", loss: "bg-[#DC2626]", thin: "bg-[#F59E0B]", ok: "bg-[#2563EB]", good: "bg-[#059669]" }[tone];
+  const toneLabel = { neutral: "Enter a price to see your margin", loss: "Below landed cost", thin: "Thin margin", ok: "Healthy margin", good: "Strong margin" }[tone];
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label={`Shipping lanes to ${countryLabel}`} className="space-y-2">
+      <div role="radiogroup" aria-label={`Shipping lanes to ${countryLabel}`} className="grid gap-2">
         {lanes.map((l) => {
           const on = l.key === picked;
           return (
             <label
               key={l.key}
-              className={`flex cursor-pointer items-start gap-3 rounded-card border p-3 transition-colors ${
-                on ? "border-primary bg-[#F5F8FF]" : "border-line bg-white hover:border-[#9FB0CC]"
+              className={`group relative flex cursor-pointer items-stretch gap-3 rounded-card border p-3 transition-shadow ${
+                on ? "border-[#102e54] bg-white shadow-[0_0_0_3px_#E3ECF8]" : "border-line bg-white hover:border-[#9FB0CC]"
               }`}
             >
               <input
@@ -73,44 +81,49 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
                 value={l.key}
                 checked={on}
                 onChange={() => setPicked(l.key)}
-                className="mt-1 h-4 w-4 accent-[#1D4ED8]"
+                className="sr-only"
               />
+              <span
+                aria-hidden
+                className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                  on ? "border-[#102e54]" : "border-[#CBD2DC] group-hover:border-[#9FB0CC]"
+                }`}
+              >
+                {on && <span className="h-2 w-2 rounded-full bg-[#102e54]" />}
+              </span>
+
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[13px] font-semibold text-heading">{l.label}</span>
-                  {l.cheapest && lanes.length > 1 && (
-                    <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">
-                      Cheapest
-                    </span>
-                  )}
-                  {l.fastest && lanes.length > 1 && (
-                    <span className="rounded-full bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#1D4ED8]">
-                      Fastest
-                    </span>
-                  )}
-                  {l.dutyPaid && (
-                    <span className="rounded-full bg-[#F5F3FF] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6D28D9]">
-                      Duty paid
-                    </span>
-                  )}
+                  <span className="text-[14px] font-semibold text-heading">{l.label}</span>
+                  {l.cheapest && lanes.length > 1 && <Tag tone="green">Cheapest</Tag>}
+                  {l.fastest && lanes.length > 1 && <Tag tone="blue">Fastest</Tag>}
+                  {l.dutyPaid && <Tag tone="violet">Duty paid</Tag>}
                 </span>
-                <span className="mt-1 block text-[12px] text-[#6B7280]">
-                  Goods {l.productCents != null ? usd(l.productCents) : "—"} · processing{" "}
-                  {l.processingCents != null ? usd(l.processingCents) : "—"} · shipping{" "}
-                  {l.shippingCents != null ? usd(l.shippingCents) : "—"}
+                <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[#6B7280]">
+                  <span>Goods <b className="font-semibold text-heading">{l.productCents != null ? usd(l.productCents) : "—"}</b></span>
+                  <span>Processing <b className="font-semibold text-heading">{l.processingCents != null ? usd(l.processingCents) : "—"}</b></span>
+                  <span>Shipping <b className="font-semibold text-heading">{l.shippingCents != null ? usd(l.shippingCents) : "—"}</b></span>
                 </span>
-                <span className="mt-0.5 block text-[12px] text-[#6B7280]">
-                  Transit {transitLabel(l)}
-                  {l.handlingDaysMin != null && l.handlingDaysMax != null
-                    ? ` · dispatch ${l.handlingDaysMin} to ${l.handlingDaysMax} days · at the door ${doorLabel(l)}`
-                    : " after dispatch"}
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#6B7280]">
+                  <span className="inline-flex items-center gap-1">
+                    <ClockIcon /> Transit {transitLabel(l)}
+                  </span>
+                  {l.handlingDaysMin != null && l.handlingDaysMax != null ? (
+                    <>
+                      <span>Dispatch {l.handlingDaysMin} to {l.handlingDaysMax} days</span>
+                      <span className="font-semibold text-heading">At the door {doorLabel(l)}</span>
+                    </>
+                  ) : (
+                    <span>after dispatch</span>
+                  )}
                 </span>
               </span>
-              <span className="shrink-0 text-right">
-                <span className="block text-[17px] font-bold text-heading tabular-nums">
+
+              <span className="flex shrink-0 flex-col items-end justify-center text-right">
+                <span className="text-[19px] font-bold leading-6 text-heading tabular-nums">
                   {l.landedCents != null ? usd(l.landedCents) : "—"}
                 </span>
-                <span className="block text-[11px] text-[#6B7280]">landed, per piece</span>
+                <span className="text-[11px] text-[#6B7280]">landed · per piece</span>
               </span>
             </label>
           );
@@ -124,103 +137,107 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
         </p>
       )}
 
-      <div className="rounded-card border border-line bg-[#FAFBFD] p-3">
-        <div className="flex flex-wrap items-end gap-4">
-          <div>
-            <label htmlFor="rp" className="block text-[11px] text-[#6B7280]">
-              Your retail price (US$)
+      {/* Profit block */}
+      <div className="overflow-hidden rounded-card border border-line">
+        <div className="grid @min-[560px]/workspace:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="border-b border-line bg-[#FAFBFD] p-4 @min-[560px]/workspace:border-b-0 @min-[560px]/workspace:border-r">
+            <label htmlFor="rp" className="block text-[12px] font-semibold text-heading">
+              Your selling price
             </label>
-            <input
-              id="rp"
-              inputMode="decimal"
-              value={raw}
-              onChange={(e) => setRaw(e.target.value)}
-              placeholder="19.00"
-              className="mt-1 h-9 w-32 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] tabular-nums"
-            />
+            <div className="mt-1.5 flex h-11 items-center rounded-control border border-[#CBD2DC] bg-white focus-within:border-[#102e54] focus-within:shadow-[0_0_0_3px_#E3ECF8]">
+              <span className="pl-3 text-[13px] font-semibold text-[#6B7280]">US$</span>
+              <input
+                id="rp"
+                inputMode="decimal"
+                value={raw}
+                onChange={(e) => setRaw(e.target.value)}
+                placeholder="19.00"
+                className="h-full w-full min-w-0 bg-transparent px-2 text-[17px] font-bold tabular-nums text-heading outline-none placeholder:font-normal placeholder:text-[#9CA3AF]"
+              />
+            </div>
+            {suggestions.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#6B7280]">Try</span>
+                {suggestions.map((c, i) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setRaw((c / 100).toFixed(2))}
+                    className="rounded-full border border-[#CBD2DC] bg-white px-2 py-0.5 text-[11px] font-semibold text-heading hover:border-[#102e54]"
+                  >
+                    {usd(c)} <span className="font-normal text-[#6B7280]">· {[2, 2.5, 3][i]}×</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {raw.trim() && !validRetail && (
+              <p role="alert" className="mt-2 text-[12px] text-red-700">Enter a positive price with up to two decimal places.</p>
+            )}
           </div>
-          <div aria-live="polite" className="min-w-0 flex-1 text-[13px]">
-            <div className="text-[#6B7280]">
-              {lane?.label} to {countryLabel}, landed {landed != null ? usd(landed) : "—"}
+
+          <div aria-live="polite" className="p-4">
+            <div className="text-[12px] text-[#6B7280]">
+              {lane?.label} to {countryLabel} · landed {landed != null ? usd(landed) : "—"}
             </div>
-            <div
-              className={`text-[17px] font-bold tabular-nums ${
-                margin != null && margin < 0 ? "text-[#B91C1C]" : "text-heading"
-              }`}
-            >
-              {margin != null ? `${usd(margin)} · ${marginPct}%` : "—"}
-              <span className="ml-1.5 text-[11px] font-normal text-[#6B7280]">profit per piece · margin</span>
+            <div className={`mt-1 flex flex-wrap items-baseline gap-x-2 ${toneText}`}>
+              <span className="text-[26px] font-bold leading-8 tabular-nums">{margin != null ? usd(margin) : "—"}</span>
+              <span className="text-[15px] font-semibold tabular-nums">{marginPct != null ? `${marginPct}%` : ""}</span>
+              <span className="text-[11px] font-normal text-[#6B7280]">profit per piece · margin</span>
             </div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#EEF1F5]">
+              <div
+                className={`h-full rounded-full ${toneBar}`}
+                style={{ width: `${margin == null ? 0 : Math.max(4, Math.min(100, Math.max(0, marginPct ?? 0)))}%` }}
+              />
+            </div>
+            <div className={`mt-1.5 text-[12px] font-medium ${toneText}`}>{toneLabel}</div>
+            {margin != null && margin < 0 && (
+              <p className="mt-1 text-[12px] text-[#B91C1C]">
+                You lose {usd(Math.abs(margin))} on every piece at this price.
+              </p>
+            )}
           </div>
         </div>
-        {raw.trim() && !validRetail && <p role="alert" className="mt-2 text-xs text-red-700">Enter a positive price with up to two decimal places.</p>}
-        {margin != null && margin < 0 && (
-          <p className="mt-2 text-[12px] text-[#B91C1C]">
-            This retail price is below landed cost. You lose {usd(Math.abs(margin))} on every piece.
-          </p>
-        )}
       </div>
     </div>
   );
 }
 
+function Tag({ tone, children }: { tone: "green" | "blue" | "violet"; children: React.ReactNode }) {
+  const c = {
+    green: "bg-[#ECFDF5] text-[#047857]",
+    blue: "bg-[#EFF6FF] text-[#1D4ED8]",
+    violet: "bg-[#F5F3FF] text-[#6D28D9]",
+  }[tone];
+  return <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${c}`}>{children}</span>;
+}
 
-/**
- * Destination picker. Changing the select navigates straight away, so there is
- * no second click on a "Show" button. Markets the product cannot reach yet are
- * still listed and labelled, so the merchant sees every market on their
- * account rather than only the served ones.
- */
-export function CountryPicker({
-  current,
-  options,
-}: {
-  current: string;
-  options: { country: string; label: string; hasRoutes: boolean }[];
-}) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [pending, startTransition] = useTransition();
+function ClockIcon() {
   return (
-    <div className="flex w-full flex-wrap items-center gap-2">
-      <label htmlFor="pc" className="text-[12px] font-semibold text-heading">
-        Ship to
-      </label>
-      <select
-        id="pc"
-        name="country"
-        value={current}
-        disabled={pending}
-        onChange={(e) => {
-          const next = e.target.value;
-          startTransition(() => router.replace(`${pathname}?country=${encodeURIComponent(next)}`, { scroll: false }));
-        }}
-        className="h-10 min-w-0 max-w-full flex-1 rounded-control border border-[#CBD2DC] bg-white px-2 text-[13px] disabled:opacity-60"
-      >
-        {options.map((o) => (
-          <option key={o.country} value={o.country}>
-            {o.label}
-            {o.hasRoutes ? "" : " — estimate"}
-          </option>
-        ))}
-      </select>
-      <span aria-live="polite" className="text-[12px] text-[#6B7280]">
-        {pending ? "Loading…" : ""}
-      </span>
-    </div>
+    <svg aria-hidden width="12" height="12" viewBox="0 0 20 20" className="text-[#9CA3AF]">
+      <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M10 5.5V10l3 2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
   );
 }
 
+
 export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
 
-export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false }: {
-  trial: TrialParcel | null; manualStart?: boolean;
+export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false, postcode: initialPostcode = "", processing = null }: {
+  trial: TrialParcel | null; manualStart?: boolean; postcode?: string;
+  /** Octopus per-piece processing fee in cents, when the product's routes tell us. */
+  processing?: number | null;
   quotes: Freight[]; goods: number | null; grams: number | null; destination: string;
 }) {
+  const uid = useId();
   const required = !!trial && needsPostcode(trial.country);
-  const [postcode, setPostcode] = useState("");
+  // Postcode comes pre-filled from the destination picker. A remembered
+  // postcode lets a postcode-required market check live rates on load too.
+  const [postcode, setPostcode] = useState(initialPostcode);
+  const startNow = !!trial && !manualStart && (!required || validPostcode(trial.country, initialPostcode));
   const [request, setRequest] = useState<{ postcode: string } | null>(
-    trial && !required && !manualStart ? { postcode: "" } : null
+    startNow ? { postcode: initialPostcode.trim() } : null
   );
   const [live, setLive] = useState<Freight[]>([]);
   const [checking, setChecking] = useState(!!request);
@@ -250,7 +267,7 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         if (!options.length) { setNotice("No eligible live rate for this parcel and destination."); return; }
         setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number}) => ({
           carrier:"primary", title:o.serviceName, service:o.serviceCode, zone:"", grams:actualG, fen:0,
-          usdCents:o.priceMinor, date:"Live API", live:true
+          usdCents:o.priceMinor, date:"Live rate", live:true
         })));
         setIndex(0);
       } catch { if (!ctl.signal.aborted) setNotice("Live prices unavailable. Retry the check."); }
@@ -271,15 +288,21 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
   const shipping = quote
     ? quote.usdCents ?? (amount(fx) > 0 ? Math.round(quote.fen / amount(fx)) : NaN)
     : g > 0 && (fixed || rate) ? Math.ceil(((amount(fixed || "0") + amount(rate || "0") * g / 1000) * 100) - 1e-8) : NaN;
-  const total = goods == null ? NaN : goods + shipping + Math.round(amount(extras || "0") * 100);
+  const processingCents = processing ?? 0;
+  const total = goods == null ? NaN : goods + shipping + processingCents + Math.round(amount(extras || "0") * 100);
   const retail = Math.round(amount(sale) * 100);
   const profit = retail - total;
-  const field = (label: string, value: string, set: (s:string)=>void, placeholder="0.00") => (
-    <label className="grid gap-1 text-xs font-medium">{label}
-      <input inputMode="decimal" value={value} placeholder={placeholder}
-        onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
-    </label>
-  );
+  const field = (label: string, value: string, set: (s:string)=>void, placeholder="0.00") => {
+    const id = `${uid}-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+    return (
+      <div className="grid gap-1 text-xs font-medium">
+        <label htmlFor={id}>{label}</label>
+        <input id={id} inputMode="decimal" value={value} placeholder={placeholder}
+          onChange={e=>set(e.target.value)} className="h-10 min-w-0 w-full rounded-control border border-line bg-white px-3 text-sm"/>
+      </div>
+    );
+  };
+  const hasChecked = live.length > 0;
   return <div className="space-y-4 rounded-card border border-line bg-white p-4">
     <p className="text-sm font-semibold">Shipping estimate to {destination} · one piece</p>
     {trial ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => {
@@ -289,43 +312,45 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
       setRequest({ postcode: postcode.trim() }); refresh(n => n + 1);
     }}>
       <label className="grid min-w-0 flex-1 gap-1 text-xs">Destination postcode {required ? "(required)" : "(optional)"}
-        <input className="h-10 rounded-control border border-line px-2" autoComplete="postal-code" maxLength={20}
+        <input className="h-10 rounded-control border border-line px-2" autoComplete="postal-code" maxLength={20} name="postcode"
           value={postcode} required={required} onChange={e=>{
             setPostcode(e.target.value); setLive([]); setIndex(cards.length ? 0 : -1);
             setChecking(false); setRequest(null); setNotice("");
           }} />
       </label>
       <button type="submit" disabled={checking} className="h-10 rounded-control bg-[#153B68] px-4 text-sm font-semibold text-white disabled:opacity-60">
-        {checking ? "Checking…" : "Check live rates"}
+        {checking ? "Checking…" : hasChecked ? "Re-check with postcode" : "Check live rates"}
       </button>
     </form> : <p className="text-xs">Live pricing needs confirmed parcel measurements and eligible goods. Request a manual review before shipping.</p>}
     {checking && <p role="status" className="text-xs">Checking rates to {destination}…</p>}
     {notice && <p role="status" className="text-xs">{notice}</p>}
-    <p className="text-xs">{quotes.length ? (live.length ? "Live selling rates. " : "Reviewed rate card estimates. ") + "Lowest estimated shipping selected initially. Check the delivery zone, service eligibility and duties before shipping." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
+    <p className="text-xs">{quotes.length ? (live.length ? `Live rates for a ${quote?.grams ?? grams ?? "—"} g parcel. ` : "Rate-card estimates. ") + "The cheapest service is selected. Check service eligibility and duties before you ship." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.grams} g {q.live ? "actual" : "billable"} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)} · {q.date}</option>)}
+      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)}{q.live ? "" : " · " + q.grams + " g billable · " + q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">
       {quote ? quote.usdCents != null ? (
         <div className="text-xs">Automatic shipping estimate
           <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
-          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · rates cached up to 5 minutes" : quote.grams+" g billable · FX as of "+quote.fxDate}
+          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · live rate" : quote.grams+" g billable · FX as of "+quote.fxDate}
         </div>
       ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
         {field("Billable weight (g)",weight,setWeight,"Weight")}
         {field("Rate per kg (US$)",rate,setRate)}
         {field("Flat shipping fee (US$)",fixed,setFixed)}
       </>}
-      {field("Processing, duties and other costs (US$)",extras,setExtras)}
+      {field(processing != null ? "Duties and other costs (US$)" : "Processing, duties and other costs (US$)",extras,setExtras)}
       {field("Selling price (US$)",sale,setSale,"Enter price")}
     </div>
     <div aria-live="polite" className="grid gap-3 rounded-card bg-[#F1F5FB] p-3 text-xs text-heading sm:grid-cols-2">
       <span>Goods · {goods == null ? "Unavailable" : usd(goods)}</span>
       <strong>Shipping · {Number.isFinite(shipping) ? usd(shipping) : "—"}</strong>
+      {processing != null && <span>Octopus processing · {usd(processing)}</span>}
+      {processing != null && <span>Duties &amp; other · {usd(Math.round(amount(extras || "0") * 100) || 0)}</span>}
       <strong>Estimated cost · {Number.isFinite(total) ? usd(total) : "—"}</strong>
       <strong>Profit · {Number.isFinite(profit) && retail > 0 ? usd(profit) + " · " + (100*profit/retail).toFixed(1) + "%" : "—"}</strong>
     </div>
-    <p className="text-xs">{quote ? "Includes goods, estimated freight and any additional costs entered above. This is not a booking." : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
+    <p className="text-xs">{quote ? (processing != null ? "Includes goods, Octopus processing, estimated freight and any costs entered above. This is not a booking." : "Includes goods, estimated freight and any additional costs entered above. This is not a booking.") : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
   </div>;
 }
