@@ -1,7 +1,7 @@
 "use client";
 
-import { needsPostcode, validPostcode, type TrialParcel } from "@/lib/shipping-parcel";
-import { useState, useEffect, useId } from "react";
+import { useState } from "react";
+import PriceChecker from "@/components/catalogue/PriceChecker";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -45,32 +45,14 @@ function doorLabel(r: LaneRow) {
 export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; countryLabel: string }) {
   const initial = lanes.find((l) => l.cheapest)?.key ?? lanes[0]?.key ?? "";
   const [picked, setPicked] = useState(initial);
-  const [raw, setRaw] = useState("");
-  const lane = lanes.find((l) => l.key === picked) ?? lanes[0];
-
-  const retail = /^\d+(?:[.,]\d{0,2})?$/.test(raw.trim()) ? Math.round(Number(raw.trim().replace(",", ".")) * 100) : NaN;
-  const validRetail = Number.isSafeInteger(retail) && retail > 0;
-  const landed = lane?.landedCents ?? null;
-  const margin = validRetail && landed != null ? retail - landed : null;
-  const marginPct = margin != null && validRetail ? Math.round((margin / retail) * 100) : null;
-  const noHandling = lanes.some((l) => l.handlingDaysMin == null);
-
-  // Suggested price points so the merchant has a starting point: 2× and 3× landed.
-  const suggestions = landed != null ? [2, 2.5, 3].map((m) => Math.ceil((landed * m) / 100) * 100) : [];
-
-  if (lanes.length === 0) return null;
-
-  const tone =
-    margin == null ? "neutral" : margin < 0 ? "loss" : (marginPct ?? 0) < 20 ? "thin" : (marginPct ?? 0) < 40 ? "ok" : "good";
-  const toneText = { neutral: "text-heading", loss: "text-[#B91C1C]", thin: "text-[#B45309]", ok: "text-heading", good: "text-[#047857]" }[tone];
-  const toneBar = { neutral: "bg-[#CBD2DC]", loss: "bg-[#DC2626]", thin: "bg-[#F59E0B]", ok: "bg-[#2563EB]", good: "bg-[#059669]" }[tone];
-  const toneLabel = { neutral: "Enter a price to see your margin", loss: "Below landed cost", thin: "Thin margin", ok: "Healthy margin", good: "Strong margin" }[tone];
+  const lane = lanes.find((l) => l.key === picked) ?? lanes.find(l => l.cheapest) ?? lanes[0];
+  if (!lane) return null;
 
   return (
     <div className="space-y-4">
       <div role="radiogroup" aria-label={`Shipping lanes to ${countryLabel}`} className="grid gap-2">
         {lanes.map((l) => {
-          const on = l.key === picked;
+          const on = l.key === lane.key;
           return (
             <label
               key={l.key}
@@ -133,75 +115,7 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
         })}
       </div>
 
-      {noHandling && (
-        <p className="text-[12px] text-[#6B7280]">
-          Transit is carrier time after the parcel leaves Foshan. Warehouse dispatch time is not in these figures yet,
-          so add your own packing days before you quote a date to a buyer.
-        </p>
-      )}
-
-      {/* Profit block */}
-      <div className="overflow-hidden rounded-card border border-line">
-        <div className="grid @min-[560px]/workspace:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="border-b border-line bg-[#FAFBFD] p-4 @min-[560px]/workspace:border-b-0 @min-[560px]/workspace:border-r">
-            <label htmlFor="rp" className="block text-[12px] font-semibold text-heading">
-              Your selling price
-            </label>
-            <div className="mt-1.5 flex h-11 items-center rounded-control border border-[#CBD2DC] bg-white focus-within:border-[#102e54] focus-within:shadow-[0_0_0_3px_#E3ECF8]">
-              <span className="shrink-0 whitespace-nowrap pl-3 text-[13px] font-semibold text-[#6B7280]">US$</span>
-              <input
-                id="rp"
-                inputMode="decimal"
-                value={raw}
-                onChange={(e) => setRaw(e.target.value)}
-                placeholder="19.00"
-                className="h-full w-full min-w-0 bg-transparent px-2 text-[17px] font-bold tabular-nums text-heading outline-none placeholder:font-normal placeholder:text-[#9CA3AF]"
-              />
-            </div>
-            {suggestions.length > 0 && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-[#6B7280]">Try</span>
-                {suggestions.map((c, i) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setRaw((c / 100).toFixed(2))}
-                    className="rounded-full border border-[#CBD2DC] bg-white px-2 py-0.5 text-[11px] font-semibold text-heading hover:border-[#102e54]"
-                  >
-                    {usd(c)} <span className="font-normal text-[#6B7280]">· {[2, 2.5, 3][i]}×</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {raw.trim() && !validRetail && (
-              <p role="alert" className="mt-2 text-[12px] text-red-700">Enter a positive price with up to two decimal places.</p>
-            )}
-          </div>
-
-          <div aria-live="polite" className="p-4">
-            <div className="text-[12px] text-[#6B7280]">
-              {lane?.label} to {countryLabel} · landed {landed != null ? usd(landed) : "—"}
-            </div>
-            <div className={`mt-1 flex flex-wrap items-baseline gap-x-2 ${toneText}`}>
-              <span className="text-[26px] font-bold leading-8 tabular-nums">{margin != null ? usd(margin) : "—"}</span>
-              <span className="text-[15px] font-semibold tabular-nums">{marginPct != null ? `${marginPct}%` : ""}</span>
-              <span className="text-[11px] font-normal text-[#6B7280]">profit per piece · margin</span>
-            </div>
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#EEF1F5]">
-              <div
-                className={`h-full rounded-full ${toneBar}`}
-                style={{ width: `${margin == null ? 0 : Math.max(4, Math.min(100, Math.max(0, marginPct ?? 0)))}%` }}
-              />
-            </div>
-            <div className={`mt-1.5 text-[12px] font-medium ${toneText}`}>{toneLabel}</div>
-            {margin != null && margin < 0 && (
-              <p className="mt-1 text-[12px] text-[#B91C1C]">
-                You lose {usd(Math.abs(margin))} on every piece at this price.
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+      <PriceChecker landed={lane.landedCents} />
     </div>
   );
 }
