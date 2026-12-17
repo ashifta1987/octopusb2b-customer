@@ -222,7 +222,7 @@ function ClockIcon() {
 }
 
 
-export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null };
+export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null; daysMin?: number | null; daysMax?: number | null };
 
 export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false, postcode: initialPostcode = "", processing = null }: {
   trial: TrialParcel | null; manualStart?: boolean; postcode?: string;
@@ -265,9 +265,10 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         const { options } = await res.json();
         if (ctl.signal.aborted) return;
         if (!options.length) { setNotice("No eligible live rate for this parcel and destination."); return; }
-        setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number}) => ({
+        setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number; daysMin?:number|null; daysMax?:number|null}) => ({
           carrier:"primary", title:o.serviceName, service:o.serviceCode, zone:"", grams:actualG, fen:0,
-          usdCents:o.priceMinor, date:"Live rate", live:true
+          usdCents:o.priceMinor, date:"Live rate", live:true,
+          daysMin: Number.isInteger(o.daysMin) ? o.daysMin : null, daysMax: Number.isInteger(o.daysMax) ? o.daysMax : null,
         })));
         setIndex(0);
       } catch { if (!ctl.signal.aborted) setNotice("Live prices unavailable. Retry the check."); }
@@ -326,14 +327,14 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
     {notice && <p role="status" className="text-xs">{notice}</p>}
     <p className="text-xs">{quotes.length ? (live.length ? `Live rates for a ${quote?.grams ?? grams ?? "—"} g parcel. ` : "Rate-card estimates. ") + "The cheapest service is selected. Check service eligibility and duties before you ship." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)}{q.live ? "" : " · " + q.grams + " g billable · " + q.date}</option>)}
+      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)}{q.daysMin != null && q.daysMax != null ? ` · ${q.daysMin}–${q.daysMax} days` : ""}{q.live ? "" : " · " + q.grams + " g billable · " + q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">
       {quote ? quote.usdCents != null ? (
         <div className="text-xs">Automatic shipping estimate
           <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
-          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · live rate" : quote.grams+" g billable · FX as of "+quote.fxDate}
+          {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · live rate"+(quote.daysMin != null && quote.daysMax != null ? " · "+quote.daysMin+"–"+quote.daysMax+" days transit" : "") : quote.grams+" g billable · FX as of "+quote.fxDate}
         </div>
       ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
         {field("Billable weight (g)",weight,setWeight,"Weight")}
