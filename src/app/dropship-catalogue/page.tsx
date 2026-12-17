@@ -2,7 +2,6 @@ import { Shell } from "@/components/shell/Shell";
 import {
   Chip,
   EmptyState,
-  FilterTabs,
   LoadFailed,
   Pager,
   buttonClass,
@@ -139,12 +138,11 @@ async function Catalogue({
   const pages = Math.ceil(total / PAGE_SIZE);
   const hrefFor = (p: number) => withParams(PATH, { country, q, page: p > 1 ? p : undefined });
 
+  const marketLabel = countryName(country);
+  const shown = rows.length;
+
   return (
     <>
-      <FilterTabs
-        tabs={[{ label: pages > 1 ? "Ready to ship on this page" : "Ready to ship", href: withParams(PATH, { country }), count: rows.length, on: true }]}
-      />
-
       <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
           Search ready-to-ship stock
@@ -155,7 +153,7 @@ async function Catalogue({
           type="search"
           defaultValue={q}
           placeholder="Search product or SKU"
-          className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
+          className="h-9 min-w-0 flex-[1_1_260px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
         <input type="hidden" name="country" value={country} />
         <div className="w-full sm:w-[260px]">
@@ -179,29 +177,37 @@ async function Catalogue({
         )}
       </form>
 
-      <p className="mt-2 text-[12px] text-[#6B7280]">
-        Product prices exclude shipping.
-        Choose a product to calculate profit including shipping.
-      </p>
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-[13px] text-heading">
+          <strong className="font-bold">{shown.toLocaleString()}</strong>{" "}
+          {shown === 1 ? "product" : "products"} ready to ship to{" "}
+          <span className="inline-flex items-center gap-1.5 align-middle"><Flag code={country} /> <strong className="font-semibold">{marketLabel}</strong></span>
+          {q && <> matching “{q}”</>}
+          {pages > 1 && <span className="text-[#6B7280]"> · page {page} of {pages}</span>}
+        </p>
+        <p className="text-[12px] text-[#6B7280]">Landed = goods + Octopus processing + shipping, per piece.</p>
+      </div>
 
       {error ? (
         <LoadFailed what="The dropship catalogue" />
       ) : rows.length === 0 ? (
         <EmptyState
-          title={pages > 1 ? "No available products on this page. Try another page." : q ? `Nothing in stock matches “${q}”.` : "Nothing is in stock for this destination yet."}
+          title={pages > 1 ? "No available products on this page. Try another page." : q ? `Nothing in stock matches “${q}”.` : `Nothing is in stock for ${marketLabel} yet.`}
           body="Try another search or destination."
         />
       ) : (
-        <div className="mt-4 grid catalogue-grid gap-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 @min-[640px]/workspace:grid-cols-3 @min-[900px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
           {rows.map((p) => (
-          <DropshipCard key={p.product_id} p={p} country={country} />
+            <DropshipCard key={p.product_id} p={p} country={country} />
           ))}
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3.5 pb-3">
-        <Pager page={page} pages={pages} hrefFor={hrefFor} />
-      </div>
+      {pages > 1 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3.5 pb-3">
+          <Pager page={page} pages={pages} hrefFor={hrefFor} />
+        </div>
+      )}
     </>
   );
 }
@@ -210,56 +216,61 @@ function DropshipCard({ p, country }: { p: DropshipCatalogueRow; country: string
   const href = withParams(`${PATH}/${encodeURIComponent(p.product_id)}`, { country });
   const chip = stockChip(p);
   const market = marketPrices(p, country);
-  const price = market.goodsCents ?? unitPriceCents(p);
+  const goods = market.goodsCents ?? unitPriceCents(p);
   const stock = onHand(p);
   const img = imageUrl(p);
   const transit = market.daysMin != null && market.daysMax != null ? `${market.daysMin}–${market.daysMax} days` : null;
+  const meta = [transit, stock != null ? `${stock.toLocaleString()} on hand` : null, p.min_order_qty > 1 ? `min ${p.min_order_qty.toLocaleString()} pc` : null]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-[0_4px_16px_#142c5512]">
-      <Link href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-4">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-[0_6px_20px_#142c5514]">
+      <Link href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-3 @min-[640px]/workspace:p-4">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform group-hover:scale-[1.03]" loading="lazy" />
+          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" loading="lazy" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">{p.category ?? "Product photo"}</span>
         )}
-        <span className="absolute left-2.5 top-2.5"><Chip tone={chip.tone}>{chip.label}</Chip></span>
+        <span className="absolute left-2 top-2"><Chip tone={chip.tone}>{chip.label}</Chip></span>
       </Link>
-      <div className="flex grow flex-col px-3.5 py-3">
+
+      <div className="flex grow flex-col p-3">
         <h3 className="line-clamp-2 text-[13px] leading-[18px] font-[650]">
           <Link href={href} className="text-heading hover:text-primary">
             {p.title}
           </Link>
         </h3>
-        <div className="mt-[3px] font-mono text-[11px] text-[#6B7280]">{sku(p)}</div>
+        <div className="mt-1 font-mono text-[11px] text-[#6B7280]">{sku(p)}</div>
         <div className="grow" />
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="min-w-0 rounded-control border border-line bg-[#FAFBFD] px-2.5 py-1.5">
-            <div className="text-[10px] uppercase tracking-wide text-[#6B7280]">Goods</div>
-            <div className="text-[14px] font-bold tabular-nums text-heading">{price != null ? usd(price) : "—"}</div>
+        <div className="mt-3 flex items-end justify-between gap-2 border-t border-line pt-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
+              <Flag code={country} className="!h-[10px] !w-[14px]" /> Landed
+            </div>
+            <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">
+              {market.landedCents != null ? usd(market.landedCents) : "—"}
+            </div>
           </div>
-          <div className="min-w-0 rounded-control border border-[#BFD3EE] bg-[#EEF4FC] px-2.5 py-1.5">
-            <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-[#6B7280]"><Flag code={country} className="!h-[10px] !w-[14px]" /> Landed</div>
-            <div className="text-[14px] font-bold tabular-nums text-heading">{market.landedCents != null ? usd(market.landedCents) : "—"}</div>
+          <div className="shrink-0 text-right">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">Goods</div>
+            <div className="text-[13px] font-semibold leading-6 tabular-nums text-heading">{goods != null ? usd(goods) : "—"}</div>
           </div>
         </div>
-        <div className="mt-1.5 text-[11px] text-[#6B7280]">
-          {transit ? `${transit} transit` : "Transit on the product page"}
-          {stock != null && <> · {stock.toLocaleString()} on hand</>}
-          {p.min_order_qty > 1 && <> · min {p.min_order_qty.toLocaleString()} pc</>}
-        </div>
-        <div className="mt-2.5 flex gap-[7px]">
+        {meta && <div className="mt-0.5 truncate text-[11px] text-[#6B7280]">{meta}</div>}
+
+        <div className="mt-2.5 flex gap-1.5">
           <Link
             href={`${href}#profit`}
-            className="grow rounded-control bg-primary px-2.5 py-1.5 text-center text-[12px] font-semibold text-white hover:bg-primary-hover"
+            className="inline-flex h-8 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
             Price it
           </Link>
           <Link
             href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
-            className="rounded-control border border-[#CBD2DC] bg-white px-2.5 py-1.5 text-center text-[12px] font-semibold text-heading hover:border-navy"
+            className="inline-flex h-8 items-center justify-center rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[12px] font-semibold text-heading hover:border-navy"
           >
             Sample
           </Link>
