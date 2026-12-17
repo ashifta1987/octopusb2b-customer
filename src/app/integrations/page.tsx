@@ -1,3 +1,4 @@
+import {storeAddress, approvalUrl, wooReady} from "@/lib/woo-start";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import {snapshot} from "@/lib/channel-snapshot";
 import { ChannelName } from "@/components/ChannelName";
@@ -22,13 +23,41 @@ function when(iso: string | null) {
 }
 
 const groups = [
-  { title: "Upcoming channels", note: "WooCommerce and eBay are in testing with sample orders. Live inventory, orders and tracking are unavailable.", items: [["woocommerce","WooCommerce"],["ebay","eBay"]] },
+  { title: "Upcoming channels", note: "eBay remains in testing. Requests record interest only.", items: [["ebay","eBay"]] },
   { title: "Online stores", items: [["bigcommerce","BigCommerce"],["magento","Magento"],["opencart","OpenCart"],["prestashop","PrestaShop"],["salla","Salla"],["wix","Wix"],["zid","Zid"]] },
   { title: "Marketplaces and social commerce", items: [["amazon","Amazon"],["etsy","Etsy"],["lazada","Lazada"],["shopee","Shopee"],["tiktok_shop","TikTok Shop"],["walmart","Walmart"]] },
 ];
 const marketplaces = groups.flatMap(group => group.items);
 const fields = [["sync_stock", "Stock"], ["sync_prices", "Prices"], ["send_tracking", "Tracking"], ["cancel_on_store_cancel", "Cancel when the store cancels"]] as const;
 
+async function startWoo(form:FormData) {
+ "use server";
+ const {user,supabase,orgIds}=await getViewer();
+ if(!user||!orgIds.length) redirect("/sign-in?next=/integrations");
+ const fail="/integrations?result=woo-failed#woocommerce";
+ const store=storeAddress(String(form.get("store")??""));
+ if(!store||form.get("confirm")!=="on")redirect("/integrations?result=woo-address#woocommerce");
+ const {data:access,error}=await snapshot(supabase);
+ if(error||!isObj(access)||access.setup!==true||!(await wooReady()))redirect(fail);
+ const result=await rpc(supabase,"c2_connect_start",{p_platform:"woocommerce",p_shop_domain:store.host,p_store_url:store.base});
+ if(result.error||!isObj(result.data)||typeof result.data.state!=="string")redirect(fail);
+ const url=approvalUrl(store.base,result.data.state);
+ if(!url)redirect(fail);
+ redirect(url);
+}
+async function disconnectWoo(form:FormData) {
+ "use server";
+ const {user,supabase,orgIds}=await getViewer();
+ const fail="/integrations?result=failed";
+ if(!user||!orgIds.length||form.get("confirm")!=="on")redirect(fail);
+ const {data,error}=await snapshot(supabase);
+ const id=String(form.get("id"));
+ if(error||!isObj(data)||data.setup!==true||!readDsChannels(data).connections.some(c=>c.id===id&&c.platform==="woocommerce"&&c.status!=="disconnected"))redirect(fail);
+ const result=await rpc(supabase,"c1_connection_disconnect",{p_id:id,p_reason:"Disconnected by the merchant in My sales channels"});
+ if(result.error)redirect(fail);
+ revalidatePath("/integrations");
+ redirect("/integrations?result=woo-off");
+}
 async function changeChannel(form: FormData) {
   "use server";
   const { user, supabase, orgIds } = await getViewer();
@@ -51,8 +80,8 @@ async function changeChannel(form: FormData) {
   redirect("/integrations?result=saved");
 }
 
-export default async function IntegrationsPage({searchParams}: {searchParams: Promise<{result?:string;shopify?:string}>}) {
-  const {result,shopify} = await searchParams;
+export default async function IntegrationsPage({searchParams}: {searchParams: Promise<{result?:string;shopify?:string;connect?:string;success?:string}>}) {
+  const {result,shopify,connect,success} = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <>
@@ -71,6 +100,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
   const { connections, storesUsed, storesLimit, planName } = readDsChannels(data);
 
   const edit=isObj(data)&&data.setup===true;
+  const approval=edit&&!error&&await wooReady();
   const stats=isObj(data)&&isObj(data.activity)?data.activity:{};
   const issues=isObj(data)&&Array.isArray(data.issues)?data.issues.filter(isObj):[];
   const settings = isObj(data) && isObj(data.settings) ? data.settings : {};
@@ -86,6 +116,8 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
       {shopify === "unavailable" && <p role="alert">We could not verify the store. Reopen Octopus Dropship in Shopify to try again.</p>}
       {result === "saved" && <p role="status">Channel preferences saved.</p>}
       {result === "failed" && <p role="alert">Could not save. Check your setup permissions and plan or contact Support.</p>}
+      {result==="woo-off"&&<p role="status">Store disconnected. Remove the Octopus API key and order webhooks in WooCommerce → Settings → Advanced.</p>}
+      {connect==="woocommerce"&&<p role="status" className="my-3 rounded bg-blue-50 p-3">{success==="0"?"Store approval cancelled.":"Check the store status below. Approval is complete only when the connection shows Active. Refresh after the key check."}</p>}
       <nav aria-label="Commerce shortcuts" className="my-4 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-white p-3 text-sm font-semibold text-blue-900">
         <Link className="rounded bg-blue-900 px-3 py-2 text-white" href="/support/new?topic=channel">Request store setup</Link>
         <Link className="hover:underline" href="/dropship">Orders and listings</Link>
@@ -97,6 +129,18 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           <LoadFailed what="Your sales channels" />
         ) : (
           <>
+            <section id="woocommerce" className="my-4 space-y-3 rounded-lg border border-blue-200 bg-white p-5 text-sm">
+              <h2 className="text-base font-bold">WooCommerce</h2>
+              <p>Approve the connection in your own store. HQ checks your company, setup access and plan. Only an active store can exchange listings, inventory, paid orders and tracking.</p>
+              {result==="woo-failed"&&<p role="alert" className="text-red-800">Could not start approval. Check company verification, the store limit and whether the store belongs to another account.</p>}
+              {result==="woo-address"&&<p role="alert">Enter a public HTTPS store address without login details, query parameters or a WordPress admin path.</p>}
+              {approval?<form action={startWoo} className="grid max-w-xl gap-3">
+                <label className="grid gap-1 font-semibold">Store address<input required name="store" maxLength={300} autoComplete="off" placeholder="https://shop.example.com" className="rounded border border-slate-300 px-3 py-2 font-normal" /></label>
+                <label><input required type="checkbox" name="confirm"/> I manage this store and can approve read and write access for Octopus.</label>
+                <button className="w-fit rounded bg-blue-900 px-4 py-2 font-semibold text-white">Continue to WooCommerce</button>
+              </form>:<p className="font-medium">{edit?"Store approval is temporarily unavailable. Existing connections are shown below.":"A company owner or manager with setup permission must start the connection."}</p>}
+              <p>Use your storefront address, including its subfolder if needed. Never enter a password or API key here.</p>
+            </section>
             {!edit&&<p className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">View only. A team owner or manager can change channel preferences and waitlists.</p>}
             {connections.map(c=>{
               const v=stats[c.id??""];
@@ -140,6 +184,12 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
                       <td>
                         {c.storeUrl ?? c.shop ?? "—"}
                         <div><ShopifyAdminLink store={c} /></div>
+                        {c.platform==="woocommerce"&&c.id&&edit&&c.status!=="disconnected"&&<details>
+                          <summary className="cursor-pointer">Disconnect store</summary>
+                          <form action={disconnectWoo} className="grid gap-2 p-2"><input type="hidden" name="id" value={c.id}/>
+                          <label><input type="checkbox" required name="confirm"/> Stop updates and remove stored credentials for this store.</label>
+                          <button className="rounded border border-red-700 px-2 py-1 text-red-800">Confirm disconnect</button></form>
+                        </details>}
                         {c.platform==="shopify"&&c.status==="active"&&<p className="text-xs">Open Stock automation in Shopify for this store’s schedule and item status.</p>}
                         {c.lastError && <div className="text-[11px] text-[#B91C1C]">Connection needs review. Contact Support.</div>}
                       </td>

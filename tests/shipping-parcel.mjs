@@ -64,6 +64,6 @@ test("only valid customer parcels consume tickets and only live USD service pric
   options.push(ok);
   const result=await post();
   assert.equal(result.headers.get("cache-control"),"private, no-store");
-  assert.deepEqual(await result.json(),{options:[{...ok,serviceName:"Octopus Saver"}]});
+  assert.deepEqual(await result.json(),{options:[{...ok,dutyTerms:null,serviceName:"Octopus Saver"}]});
   options=[];assert.deepEqual(await (await post()).json(),{options:[]});
 });
