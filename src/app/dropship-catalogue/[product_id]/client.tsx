@@ -145,7 +145,7 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
               Your selling price
             </label>
             <div className="mt-1.5 flex h-11 items-center rounded-control border border-[#CBD2DC] bg-white focus-within:border-[#102e54] focus-within:shadow-[0_0_0_3px_#E3ECF8]">
-              <span className="pl-3 text-[13px] font-semibold text-[#6B7280]">US$</span>
+              <span className="shrink-0 whitespace-nowrap pl-3 text-[13px] font-semibold text-[#6B7280]">US$</span>
               <input
                 id="rp"
                 inputMode="decimal"
