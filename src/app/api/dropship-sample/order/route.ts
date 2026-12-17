@@ -16,7 +16,7 @@ import { samplePaymentReady, startSampleOnlineCheckout } from "@/lib/sample-pay.
  * service code; the figures the browser showed are never trusted.
  */
 type Body = {
-  quoteId?: unknown; service?: unknown; variant?: unknown; qty?: unknown; idempotencyKey?: unknown; payMode?: unknown;
+  expectedTotal?: unknown; quoteId?: unknown; service?: unknown; variant?: unknown; qty?: unknown; idempotencyKey?: unknown; payMode?: unknown;
   name?: unknown; phone?: unknown; address?: { line1?: unknown; line2?: unknown; city?: unknown; region?: unknown; postalCode?: unknown; country?: unknown } | null;
 };
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -30,13 +30,15 @@ export async function POST(request: Request) {
 
   let b: Body;
   try { b = (await request.json()) as Body; } catch { return Response.json({ ok: false, code: "BAD_REQUEST" }, { status: 400 }); }
+  if (!b || (b.payMode!=="wallet" && b.payMode!=="online") || typeof b.expectedTotal!=="number" || !Number.isSafeInteger(b.expectedTotal) || b.expectedTotal<=0)
+    return Response.json({ok:false,code:"REVIEW",message:"Refresh checkout and review the total."},{status:409});
   const quoteId = uuid(b.quoteId), variant = uuid(b.variant), idem = uuid(b.idempotencyKey);
   const service = str(b.service, 16).toUpperCase();
   const qty = typeof b.qty === "number" && [1, 2, 3].includes(b.qty) ? b.qty : null;
   const payMode = b.payMode === "online" ? "online" : "wallet";
   const a = b.address && typeof b.address === "object" ? b.address : {};
   const address = {
-    name: str(b.name, 80), line1: str(a.line1, 120), line2: str(a.line2, 120), city: str(a.city, 80), region: str(a.region, 80),
+    expected_total_cents:b.expectedTotal, name: str(b.name, 80), line1: str(a.line1, 120), line2: str(a.line2, 120), city: str(a.city, 80), region: str(a.region, 80),
     postal_code: str(a.postalCode, 20), country: str(a.country, 2).toUpperCase(), phone: str(b.phone, 32),
   };
   if (!quoteId || !variant || !idem || !qty || !/^OCT-[A-Z0-9]{2,6}$/.test(service)) return Response.json({ ok: false, code: "BAD_REQUEST" }, { status: 400 });
@@ -84,3 +86,4 @@ export async function POST(request: Request) {
   const checkout = await startSampleOnlineCheckout(token, orderId, site.toString());
   return Response.json({ ...data, checkout }, { headers: noStore });
 }
+

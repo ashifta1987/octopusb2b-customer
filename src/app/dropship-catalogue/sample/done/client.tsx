@@ -17,28 +17,30 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
   onlinePayments: boolean;
   id: string; orderNumber: string; paymentState: string; totalCents: number; cancelled: boolean; country: string | null;
 }) {
+  const [voided,setVoided] = useState(cancelled);
   const [state, setState] = useState(paymentState);
   const [waited, setWaited] = useState(0);
   const [paying, setPaying] = useState(false);
   const [err, setErr] = useState("");
   const timer = useRef<number | null>(null);
   const paid = state === "paid";
-  const settling = onlinePayments && !paid && !cancelled && waited < 90;
+  const settling = onlinePayments && !paid && !voided && waited < 90;
 
   useEffect(() => {
-    if (paid || cancelled) return;
+    if (paid || voided || !onlinePayments) return;
     let stop = false;
     const tick = async () => {
       try {
         const r = await fetch(`/api/dropship-sample/status?order=${id}`, { cache: "no-store" });
-        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; paymentState?: string };
+        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; cancelled?: boolean; paymentState?: string };
+        if (!stop && j.ok && j.cancelled) setVoided(true);
         if (!stop && j.ok && j.paymentState) setState(j.paymentState);
       } catch { /* keep waiting */ }
       if (!stop) setWaited((w) => w + 3);
     };
     timer.current = window.setInterval(tick, 3000);
     return () => { stop = true; if (timer.current) window.clearInterval(timer.current); };
-  }, [id, paid, cancelled]);
+  }, [id, paid, voided, onlinePayments]);
 
   useEffect(() => { if ((paid || waited >= 90) && timer.current) window.clearInterval(timer.current); }, [paid, waited]);
 
@@ -68,7 +70,7 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
       </section>
     );
   }
-  if (cancelled) {
+  if (voided) {
     return (
       <section className="rounded-card border border-line bg-white p-5">
         <h2 className="text-[18px] font-bold text-heading">Order cancelled · {orderNumber}</h2>
@@ -100,3 +102,4 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
     </section>
   );
 }
+

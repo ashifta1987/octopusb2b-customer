@@ -1,6 +1,6 @@
 import { readDropshipProduct } from "@/lib/dropship";
 import { appUrl } from "@/lib/hosts";
-import { rpc } from "@/lib/rpc";
+import { customerProducts } from "@/lib/customer-products";
 import { cleanCountry, cleanPostcode } from "@/lib/destination-memory";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
 import { getViewer } from "@/lib/viewer";
@@ -8,7 +8,7 @@ import { isObj } from "@/lib/untyped";
 
 /**
  * Delivered price of a dropship sample to any destination, from live carrier
- * prices: goods × qty + Octopus processing × qty + the live service + VAT
+ * prices: quantity-tier goods + order-level processing + the live service + VAT
  * where the merchant's billing entity charges it. One ticket per call.
  */
 const titles: Record<string, string> = {
@@ -34,24 +34,13 @@ export async function POST(request: Request) {
   if (!product || !variant || !qty || !country || !destinations.includes(country)) return Response.json({ error: "bad request" }, { status: 400 });
   if (needsPostcode(country) && !validPostcode(country, postcode)) return Response.json({ error: "postcode" }, { status: 422 });
 
-  // The product RPC needs a market with a route to answer; use the chosen one
-  // when it has routes, else the first that does. Prices below are live anyway.
-  const { data: countries } = await rpc(supabase, "get_dropship_countries");
-  const served = (countries ?? []).filter((c) => c.has_active_routes).map((c) => c.country);
-  const loadCountry = served.includes(country) ? country : served[0];
-  if (!loadCountry) return Response.json({ error: "unavailable" }, { status: 503 });
-  const { data } = await rpc(supabase, "get_dropship_product", { p_country: loadCountry, p_product_id: product });
-  const p = readDropshipProduct(data);
+  const data = (await customerProducts(supabase,{p_id:product})).data?.[0];
+  const p = readDropshipProduct(data ?? null);
   if (!p || !isObj(data) || data.product_id !== product) return Response.json({ error: "product" }, { status: 404 });
   const v = p.variants.find((x) => x.id === variant && x.stockStatus !== "out");
   if (!v) return Response.json({ error: "variant" }, { status: 404 });
 
-  const rows = p.allRoutes.length ? p.allRoutes : p.routes;
-  const goodsCandidates = [...rows.map((r) => r.productCents), v.priceCents].filter((n): n is number => n != null);
-  const goods = goodsCandidates.length ? Math.min(...goodsCandidates) : null;
-  const procCandidates = rows.map((r) => r.processingCents).filter((n): n is number => n != null);
-  const processing = procCandidates.length ? Math.min(...procCandidates) : 0;
-  if (goods == null) return Response.json({ error: "price" }, { status: 409 });
+  if (v.stock != null && v.stock < qty) return Response.json({ error: "stock" }, { status:409 });
 
   // Parcel for qty pieces: weight scales; the box keeps its footprint and stacks.
   const raw = data as unknown as { dimensions_cm?: Record<string, number>; product?: { dimensions_cm?: Record<string, number> } };
@@ -61,10 +50,11 @@ export async function POST(request: Request) {
   const parcel = {
     ...packed.trial,
     weightG: Math.max(1, (packed.trial.weightG || 1) * qty),
-    heightCm: Math.min(300, Math.max(1, packed.trial.heightCm * qty)),
+    heightCm: packed.trial.heightCm * qty,
     ...(postcode ? { postcode } : {}),
   };
 
+  if (parcel.heightCm > 300 || parcel.weightG > 30000) return Response.json({error:"restricted"},{status:409});
   try {
     const db = supabase as unknown as { rpc: (name: "issue_shipping_trial") => Promise<{ data: string | null; error: unknown }> };
     const { data: ticket, error } = await db.rpc("issue_shipping_trial");
@@ -80,22 +70,21 @@ export async function POST(request: Request) {
     const { options, quoteId } = (await r.json()) as { quoteId?: unknown; options?: { serviceCode?: unknown; priceMinor?: unknown; currency?: unknown; source?: unknown; daysMin?: unknown; daysMax?: unknown; dutyTerms?: unknown }[] };
     const quote = typeof quoteId === "string" && /^[0-9a-f-]{36}$/i.test(quoteId) ? quoteId : null;
 
-    // Flat sample fee per order, set in HQ.
-    const feeRpc = supabase as unknown as { rpc: (name: "dropship_sample_fee_cents") => Promise<{ data: number | null }> };
-    const sampleFee = Math.max(0, Number((await feeRpc.rpc("dropship_sample_fee_cents")).data ?? 0) || 0);
+    if (!quote) throw Error("Quote unavailable");
+    type Totals = {serviceCode:string;shipping:number;subtotal:number;vat:number;total:number};
+    type Prices = {ok:boolean;code?:string;goods:number;processing:number;sampleFee:number;expiresAt:string;options:Totals[]};
+    const pricing = supabase as unknown as {rpc(name:"sample_checkout_prices", args:Record<string,unknown>):Promise<{data:Prices|null;error:unknown}>};
+    const prices = await pricing.rpc("sample_checkout_prices",{p_variant:variant,p_qty:qty,p_quote:quote,p_country:country,p_postcode:postcode});
+    if (prices.error || !prices.data?.ok) return Response.json({error:prices.data?.code==="STOCK"?"stock":"unavailable"},{status:409});
+    const {goods,processing,sampleFee,expiresAt,options:breakdown}=prices.data;
     const live = (Array.isArray(options) ? options : [])
       .filter((o) => o.source === "live" && o.currency === "USD" && typeof o.serviceCode === "string" && Number.isSafeInteger(o.priceMinor) && (o.priceMinor as number) > 0)
       .sort((a, b) => (a.priceMinor as number) - (b.priceMinor as number));
 
-    // VAT as the merchant's billing entity applies it (UAE entity → UAE VAT rules).
-    const { data: entity } = await rpc(supabase, "current_legal_entity_id", { p_at: new Date().toISOString() });
-    const totals = await Promise.all(live.map(async (o) => {
-      const subtotal = goods * qty + processing * qty + sampleFee + (o.priceMinor as number);
-      let vat = 0;
-      if (entity) {
-        const t = (await rpc(supabase, "compute_uae_vat", { p_entity: entity, p_org: orgIds[0], p_subtotal_cents: subtotal })).data?.[0];
-        if (t && Number.isSafeInteger(t.vat_cents) && t.total_cents === subtotal + t.vat_cents) vat = t.vat_cents;
-      }
+    const totals = live.map(o=>{
+      const price=breakdown.find(x=>x.serviceCode===o.serviceCode && x.shipping===o.priceMinor);
+      if (!price) throw Error("Service price mismatch");
+      const {subtotal,vat}=price;
       return {
         serviceCode: o.serviceCode as string,
         serviceName: titles[o.serviceCode as string] ?? "Octopus Logistics",
@@ -105,13 +94,14 @@ export async function POST(request: Request) {
         dutyTerms: o.dutyTerms === "DDP" || o.dutyTerms === "DAP" ? o.dutyTerms : null,
         subtotal, vat, total: subtotal + vat,
       };
-    }));
+    });
 
     return Response.json({
-      quoteId: quote, title: p.title, variant: { id: v.id, label: [v.sku, v.options].filter(Boolean).join(" ") },
+      expiresAt, quoteId: quote, title: p.title, variant: { id: v.id, label: [v.sku, v.options].filter(Boolean).join(" ") },
       qty, goods, processing, sampleFee, parcelG: parcel.weightG, postcode: postcode || null, country, options: totals,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return Response.json({ error: "live" }, { status: 503 });
   }
 }
+

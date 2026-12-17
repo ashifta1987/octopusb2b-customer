@@ -22,8 +22,13 @@ export async function POST(req: Request) {
   };
   if (new URL(req.url).pathname === "/api/sample-demo/claim") {
     if (user || req.headers.get("content-type") !== "application/json") return deny();
-    const ticket = (await req.json().catch(() => null))?.ticket;
+    const input = await req.json().catch(() => null);
+    const ticket = input?.ticket;
     if (typeof ticket !== "string" || !/^[a-f0-9-]{36}$/.test(ticket)) return deny();
+    if (input.basket === true) {
+      const {data,error}=await db.rpc("claim_sample_sandbox",{p_ticket:ticket});
+      return !error && data ? Response.json(data,{headers}) : deny();
+    }
     const { data, error } = await db.rpc("claim_sample_demo", { ticket });
     return !error && data === true ? Response.json({accepted: true}, {headers}) : deny();
   }
@@ -31,28 +36,33 @@ export async function POST(req: Request) {
   if (!["/api/sample-demo/start", "/api/sample-demo/verify"].includes(action) || req.headers.get("origin") !== "https://app.octopusb2b.com" ||
       user?.id !== "28b1ad94-2d6a-4f9e-b685-421de5789c32" || orgIds.length !== 1 || orgIds[0] !== "cceddf27-e5d9-49a7-b853-f4361fe6cc55") return deny();
   const fail = (code="network") => Response.json({ok:false,code}, {status:502, headers});
-  const call = async (op: "embedded" | "verify", body: Record<string,string>) =>
+  const call = async (op: "basket" | "receipt", body: Record<string,string>) =>
     fetch("https://octopusb2b-payments-git-feature-airwallex-demo-hk-sanford1.vercel.app/api/airwallex/test-launch?sample="+op, {
       method:"POST", headers:{"Content-Type":"application/json","x-vercel-trusted-oidc-idp-token":projectIdentity()}, body:JSON.stringify(body),
       redirect:"manual", cache:"no-store", signal:AbortSignal.timeout(25000)
     });
   try {
     if (action.endsWith("/verify")) {
-      const proof = (await req.json())?.proof;
+      const {proof,total}=await req.json();
       if (typeof proof !== "string" || proof.length > 320) return deny();
-      const res = await call("verify",{proof});
+      const res = await call("receipt",{proof});
       if (!res.ok) return fail("gateway-"+res.status);
       const j = await res.json();
-      if (j.id !== proof.split(".")[0]) return fail();
-      return Response.json({confirmed:j.confirmed===true, retry:j.retry===true},{headers});
+      if (j.id !== proof.split(".")[0] || j.amount!==total || j.ref!==proof.split(".")[1]) return fail();
+      return Response.json({confirmed:j.confirmed===true, retry:j.retry===true,cancelled:j.cancelled===true,ref:j.ref,amount:j.amount},{headers});
     }
-    const { data, error } = await db.rpc("issue_sample_demo", {});
-    if (error || typeof data !== "string") return deny();
-    const res = await call("embedded",{ticket:data});
+    const b=await req.json();
+    if (!Number.isSafeInteger(b.total) || !Number.isSafeInteger(b.qty) || ![b.quoteId,b.variant,b.attempt].every(x=>typeof x==="string" && /^[a-f0-9-]{36}$/.test(x))) return deny();
+    const {data,error}=await (supabase as unknown as {rpc:(name:string,args:Record<string,unknown>)=>Promise<{
+      data:{ticket:string;ref:string;amount:number}|null;error:unknown}>}).rpc("start_sample_sandbox",{
+      p_attempt:b.attempt,p_variant:b.variant,p_qty:b.qty,p_quote:b.quoteId,p_country:b.country,p_postcode:b.postcode,p_service:b.service,p_total:b.total
+    });
+    if (error || !data || data.amount!==b.total) return deny();
+    const res=await call("basket",{ticket:data.ticket});
     if (!res.ok) return fail("gateway-"+res.status);
     if (!res.headers.get("content-type")?.includes("application/json")) return fail("gateway-format");
-    const {intent_id,client_secret,proof} = await res.json();
-    if (!/^int_[a-zA-Z0-9_-]+$/.test(intent_id) || !client_secret || !proof?.startsWith(intent_id+".")) return fail();
-    return Response.json({intent_id,client_secret,proof},{headers});
+    const {intent_id,client_secret,proof,amount,ref,confirmed}=await res.json();
+    if (!/^int_[a-zA-Z0-9_-]+$/.test(intent_id) || !client_secret || amount!==data.amount || ref!==data.ref || !proof?.startsWith(intent_id+"."+ref+"."+amount+".")) return fail();
+    return Response.json({intent_id,client_secret,proof,amount,ref,confirmed:confirmed===true},{headers});
   } catch { return fail(); }
 }

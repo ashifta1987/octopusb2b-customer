@@ -11,7 +11,7 @@ type Option = {
   daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null;
   subtotal: number; vat: number; total: number;
 };
-type Quote = { quoteId: string | null; title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; sampleFee: number; parcelG: number; postcode: string | null; options: Option[] };
+type Quote = { expiresAt: string; quoteId: string | null; title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; sampleFee: number; parcelG: number; postcode: string | null; options: Option[] };
 
 function usd(c: number) {
   return `US$ ${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -43,9 +43,10 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
         const r = await fetch("/api/dropship-sample/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: ctl.signal });
         if (ctl.signal.aborted) return;
         const j = (await r.json().catch(() => ({}))) as Partial<Quote> & { error?: string };
+        if (ctl.signal.aborted) return;
         if (!r.ok) {
           const msg = {
-            verification: "Live prices are shown once your company is verified.",
+            stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Live prices are shown once your company is verified.",
             limited: "Too many price checks in a minute — try again shortly.",
             restricted: "This product cannot be quoted automatically (restricted goods or missing box size). Ask us and we will price it by hand.",
             postcode: "Enter a postcode for this destination.",
@@ -64,11 +65,11 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
     return () => ctl.abort();
   }, [body, variant, blocked]);
 
-  const q = state.quote;
+  const q = state.quote?.qty===qty && state.quote.variant.id===variant && (state.quote.postcode ?? "")===(postcode ?? "") ? state.quote : undefined;
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? q?.options[0] ?? null;
   const field = "h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
 
-  const checkoutHref = q && chosen
+  const checkoutHref = q?.quoteId && chosen
     ? `/dropship-catalogue/${encodeURIComponent(productId)}/sample/checkout?` + new URLSearchParams({
         country, variant: q.variant.id, qty: String(q.qty), service: chosen.serviceCode, ...(q.postcode ? { postcode: q.postcode } : {}),
       }).toString()
@@ -142,15 +143,15 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
             {q.qty} × {q.variant.label} to {countryLabel} · {chosen.serviceName}
           </h2>
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-5">
-            <div><dt className="text-[#6B7280]">Goods</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.goods * q.qty)}</dd></div>
-            <div><dt className="text-[#6B7280]">Pick & pack</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.processing * q.qty)}</dd></div>
+            <div><dt className="text-[#6B7280]">Goods</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.goods)}</dd></div>
+            <div><dt className="text-[#6B7280]">Pick & pack</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.processing)}</dd></div>
             <div><dt className="text-[#6B7280]">Sample fee</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
             <div><dt className="text-[#6B7280]">Shipping</dt><dd className="font-semibold tabular-nums text-heading">{usd(chosen.shipping)}</dd></div>
             <div><dt className="text-[#6B7280]">{chosen.vat ? "Total incl. VAT" : "Total"}</dt><dd className="text-[17px] font-bold tabular-nums text-heading">{usd(chosen.total)}</dd></div>
           </dl>
           <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} Paid from your wallet at checkout; the price holds for 30 minutes.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link href={checkoutHref!} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>
+            {checkoutHref && <Link prefetch={false} href={checkoutHref} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
             <span className="text-[12px] text-[#6B7280]">Next: delivery address and wallet payment.</span>
           </div>
         </section>
@@ -158,3 +159,4 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
     </div>
   );
 }
+

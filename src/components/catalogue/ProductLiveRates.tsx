@@ -14,61 +14,58 @@ type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error"
 
 const Ctx = createContext<{
   phase: Phase;
+  comparison: Phase;
   results: Map<string, Result>;
   current: string;
   goodsCents: number | null;
   processingCents: number | null;
-}>({ phase: "idle", results: new Map(), current: "", goodsCents: null, processingCents: null });
+}>({ phase: "idle", comparison: "idle", results: new Map(), current: "", goodsCents: null, processingCents: null });
 
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/**
- * One live-rate request for the whole product page: the current market (when
- * it has no published lane) plus the key markets a merchant compares. The
- * hero tile, destination bar, sticky bar and the markets table all read from
- * it, so the merchant sees one consistent live price everywhere.
- */
-export function ProductLiveRates({ current, markets, goodsCents, processingCents, children }: {
-  current: string;
-  markets: LiveMarket[];
-  goodsCents: number | null;
-  processingCents: number | null;
-  children: React.ReactNode;
+// Price the selected parcel first. Other markets have independent loading and failure states.
+export function ProductLiveRates({current,markets,goodsCents,processingCents,children}: {
+  current: string; markets: LiveMarket[]; goodsCents:number|null; processingCents:number|null; children: React.ReactNode;
 }) {
-  const items = useMemo(() => markets.filter((m) => m.parcel).map((m) => ({ id: m.country, parcel: m.parcel })), [markets]);
-  const payload = useMemo(() => JSON.stringify({ items }), [items]);
-  const [phase, setPhase] = useState<Phase>(items.length ? "loading" : "idle");
-  const [results, setResults] = useState<Map<string, Result>>(new Map());
-
-  useEffect(() => {
-    if (!items.length) return;
-    const ctl = new AbortController();
-    setPhase("loading");
-    (async () => {
-      try {
-        const res = await fetch("/api/shipping-trial/batch", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: ctl.signal,
-        });
-        if (ctl.signal.aborted) return;
-        if (res.status === 403) { setPhase("verification"); return; }
-        if (res.status === 429) { setPhase("limited"); return; }
-        if (!res.ok) { setPhase("error"); return; }
-        const { results } = (await res.json()) as { results: ({ id: string } & Result)[] };
-        const map = new Map<string, Result>();
-        for (const r of results ?? []) map.set(r.id, { status: r.status, services: r.services, cheapest: r.cheapest, options: Array.isArray(r.options) ? r.options : r.cheapest ? [r.cheapest] : [] });
-        setResults(map);
-        setPhase("ready");
-      } catch {
-        if (!ctl.signal.aborted) setPhase("error");
-      }
-    })();
-    return () => ctl.abort();
-  }, [payload, items.length]);
-
-  const value = useMemo(() => ({ phase, results, current, goodsCents, processingCents }), [phase, results, current, goodsCents, processingCents]);
+  const primary = useBatch(markets.filter(m => m.country === current));
+  const others = useBatch(markets.filter(m => m.country !== current));
+  const value = useMemo(() => ({
+    phase: primary.phase, comparison: others.phase,
+    results: new Map([...primary.results, ...others.results]), current, goodsCents, processingCents
+  }), [primary, others, current, goodsCents, processingCents]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+type Batch = { key:string; phase: Phase; results: Map<string,Result> };
+function useBatch(markets: LiveMarket[]) {
+  const items = markets.filter(m=>m.parcel).map(m=>({id:m.country,parcel:m.parcel}));
+  const key = items.length ? JSON.stringify({items}) : "";
+  const [state,setState] = useState<Batch | null>(null);
+  useEffect(()=>{
+    if (!key) { setState(null); return; }
+    const ctl = new AbortController();
+    const finish = (phase:Phase,results=new Map<string,Result>())=>{
+      if (!ctl.signal.aborted) setState({key,phase,results});
+    };
+    setState(null);
+    void (async()=>{
+      try {
+        const res=await fetch("/api/shipping-trial/batch",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:key,
+          signal:AbortSignal.any([ctl.signal, AbortSignal.timeout(43000)]),cache:"no-store",
+        });
+        if (!res.ok) return finish(res.status===403?"verification":res.status===429?"limited":"error");
+        const {results}=await res.json() as {results:({id:string}&Result)[]};
+        const map=new Map<string,Result>();
+        for(const r of results) map.set(r.id,{...r,options:Array.isArray(r.options)?r.options:r.cheapest?[r.cheapest]:[]});
+        finish("ready",map);
+      } catch { finish("error"); }
+    })();
+    return ()=>ctl.abort();
+  },[key]);
+  return useMemo<Batch>(()=>state?.key===key?state:{key,phase:key?"loading":"idle",results:new Map()},[key,state]);
 }
 
 function useLanded(country: string) {
@@ -218,7 +215,7 @@ export function LiveRoutesPanel({ countryLabel, note }: { countryLabel: string; 
 
 /** Live landed prices to the other key markets, one row each. */
 export function LiveMarketsTable({ markets }: { markets: LiveMarket[] }) {
-  const { phase, results, goodsCents, processingCents } = useContext(Ctx);
+  const { comparison: phase, results, goodsCents, processingCents } = useContext(Ctx);
   const rows = markets.filter((m) => m.parcel);
   if (!rows.length) return null;
   const fixed = (goodsCents ?? 0) + (processingCents ?? 0);
@@ -278,3 +275,4 @@ export function LiveMarketsTable({ markets }: { markets: LiveMarket[] }) {
     </section>
   );
 }
+
