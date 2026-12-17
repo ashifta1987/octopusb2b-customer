@@ -188,8 +188,10 @@ export function LiveRoutesPanel({ countryLabel, note }: { countryLabel: string; 
 
   const fixed = (goodsCents ?? 0) + (processingCents ?? 0);
   const minPrice = Math.min(...opts.map((o) => o.priceMinor));
-  const fastest = opts.filter((o) => o.daysMax != null);
-  const minDays = fastest.length ? Math.min(...fastest.map((o) => o.daysMax!)) : null;
+  // One "Fastest": smallest maximum, then smallest minimum, then cheapest.
+  const fastestKey = [...opts]
+    .filter((o) => o.daysMax != null)
+    .sort((a, b) => (a.daysMax! - b.daysMax!) || ((a.daysMin ?? 99) - (b.daysMin ?? 99)) || (a.priceMinor - b.priceMinor))[0];
   const lanes: LaneRow[] = opts.map((o, i) => ({
     key: `${o.serviceCode ?? i}`,
     label: o.serviceName,
@@ -204,7 +206,7 @@ export function LiveRoutesPanel({ countryLabel, note }: { countryLabel: string; 
     dutyPaid: o.dutyTerms === "DDP",
     dutyTerms: o.dutyTerms ?? null,
     cheapest: o.priceMinor === minPrice,
-    fastest: minDays != null && o.daysMax === minDays,
+    fastest: fastestKey != null && o === fastestKey,
   }));
   return (
     <>
