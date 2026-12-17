@@ -1,6 +1,18 @@
 import { appUrl } from "@/lib/hosts";
 import type { OnlineCheckout } from "@/lib/pay-online";
 
+// An enabled provider row alone cannot establish that HQ can start a session.
+export async function samplePaymentReady(request = fetch): Promise<boolean> {
+  try {
+    const response = await request(appUrl("hq", "/api/v1/payments/sample-checkout"), {
+      method: "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
+    });
+    return response.status === 200 && (await response.json())?.available === true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Asks HQ to open an online checkout for one of the merchant's unpaid sample
  * orders. HQ holds the provider credentials; we pass the merchant's own
@@ -9,7 +21,7 @@ import type { OnlineCheckout } from "@/lib/pay-online";
 export async function startSampleOnlineCheckout(accessToken: string, storeOrderId: string, returnUrl: string): Promise<OnlineCheckout> {
   try {
     const r = await fetch(appUrl("hq", "/api/v1/payments/sample-checkout"), {
-      method: "POST", cache: "no-store",
+      method: "POST", cache: "no-store", redirect: "error",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({ storeOrderId, returnUrl }),
       signal: AbortSignal.timeout(20_000),

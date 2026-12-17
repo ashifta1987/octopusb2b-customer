@@ -13,7 +13,8 @@ function usd(c: number) {
  * webhook usually lands within seconds), then a Pay button that reopens the
  * same checkout. Cancelled → say so.
  */
-export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelled, country }: {
+export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelled, country, onlinePayments }: {
+  onlinePayments: boolean;
   id: string; orderNumber: string; paymentState: string; totalCents: number; cancelled: boolean; country: string | null;
 }) {
   const [state, setState] = useState(paymentState);
@@ -22,7 +23,7 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
   const [err, setErr] = useState("");
   const timer = useRef<number | null>(null);
   const paid = state === "paid";
-  const settling = !paid && !cancelled && waited < 90;
+  const settling = onlinePayments && !paid && !cancelled && waited < 90;
 
   useEffect(() => {
     if (paid || cancelled) return;
@@ -80,14 +81,16 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
     <section className="rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-5" aria-live="polite">
       <h2 className="text-[18px] font-bold text-heading">{settling ? "Confirming your payment…" : "Awaiting payment"} · {orderNumber}</h2>
       <p className="mt-1 text-[13px] text-heading">
-        {settling
+        {!onlinePayments
+          ? "Online payment is currently unavailable. Check the payment status in Orders before trying again."
+          : settling
           ? `We are waiting for the payment provider to confirm ${usd(totalCents)}. This usually takes a few seconds; you can leave this page — the order updates on its own.`
           : `${usd(totalCents)} is still outstanding for this sample. Pay now to start the order, or it stays in your orders as awaiting payment.`}
       </p>
       {settling && <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white"><div className="h-full animate-pulse rounded-full bg-primary" style={{ width: `${Math.min(95, 10 + waited)}%` }} /></div>}
       {err && <p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">{err}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        {!settling && (
+        {onlinePayments && !settling && (
           <button type="button" onClick={payNow} disabled={paying} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
             {paying ? "Opening payment page…" : `Pay ${usd(totalCents)} now`}
           </button>

@@ -1,6 +1,7 @@
 import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { getViewer } from "@/lib/viewer";
+import { samplePaymentReady } from "@/lib/sample-pay.server";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { SampleDone } from "./client";
@@ -25,6 +26,7 @@ export default async function SampleDonePage({ searchParams }: { searchParams: P
         .maybeSingle<{ id: string; order_number: string; kind: string | null; payment_state: string; merchant_status: string; total_cents: number | null; destination_country: string | null; cancelled_at: string | null; created_at: string }>()
     : { data: null };
   const order = data && data.kind === "sample" ? data : null;
+  const onlinePayments = order?.payment_state === "unpaid" && !order.cancelled_at && await samplePaymentReady();
 
   return (
     <Shell>
@@ -36,6 +38,7 @@ export default async function SampleDonePage({ searchParams }: { searchParams: P
       <div className="mt-4">
         {order ? (
           <SampleDone
+            onlinePayments={onlinePayments}
             id={order.id}
             orderNumber={order.order_number}
             paymentState={order.payment_state}

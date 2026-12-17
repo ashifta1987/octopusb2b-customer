@@ -1,6 +1,6 @@
 import { getViewer } from "@/lib/viewer";
 import { appOrigin } from "@/lib/hosts";
-import { startSampleOnlineCheckout } from "@/lib/sample-pay.server";
+import { samplePaymentReady, startSampleOnlineCheckout } from "@/lib/sample-pay.server";
 
 /**
  * Places a sample order against a recorded live quote.
@@ -47,6 +47,14 @@ export async function POST(request: Request) {
     rpc: (name: "create_dropship_sample_order_live", args: Record<string, unknown>) => Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }>;
     auth: { getSession: () => Promise<{ data: { session: { access_token: string } | null } }> };
   };
+  // Recheck before creating an unpaid order, including submissions from an older open tab.
+  if (payMode === "online" && !(await samplePaymentReady())) {
+    return Response.json({ ok: false, code: "ONLINE_UNAVAILABLE", message: "Online payment is unavailable. No new order was placed. Choose your wallet or try again later." }, { status: 503, headers: noStore });
+  }
+  const token = payMode === "online" ? (await db.auth.getSession()).data.session?.access_token : null;
+  if (payMode === "online" && !token) {
+    return Response.json({ ok: false, code: "SIGN_IN", message: "Sign in again before placing this order." }, { status: 401, headers: noStore });
+  }
   const { data, error } = await db.rpc("create_dropship_sample_order_live", {
     p_variant_id: variant, p_qty: qty, p_quote_id: quoteId, p_service_code: service,
     p_buyer_name: address.name, p_buyer_phone: address.phone || null, p_shipping_address: address, p_idempotency_key: idem,
@@ -65,8 +73,6 @@ export async function POST(request: Request) {
   // same idempotency key, may already be paid — so open (or skip) checkout.
   if (payMode === "wallet" || data.payment_state === "paid") return Response.json(data, { headers: noStore });
 
-  const { data: { session } } = await db.auth.getSession();
-  const token = session?.access_token;
   const orderId = String(data.store_order_id);
   // Where the provider sends the merchant back. Production pins the public
   // host; previews use the request's own origin.

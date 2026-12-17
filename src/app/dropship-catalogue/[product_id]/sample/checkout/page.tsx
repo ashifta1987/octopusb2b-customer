@@ -2,6 +2,7 @@ import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { SampleCheckout, type RememberedDelivery, type SavedAddress } from "@/components/catalogue/SampleCheckout";
 import { getViewer } from "@/lib/viewer";
+import { samplePaymentReady } from "@/lib/sample-pay.server";
 import { rpc } from "@/lib/rpc";
 import { isObj } from "@/lib/untyped";
 import { readDropshipProduct } from "@/lib/dropship";
@@ -51,7 +52,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   }
   const countryLabel = countryName(country);
 
-  const [countries, walletRes, addrRes, orgRes, optRes, provRes, lastRes] = await Promise.all([
+  const [countries, walletRes, addrRes, orgRes, optRes, providerReady, lastRes] = await Promise.all([
     rpc(supabase, "get_dropship_countries"),
     rpc(supabase, "my_wallet_summary"),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
@@ -59,14 +60,14 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     // "Pay for this order" is offered only when HQ has pay-now switched on for
     // dropship and an online provider enabled; otherwise wallet only.
     supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
-    supabase.from("payment_provider_settings").select("provider").eq("enabled", true).neq("provider", "mock").limit(1),
+    samplePaymentReady(),
     // Memory: the most recent sample orders (cancelled ones excluded) — the
     // latest gives the recipient; the latest to this country gives the address.
     supabase.from("store_orders").select("order_number, buyer_name, buyer_phone, shipping_address, destination_country")
       .eq("kind", "sample").is("cancelled_at", null).order("created_at", { ascending: false }).limit(12)
       .returns<{ order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[]>(),
   ]);
-  const onlinePayments = optRes.data?.enabled === true && (provRes.data?.length ?? 0) > 0;
+  const onlinePayments = optRes.data?.enabled === true && providerReady;
   const remembered = rememberDelivery(lastRes.data ?? [], country);
   const served = (countries.data ?? []).filter((c) => c.has_active_routes).map((c) => c.country);
   const loadCountry = served.includes(country) ? country : served[0];
