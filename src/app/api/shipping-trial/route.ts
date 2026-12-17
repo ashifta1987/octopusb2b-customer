@@ -41,7 +41,8 @@ export async function POST(request:Request) {
         serviceCode:Object.prototype.hasOwnProperty.call(titles,o.serviceCode)?o.serviceCode:"OCT-"+(i+1),
         serviceName:Object.prototype.hasOwnProperty.call(titles,o.serviceCode)?titles[o.serviceCode]:"Octopus Logistics "+(i+1),
         currency:'USD',priceMinor:o.priceMinor,cnyMinor:o.cnyMinor,fxDate:o.fxDate,
-        daysMin:o.daysMin,daysMax:o.daysMax,source:'live'
+        daysMin:o.daysMin,daysMax:o.daysMax,source:'live',
+        dutyTerms:o.dutyTerms==="DDP"||o.dutyTerms==="DAP"?o.dutyTerms:null
       };
     });
     return Response.json({options:services},{headers:{"Cache-Control":"private, no-store"}});

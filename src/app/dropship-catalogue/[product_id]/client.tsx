@@ -2,6 +2,7 @@
 
 import { needsPostcode, validPostcode, type TrialParcel } from "@/lib/shipping-parcel";
 import { useState, useEffect, useId } from "react";
+import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -222,7 +223,7 @@ function ClockIcon() {
 }
 
 
-export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null; daysMin?: number | null; daysMax?: number | null };
+export type Freight = { title?: string; live?: boolean; carrier: string; service: string; zone: string; grams: number; fen: number; date: string; usdCents?: number | null; fxDate?: string | null; daysMin?: number | null; daysMax?: number | null; dutyTerms?: "DDP" | "DAP" | null };
 
 export function ShippingEstimate({ quotes: cards, goods, grams, destination, trial, manualStart = false, postcode: initialPostcode = "", processing = null }: {
   trial: TrialParcel | null; manualStart?: boolean; postcode?: string;
@@ -265,10 +266,11 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
         const { options } = await res.json();
         if (ctl.signal.aborted) return;
         if (!options.length) { setNotice("No eligible live rate for this parcel and destination."); return; }
-        setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number; daysMin?:number|null; daysMax?:number|null}) => ({
+        setLive(options.map((o: {serviceName:string; serviceCode:string; priceMinor:number; daysMin?:number|null; daysMax?:number|null; dutyTerms?:string|null}) => ({
           carrier:"primary", title:o.serviceName, service:o.serviceCode, zone:"", grams:actualG, fen:0,
           usdCents:o.priceMinor, date:"Live rate", live:true,
           daysMin: Number.isInteger(o.daysMin) ? o.daysMin : null, daysMax: Number.isInteger(o.daysMax) ? o.daysMax : null,
+          dutyTerms: o.dutyTerms === "DDP" || o.dutyTerms === "DAP" ? o.dutyTerms : null,
         })));
         setIndex(0);
       } catch { if (!ctl.signal.aborted) setNotice("Live prices unavailable. Retry the check."); }
@@ -327,13 +329,14 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
     {notice && <p role="status" className="text-xs">{notice}</p>}
     <p className="text-xs">{quotes.length ? (live.length ? `Live rates for a ${quote?.grams ?? grams ?? "—"} g parcel. ` : "Rate-card estimates. ") + "The cheapest service is selected. Check service eligibility and duties before you ship." : "For a manual estimate, enter a carrier quote as a flat fee or use a per-kg rate and billable weight. This does not confirm delivery availability."}</p>
     {quotes.length > 0 && <select aria-label="Carrier service" className="w-full min-w-0 max-w-full rounded-control border border-line p-2 text-sm" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)}{q.daysMin != null && q.daysMax != null ? ` · ${q.daysMin}–${q.daysMax} days` : ""}{q.live ? "" : " · " + q.grams + " g billable · " + q.date}</option>)}
+      {quotes.map((q,i)=><option key={i} value={i}>{q.title??(q.service==="OCT-ECO"?"Octopus Economy":q.service==="OCT-PRI"?"Octopus Priority":"Octopus Logistics "+(i+1))}{q.zone ? " · Zone " + q.zone : ""} · {q.usdCents != null ? usd(q.usdCents) : "CNY " + (q.fen/100).toFixed(2)}{q.daysMin != null && q.daysMax != null ? ` · ${q.daysMin}–${q.daysMax} days` : ""}{q.live ? " · " + dutyLabel(q.dutyTerms).short : " · " + q.grams + " g billable · " + q.date}</option>)}
       <option value={-1}>Enter my own quote</option>
     </select>}
     <div className="grid gap-3 sm:grid-cols-2">
       {quote ? quote.usdCents != null ? (
         <div className="text-xs">Automatic shipping estimate
           <strong className="block text-lg text-heading">{usd(quote.usdCents)}</strong>
+          {quote.live && (() => { const d = dutyLabel(quote.dutyTerms); return <span title={d.long} className={`mb-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span>; })()}
           {quote.live ? "Octopus Logistics · "+quote.grams+" g parcel · live rate"+(quote.daysMin != null && quote.daysMax != null ? " · "+quote.daysMin+"–"+quote.daysMax+" days transit" : "") : quote.grams+" g billable · FX as of "+quote.fxDate}
         </div>
       ) : field("Exchange rate unavailable · CNY per US$",fx,setFx,"Enter rate") : <>
@@ -352,6 +355,6 @@ export function ShippingEstimate({ quotes: cards, goods, grams, destination, tri
       <strong>Estimated cost · {Number.isFinite(total) ? usd(total) : "—"}</strong>
       <strong>Profit · {Number.isFinite(profit) && retail > 0 ? usd(profit) + " · " + (100*profit/retail).toFixed(1) + "%" : "—"}</strong>
     </div>
-    <p className="text-xs">{quote ? (processing != null ? "Includes goods, Octopus processing, estimated freight and any costs entered above. This is not a booking." : "Includes goods, estimated freight and any additional costs entered above. This is not a booking.") : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
+    <p className="text-xs">{quote ? (processing != null ? "Includes goods, Octopus processing, estimated freight and any costs entered above. " : "Includes goods, estimated freight and any additional costs entered above. ") + (quote.live ? dutyLabel(quote.dutyTerms).long + " " : "") + "This is not a booking." : "Use the carrier’s rounded billable weight when it exceeds the product weight."}</p>
   </div>;
 }

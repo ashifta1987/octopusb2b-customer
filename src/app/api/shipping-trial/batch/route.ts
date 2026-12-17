@@ -25,7 +25,7 @@ const titles: Record<string, string> = {
   "OCT-PEM": "Octopus Postal Economy",
 };
 
-type Option = { serviceCode?: unknown; priceMinor?: unknown; currency?: unknown; source?: unknown; daysMin?: unknown; daysMax?: unknown };
+type Option = { serviceCode?: unknown; priceMinor?: unknown; currency?: unknown; source?: unknown; daysMin?: unknown; daysMax?: unknown; dutyTerms?: unknown };
 
 export async function POST(request: Request) {
   const { user, supabase } = await getViewer();
@@ -78,6 +78,7 @@ export async function POST(request: Request) {
           priceMinor: best.priceMinor as number,
           daysMin: Number.isSafeInteger(best.daysMin) ? (best.daysMin as number) : null,
           daysMax: Number.isSafeInteger(best.daysMax) ? (best.daysMax as number) : null,
+          dutyTerms: best.dutyTerms === "DDP" || best.dutyTerms === "DAP" ? best.dutyTerms : null,
         } : null,
       };
     });
