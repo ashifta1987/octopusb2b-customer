@@ -1,0 +1,86 @@
+.page {--ink:#102e54;--blue:#1659bc;--edge:#d4e0ed;--quiet:#506681;color:var(--ink);font-size:14px;max-width:1520px;margin:auto;min-width:0}
+.hero,.panel,.links,.specs>section,.markets>section {border-radius:16px;border:1px solid var(--edge);background:white;box-shadow:0 3px 12px #15365a06}
+.hero,.grid {display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.hero {padding:clamp(14px,2cqi,28px);margin-top:12px;gap:clamp(18px,2.5cqi,36px)}
+.gallery,.specs,.overview,.panel,.markets {min-width:0}
+.gallery {display:flex;flex-direction:column;gap:10px}
+.stage {position:relative;display:grid;place-items:center;width:100%;min-height:210px;height:clamp(240px,60cqi,350px);background:linear-gradient(145deg,#f8fafd,#eaf1f9);border:1px solid #e1e9f3;border-radius:12px;color:var(--quiet)}
+button.stage {cursor:zoom-in}
+.stage img {position:absolute;inset:6%;width:88%;height:88%;mix-blend-mode:multiply;object-fit:contain}
+.stage span {position:absolute;right:12px;bottom:12px;background:white;padding:10px;border-radius:50%;box-shadow:0 2px 9px #102e5417;color:var(--ink)}
+.strip {display:flex;overflow-x:auto;gap:8px;padding:3px}
+.strip button {width:62px;height:62px;flex:none;border:1px solid var(--edge);border-radius:10px;padding:4px}
+.strip img,.viewer img {width:100%;height:100%;object-fit:contain}
+.strip button[aria-pressed=true] {border:2px solid var(--blue)}
+.viewer {margin:auto;border:0;padding:16px;border-radius:14px;width:min(860px,95vw);color:var(--ink);background:white}
+.viewer::backdrop {background:#041328bf}
+.viewer img {height:68dvh}
+.viewer div,.heading {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.viewer button {font-weight:600;padding:10px}
+.overview {display:flex;flex-direction:column;justify-content:center;gap:14px}
+.page .overview h1.title {background:none;padding:0;margin:0;font-size:clamp(22px,2.35cqi,34px);line-height:1.16;letter-spacing:-.025em;color:var(--ink);font-weight:750;text-wrap:balance}
+.info,.actions,.links {display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.info,.fulfil,.quote small {color:var(--quiet);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.stock,.out,.neutral {display:inline-flex;align-items:center;gap:6px;font-weight:650;border-radius:24px;font-size:12px;padding:5px 10px;background:#eef3f8}
+.stock {color:#006748;background:#e2f7ee}
+.out {color:#a1352a;background:#fff2ee}
+.stock::before,.out::before {content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.copy,.info a {color:var(--blue);font-weight:600}
+.copy {margin-left:5px}
+.copy:hover,.info a:hover {text-decoration:underline}
+.quote {display:grid;grid-template-columns:minmax(0,1fr);background:#f0f6ff;border:1px solid #ccdef6;border-radius:12px;padding:16px;gap:14px}
+.quote>div {display:grid;gap:5px;align-content:center;min-width:0}
+.quote strong {font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.actions {gap:10px}
+.actions a,.mobile {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:9px;border:1px solid #bdcfe3;font-weight:650;padding:10px 14px;text-align:center;color:var(--ink)}
+.actions a {flex:1 1 185px}
+.actions a:hover {background:#edf5ff}
+.actions .primary,.mobile {background:var(--blue);color:white;border-color:var(--blue)}
+.actions .primary:hover,.mobile:hover {background:#103f8d}
+.fulfil {margin:0}
+.links {margin:16px 0;padding:0 14px;gap:0 20px}
+.links a {padding:13px 4px;font-size:13px;color:var(--ink);font-weight:650;border-bottom:3px solid transparent}
+.links a:hover,.links a:focus-visible {border-color:var(--blue);color:var(--blue)}
+.panel,.specs,.markets {scroll-margin-top:100px}
+.heading {padding:16px 18px;border-bottom:1px solid var(--edge)}
+.heading h2,.markets h2 {font-size:17px;font-weight:700}
+.body {padding:clamp(10px,1.4cqi,20px)}
+.body [role=radiogroup] label:focus-within {outline:3px solid #4c85de;outline-offset:2px}
+.body [role=radiogroup] label:has(input:checked) {background:#f6faff;border-color:#5887cb;box-shadow:none}
+.specs {display:grid;align-content:start;gap:14px}
+.markets {margin-top:18px}
+.markets table {min-width:720px}
+.markets thead {background:#f1f6fc}
+.markets td,.markets th {padding:12px}
+@container workspace (min-width:500px) {
+  .quote {grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+  .quote>div+div {border-left:1px solid #c6d9f0;padding-left:16px}
+}
+@container workspace (min-width:760px) {
+  .hero {grid-template-columns:minmax(0,4fr) minmax(0,6fr)}
+  .stage {height:auto;flex:1;min-height:320px}
+}
+@container workspace (min-width:1040px) {
+  .grid {grid-template-columns:minmax(0,1fr) minmax(335px,32%);align-items:start}
+}
+@container workspace (max-width:600px) {
+  .body [role=radiogroup] label {display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px}
+  .body [role=radiogroup] label>span:last-child {grid-column:2;flex-direction:row;align-items:baseline;justify-content:start;gap:6px;flex-wrap:wrap}
+  .body [role=radiogroup] label span.grid {grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+  .links {justify-content:space-between;gap:0 8px}
+  .links a {font-size:12px;padding:10px 0}
+  .mobile {min-width:108px;font-size:13px}
+}
+.specs>section>div:first-child:has(h2) {border-radius:15px 15px 0 0;background:#f2f6fc;border-bottom:1px solid var(--edge)}
+.specs>section h2 {font-size:15px;color:var(--ink);font-weight:700}
+@container workspace (max-width:740px) {
+  .markets table,.markets tbody {display:block;min-width:0}
+  .markets thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .markets tbody tr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:12px 8px}
+  .markets tbody td {display:block;white-space:normal;text-align:left;padding:0;font-size:12px}
+  .markets tbody td:first-child {grid-column:1/-1}
+  .markets tbody td:first-child>span {flex-wrap:wrap}
+  .markets tbody td:nth-child(4) {grid-column:1/-1}
+  .markets tbody td:nth-child(5)::before {content:"Shipping ";color:var(--quiet)}
+  .markets tbody td:nth-child(6)::before {content:"Landed ";color:var(--quiet)}
+}

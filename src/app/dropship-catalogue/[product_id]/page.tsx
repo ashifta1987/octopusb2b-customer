@@ -1,17 +1,19 @@
-import { destinations, productParcel, isDutyPaid } from "@/lib/shipping-parcel";
+import { destinations, productParcel } from "@/lib/shipping-parcel";
 import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, LoadFailed, firstParam } from "@/components/catalogue/parts";
+import { LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, PlainText, Table, usdCents } from "@/components/detail";
 import { SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { customerProducts } from "@/lib/customer-products";
 import { readDropshipProduct } from "@/lib/dropship";
 import { DestinationPicker, Flag } from "@/components/catalogue/DestinationPicker";
-import { LiveHeadline, LiveHeadlineSub, LiveMarketsTable, LiveRoutesPanel, LiveServicesBadge, LiveTransitTile, ProductLiveRates, type LiveMarket } from "@/components/catalogue/ProductLiveRates";
+import { LiveHeadline, LiveHeadlineSub, LiveMarketsTable, LiveRoutesPanel, LiveServicesBadge, ProductLiveRates, type LiveMarket } from "@/components/catalogue/ProductLiveRates";
 import { samplePostcode } from "@/lib/sample-postcodes";
 import { needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
 import { cookies } from "next/headers";
+import { Gallery, Sku } from "./ProductTools";
+import ui from "./product.module.css";
 import { cache } from "react";
 import type { Metadata } from "next";
 
@@ -133,7 +135,7 @@ export default async function DropshipProductPage({
   ].filter((x): x is { label: string; yes: boolean } => Boolean(x));
   const anyRestricted = restricted.some((r) => r.yes);
 
-  const img = p.images.find((u) => /^https:\/\//.test(u));
+  const photos = p.images.filter((u) => /^https:\/\//.test(u));
   const title = p.title ?? "Dropship product";
 
   // Every destination is priced live; no market is "published" any more.
@@ -163,87 +165,52 @@ export default async function DropshipProductPage({
   return (
     <Shell>
       <ProductLiveRates current={country} markets={liveMarkets} goodsCents={unitCents} processingCents={processingCents}>
-      <Breadcrumb items={[...crumbs, { label: title }]} />
-
-      {/* ───────── Hero: title band first (what is it), then photo, the four
-          numbers a merchant checks, and the actions ───────── */}
-      <section className="overflow-hidden rounded-card border border-line bg-white">
-        <div className="customer-title flex flex-col !items-start gap-2 !rounded-b-none">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">
-            Dropship · ships from Foshan · minimum {p.minOrder ?? 1} pc
-          </div>
-          <h1 className="text-heading">{title}</h1>
-          <div className="flex flex-wrap gap-1.5">
-            {p.modelNo && <Chip tone="grey">Model {p.modelNo}</Chip>}
-            {!anyRestricted && restricted.length > 0 && <Chip tone="green">No restricted goods</Chip>}
-            {anyRestricted && <Chip tone="amber">Restricted goods</Chip>}
-            {p.onlyForYou && <Chip tone="blue">Only your company</Chip>}
-          </div>
-        </div>
-
-        <div className="grid gap-4 p-4 @min-[560px]/workspace:grid-cols-[180px_minmax(0,1fr)] @min-[560px]/workspace:p-5">
-          <div className="flex items-start gap-4 @min-[560px]/workspace:block">
-            <div className="relative h-[120px] w-[120px] shrink-0 overflow-hidden rounded-card border border-line bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-2 @min-[560px]/workspace:h-auto @min-[560px]/workspace:w-full @min-[560px]/workspace:aspect-square @min-[560px]/workspace:p-3">
-              {img ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={img} alt={title} className="h-full w-full object-contain mix-blend-multiply" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-[11px] text-[#6B7280]">No photo</div>
-              )}
+      <div className={ui.page}>
+        <Breadcrumb items={[...crumbs, { label: p.modelNo || title }]} />
+        <section aria-label="Product overview" className={ui.hero}>
+          <Gallery key={id} images={photos} title={title} />
+          <div className={ui.overview}>
+            <div className={ui.info}>
+              <span className={soldOut ? ui.out : onHand ? ui.stock : ui.neutral}>
+                {soldOut ? "Out of stock" : onHand != null ? onHand.toLocaleString("en-US") + " available" : "Stock unconfirmed"}
+              </span>
+              <span>Ships from Foshan</span>
+              {p.minOrder != null && <span>Min. {p.minOrder} pc</span>}
+              {p.onlyForYou && <span>Exclusive to your company</span>}
             </div>
-            <p className="text-[12px] leading-5 text-[#6B7280] @min-[560px]/workspace:mt-2">
-              Octopus stock in Foshan, packed and shipped white-label under your brand.
-            </p>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-4">
-            <dl className="grid grid-cols-2 gap-2 @min-[520px]/workspace:grid-cols-4">
-              <HeroStat label="Goods price" value={unitCents != null ? usdCents(unitCents) : "—"} sub="per piece, ex-works" />
-              <div className="min-w-0 rounded-control border border-[#BFD3EE] bg-[#EEF4FC] px-3 py-2">
-                <dt className="text-[11px] leading-4 text-[#6B7280]">Landed · {country}</dt>
-                <dd><LiveHeadline published={null} /></dd>
-                <dd className="text-[11px] leading-4 text-[#6B7280]"><LiveHeadlineSub published={null} fallback="live carrier price" /></dd>
-              </div>
-              <HeroStat label="Available" value={onHand != null ? onHand.toLocaleString() : "—"} sub="pcs in Foshan" />
-              <LiveTransitTile />
-            </dl>
-
-            <div className="mt-auto flex flex-wrap items-center gap-2">
-              {soldOut ? <Chip tone="grey">Out of stock</Chip> : <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>}
-              <ButtonLink href="/integrations">Push to my store</ButtonLink>
-              <a href="#profit" className="ml-auto text-[13px] font-semibold text-primary hover:underline">Price & margin ↓</a>
+            <h1 className={ui.title}>{title}</h1>
+            <div className={ui.info}>
+              {p.modelNo && <span>Model {p.modelNo}</span>}
+              {(p.sku || p.variants.length === 1) && <Sku value={p.sku || p.variants[0]?.sku} />}
+              {p.variants.length > 1 && <a href="#specifications">{p.variants.length} variants</a>}
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ───────── Destination bar ───────── */}
-      <section className="mt-4 rounded-card border border-line border-l-[5px] border-l-navy bg-white px-4 py-3">
-        <div className="grid gap-3 @min-[720px]/workspace:grid-cols-[minmax(0,1fr)_auto] @min-[720px]/workspace:items-end">
-          <DestinationPicker current={country} postcode={postcode} options={pickerOptions} />
-          <div className="flex items-end justify-between gap-4 @min-[720px]/workspace:justify-end @min-[720px]/workspace:text-right">
-            <div>
-              <div className="text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
-              <div><LiveHeadline published={null} size="lg" note={currentNote} /></div>
-            </div>
-            <LiveServicesBadge />
-          </div>
-        </div>
-      </section>
-
-      {/* ───────── Workspace: routes & profit on the left, product facts on the right ───────── */}
-      <div className="mt-4 grid grid-cols-1 gap-4 @min-[900px]/workspace:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <section id="profit" className="scroll-mt-24 rounded-card border border-line bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-              <div>
-                <h2 className="text-[15px] font-bold text-heading">Shipping & pricing · {countryLabel}</h2>
-                <p className="text-[12px] text-[#6B7280]">
-                  Choose a shipping service to calculate your selling price or profit per piece.
-                </p>
+            <DestinationPicker current={country} postcode={postcode} options={pickerOptions} />
+            <div className={ui.quote}>
+              <div><small>Goods per piece</small><strong>{unitCents != null ? usdCents(unitCents) : "—"}</strong><small>Ex-works</small></div>
+              <div><small>Landed in {countryLabel} from</small>
+                <LiveHeadline published={null} size="lg" note={currentNote} />
+                <small><LiveHeadlineSub published={null} fallback="See shipping options below" /></small>
               </div>
             </div>
-            <div className="p-4">
+            <div className={ui.actions}>
+              {!soldOut && <a className={ui.primary} href={sampleHref}>Order a sample</a>}
+              <a href="/integrations">Manage sales channels <span aria-hidden>→</span></a>
+            </div>
+            <p className={ui.fulfil}>Packed in Foshan and shipped under your brand.</p>
+          </div>
+        </section>
+        <nav className={ui.links} aria-label="On this product page">
+          <a href="#profit">Shipping &amp; margin</a>
+          <a href="#specifications">Product details</a>
+          {otherLive.some(m=>m.parcel) && <a href="#markets">Compare markets</a>}
+        </nav>
+        <div className={ui.grid}>
+          <section id="profit" className={ui.panel}>
+            <div className={ui.heading}>
+              <h2>Shipping to {countryLabel}</h2>
+              <LiveServicesBadge />
+            </div>
+            <div className={ui.body}>
               <LiveRoutesPanel countryLabel={countryLabel} note={currentNote} />
               <details className="mt-4 space-y-2 text-[12px] text-[#536783]">
                 <summary className="cursor-pointer font-semibold text-heading">How costs and delivery times are calculated</summary>
@@ -254,15 +221,12 @@ export default async function DropshipProductPage({
             </div>
           </section>
 
-          <LiveMarketsTable markets={otherLive} />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
+          <div id="specifications" className={ui.specs}>
           <Card title="Product details">
             <Facts
               cols={2}
               rows={[
-                { label: "Dropship model no.", value: p.modelNo },
+                { label: "Model", value: p.modelNo },
                 { label: "SKU", value: p.sku ?? p.variants[0]?.sku },
                 { label: "Customs code (HS)", value: p.hsCode },
                 { label: "Country of origin", value: p.origin ? <span className="inline-flex items-center gap-1.5"><Flag code={p.origin} />{countryName(p.origin) ?? p.origin}</span> : null },
@@ -278,14 +242,14 @@ export default async function DropshipProductPage({
                   { label: "Weight", value: p.weightG != null ? `${p.weightG.toLocaleString()} g` : null },
                   { label: "Packed dimensions", value: packed ? packed.cm.join(" × ") + " cm" : null },
                   { label: "Volumetric weight", value: packed ? packed.volumeG + " g" : null },
-                  { label: "Chargeable weight", value: packed ? packed.referenceG + " g" : null },
+                  { label: "Reference weight", value: packed ? packed.referenceG + " g" : null },
                 ]}
               />
             </div>
           </Card>
 
           {restricted.length > 0 && (
-            <Card title="Restricted goods">
+            <Card title={anyRestricted ? "Shipping restrictions" : "Parcel contents"}>
               <div className="grid grid-cols-2 gap-2">
                 {restricted.map((r) => (
                   <div
@@ -328,24 +292,16 @@ export default async function DropshipProductPage({
           )}
         </div>
       </div>
+      {otherLive.some(m=>m.parcel) && <div id="markets" className={ui.markets}><LiveMarketsTable markets={otherLive} /></div>}
       <div className="sticky bottom-0 z-20 -mx-3.5 -mb-3.5 mt-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,37,70,0.08)] backdrop-blur @min-[640px]/workspace:hidden">
         <div className="min-w-0">
           <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
           <div><LiveHeadline published={null} /></div>
         </div>
-        {soldOut ? <Chip tone="grey">Out of stock</Chip> : <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>}
+        <a className={ui.mobile} href={soldOut ? "#profit" : sampleHref}>{soldOut ? "Check margin" : "Order a sample"}</a>
+      </div>
       </div>
       </ProductLiveRates>
     </Shell>
-  );
-}
-
-function HeroStat({ label, value, sub, accent = false }: { label: string; value: string; sub?: string; accent?: boolean }) {
-  return (
-    <div className={`min-w-0 rounded-control border px-3 py-2 ${accent ? "border-[#BFD3EE] bg-[#EEF4FC]" : "border-line bg-[#FAFBFD]"}`}>
-      <dt className="text-[11px] leading-4 text-[#6B7280]">{label}</dt>
-      <dd className="text-[17px] font-bold leading-6 tabular-nums text-heading">{value}</dd>
-      {sub && <dd className="text-[11px] leading-4 text-[#6B7280]">{sub}</dd>}
-    </div>
   );
 }
