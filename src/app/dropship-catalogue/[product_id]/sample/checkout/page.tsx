@@ -97,17 +97,10 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             This sample cannot be ordered from this account. <Link href={`${productHref}/sample`} className="font-semibold text-primary">Back to the sample page</Link>
           </p>
         ) : (
-          <>
-          {user.id === "28b1ad94-2d6a-4f9e-b685-421de5789c32" && orgIds[0] === "cceddf27-e5d9-49a7-b853-f4361fe6cc55" &&
-            variant === "5bbf23a0-72ba-45c7-bfcf-ffb6f539b712" && country === "IN" && qty === 1 &&
-            process.env.VERCEL_ENV === "production" && (
-            <form action="/api/sample-demo/start" method="post" className="mb-4 rounded-xl border border-blue-300 bg-blue-50 p-4 text-sm text-blue-950">
-              <strong>Airwallex sandbox · US$5.53 sample test</strong>
-              <p className="my-2">Use a test card only. This fixed test ignores form edits, leaves your order unpaid and never books shipping.</p>
-              <button type="submit" className="rounded-lg bg-blue-900 px-4 py-2 font-semibold text-white">Test US$5.53 in sandbox</button>
-            </form>
-          )}
           <SampleCheckout
+            sandbox={user.id === "28b1ad94-2d6a-4f9e-b685-421de5789c32" && orgIds[0] === "cceddf27-e5d9-49a7-b853-f4361fe6cc55" &&
+            variant === "5bbf23a0-72ba-45c7-bfcf-ffb6f539b712" && country === "IN" && qty === 1 &&
+            process.env.VERCEL_ENV === "production"}
             productId={id}
             country={country}
             countryLabel={countryLabel}
@@ -123,7 +116,6 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             onlinePayments={onlinePayments}
             remembered={remembered}
           />
-          </>
         )}
       </div>
     </Shell>
