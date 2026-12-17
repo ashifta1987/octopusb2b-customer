@@ -29,13 +29,19 @@ export async function startSampleOnlineCheckout(accessToken: string, storeOrderI
       signal: AbortSignal.timeout(20_000),
     });
     const j = (await r.json().catch(() => ({}))) as {
-      redirectUrl?: string; error?: string; code?: string; paid?: boolean; surchargeCents?: number;
+      provider?: string; redirectUrl?: string; error?: string; code?: string; paid?: boolean; surchargeCents?: number;
       hosted?: Extract<OnlineCheckout, { ok: true }>["hosted"];
     };
+    const hosted = j.hosted;
+    if (r.ok && (j.provider==="airwallex" || hosted || j.redirectUrl?.includes("awx_intent=")) &&
+        (hosted?.kind !== "airwallex-hpp" || !/^int_[a-zA-Z0-9_-]+$/.test(hosted.intentId) ||
+         !hosted.clientSecret?.trim() || hosted.currency !== "USD" || !["sandbox","prod"].includes(hosted.env))) {
+      return {ok:false,code:"review",message:"Airwallex session unavailable. Check the order status before retrying."};
+    }
     if (r.ok && j.redirectUrl) return { ok: true, redirectUrl: j.redirectUrl, surchargeCents: j.surchargeCents ?? 0, hosted: j.hosted ?? null };
-    return { ok: false, code: j.paid ? "paid" : j.code ?? "failed", message: j.error ?? "Online checkout could not be started. Nothing was charged." };
+    return { ok: false, code: j.paid ? "paid" : j.code ?? "failed", message: j.error ?? "Check your order status before retrying payment." };
   } catch {
-    return { ok: false, code: "failed", message: "Online checkout could not be started. Nothing was charged." };
+    return { ok: false, code: "failed", message: "Check your order status before retrying payment." };
   }
 }
 

@@ -21,7 +21,7 @@ export async function goToHostedPayment(c: Extract<OnlineCheckout, { ok: true }>
     const { init } = await import("@airwallex/components-sdk");
     const { payments } = await init({ env: c.hosted.env, enabledElements: ["payments"] });
     if (!payments) throw new Error("payments element unavailable");
-    payments.redirectToCheckout({
+    await payments.redirectToCheckout({
       env: c.hosted.env,
       mode: "payment",
       intent_id: c.hosted.intentId,

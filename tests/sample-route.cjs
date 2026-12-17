@@ -87,3 +87,36 @@ test("unavailable sample checkout creates no order, and wallet stays independent
   assert.equal((await submit("online")).status,200);
   assert.deepEqual(modes,["wallet","online"]);
 });
+
+test("a receipt check can never disclose the card secret or trigger payment confirmation",async()=>{
+ const id=crypto.randomUUID()
+ const viewer={user:{},orgIds:["org"],supabase:{rpc:async()=>({data:{ticket:id,ref:id,amount:553}})}}
+ const fixture={ref:id,amount:553,found:true,intent_id:"int_test",confirmed:true,client_secret:"test",proof:"test"}
+ let calls=0
+ const {POST}=load("app/api/sample-demo/[action]/route",{
+   "@/lib/viewer":{getViewer:async()=>viewer}
+ },{VERCEL_ENV:"production",VERCEL_OIDC_TOKEN:"fixture"},async(url,options)=>{
+   calls++
+   assert.match(url,/sample=basket$/)
+   assert.deepEqual(JSON.parse(options.body),{ticket:id,lookupOnly:true})
+   return Response.json(fixture)
+ })
+ const run=()=>POST(new Request("https://app.octopusb2b.com/api/sample-demo/resume",{
+   method:"POST",headers:{host:"app.octopusb2b.com",origin:"https://app.octopusb2b.com"},
+   body:JSON.stringify({attempt:id,qty:1,variant:id,quoteId:id,total:553})
+ }))
+ const result=await (await run()).json()
+ assert.deepEqual(result,{found:true,confirmed:true,ref:id,amount:553,retry:false,cancelled:false})
+ fixture.amount=554
+ assert.equal((await run()).status,502)
+ viewer.orgIds=[]
+ assert.equal((await run()).status,403)
+ assert.equal(calls,2)
+})
+
+test("a bare Airwallex return URL is never a working checkout",async()=>{
+ const {startSampleOnlineCheckout}=load("lib/sample-pay.server",{
+   "@/lib/hosts":{appUrl:()=>"https://example.invalid"},
+ },{SAMPLE_HOSTED_PAYMENTS_ENABLED:"true"},async()=>Response.json({provider:"airwallex",redirectUrl:"https://example.invalid/?awx_intent=int_test"}))
+ assert.equal((await startSampleOnlineCheckout("test","id","https://example.invalid")).code,"review")
+})

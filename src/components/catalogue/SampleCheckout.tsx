@@ -123,10 +123,16 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
     try {
       const saved=sessionStorage.getItem(storageKey);
       if(saved) return saved;
-      sessionStorage.setItem(storageKey,key);
+      if(mode!=="sandbox") sessionStorage.setItem(storageKey,key);
     } catch { /* Retain the same key in memory while this checkout is mounted. */ }
     return key;
-  },[storageKey]);
+  },[storageKey,mode]);
+  const backToSample = "/dropship-catalogue/"+productId+"/sample/checkout?"+new URLSearchParams({
+    country,variant,qty:String(qty),postcode:quotedPostal,service:chosen?.serviceCode ?? service,
+  });
+  const topUpUrl = "/wallet/top-up?"+new URLSearchParams({
+    amount:(Math.max(100,payErr?.shortfall ?? short)/100).toFixed(2),returnTo:backToSample,
+  });
   const pay = async () => {
     if (mode==="sandbox" || !canPay || !q?.quoteId || !chosen || locked.current) return;
     locked.current=true;
@@ -276,7 +282,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
               <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "wallet"} onChange={() => { setPayMode("wallet"); setPayErr(null); }} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3 text-[13px]"><span className="font-semibold text-heading">Wallet · real payment</span><span className="tabular-nums text-[#6B7280]">{wallet.available != null ? usd(wallet.available) : "—"}</span></span>
-                <span className="block text-[11px] text-[#6B7280]">{short > 0 ? <span className="text-[#B45309]">Short by {usd(short)} · <Link href="/wallet" className="underline">top up</Link></span> : "Taken from your balance now; order starts at once."}</span>
+                <span className="block text-[11px] text-[#6B7280]">{short > 0 ? <span className="text-[#B45309]">Short by {usd(short)} · <Link href={topUpUrl} className="underline">top up</Link></span> : wallet.available == null ? "Balance unavailable. Check your wallet before paying." : "Your order starts when you pay from your balance."}</span>
               </span>
             </label>
             {sandbox && (
@@ -307,11 +313,11 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
           </p>
         )}
         {mode === "sandbox" && sandbox ? (
-          ready && q?.quoteId && chosen ? <SampleDemoCard key={storageKey} onBusy={setTesting}
+          ready && q?.quoteId && chosen ? <SampleDemoCard key={storageKey} storageKey={storageKey} onBusy={setTesting}
             basket={{attempt:idem,quoteId:q.quoteId,variant,qty,country,postcode:postal,service:chosen.serviceCode,total:chosen.total}} />
             : <p className="mt-3 text-sm">Confirm the delivery address and live price to test payment.</p>
         ) : mode === "wallet" && short > 0 ? (
-          <Link href="/wallet" className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet</Link>
+          <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet</Link>
         ) : (
           <button type="button" onClick={pay} disabled={!canPay} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
             {paying ? (mode === "online" ? "Opening payment page…" : "Placing order…") : chosen ? (mode === "online" ? `Pay ${usd(chosen.total)} online` : `Pay ${usd(chosen.total)} from wallet`) : "Pay"}

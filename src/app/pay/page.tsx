@@ -14,16 +14,24 @@ export default async function Payments({searchParams}:{searchParams:Promise<{pag
  const heading=<PageHead title="Payments" actions={<><ButtonLink href="/wallet#statements">Statements</ButtonLink><ButtonLink href="/invoices">Invoices</ButtonLink></>}/>;
  if(!user||!orgIds.length)return <Shell>{heading}{!user?<SignInState what="payments"/>:<NoCompanyState what="payments"/>}</Shell>;
  const page=Math.min(100000,Math.max(1,Number.parseInt((await searchParams).page??"1",10)||1));
- const [payments,orders]=await Promise.all([
+ const [payments,orders,samples]=await Promise.all([
   supabase.from("payments").select("id,order_id,purpose,method,amount_cents,currency,status,created_at,confirmed_at",{count:"exact"}).in("org_id",orgIds).order("created_at",{ascending:false}).order("id").range((page-1)*30,page*30-1).returns<Payment[]>(),
-  supabase.from("orders").select("code,status,total_cents,paid_cents,currency,deposit_cents,balance_due_at").in("org_id",orgIds).in("status",["pi_issued","deposit_pending","balance_pending"]).order("created_at",{ascending:false}).returns<Due[]>()
+  supabase.from("orders").select("code,status,total_cents,paid_cents,currency,deposit_cents,balance_due_at").in("org_id",orgIds).in("status",["pi_issued","deposit_pending","balance_pending"]).order("created_at",{ascending:false}).returns<Due[]>(),
+  supabase.from("store_orders").select("id,order_number,total_cents").in("org_id",orgIds)
+   .eq("kind","sample").eq("payment_state","unpaid").is("cancelled_at",null).eq("is_test",false)
+   .order("created_at",{ascending:false}).returns<{id:string;order_number:string;total_cents:number}[]>()
  ]);
  const refs=await orderRefs(supabase,(payments.data??[]).map(p=>p.order_id),"payments");
  const outstanding=(orders.data??[]).filter(o=>o.total_cents>o.paid_cents);
  return <Shell>{heading}
   <div className="space-y-4">
     <Card title="Orders awaiting payment">
-      {orders.error?<LoadFailed what="Outstanding orders"/>:!outstanding.length?<p className="text-sm">No orders are awaiting payment.</p>:outstanding.map(o=>
+      {samples.error?<LoadFailed what="Unpaid samples"/>:samples.data?.map(sample=>
+        <article key={sample.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 text-sm">
+          <div><strong>Sample {sample.order_number}</strong><p>Unpaid · {money(sample.total_cents,"USD")}</p></div>
+          <ButtonLink href={"/dropship-catalogue/sample/done?order="+sample.id}>Check payment status</ButtonLink>
+        </article>)}
+      {orders.error?<LoadFailed what="Outstanding orders"/>:!outstanding.length && !samples.data?.length && !samples.error?<p className="text-sm">No orders are awaiting payment.</p>:outstanding.map(o=>
         <article key={o.code} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 text-sm">
           <div><Link className="font-semibold text-primary underline" href={"/orders/"+encodeURIComponent(o.code)}>{o.code}</Link> · {humanise(o.status)}
           <p>Outstanding {money(o.total_cents-o.paid_cents,o.currency)}{o.status==="deposit_pending"&&" · Deposit remaining "+money(Math.max(0,o.deposit_cents-o.paid_cents),o.currency)}{o.balance_due_at&&" · Balance due "+formatDate(o.balance_due_at)}</p></div>

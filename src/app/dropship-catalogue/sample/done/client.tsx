@@ -44,18 +44,22 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
 
   useEffect(() => { if ((paid || waited >= 90) && timer.current) window.clearInterval(timer.current); }, [paid, waited]);
 
+  const lock = useRef(false);
   const payNow = async () => {
+    if (lock.current || paid || voided || !onlinePayments) return;
+    lock.current=true;
     setPaying(true); setErr("");
     try {
-      const r = await fetch("/api/dropship-sample/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order: id }) });
+      const r = await fetch("/api/dropship-sample/pay", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(25000), body: JSON.stringify({ order: id }) });
       const j = (await r.json().catch(() => ({}))) as OnlineCheckout;
       if (!j.ok) {
         if (j.code === "paid") { setState("paid"); return; }
-        setErr(j.message || "Online checkout could not be started. Nothing was charged."); return;
+        setErr(j.message || "Check the order status before retrying."); return;
       }
       const here = new URL(window.location.href);
       await goToHostedPayment(j, { successUrl: here.toString(), cancelUrl: here.toString(), country: country ?? undefined });
-    } catch { setErr("The payment page could not be opened. Try again in a moment."); setPaying(false); }
+    } catch { setErr("The payment page could not be opened. Check your order before retrying."); }
+    finally { lock.current=false; setPaying(false); }
   };
 
   if (paid) {

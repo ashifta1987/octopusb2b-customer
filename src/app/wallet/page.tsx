@@ -106,7 +106,7 @@ export default async function WalletPage() {
           {w.reference && (
             <Card title="Wallet reference">
               <div className="font-mono text-[13px] font-semibold text-heading">{w.reference}</div>
-              <p className="mt-1 text-[12px] text-[#6B7280]">Quote this on bank transfers and when you contact us about the wallet.</p>
+              <p className="mt-1 text-[12px] text-[#6B7280]">Use this when contacting support. For a bank transfer, use the TU- reference on your top-up request.</p>
             </Card>
           )}
 

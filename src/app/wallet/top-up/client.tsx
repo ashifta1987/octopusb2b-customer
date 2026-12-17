@@ -19,7 +19,8 @@ export function TopupForm({
   const usd = (c: number) => money(c, currency);
   const [state, action, pending] = useActionState<TopupState, FormData>(requestTopup, null);
   const [raw, setRaw] = useState(initialAmount);
-  const amountMinor = Math.round((Number(raw) || 0) * 100);
+  const minor = /^\d{1,9}(?:\.\d{1,2})?$/.test(raw) ? Math.round(Number(raw)*100) : 0;
+  const amountMinor = minor>=100 ? minor : 0;
 
   if (state?.ok) {
     return (
@@ -57,12 +58,14 @@ export function TopupForm({
             name="amount"
             inputMode="decimal" pattern="[0-9]{1,9}([.][0-9]{1,2})?"
             required
+            aria-invalid={!!raw && !amountMinor}
+            aria-describedby="amount-note"
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
             placeholder="0.00"
             className="mt-1 h-9 w-48 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] tabular-nums"
           />
-          <p className="mt-1 text-[11px] text-[#6B7280]">Minimum 1.00. Credited in {currency}, the wallet&apos;s currency.</p>
+          <p id="amount-note" className="mt-1 text-[11px] text-[#6B7280]">Enter at least 1.00 {currency} with up to two decimal places.</p>
         </section>
 
         <section className="rounded-card border border-line bg-white p-4">
@@ -139,7 +142,7 @@ export function TopupForm({
           </div>
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || !amountMinor}
             className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? "Recording…" : "Request top-up"}
