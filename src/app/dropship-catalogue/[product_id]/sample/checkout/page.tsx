@@ -1,6 +1,6 @@
 import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
-import { SampleCheckout, type SavedAddress } from "@/components/catalogue/SampleCheckout";
+import { SampleCheckout, type RememberedDelivery, type SavedAddress } from "@/components/catalogue/SampleCheckout";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { isObj } from "@/lib/untyped";
@@ -19,6 +19,21 @@ const uuid = (v: string | undefined) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : n
 export const metadata: Metadata = { title: "Sample checkout · Dropship · Octopus B2B" };
 
 /** Pay for a sample from the wallet at the live price chosen on the sample page. */
+const txt = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+function rememberDelivery(rows: { order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[], country: string): RememberedDelivery | null {
+  const latest = rows[0];
+  if (!latest) return null;
+  const same = rows.find((r) => r.destination_country === country) ?? null;
+  const raw = same?.shipping_address;
+  const a = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  const address = a && txt(a.line1) && txt(a.city)
+    ? { line1: txt(a.line1), line2: txt(a.line2), city: txt(a.city, 80), region: txt(a.region, 80), postalCode: txt(a.postal_code, 20) }
+    : null;
+  const name = txt(latest.buyer_name, 80);
+  if (!name && !address) return null;
+  return { name, phone: txt(latest.buyer_phone, 32), address, orderNumber: (same ?? latest).order_number };
+}
+
 export default async function SampleCheckoutPage({ params, searchParams }: { params: Promise<{ product_id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { product_id: id } = await params;
   const sp = await searchParams;
@@ -36,7 +51,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   }
   const countryLabel = countryName(country);
 
-  const [countries, walletRes, addrRes, orgRes, optRes, provRes] = await Promise.all([
+  const [countries, walletRes, addrRes, orgRes, optRes, provRes, lastRes] = await Promise.all([
     rpc(supabase, "get_dropship_countries"),
     rpc(supabase, "my_wallet_summary"),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
@@ -45,8 +60,14 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     // dropship and an online provider enabled; otherwise wallet only.
     supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
     supabase.from("payment_provider_settings").select("provider").eq("enabled", true).neq("provider", "mock").limit(1),
+    // Memory: the most recent sample orders (cancelled ones excluded) — the
+    // latest gives the recipient; the latest to this country gives the address.
+    supabase.from("store_orders").select("order_number, buyer_name, buyer_phone, shipping_address, destination_country")
+      .eq("kind", "sample").is("cancelled_at", null).order("created_at", { ascending: false }).limit(12)
+      .returns<{ order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[]>(),
   ]);
   const onlinePayments = optRes.data?.enabled === true && (provRes.data?.length ?? 0) > 0;
+  const remembered = rememberDelivery(lastRes.data ?? [], country);
   const served = (countries.data ?? []).filter((c) => c.has_active_routes).map((c) => c.country);
   const loadCountry = served.includes(country) ? country : served[0];
   const { data } = loadCountry ? await rpc(supabase, "get_dropship_product", { p_product_id: id, p_country: loadCountry }) : { data: null };
@@ -89,6 +110,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             productHref={productHref}
             email={user.email ?? null}
             onlinePayments={onlinePayments}
+            remembered={remembered}
           />
         )}
       </div>

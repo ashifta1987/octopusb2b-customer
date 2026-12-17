@@ -9,6 +9,13 @@ import { Flag } from "./DestinationPicker";
 type Option = { serviceCode: string; serviceName: string; shipping: number; daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null; subtotal: number; vat: number; total: number };
 type Quote = { quoteId: string | null; title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; sampleFee: number; postcode: string | null; country: string; options: Option[] };
 export type SavedAddress = { id: string; label: string | null; line1: string; line2: string | null; city: string; region: string | null; postal_code: string | null; country: string; is_default: boolean };
+/** Recipient and address from the merchant's last (non-cancelled) sample order. */
+export type RememberedDelivery = {
+  name: string; phone: string;
+  /** Present only when the last order went to the same country as this one. */
+  address: { line1: string; line2: string; city: string; region: string; postalCode: string } | null;
+  orderNumber: string;
+};
 
 function usd(c: number) {
   return `US$ ${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -24,20 +31,25 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
  */
 type PayMode = "wallet" | "online";
 
-export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments }: {
+export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, remembered }: {
   productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
   wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
-  email: string | null; onlinePayments: boolean;
+  email: string | null; onlinePayments: boolean; remembered: RememberedDelivery | null;
 }) {
   const [q, setQ] = useState<Quote | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [err, setErr] = useState<string>("");
   const [picked, setPicked] = useState(service);
   const preset = addresses.find((a) => a.country === country) ?? addresses.find((a) => a.is_default) ?? addresses[0] ?? null;
+  // Memory: the last sample order's recipient (and, for the same country, its
+  // address) is filled in and shown as a card; the merchant can edit anything.
+  const mem = remembered?.address ? remembered : null;
   const [addr, setAddr] = useState({
-    name: companyName, phone: "", line1: preset?.line1 ?? "", line2: preset?.line2 ?? "", city: preset?.city ?? "",
-    region: preset?.region ?? "", postalCode: postcode || preset?.postal_code || "", country,
+    name: remembered?.name || companyName, phone: remembered?.phone || "",
+    line1: mem?.address?.line1 ?? preset?.line1 ?? "", line2: mem?.address?.line2 ?? preset?.line2 ?? "", city: mem?.address?.city ?? preset?.city ?? "",
+    region: mem?.address?.region ?? preset?.region ?? "", postalCode: postcode || mem?.address?.postalCode || preset?.postal_code || "", country,
   });
+  const [editing, setEditing] = useState(!mem);
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState<{ message: string; shortfall?: number; orderId?: string } | null>(null);
   const [done, setDone] = useState<{ orderNumber: string; total: number; balance: number | null } | null>(null);
@@ -175,10 +187,25 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
         </section>
 
         <section className="rounded-card border border-line bg-white">
-          <div className="border-b border-line px-4 py-3">
-            <h2 className="text-[15px] font-bold text-heading">Deliver to</h2>
-            <p className="text-[12px] text-[#6B7280]">{preset ? "Prefilled from your saved company address — change anything you need." : "Where the sample should be delivered."}</p>
+          <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+            <div>
+              <h2 className="text-[15px] font-bold text-heading">Deliver to</h2>
+              <p className="text-[12px] text-[#6B7280]">
+                {mem ? `Remembered from your last sample order (${mem.orderNumber}).` : preset ? "Prefilled from your saved company address — change anything you need." : "Where the sample should be delivered."}
+              </p>
+            </div>
+            {mem && !editing && (
+              <button type="button" onClick={() => setEditing(true)} className="inline-flex h-8 shrink-0 items-center rounded-button border border-[#CBD2DC] bg-white px-3 text-[12px] font-semibold text-heading hover:bg-[#F5F7FA]">Edit</button>
+            )}
           </div>
+          {mem && !editing ? (
+            <address className="not-italic px-4 py-3 text-[13px] leading-5 text-heading">
+              <div className="font-semibold">{addr.name}{addr.phone ? <span className="font-normal text-[#6B7280]"> · {addr.phone}</span> : null}</div>
+              <div>{addr.line1}{addr.line2 ? `, ${addr.line2}` : ""}</div>
+              <div>{[addr.city, addr.region, addr.postalCode].filter(Boolean).join(", ")}</div>
+              <div className="flex items-center gap-1.5"><Flag code={country} /> {countryLabel}</div>
+            </address>
+          ) : (
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             <label className="block text-[12px] font-semibold text-heading">Recipient name<input className={field} value={addr.name} onChange={(e) => setAddr({ ...addr, name: e.target.value })} autoComplete="name" required /></label>
             <label className="block text-[12px] font-semibold text-heading">Phone<input className={field} value={addr.phone} onChange={(e) => setAddr({ ...addr, phone: e.target.value })} autoComplete="tel" placeholder="For the courier" /></label>
@@ -188,7 +215,13 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
             <label className="block text-[12px] font-semibold text-heading">State / region<input className={field} value={addr.region} onChange={(e) => setAddr({ ...addr, region: e.target.value })} autoComplete="address-level1" /></label>
             <label className="block text-[12px] font-semibold text-heading">Postcode<input className={field} value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value })} autoComplete="postal-code" /></label>
             <div className="block text-[12px] font-semibold text-heading">Country<div className={`${field} flex items-center gap-2 bg-[#FAFBFD]`}><Flag code={country} /> {countryLabel}</div></div>
+            {mem && (
+              <div className="sm:col-span-2 flex justify-end">
+                <button type="button" onClick={() => setEditing(false)} disabled={!addressOk} className="inline-flex h-8 items-center rounded-button bg-primary px-3 text-[12px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">Done</button>
+              </div>
+            )}
           </div>
+          )}
         </section>
       </div>
 
