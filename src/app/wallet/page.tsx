@@ -2,7 +2,7 @@ import {Statements} from "./Statements";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
 import { Card } from "@/components/detail";
-import { NoCompanyState, SignInState } from "@/components/states";
+import { WalletAccess } from "@/app/wallet/access";
 import { getViewer } from "@/lib/viewer";
 import { money } from "@/lib/status";
 import { loadDueOnOrders, loadWallet } from "@/lib/wallet";
@@ -17,7 +17,7 @@ export default async function WalletPage() {
     return (
       <Shell>
         <h1 className="text-[19px] leading-7 font-bold text-heading">Wallet</h1>
-        {!user ? <SignInState what="your wallet" /> : <NoCompanyState what="Wallets" />}
+        <WalletAccess />
       </Shell>
     );
   }
