@@ -1,0 +1,162 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
+import { Flag } from "./DestinationPicker";
+
+type Variant = { id: string; label: string; stock: number | null };
+type Option = {
+  serviceCode: string; serviceName: string; shipping: number;
+  daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null;
+  subtotal: number; vat: number; total: number;
+};
+type Quote = { title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; parcelG: number; postcode: string | null; options: Option[] };
+
+function usd(c: number) {
+  return `US$ ${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
+ * Sample order form priced live: variant and quantity here, destination and
+ * postcode from the bar above (URL). Every change re-quotes; the merchant picks
+ * a service and sends the request with the quoted figures attached.
+ */
+export function SampleQuote({ productId, title, variants, country, countryLabel, postcode, postcodeNeeded, initialVariant, initialQty }: {
+  productId: string; title: string; variants: Variant[]; country: string; countryLabel: string;
+  postcode: string; postcodeNeeded: boolean; initialVariant?: string; initialQty?: number;
+}) {
+  const [variant, setVariant] = useState(initialVariant && variants.some((v) => v.id === initialVariant) ? initialVariant : variants[0]?.id ?? "");
+  const [qty, setQty] = useState(initialQty && [1, 2, 3].includes(initialQty) ? initialQty : 1);
+  const [picked, setPicked] = useState<string>("");
+  const [state, setState] = useState<{ phase: "idle" | "loading" | "ready" | "error"; quote?: Quote; error?: string }>({ phase: "idle" });
+
+  const blocked = postcodeNeeded && !postcode;
+  const body = useMemo(() => JSON.stringify({ product: productId, variant, qty, country, postcode }), [productId, variant, qty, country, postcode]);
+
+  useEffect(() => {
+    if (!variant || blocked) { setState({ phase: "idle" }); return; }
+    const ctl = new AbortController();
+    setState({ phase: "loading" });
+    (async () => {
+      try {
+        const r = await fetch("/api/dropship-sample/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: ctl.signal });
+        if (ctl.signal.aborted) return;
+        const j = (await r.json().catch(() => ({}))) as Partial<Quote> & { error?: string };
+        if (!r.ok) {
+          const msg = {
+            verification: "Live prices are shown once your company is verified.",
+            limited: "Too many price checks in a minute — try again shortly.",
+            restricted: "This product cannot be quoted automatically (restricted goods or missing box size). Ask us and we will price it by hand.",
+            postcode: "Enter a postcode for this destination.",
+            company: "Samples are ordered by a single company account.",
+          }[j.error ?? ""] ?? "Live prices are unavailable right now. Try again in a moment.";
+          setState({ phase: "error", error: msg });
+          return;
+        }
+        const q = j as Quote;
+        setState({ phase: "ready", quote: q });
+        setPicked((prev) => (q.options.some((o) => o.serviceCode === prev) ? prev : q.options[0]?.serviceCode ?? ""));
+      } catch {
+        if (!ctl.signal.aborted) setState({ phase: "error", error: "Live prices are unavailable right now. Try again in a moment." });
+      }
+    })();
+    return () => ctl.abort();
+  }, [body, variant, blocked]);
+
+  const q = state.quote;
+  const chosen = q?.options.find((o) => o.serviceCode === picked) ?? q?.options[0] ?? null;
+  const field = "h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
+
+  const requestHref = q && chosen
+    ? "/support/new?" + new URLSearchParams({
+        sample: productId, item: title, variant: q.variant.id, market: country, qty: String(q.qty),
+        method: chosen.serviceName, terms: dutyLabel(chosen.dutyTerms).short,
+        price: `${usd(chosen.total)} (goods ${usd(q.goods * q.qty)} + processing ${usd(q.processing * q.qty)} + shipping ${usd(chosen.shipping)}${chosen.vat ? ` + VAT ${usd(chosen.vat)}` : ""})`,
+        ...(q.postcode ? { postcode: q.postcode } : {}),
+      }).toString()
+    : null;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 rounded-card border border-line bg-white p-4 sm:grid-cols-2">
+        <label className="block text-[12px] font-semibold text-heading">Variant
+          <select className={`${field} mt-1 font-normal`} value={variant} onChange={(e) => setVariant(e.target.value)}>
+            {variants.map((v) => <option key={v.id} value={v.id}>{v.label}{v.stock != null ? ` · ${v.stock} on hand` : ""}</option>)}
+          </select>
+        </label>
+        <label className="block text-[12px] font-semibold text-heading">Quantity
+          <select className={`${field} mt-1 font-normal`} value={qty} onChange={(e) => setQty(Number(e.target.value))}>
+            <option value={1}>1 piece</option><option value={2}>2 pieces</option><option value={3}>3 pieces</option>
+          </select>
+        </label>
+        <p className="text-[12px] text-[#6B7280] sm:col-span-2">
+          Samples ship from Foshan to <span className="inline-flex items-center gap-1 align-middle"><Flag code={country} /> <b className="font-semibold text-heading">{countryLabel}</b></span>
+          {postcode ? <> · postcode <b className="font-semibold text-heading">{postcode}</b></> : null}. Change the destination or postcode above.
+        </p>
+      </div>
+
+      <section className="rounded-card border border-line bg-white">
+        <div className="border-b border-line px-4 py-3">
+          <h2 className="text-[15px] font-bold text-heading">Delivery options · live prices</h2>
+          <p className="text-[12px] text-[#6B7280]">Pick a service. The delivered price is goods + Octopus processing + shipping{q?.options.some((o) => o.vat) ? " + VAT" : ""}, for the whole sample order.</p>
+        </div>
+        <div className="p-4">
+          {blocked && <p className="text-[13px] text-[#B45309]">Enter a postcode above — carriers price {countryLabel} by postcode.</p>}
+          {state.phase === "loading" && (
+            <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}<p className="text-[12px] text-[#6B7280]">Checking live carrier prices…</p></div>
+          )}
+          {state.phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{state.error}</p>}
+          {state.phase === "ready" && q && q.options.length === 0 && <p className="text-[13px] text-[#6B7280]">No carrier service currently prices this parcel to {countryLabel}. <Link className="font-semibold text-primary" href={`/support/new?sample=${productId}`}>Ask us to quote it</Link>.</p>}
+          {state.phase === "ready" && q && q.options.length > 0 && (
+            <div role="radiogroup" aria-label="Delivery service" className="grid gap-2">
+              {q.options.map((o, i) => {
+                const on = (chosen?.serviceCode ?? "") === o.serviceCode;
+                const d = dutyLabel(o.dutyTerms);
+                return (
+                  <label key={o.serviceCode} className={`flex cursor-pointer items-center gap-3 rounded-card border p-3 ${on ? "border-[#102e54] shadow-[0_0_0_3px_#E3ECF8]" : "border-line hover:border-[#9FB0CC]"}`}>
+                    <input type="radio" name="service" className="sr-only" checked={on} onChange={() => setPicked(o.serviceCode)} />
+                    <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-[#102e54]" : "border-[#CBD2DC]"}`}>{on && <span className="h-2 w-2 rounded-full bg-[#102e54]" />}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-heading">
+                        {o.serviceName}
+                        {i === 0 && q.options.length > 1 && <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">Cheapest</span>}
+                        <span title={d.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span>
+                      </span>
+                      <span className="mt-0.5 block text-[12px] text-[#6B7280]">
+                        {o.daysMin != null && o.daysMax != null ? `${o.daysMin}–${o.daysMax} days after dispatch · ` : ""}shipping {usd(o.shipping)}{o.vat ? ` · VAT ${usd(o.vat)}` : ""}
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-[17px] font-bold tabular-nums text-heading">{usd(o.total)}</span>
+                      <span className="block text-[11px] text-[#6B7280]">delivered, {q.qty} pc</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {q && chosen && (
+        <section className="rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-4">
+          <h2 className="text-[15px] font-bold text-heading">
+            {q.qty} × {q.variant.label} to {countryLabel} · {chosen.serviceName}
+          </h2>
+          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-4">
+            <div><dt className="text-[#6B7280]">Goods</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.goods * q.qty)}</dd></div>
+            <div><dt className="text-[#6B7280]">Octopus processing</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.processing * q.qty)}</dd></div>
+            <div><dt className="text-[#6B7280]">Shipping</dt><dd className="font-semibold tabular-nums text-heading">{usd(chosen.shipping)}</dd></div>
+            <div><dt className="text-[#6B7280]">{chosen.vat ? "Total incl. VAT" : "Total"}</dt><dd className="text-[17px] font-bold tabular-nums text-heading">{usd(chosen.total)}</dd></div>
+          </dl>
+          <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} Live price at the time of the request; we confirm it before anything is charged. Your wallet is not charged here.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link href={requestHref!} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Request this sample</Link>
+            <span className="text-[12px] text-[#6B7280]">Opens a request with these figures for our team to confirm.</span>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
