@@ -90,7 +90,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
         { label: "Checkout" },
       ]} />
       <div className="customer-title flex flex-col !items-start gap-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample checkout · pay from your wallet or online</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample checkout · delivery and payment</div>
         <h1 className="text-heading">{qty} × {v ? [v.sku, v.options].filter(Boolean).join(" ") : "sample"} · {title}</h1>
       </div>
 
@@ -100,7 +100,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             This sample cannot be ordered from this account. <Link href={`${productHref}/sample`} className="font-semibold text-primary">Back to the sample page</Link>
           </p>
         ) : (
-          <SampleCheckout key={[id,variant,qty,service,country,postcode].join(":")}
+          <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[id,variant,qty,service,country,postcode].join(":")}
             sandbox={sandbox}
             productId={id}
             country={country}
@@ -122,4 +122,3 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     </Shell>
   );
 }
-

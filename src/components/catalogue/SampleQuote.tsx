@@ -6,12 +6,8 @@ import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 import { Flag } from "./DestinationPicker";
 
 type Variant = { id: string; label: string; stock: number | null };
-type Option = {
-  serviceCode: string; serviceName: string; shipping: number;
-  daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null;
-  subtotal: number; vat: number; total: number;
-};
-type Quote = { expiresAt: string; quoteId: string | null; title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; sampleFee: number; parcelG: number; postcode: string | null; options: Option[] };
+import { carryPrice, type SamplePrice as Quote } from "@/lib/sample-quote-handoff";
+
 
 function usd(c: number) {
   return `US$ ${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -22,14 +18,14 @@ function usd(c: number) {
  * postcode from the bar above (URL). Every change re-quotes; the merchant picks
  * a service and sends the request with the quoted figures attached.
  */
-export function SampleQuote({ productId, title, variants, country, countryLabel, postcode, postcodeNeeded, initialVariant, initialQty }: {
-  productId: string; title: string; variants: Variant[]; country: string; countryLabel: string;
+export function SampleQuote({ scope, productId, title, variants, country, countryLabel, postcode, postcodeNeeded, initialVariant, initialQty }: {
+  scope: string; productId: string; title: string; variants: Variant[]; country: string; countryLabel: string;
   postcode: string; postcodeNeeded: boolean; initialVariant?: string; initialQty?: number;
 }) {
   const [variant, setVariant] = useState(initialVariant && variants.some((v) => v.id === initialVariant) ? initialVariant : variants[0]?.id ?? "");
   const [qty, setQty] = useState(initialQty && [1, 2, 3].includes(initialQty) ? initialQty : 1);
   const [picked, setPicked] = useState<string>("");
-  const [state, setState] = useState<{ phase: "idle" | "loading" | "ready" | "error"; quote?: Quote; error?: string }>({ phase: "idle" });
+  const [state, setState] = useState<{ phase: "idle" | "loading" | "ready" | "error"; quote?: Quote; received?: number; error?: string }>({ phase: "idle" });
 
   const blocked = postcodeNeeded && !postcode;
   const body = useMemo(() => JSON.stringify({ product: productId, variant, qty, country, postcode }), [productId, variant, qty, country, postcode]);
@@ -56,7 +52,7 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
           return;
         }
         const q = j as Quote;
-        setState({ phase: "ready", quote: q });
+        setState({ phase: "ready", quote: q, received: Date.now() });
         setPicked((prev) => (q.options.some((o) => o.serviceCode === prev) ? prev : q.options[0]?.serviceCode ?? ""));
       } catch {
         if (!ctl.signal.aborted) setState({ phase: "error", error: "Live prices are unavailable right now. Try again in a moment." });
@@ -65,7 +61,7 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
     return () => ctl.abort();
   }, [body, variant, blocked]);
 
-  const q = state.quote?.qty===qty && state.quote.variant.id===variant && (state.quote.postcode ?? "")===(postcode ?? "") ? state.quote : undefined;
+  const q = state.quote?.country===country && state.quote.qty===qty && state.quote.variant.id===variant && (state.quote.postcode ?? "")===(postcode ?? "") ? state.quote : undefined;
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? q?.options[0] ?? null;
   const field = "h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
 
@@ -149,14 +145,13 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
             <div><dt className="text-[#6B7280]">Shipping</dt><dd className="font-semibold tabular-nums text-heading">{usd(chosen.shipping)}</dd></div>
             <div><dt className="text-[#6B7280]">{chosen.vat ? "Total incl. VAT" : "Total"}</dt><dd className="text-[17px] font-bold tabular-nums text-heading">{usd(chosen.total)}</dd></div>
           </dl>
-          <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} Paid from your wallet at checkout; the price holds for 30 minutes.</p>
+          <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} We check the price again before payment.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {checkoutHref && <Link prefetch={false} href={checkoutHref} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
-            <span className="text-[12px] text-[#6B7280]">Next: delivery address and wallet payment.</span>
+            {checkoutHref && <Link prefetch={false} href={checkoutHref} onClick={() => carryPrice({ scope, productId, service: chosen.serviceCode }, q, state.received ?? 0)} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
+            <span className="text-[12px] text-[#6B7280]">Review delivery details and payment options next.</span>
           </div>
         </section>
       )}
     </div>
   );
 }
-

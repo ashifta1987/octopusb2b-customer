@@ -7,8 +7,8 @@ import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 import { goToHostedPayment, type OnlineCheckout } from "@/lib/pay-online";
 import { Flag } from "./DestinationPicker";
 
-type Option = { serviceCode: string; serviceName: string; shipping: number; daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null; subtotal: number; vat: number; total: number };
-type Quote = { expiresAt: string; quoteId: string | null; title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; sampleFee: number; postcode: string | null; country: string; options: Option[] };
+import { takePrice, type SamplePrice as Quote } from "@/lib/sample-quote-handoff";
+
 export type SavedAddress = { id: string; label: string | null; line1: string; line2: string | null; city: string; region: string | null; postal_code: string | null; country: string; is_default: boolean };
 /** Recipient and address from the merchant's last (non-cancelled) sample order. */
 export type RememberedDelivery = {
@@ -32,8 +32,8 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
  */
 type PayMode = "wallet" | "online" | "sandbox";
 
-export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, sandbox = false, remembered }: {
-  productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
+export function SampleCheckout({ scope, productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, sandbox = false, remembered }: {
+  scope: string; productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
   wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
   email: string | null; onlinePayments: boolean; sandbox?: boolean; remembered: RememberedDelivery | null;
 }) {
@@ -75,6 +75,15 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
     setPhase("loading"); setQ(null); setErr("");
     (async () => {
       try {
+        await Promise.resolve();
+        if (ctl.signal.aborted) return;
+        const recent = refresh === 0 && takePrice({ scope, productId, service, variant, qty, country, postcode: quotedPostal });
+        if (recent) {
+          setQ(recent);
+          setPicked(service);
+          setPhase("ready");
+          return;
+        }
         const r = await fetch("/api/dropship-sample/quote", {
           method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
           body: JSON.stringify({ product: productId, variant, qty, country, postcode:quotedPostal }),
@@ -93,7 +102,7 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
     })();
     return () => ctl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productId, variant, qty, country, quotedPostal, refresh]);
+  }, [scope, productId, service, variant, qty, country, quotedPostal, refresh]);
 
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? null;
   const short = chosen && wallet.available != null ? Math.max(0, chosen.total - wallet.available) : 0;
@@ -310,4 +319,3 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
     </div>
   );
 }
-
