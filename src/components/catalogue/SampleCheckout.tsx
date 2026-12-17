@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { SampleDemoCard } from "./SampleDemoCard";
 import Link from "next/link";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 import { goToHostedPayment, type OnlineCheckout } from "@/lib/pay-online";
@@ -276,10 +277,7 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
           </p>
         )}
         {mode === "sandbox" && sandbox ? (
-          <form action="/api/sample-demo/start" method="post">
-            <button type="submit" className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Test US$5.53 in sandbox</button>
-            <p className="mt-2 text-[12px] text-[#425573]">This fixed US$5.53 test ignores checkout edits. Your live order stays unpaid.</p>
-          </form>
+          <SampleDemoCard />
         ) : mode === "wallet" && short > 0 ? (
           <Link href="/wallet" className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet</Link>
         ) : (
