@@ -77,7 +77,12 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(25000), body: JSON.stringify({ ticket, parcel }),
     });
     if (!r.ok) return Response.json({ error: "live" }, { status: 503 });
-    const { options } = (await r.json()) as { options?: { serviceCode?: unknown; priceMinor?: unknown; currency?: unknown; source?: unknown; daysMin?: unknown; daysMax?: unknown; dutyTerms?: unknown }[] };
+    const { options, quoteId } = (await r.json()) as { quoteId?: unknown; options?: { serviceCode?: unknown; priceMinor?: unknown; currency?: unknown; source?: unknown; daysMin?: unknown; daysMax?: unknown; dutyTerms?: unknown }[] };
+    const quote = typeof quoteId === "string" && /^[0-9a-f-]{36}$/i.test(quoteId) ? quoteId : null;
+
+    // Flat sample fee per order, set in HQ.
+    const feeRpc = supabase as unknown as { rpc: (name: "dropship_sample_fee_cents") => Promise<{ data: number | null }> };
+    const sampleFee = Math.max(0, Number((await feeRpc.rpc("dropship_sample_fee_cents")).data ?? 0) || 0);
     const live = (Array.isArray(options) ? options : [])
       .filter((o) => o.source === "live" && o.currency === "USD" && typeof o.serviceCode === "string" && Number.isSafeInteger(o.priceMinor) && (o.priceMinor as number) > 0)
       .sort((a, b) => (a.priceMinor as number) - (b.priceMinor as number));
@@ -85,7 +90,7 @@ export async function POST(request: Request) {
     // VAT as the merchant's billing entity applies it (UAE entity → UAE VAT rules).
     const { data: entity } = await rpc(supabase, "current_legal_entity_id", { p_at: new Date().toISOString() });
     const totals = await Promise.all(live.map(async (o) => {
-      const subtotal = goods * qty + processing * qty + (o.priceMinor as number);
+      const subtotal = goods * qty + processing * qty + sampleFee + (o.priceMinor as number);
       let vat = 0;
       if (entity) {
         const t = (await rpc(supabase, "compute_uae_vat", { p_entity: entity, p_org: orgIds[0], p_subtotal_cents: subtotal })).data?.[0];
@@ -103,8 +108,8 @@ export async function POST(request: Request) {
     }));
 
     return Response.json({
-      title: p.title, variant: { id: v.id, label: [v.sku, v.options].filter(Boolean).join(" ") },
-      qty, goods, processing, parcelG: parcel.weightG, postcode: postcode || null, options: totals,
+      quoteId: quote, title: p.title, variant: { id: v.id, label: [v.sku, v.options].filter(Boolean).join(" ") },
+      qty, goods, processing, sampleFee, parcelG: parcel.weightG, postcode: postcode || null, country, options: totals,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return Response.json({ error: "live" }, { status: 503 });

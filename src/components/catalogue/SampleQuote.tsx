@@ -11,7 +11,7 @@ type Option = {
   daysMin: number | null; daysMax: number | null; dutyTerms: "DDP" | "DAP" | null;
   subtotal: number; vat: number; total: number;
 };
-type Quote = { title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; parcelG: number; postcode: string | null; options: Option[] };
+type Quote = { quoteId: string | null; title: string; variant: { id: string; label: string }; qty: number; goods: number; processing: number; sampleFee: number; parcelG: number; postcode: string | null; options: Option[] };
 
 function usd(c: number) {
   return `US$ ${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -68,12 +68,9 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? q?.options[0] ?? null;
   const field = "h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
 
-  const requestHref = q && chosen
-    ? "/support/new?" + new URLSearchParams({
-        sample: productId, item: title, variant: q.variant.id, market: country, qty: String(q.qty),
-        method: chosen.serviceName, terms: dutyLabel(chosen.dutyTerms).short,
-        price: `${usd(chosen.total)} (goods ${usd(q.goods * q.qty)} + processing ${usd(q.processing * q.qty)} + shipping ${usd(chosen.shipping)}${chosen.vat ? ` + VAT ${usd(chosen.vat)}` : ""})`,
-        ...(q.postcode ? { postcode: q.postcode } : {}),
+  const checkoutHref = q && chosen
+    ? `/dropship-catalogue/${encodeURIComponent(productId)}/sample/checkout?` + new URLSearchParams({
+        country, variant: q.variant.id, qty: String(q.qty), service: chosen.serviceCode, ...(q.postcode ? { postcode: q.postcode } : {}),
       }).toString()
     : null;
 
@@ -99,7 +96,7 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
       <section className="rounded-card border border-line bg-white">
         <div className="border-b border-line px-4 py-3">
           <h2 className="text-[15px] font-bold text-heading">Delivery options · live prices</h2>
-          <p className="text-[12px] text-[#6B7280]">Pick a service. The delivered price is goods + Octopus processing + shipping{q?.options.some((o) => o.vat) ? " + VAT" : ""}, for the whole sample order.</p>
+          <p className="text-[12px] text-[#6B7280]">Pick a service. The delivered price is goods + pick & pack + the {q?.sampleFee ? usd(q.sampleFee) + " " : ""}sample fee + shipping{q?.options.some((o) => o.vat) ? " + VAT" : ""}, for the whole sample order.</p>
         </div>
         <div className="p-4">
           {blocked && <p className="text-[13px] text-[#B45309]">Enter a postcode above — carriers price {countryLabel} by postcode.</p>}
@@ -144,16 +141,17 @@ export function SampleQuote({ productId, title, variants, country, countryLabel,
           <h2 className="text-[15px] font-bold text-heading">
             {q.qty} × {q.variant.label} to {countryLabel} · {chosen.serviceName}
           </h2>
-          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-4">
+          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-5">
             <div><dt className="text-[#6B7280]">Goods</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.goods * q.qty)}</dd></div>
-            <div><dt className="text-[#6B7280]">Octopus processing</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.processing * q.qty)}</dd></div>
+            <div><dt className="text-[#6B7280]">Pick & pack</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.processing * q.qty)}</dd></div>
+            <div><dt className="text-[#6B7280]">Sample fee</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
             <div><dt className="text-[#6B7280]">Shipping</dt><dd className="font-semibold tabular-nums text-heading">{usd(chosen.shipping)}</dd></div>
             <div><dt className="text-[#6B7280]">{chosen.vat ? "Total incl. VAT" : "Total"}</dt><dd className="text-[17px] font-bold tabular-nums text-heading">{usd(chosen.total)}</dd></div>
           </dl>
-          <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} Live price at the time of the request; we confirm it before anything is charged. Your wallet is not charged here.</p>
+          <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} Paid from your wallet at checkout; the price holds for 30 minutes.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link href={requestHref!} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Request this sample</Link>
-            <span className="text-[12px] text-[#6B7280]">Opens a request with these figures for our team to confirm.</span>
+            <Link href={checkoutHref!} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>
+            <span className="text-[12px] text-[#6B7280]">Next: delivery address and wallet payment.</span>
           </div>
         </section>
       )}
