@@ -293,7 +293,7 @@ export default async function DropshipProductPage({
         </div>
       </div>
       {otherLive.some(m=>m.parcel) && <div id="markets" className={ui.markets}><LiveMarketsTable markets={otherLive} /></div>}
-      <div className="sticky bottom-0 z-20 -mx-3.5 -mb-3.5 mt-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,37,70,0.08)] backdrop-blur @min-[640px]/workspace:hidden">
+      <div className="sticky bottom-0 z-20 -mb-3.5 mt-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,37,70,0.08)] backdrop-blur @min-[640px]/workspace:hidden">
         <div className="min-w-0">
           <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
           <div><LiveHeadline published={null} /></div>

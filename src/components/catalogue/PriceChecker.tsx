@@ -1,7 +1,7 @@
 "use client";
 
-import {useState} from "react";
-import {estimate} from "./margin";
+import {useId, useState} from "react";
+import {estimate, hundredths} from "./margin";
 import styles from "./PriceChecker.module.css";
 
 const money = (cents: number) => (cents / 100).toLocaleString("en-US", {
@@ -18,6 +18,38 @@ function Field({label, value, set, unit = "$"}: {
         placeholder="0" onChange={e => set(e.target.value)} />
     </span>
   </label>;
+}
+
+function SellingPrice({value, set}: {value:string; set:(value:string)=>void}) {
+  const id = useId();
+  const cents = hundredths(value, true);
+  const canRaise = cents < 999999999;
+  const canLower = cents > 1;
+  function step(up: boolean) {
+    if (up ? canRaise : canLower) set(((cents + (up ? 1 : -1))/100).toFixed(2));
+  }
+  return <div className={styles.field}>
+    <label htmlFor={id}>Selling price (USD)</label>
+    <span className={styles.stepper}>
+      <i aria-hidden>$</i>
+      <input id={id} inputMode="decimal" autoComplete="off" value={value}
+        placeholder="0.00" onChange={e=>set(e.target.value)}
+        onKeyDown={e=>{
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          step(e.key === "ArrowUp");
+        }}/>
+      {[true,false].map(up=>{
+        const label = (up ? "Increase" : "Decrease") + " selling price by $0.01";
+        return <button key={label} type="button" title={label} aria-label={label}
+          disabled={up ? !canRaise : !canLower} onClick={()=>step(up)}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d={up ? "M4 13l6-6 6 6" : "M4 7l6 6 6-6"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </button>;
+      })}
+    </span>
+  </div>;
 }
 
 export default function PriceChecker({landed}: {landed: number | null}) {
@@ -50,7 +82,7 @@ export default function PriceChecker({landed}: {landed: number | null}) {
           <button type="button" aria-pressed={!target} onClick={()=>changeMode(false)}>Check margin</button>
         </div>
         {target ? <Field label="Target margin (%)" unit="%" value={goal} set={setGoal}/> :
-          <Field label="Selling price (USD)" value={sale} set={setSale}/>}
+          <SellingPrice value={sale} set={setSale}/>}
         {target && <div className={styles.presets}>
           {[20,30,40,50].map(n=><button type="button" key={n} aria-pressed={goal===String(n)}
             onClick={()=>setGoal(String(n))}>{n}%</button>)}
