@@ -1,3 +1,4 @@
+import { getVercelOidcToken } from "@vercel/oidc";
 import { getViewer } from "@/lib/viewer";
 
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -20,9 +21,9 @@ export async function POST(req: Request) {
   if (!["/api/sample-demo/start", "/api/sample-demo/verify"].includes(action) || req.headers.get("origin") !== "https://app.octopusb2b.com" ||
       user?.id !== "28b1ad94-2d6a-4f9e-b685-421de5789c32" || orgIds.length !== 1 || orgIds[0] !== "cceddf27-e5d9-49a7-b853-f4361fe6cc55") return deny();
   const fail = (code="network") => Response.json({ok:false,code}, {status:502, headers});
-  const call = (op: "embedded" | "verify", body: Record<string,string>) =>
+  const call = async (op: "embedded" | "verify", body: Record<string,string>) =>
     fetch("https://octopusb2b-payments-git-feature-airwallex-demo-hk-sanford1.vercel.app/api/airwallex/test-launch?sample="+op, {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
+      method:"POST", headers:{"Content-Type":"application/json","x-vercel-trusted-oidc-idp-token":await getVercelOidcToken()}, body:JSON.stringify(body),
       redirect:"manual", cache:"no-store", signal:AbortSignal.timeout(25000)
     });
   try {
