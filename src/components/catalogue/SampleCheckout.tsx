@@ -29,12 +29,12 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
  * provider's hosted page). The server recomputes every figure from the
  * quote id; an idempotency key kept in sessionStorage makes a retry safe.
  */
-type PayMode = "wallet" | "online";
+type PayMode = "wallet" | "online" | "sandbox";
 
-export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, remembered }: {
+export function SampleCheckout({ productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, sandbox = false, remembered }: {
   productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
   wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
-  email: string | null; onlinePayments: boolean; remembered: RememberedDelivery | null;
+  email: string | null; onlinePayments: boolean; sandbox?: boolean; remembered: RememberedDelivery | null;
 }) {
   const [q, setQ] = useState<Quote | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
@@ -94,11 +94,12 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
   const short = chosen && wallet.available != null ? Math.max(0, chosen.total - wallet.available) : 0;
   const walletCovers = !!chosen && wallet.available != null && short === 0;
   // Default to the wallet when it covers the order, otherwise to paying online.
-  const mode: PayMode = payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
+  const mode: PayMode = (sandbox && (payMode === null || payMode === "sandbox")) ? "sandbox" : payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
   const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim());
-  const canPay = !!q?.quoteId && !!chosen && !paying && addressOk && (mode === "online" ? onlinePayments : short === 0);
+  const canPay = mode !== "sandbox" && !!q?.quoteId && !!chosen && !paying && addressOk && (mode === "online" ? onlinePayments : short === 0);
 
   const pay = async () => {
+    if (mode === "sandbox") return;
     if (!q?.quoteId || !chosen) return;
     setPaying(true); setPayErr(null);
     let leaving = false;
@@ -247,6 +248,16 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
                 <span className="block text-[11px] text-[#6B7280]">{short > 0 ? <span className="text-[#B45309]">Short by {usd(short)} · <Link href="/wallet" className="underline">top up</Link></span> : "Taken from your balance now; order starts at once."}</span>
               </span>
             </label>
+            {sandbox && (
+              <label className={`flex cursor-pointer items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${mode === "sandbox" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
+                <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "sandbox"} onChange={() => { setPayMode("sandbox"); setPayErr(null); }} />
+                <span>
+                  <span className="block text-[13px] font-semibold text-heading">Pay for this order · Airwallex sandbox</span>
+                  <span className="block text-[12px] text-[#425573]">Use a test card only. No charge or shipment.</span>
+                </span>
+              </label>
+            )}
+            {(!sandbox || onlinePayments) && (
             <label className={`flex items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${!onlinePayments ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${mode === "online" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
               <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "online"} disabled={!onlinePayments} onChange={() => { setPayMode("online"); setPayErr(null); }} />
               <span className="min-w-0 flex-1">
@@ -254,6 +265,7 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
                 <span className="block text-[11px] text-[#6B7280]">{onlinePayments ? "Card or local bank transfer on a secure payment page. Order starts once the payment is confirmed." : "Online payment is not available right now."}</span>
               </span>
             </label>
+            )}
           </div>
         </fieldset>
         {chosen && <p className="mt-2 text-[11px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long}</p>}
@@ -263,14 +275,19 @@ export function SampleCheckout({ productId, country, countryLabel, postcode, var
             {payErr.orderId && <> <Link href={`/dropship-catalogue/sample/done?order=${payErr.orderId}`} className="font-semibold underline">Pay for the order</Link>.</>}
           </p>
         )}
-        {mode === "wallet" && short > 0 ? (
+        {mode === "sandbox" && sandbox ? (
+          <form action="/api/sample-demo/start" method="post">
+            <button type="submit" className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Test US$5.53 in sandbox</button>
+            <p className="mt-2 text-[12px] text-[#425573]">This fixed US$5.53 test ignores checkout edits. Your live order stays unpaid.</p>
+          </form>
+        ) : mode === "wallet" && short > 0 ? (
           <Link href="/wallet" className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet</Link>
         ) : (
           <button type="button" onClick={pay} disabled={!canPay} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
             {paying ? (mode === "online" ? "Opening payment page…" : "Placing order…") : chosen ? (mode === "online" ? `Pay ${usd(chosen.total)} online` : `Pay ${usd(chosen.total)} from wallet`) : "Pay"}
           </button>
         )}
-        <p className="mt-2 text-[11px] text-[#6B7280]">{mode === "online" ? "You will be taken to the payment page and brought back after paying. Once confirmed, we" : "Paid on order; we"} book the carrier and ship from Foshan. Goods are not returnable as samples.</p>
+        {mode !== "sandbox" && <p className="mt-2 text-[11px] text-[#6B7280]">{mode === "online" ? "You will be taken to the payment page and brought back after paying. Once confirmed, we" : "Paid on order; we"} book the carrier and ship from Foshan. Goods are not returnable as samples.</p>}
       </aside>
     </div>
   );
