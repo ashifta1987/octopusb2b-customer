@@ -6,6 +6,8 @@ for (const owner of [true,false]) {
   for (const state of ["rejected","more_info"]) assert.equal(notice(state,owner)?.link,owner ? "Review feedback" : "View status");
   assert.equal(notice("not_started",owner)?.link,owner ? "Start verification" : "View status");
   assert.equal(notice("unknown",owner)?.link,"Check status");
-  assert.equal(notice("multiple",owner)?.href,"/support/new");
+  const selector = notice("multiple",owner);
+  assert.equal(selector?.href,"/verification");
+  assert.equal(selector?.link,"Choose company");
   assert.equal(notice("setup",owner)?.href,"/settings#company");
 }
