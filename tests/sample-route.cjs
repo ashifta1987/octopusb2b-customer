@@ -120,3 +120,12 @@ test("a bare Airwallex return URL is never a working checkout",async()=>{
  },{SAMPLE_HOSTED_PAYMENTS_ENABLED:"true"},async()=>Response.json({provider:"airwallex",redirectUrl:"https://example.invalid/?awx_intent=int_test"}))
  assert.equal((await startSampleOnlineCheckout("test","id","https://example.invalid")).code,"review")
 })
+test("unpaid sample list uses the customer-readable columns and excludes cancellations",()=>{
+  const page=readFileSync("src/app/pay/page.tsx","utf8")
+  const list=page.slice(page.indexOf('from("store_orders")'),page.indexOf("const refs="))
+  assert.match(list,/\.in\("org_id",orgIds\)/)
+  assert.match(list,/\.eq\("kind","sample"\)/)
+  assert.match(list,/\.eq\("payment_state","unpaid"\)/)
+  assert.match(list,/\.is\("cancelled_at",null\)/)
+  assert.doesNotMatch(list,/is_test/)
+})

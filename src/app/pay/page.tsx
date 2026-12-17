@@ -18,7 +18,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<{pag
   supabase.from("payments").select("id,order_id,purpose,method,amount_cents,currency,status,created_at,confirmed_at",{count:"exact"}).in("org_id",orgIds).order("created_at",{ascending:false}).order("id").range((page-1)*30,page*30-1).returns<Payment[]>(),
   supabase.from("orders").select("code,status,total_cents,paid_cents,currency,deposit_cents,balance_due_at").in("org_id",orgIds).in("status",["pi_issued","deposit_pending","balance_pending"]).order("created_at",{ascending:false}).returns<Due[]>(),
   supabase.from("store_orders").select("id,order_number,total_cents").in("org_id",orgIds)
-   .eq("kind","sample").eq("payment_state","unpaid").is("cancelled_at",null).eq("is_test",false)
+   .eq("kind","sample").eq("payment_state","unpaid").is("cancelled_at",null)
    .order("created_at",{ascending:false}).returns<{id:string;order_number:string;total_cents:number}[]>()
  ]);
  const refs=await orderRefs(supabase,(payments.data??[]).map(p=>p.order_id),"payments");
