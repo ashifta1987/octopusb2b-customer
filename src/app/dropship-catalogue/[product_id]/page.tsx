@@ -8,6 +8,9 @@ import { rpc } from "@/lib/rpc";
 import { methodLabel, readDropshipProduct } from "@/lib/dropship";
 import { LandedPanel, ShippingEstimate, type Freight, type LaneRow } from "./client";
 import { DestinationPicker, Flag } from "@/components/catalogue/DestinationPicker";
+import { LiveHeadline, LiveHeadlineSub, LiveMarketsTable, ProductLiveRates, type LiveMarket } from "@/components/catalogue/ProductLiveRates";
+import { samplePostcode } from "@/lib/sample-postcodes";
+import { needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
 import { cookies } from "next/headers";
 import { cache } from "react";
@@ -235,8 +238,32 @@ export default async function DropshipProductPage({
 
   const sampleHref = `/dropship-catalogue/${encodeURIComponent(id)}/sample?country=${country}`;
 
+  // Live prices: the current market when it has no published lane, plus the
+  // key markets merchants compare (skipping any that already have a lane).
+  // Postcode markets get a representative city postcode, said on the row.
+  const withPostcode = (c: string): { parcel: LiveMarket["parcel"]; note: string | null } => {
+    if (!trial) return { parcel: null, note: null };
+    const base = { ...trial, country: c };
+    if (!needsPostcode(c)) return { parcel: base, note: null };
+    if (c === country && validPostcode(c, postcode) && postcode) return { parcel: { ...base, postcode }, note: `postcode ${postcode}` };
+    const sample = samplePostcode(c);
+    return sample ? { parcel: { ...base, postcode: sample.postcode }, note: `${sample.place} ${sample.postcode}` } : { parcel: null, note: "postcode needed" };
+  };
+  const KEY_MARKETS = ["GB", "US", "AE", "DE", "FR", "AU", "CA", "SA", "IN", "NL", "IT", "ES"];
+  const currentLive: LiveMarket[] = lanes.length === 0 ? [{ country, label: countryLabel, ...withPostcode(country) }] : [];
+  const otherLive: LiveMarket[] = KEY_MARKETS
+    .filter((c) => c !== country && !routeRows.some((r) => r.country === c) && markets.some((m) => m.country === c))
+    .map((c) => ({ country: c, label: countryName(c) ?? c, ...withPostcode(c) }));
+  const liveMarkets = [...currentLive, ...otherLive];
+  const publishedLanded = bestLanded != null ? usdCents(bestLanded) : null;
+  // Postcode markets: start the live check with a representative postcode so
+  // a price appears at once; the merchant can replace it in the form.
+  const estimatePostcode = postcode || (needsPostcode(country) ? samplePostcode(country)?.postcode ?? "" : "");
+  const currentNote = currentLive[0]?.note ?? null;
+
   return (
     <Shell>
+      <ProductLiveRates current={country} markets={liveMarkets} goodsCents={unitCents} processingCents={processingCents}>
       <Breadcrumb items={[...crumbs, { label: title }]} />
 
       {/* ───────── Hero: title band first (what is it), then photo, the four
@@ -274,12 +301,11 @@ export default async function DropshipProductPage({
           <div className="flex min-w-0 flex-col gap-4">
             <dl className="grid grid-cols-2 gap-2 @min-[520px]/workspace:grid-cols-4">
               <HeroStat label="Goods price" value={unitCents != null ? usdCents(unitCents) : "—"} sub="per piece, ex-works" />
-              <HeroStat
-                label={`Landed · ${country}`}
-                value={bestLanded != null ? usdCents(bestLanded) : "—"}
-                sub={bestLanded != null ? "from, per piece" : "see estimate"}
-                accent
-              />
+              <div className="min-w-0 rounded-control border border-[#BFD3EE] bg-[#EEF4FC] px-3 py-2">
+                <dt className="text-[11px] leading-4 text-[#6B7280]">Landed · {country}</dt>
+                <dd><LiveHeadline published={publishedLanded} /></dd>
+                <dd className="text-[11px] leading-4 text-[#6B7280]"><LiveHeadlineSub published={bestLanded != null ? "from, per piece" : null} fallback="see estimate" /></dd>
+              </div>
               <HeroStat label="Available" value={onHand != null ? onHand.toLocaleString() : "—"} sub="pcs in Foshan" />
               <HeroStat
                 label={doorKnown ? "At the door" : "Transit"}
@@ -304,16 +330,14 @@ export default async function DropshipProductPage({
           <div className="flex items-end justify-between gap-4 @min-[720px]/workspace:justify-end @min-[720px]/workspace:text-right">
             <div>
               <div className="text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
-              <div className="text-[22px] leading-7 font-bold text-heading tabular-nums">
-                {bestLanded != null ? usdCents(bestLanded) : "—"}
-              </div>
+              <div><LiveHeadline published={publishedLanded} size="lg" note={currentNote} /></div>
             </div>
             {lanes.length > 0 ? (
               <span className="rounded-full bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#047857]">
                 {lanes.length} {lanes.length === 1 ? "route" : "routes"}
               </span>
             ) : (
-              <span className="rounded-full bg-[#FFF7ED] px-2 py-1 text-[11px] font-semibold text-[#B45309]">Estimate only</span>
+              <span className="rounded-full bg-[#FFF7ED] px-2 py-1 text-[11px] font-semibold text-[#B45309]">No published route</span>
             )}
           </div>
         </div>
@@ -344,12 +368,12 @@ export default async function DropshipProductPage({
                         <span className="text-[11px] font-normal text-[#6B7280] group-open:hidden">Optional</span>
                       </summary>
                       <p className="my-2 text-[12px] text-[#6B7280]">This comparison does not change your published route or its terms.</p>
-                      <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} postcode={postcode} processing={processingCents} manualStart />
+                      <ShippingEstimate trial={trial} quotes={[]} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? null} postcode={estimatePostcode} processing={processingCents} manualStart />
                     </details>
                   )}
                 </>
               ) : (
-                <ShippingEstimate trial={trial} key={id + country + postcode} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} postcode={postcode} processing={processingCents} />
+                <ShippingEstimate trial={trial} key={id + country + postcode} quotes={quotes} destination={countryLabel} goods={unitCents} grams={packed?.referenceG ?? p.weightG ?? null} postcode={estimatePostcode} processing={processingCents} />
               )}
 
               <div className="mt-4 space-y-1.5 text-[12px] text-[#6B7280]">
@@ -363,6 +387,8 @@ export default async function DropshipProductPage({
               </div>
             </div>
           </section>
+
+          <LiveMarketsTable markets={otherLive} />
 
           {lanes.length > 0 && otherRoutes.length > 0 && (
             <section className="rounded-card border border-line bg-white">
@@ -480,10 +506,11 @@ export default async function DropshipProductPage({
       <div className="sticky bottom-0 z-20 -mx-3.5 -mb-3.5 mt-4 flex items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,37,70,0.08)] backdrop-blur @min-[640px]/workspace:hidden">
         <div className="min-w-0">
           <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
-          <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">{bestLanded != null ? usdCents(bestLanded) : "—"}</div>
+          <div><LiveHeadline published={publishedLanded} /></div>
         </div>
         <ButtonLink href={sampleHref} primary>Order a sample</ButtonLink>
       </div>
+      </ProductLiveRates>
     </Shell>
   );
 }

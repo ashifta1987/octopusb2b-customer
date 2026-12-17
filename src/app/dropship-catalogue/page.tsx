@@ -22,6 +22,7 @@ import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
 import { DestinationOnboarding } from "@/components/catalogue/DestinationOnboarding";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
+import { samplePostcode } from "@/lib/sample-postcodes";
 import { LiveLanded, LiveRatesProvider, LiveRatesStatus, type LiveItem } from "@/components/catalogue/LiveRates";
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
@@ -184,7 +185,8 @@ async function Catalogue({
     }, row.dimensions_cm, country);
     const trial = packed?.trial ?? null;
     const needPc = needsPostcode(country);
-    const parcel = trial && (!needPc || validPostcode(country, postcode)) ? { ...trial, ...(postcode ? { postcode } : {}) } : null;
+    const pc = needPc ? (postcode && validPostcode(country, postcode) ? postcode : samplePostcode(country)?.postcode ?? "") : postcode;
+    const parcel = trial && (!needPc || pc) ? { ...trial, ...(pc ? { postcode: pc } : {}) } : null;
     return { id: row.product_id, parcel };
   });
 
@@ -234,7 +236,7 @@ async function Catalogue({
         <p className="text-[12px] text-[#6B7280]">
           {isServed
             ? "Landed = goods + Octopus processing + shipping, per piece."
-            : <LiveRatesStatus countryLabel={marketLabel} />}
+            : <LiveRatesStatus countryLabel={marketLabel} note={needsPostcode(country) && !(postcode && validPostcode(country, postcode)) ? `Indicative for ${samplePostcode(country)?.place ?? "a sample postcode"} ${samplePostcode(country)?.postcode ?? ""}; set your postcode on a product page.` : null} />}
         </p>
       </div>
 
