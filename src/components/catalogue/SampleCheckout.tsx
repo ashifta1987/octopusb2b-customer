@@ -113,7 +113,10 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const ready = phase==="ready" && !!q?.quoteId && !!chosen && addressOk &&
     postal===quotedPostal && (q.postcode ?? "")===postal && !paying;
   const canPay = ready && (mode === "online" ? onlinePayments : mode==="wallet" && walletCovers);
-  const storageKey = JSON.stringify(["sample-v2",productId,variant,qty,country,picked,mode,chosen?.total]);
+  // Keep wallet retry keys unchanged. Never reuse another buyer's sandbox session.
+  const storageKey = mode === "sandbox"
+    ? JSON.stringify(["sample-sandbox-v3",scope,productId,variant,qty,country,quotedPostal,picked,chosen?.total])
+    : JSON.stringify(["sample-v2",productId,variant,qty,country,picked,mode,chosen?.total]);
   const idem = useMemo(() => {
     if (typeof window==="undefined") return "";
     const key=newKey();

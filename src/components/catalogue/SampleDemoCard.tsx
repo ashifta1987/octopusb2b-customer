@@ -76,7 +76,9 @@ export function SampleDemoCard({basket, onBusy}:{basket:Basket;onBusy:(v:boolean
         else setPhase("pending");
       }
       else {
-        setMessage("Could not start the test. Please retry. (" + (error instanceof Error && /^(gateway-\w+|session-\d+|network)$/.test(error.message) ? error.message : "connection") + ")");
+        if (error instanceof Error && error.message === "session-403") {
+          setMessage("Test session refused. Open checkout in a fresh tab and check the signed-in buyer and delivery price before retrying.");
+        } else setMessage("Could not start the test. Please retry. (" + (error instanceof Error && /^(gateway-\w+|session-\d+|network)$/.test(error.message) ? error.message : "connection") + ")");
         setPhase("ready");
       }
     } finally { locked.current = false; onBusy(false); }
