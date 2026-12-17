@@ -52,18 +52,27 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
   const marginPct = margin != null && validRetail ? Math.round((margin / retail) * 100) : null;
   const noHandling = lanes.some((l) => l.handlingDaysMin == null);
 
+  // Suggested price points so the merchant has a starting point: 2× and 3× landed.
+  const suggestions = landed != null ? [2, 2.5, 3].map((m) => Math.ceil((landed * m) / 100) * 100) : [];
+
   if (lanes.length === 0) return null;
+
+  const tone =
+    margin == null ? "neutral" : margin < 0 ? "loss" : (marginPct ?? 0) < 20 ? "thin" : (marginPct ?? 0) < 40 ? "ok" : "good";
+  const toneText = { neutral: "text-heading", loss: "text-[#B91C1C]", thin: "text-[#B45309]", ok: "text-heading", good: "text-[#047857]" }[tone];
+  const toneBar = { neutral: "bg-[#CBD2DC]", loss: "bg-[#DC2626]", thin: "bg-[#F59E0B]", ok: "bg-[#2563EB]", good: "bg-[#059669]" }[tone];
+  const toneLabel = { neutral: "Enter a price to see your margin", loss: "Below landed cost", thin: "Thin margin", ok: "Healthy margin", good: "Strong margin" }[tone];
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label={`Shipping lanes to ${countryLabel}`} className="space-y-2">
+      <div role="radiogroup" aria-label={`Shipping lanes to ${countryLabel}`} className="grid gap-2">
         {lanes.map((l) => {
           const on = l.key === picked;
           return (
             <label
               key={l.key}
-              className={`flex cursor-pointer items-start gap-3 rounded-card border p-3 transition-colors ${
-                on ? "border-primary bg-[#F5F8FF]" : "border-line bg-white hover:border-[#9FB0CC]"
+              className={`group relative flex cursor-pointer items-stretch gap-3 rounded-card border p-3 transition-shadow ${
+                on ? "border-[#102e54] bg-white shadow-[0_0_0_3px_#E3ECF8]" : "border-line bg-white hover:border-[#9FB0CC]"
               }`}
             >
               <input
@@ -72,44 +81,49 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
                 value={l.key}
                 checked={on}
                 onChange={() => setPicked(l.key)}
-                className="mt-1 h-4 w-4 accent-[#1D4ED8]"
+                className="sr-only"
               />
+              <span
+                aria-hidden
+                className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                  on ? "border-[#102e54]" : "border-[#CBD2DC] group-hover:border-[#9FB0CC]"
+                }`}
+              >
+                {on && <span className="h-2 w-2 rounded-full bg-[#102e54]" />}
+              </span>
+
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[13px] font-semibold text-heading">{l.label}</span>
-                  {l.cheapest && lanes.length > 1 && (
-                    <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">
-                      Cheapest
-                    </span>
-                  )}
-                  {l.fastest && lanes.length > 1 && (
-                    <span className="rounded-full bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#1D4ED8]">
-                      Fastest
-                    </span>
-                  )}
-                  {l.dutyPaid && (
-                    <span className="rounded-full bg-[#F5F3FF] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6D28D9]">
-                      Duty paid
-                    </span>
-                  )}
+                  <span className="text-[14px] font-semibold text-heading">{l.label}</span>
+                  {l.cheapest && lanes.length > 1 && <Tag tone="green">Cheapest</Tag>}
+                  {l.fastest && lanes.length > 1 && <Tag tone="blue">Fastest</Tag>}
+                  {l.dutyPaid && <Tag tone="violet">Duty paid</Tag>}
                 </span>
-                <span className="mt-1 block text-[12px] text-[#6B7280]">
-                  Goods {l.productCents != null ? usd(l.productCents) : "—"} · processing{" "}
-                  {l.processingCents != null ? usd(l.processingCents) : "—"} · shipping{" "}
-                  {l.shippingCents != null ? usd(l.shippingCents) : "—"}
+                <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[#6B7280]">
+                  <span>Goods <b className="font-semibold text-heading">{l.productCents != null ? usd(l.productCents) : "—"}</b></span>
+                  <span>Processing <b className="font-semibold text-heading">{l.processingCents != null ? usd(l.processingCents) : "—"}</b></span>
+                  <span>Shipping <b className="font-semibold text-heading">{l.shippingCents != null ? usd(l.shippingCents) : "—"}</b></span>
                 </span>
-                <span className="mt-0.5 block text-[12px] text-[#6B7280]">
-                  Transit {transitLabel(l)}
-                  {l.handlingDaysMin != null && l.handlingDaysMax != null
-                    ? ` · dispatch ${l.handlingDaysMin} to ${l.handlingDaysMax} days · at the door ${doorLabel(l)}`
-                    : " after dispatch"}
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#6B7280]">
+                  <span className="inline-flex items-center gap-1">
+                    <ClockIcon /> Transit {transitLabel(l)}
+                  </span>
+                  {l.handlingDaysMin != null && l.handlingDaysMax != null ? (
+                    <>
+                      <span>Dispatch {l.handlingDaysMin} to {l.handlingDaysMax} days</span>
+                      <span className="font-semibold text-heading">At the door {doorLabel(l)}</span>
+                    </>
+                  ) : (
+                    <span>after dispatch</span>
+                  )}
                 </span>
               </span>
-              <span className="shrink-0 text-right">
-                <span className="block text-[17px] font-bold text-heading tabular-nums">
+
+              <span className="flex shrink-0 flex-col items-end justify-center text-right">
+                <span className="text-[19px] font-bold leading-6 text-heading tabular-nums">
                   {l.landedCents != null ? usd(l.landedCents) : "—"}
                 </span>
-                <span className="block text-[11px] text-[#6B7280]">landed, per piece</span>
+                <span className="text-[11px] text-[#6B7280]">landed · per piece</span>
               </span>
             </label>
           );
@@ -123,43 +137,87 @@ export function LandedPanel({ lanes, countryLabel }: { lanes: LaneRow[]; country
         </p>
       )}
 
-      <div className="rounded-card border border-line bg-[#FAFBFD] p-3">
-        <div className="flex flex-wrap items-end gap-4">
-          <div>
-            <label htmlFor="rp" className="block text-[11px] text-[#6B7280]">
-              Your retail price (US$)
+      {/* Profit block */}
+      <div className="overflow-hidden rounded-card border border-line">
+        <div className="grid @min-[560px]/workspace:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="border-b border-line bg-[#FAFBFD] p-4 @min-[560px]/workspace:border-b-0 @min-[560px]/workspace:border-r">
+            <label htmlFor="rp" className="block text-[12px] font-semibold text-heading">
+              Your selling price
             </label>
-            <input
-              id="rp"
-              inputMode="decimal"
-              value={raw}
-              onChange={(e) => setRaw(e.target.value)}
-              placeholder="19.00"
-              className="mt-1 h-9 w-32 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] tabular-nums"
-            />
+            <div className="mt-1.5 flex h-11 items-center rounded-control border border-[#CBD2DC] bg-white focus-within:border-[#102e54] focus-within:shadow-[0_0_0_3px_#E3ECF8]">
+              <span className="pl-3 text-[13px] font-semibold text-[#6B7280]">US$</span>
+              <input
+                id="rp"
+                inputMode="decimal"
+                value={raw}
+                onChange={(e) => setRaw(e.target.value)}
+                placeholder="19.00"
+                className="h-full w-full min-w-0 bg-transparent px-2 text-[17px] font-bold tabular-nums text-heading outline-none placeholder:font-normal placeholder:text-[#9CA3AF]"
+              />
+            </div>
+            {suggestions.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#6B7280]">Try</span>
+                {suggestions.map((c, i) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setRaw((c / 100).toFixed(2))}
+                    className="rounded-full border border-[#CBD2DC] bg-white px-2 py-0.5 text-[11px] font-semibold text-heading hover:border-[#102e54]"
+                  >
+                    {usd(c)} <span className="font-normal text-[#6B7280]">· {[2, 2.5, 3][i]}×</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {raw.trim() && !validRetail && (
+              <p role="alert" className="mt-2 text-[12px] text-red-700">Enter a positive price with up to two decimal places.</p>
+            )}
           </div>
-          <div aria-live="polite" className="min-w-0 flex-1 text-[13px]">
-            <div className="text-[#6B7280]">
-              {lane?.label} to {countryLabel}, landed {landed != null ? usd(landed) : "—"}
+
+          <div aria-live="polite" className="p-4">
+            <div className="text-[12px] text-[#6B7280]">
+              {lane?.label} to {countryLabel} · landed {landed != null ? usd(landed) : "—"}
             </div>
-            <div
-              className={`text-[17px] font-bold tabular-nums ${
-                margin != null && margin < 0 ? "text-[#B91C1C]" : "text-heading"
-              }`}
-            >
-              {margin != null ? `${usd(margin)} · ${marginPct}%` : "—"}
-              <span className="ml-1.5 text-[11px] font-normal text-[#6B7280]">profit per piece · margin</span>
+            <div className={`mt-1 flex flex-wrap items-baseline gap-x-2 ${toneText}`}>
+              <span className="text-[26px] font-bold leading-8 tabular-nums">{margin != null ? usd(margin) : "—"}</span>
+              <span className="text-[15px] font-semibold tabular-nums">{marginPct != null ? `${marginPct}%` : ""}</span>
+              <span className="text-[11px] font-normal text-[#6B7280]">profit per piece · margin</span>
             </div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#EEF1F5]">
+              <div
+                className={`h-full rounded-full ${toneBar}`}
+                style={{ width: `${margin == null ? 0 : Math.max(4, Math.min(100, Math.max(0, marginPct ?? 0)))}%` }}
+              />
+            </div>
+            <div className={`mt-1.5 text-[12px] font-medium ${toneText}`}>{toneLabel}</div>
+            {margin != null && margin < 0 && (
+              <p className="mt-1 text-[12px] text-[#B91C1C]">
+                You lose {usd(Math.abs(margin))} on every piece at this price.
+              </p>
+            )}
           </div>
         </div>
-        {raw.trim() && !validRetail && <p role="alert" className="mt-2 text-xs text-red-700">Enter a positive price with up to two decimal places.</p>}
-        {margin != null && margin < 0 && (
-          <p className="mt-2 text-[12px] text-[#B91C1C]">
-            This retail price is below landed cost. You lose {usd(Math.abs(margin))} on every piece.
-          </p>
-        )}
       </div>
     </div>
+  );
+}
+
+function Tag({ tone, children }: { tone: "green" | "blue" | "violet"; children: React.ReactNode }) {
+  const c = {
+    green: "bg-[#ECFDF5] text-[#047857]",
+    blue: "bg-[#EFF6FF] text-[#1D4ED8]",
+    violet: "bg-[#F5F3FF] text-[#6D28D9]",
+  }[tone];
+  return <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${c}`}>{children}</span>;
+}
+
+function ClockIcon() {
+  return (
+    <svg aria-hidden width="12" height="12" viewBox="0 0 20 20" className="text-[#9CA3AF]">
+      <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M10 5.5V10l3 2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
   );
 }
 
