@@ -169,11 +169,12 @@ export default async function Dashboard({
   const [names, data] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id,name")
+      .select("id,name,buyer_code")
       .in("id", orgIds)
-      .returns<{ id: string; name: string }[]>(),
+      .returns<{ id: string; name: string; buyer_code: string | null }[]>(),
     readAccount(supabase, org, orgIds.length === 1),
   ]);
+  const customerId = names.data?.find((x) => x.id === org)?.buyer_code?.trim();
   const name = (id: string) =>
     names.data?.find((x) => x.id === id)?.name ||
     "Account " + (orgIds.indexOf(id) + 1);
@@ -241,11 +242,19 @@ export default async function Dashboard({
     <Shell>
       <div className="mx-auto max-w-[1500px] space-y-4 text-[13px] text-navy">
         <div className="customer-title flex flex-wrap items-center gap-3">
-          <div className="mr-auto">
+          <div className="mr-auto min-w-0 max-w-full">
             <p className="mb-2 text-sm">Dashboard</p>
             <h1 className="text-2xl font-bold">My dashboard</h1>
-            <p className="mt-1 text-slate-600">
-              {name(org)} · {user.email}
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-slate-600">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {name(org)} · {user.email}
+              </span>
+              {customerId && (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#EAB308] bg-[#FDE047] px-2.5 py-1 text-xs font-semibold text-[#102F52]">
+                  Customer ID
+                  <strong className="select-all tabular-nums">{customerId}</strong>
+                </span>
+              )}
             </p>
           </div>
           {orgIds.length > 1 &&
