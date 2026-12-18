@@ -15,8 +15,8 @@ export default function Welcome({ guest }: { guest: boolean }) {
   const [choice, setChoice] = useState<number | null>(null);
   const topic = choice === null ? null : topics[choice];
   return (
-    <div className="p-5 text-center sm:p-6">
-      <p className="mb-3 font-semibold">What would you like to do today?</p>
+    <div className="pt-5 text-center">
+      <p className="mb-3 font-semibold">Choose a topic to get started</p>
       <div className="flex flex-wrap justify-center gap-2">
         {topics.map(([label], i) => (
           <button key={label} type="button" aria-pressed={choice === i}
@@ -35,7 +35,7 @@ export default function Welcome({ guest }: { guest: boolean }) {
           </div>
         )}
       </div>
-      {guest && <p className="mt-4 text-sm text-slate-600">Sign in above to ask your own question or check a private order.</p>}
+      {guest && <p className="mt-4 text-sm text-slate-600">Have a question about your order? <Link href="/sign-in?next=/octo" className="inline-block font-semibold text-primary underline underline-offset-2">Sign in to chat</Link>.</p>}
     </div>
   );
 }
