@@ -5,10 +5,10 @@ import { OctoBanner } from "@/components/OctoBanner";
 import Link from "next/link";
 
 const modes = [
-  ["Ask Octo", "", ""],
-  ["Products", "/products", "e.g. Stainless steel cookware"],
-  ["Dropshipping", "/dropship-catalogue", "e.g. USB cables"],
-  ["Turnkey", "/turnkey", "e.g. Packaging line"],
+  ["Ask Octo", "", "", "💬"],
+  ["Products", "/products", "e.g. Stainless steel cookware", "🔍"],
+  ["Dropshipping", "/dropship-catalogue", "e.g. USB cables", "🛒"],
+  ["Turnkey", "/turnkey", "e.g. Packaging line", "🏭"],
 ];
 
 export default function Finder({ children, guest }: { children: ReactNode; guest: boolean }) {
@@ -23,15 +23,15 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
           aria-label="Search mode"
           className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-4"
         >
-          {modes.map(([label], i) => (
+          {modes.map(([label, , , icon], i) => (
             <button
               key={label}
               type="button"
               aria-pressed={index === i}
               onClick={() => setIndex(i)}
-              className="min-h-11 rounded-lg text-sm font-semibold text-slate-600 hover:bg-white aria-pressed:bg-navy aria-pressed:text-white"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition hover:bg-white aria-pressed:bg-navy aria-pressed:text-white aria-pressed:shadow-sm"
             >
-              {label}
+              <span aria-hidden="true">{icon}</span>{label}
             </button>
           ))}
         </div>
