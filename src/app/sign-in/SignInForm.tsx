@@ -66,17 +66,30 @@ export function SignInForm() {
     );
   }, []);
 
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) setBusy(null);
+    }
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+
   async function google() {
     setError(null);
     setBusy("google");
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo },
-    });
-    // On success the browser leaves for Google, so busy is never cleared.
-    if (error) {
-      setError(error.message);
+    try {
+      const { error } = await createClient().auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo },
+      });
+
+      if (error) {
+        setError(error.message);
+        setBusy(null);
+      }
+    } catch {
       setBusy(null);
+      setError("Could not open Google. Check your connection and try again.");
     }
   }
 
@@ -85,13 +98,18 @@ export function SignInForm() {
     setBusy("email");
     setError(null);
     const address = email.trim();
-    const { error } = await createClient().auth.signInWithOtp({
-      email: address,
-      options: { emailRedirectTo: redirectTo },
-    });
-    setBusy(null);
-    if (error) setError(error.message);
-    else setSentTo(address);
+    try {
+      const { error } = await createClient().auth.signInWithOtp({
+        email: address,
+        options: { emailRedirectTo: redirectTo },
+      });
+      if (error) setError(error.message);
+      else setSentTo(address);
+    } catch {
+      setError("Could not request a link. Check your connection and try again.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -126,7 +144,12 @@ export function SignInForm() {
           </div>
         ) : (
           <>
-            <button type="button" onClick={google} disabled={busy !== null} className={googleButton}>
+            <button
+              type="button"
+              onClick={google}
+              disabled={busy !== null || !redirectTo}
+              className={googleButton}
+            >
               {busy === "google" ? (
                 "Opening Google…"
               ) : (
@@ -150,7 +173,7 @@ export function SignInForm() {
               <input
                 id="email"
                 type="email"
-                disabled={busy !== null}
+                disabled={busy !== null || !redirectTo}
                 required
                 autoComplete="email"
                 inputMode="email"
@@ -161,7 +184,7 @@ export function SignInForm() {
               />
               <button
                 type="submit"
-                disabled={busy !== null}
+                disabled={busy !== null || !redirectTo}
                 className="mt-2.5 flex w-full items-center justify-center min-h-12! rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
               >
                 {busy === "email" ? "Sending…" : "Email me a sign-in link"}
