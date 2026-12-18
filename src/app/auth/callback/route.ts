@@ -1,5 +1,5 @@
 import {workspace} from "@/lib/customer-workspace";
-import { snapshot, destination } from "@/lib/account-security";
+import { snapshot, destination, signInRetry } from "@/lib/account-security";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { rpc } from "@/lib/rpc";
@@ -88,12 +88,12 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${origin}${invitation ?? next}`);
     }
     console.error("[auth/callback] code exchange failed:", error.message);
-    return NextResponse.redirect(`${origin}/sign-in?error=${encodeURIComponent(error.message)}`);
+    return NextResponse.redirect(signInRetry(origin, next, error.message));
   }
 
   // Supabase sends these when it refuses the request, e.g. a redirect URL that
   // is not on the project's allow-list. Surfacing it beats a bare "auth".
   const err = searchParams.get("error_description") ?? searchParams.get("error");
   if (err) console.error("[auth/callback] provider returned an error:", err);
-  return NextResponse.redirect(`${origin}/sign-in?error=${encodeURIComponent(err ?? "no_code")}`);
+  return NextResponse.redirect(signInRetry(origin, next, err));
 }

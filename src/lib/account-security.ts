@@ -11,3 +11,13 @@ export async function snapshot(client:ReturnType<typeof createClient>,record=fal
 export function destination(raw:string|null){
   return raw && /^\/(?!\/)/.test(raw) && !/[\\\x00-\x1f]/.test(raw) && !raw.startsWith("/verify-account")?raw:"/octo";
 }
+
+/** Preserve the intended page on retry, without copying provider details into the URL. */
+export function signInRetry(origin: string, next: string, message: string | null) {
+  const url = new URL("/sign-in", origin);
+  const reason = !message || /expired|no_code/i.test(message) ? "expired"
+    : /code verifier|code challenge|pkce/i.test(message) ? "pkce" : "failed";
+  url.searchParams.set("error", reason);
+  url.searchParams.set("next", destination(next));
+  return url;
+}
