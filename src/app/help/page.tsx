@@ -1,3 +1,4 @@
+import { WALLET_USAGE } from "@/lib/topup";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
 import { Card, Intro, PageHead, TwoCol } from "@/components/detail";
@@ -32,7 +33,7 @@ const FAQ: { id: string; q: string; a: React.ReactNode }[] = [
   {
     id: "wallet",
     q: "Can I withdraw my wallet balance?",
-    a: "No. The wallet is prepaid credit for eligible services. Direct order payments from the wallet are currently unavailable. Unspent credit can be refunded to the account it came from, never paid out as cash. It is not an escrow account.",
+    a: WALLET_USAGE,
   },
   {
     id: "payment",

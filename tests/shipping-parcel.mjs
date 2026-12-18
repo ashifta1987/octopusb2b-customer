@@ -67,3 +67,12 @@ test("only valid customer parcels consume tickets and only live USD service pric
   assert.deepEqual(await result.json(),{options:[{...ok,dutyTerms:null,serviceName:"Octopus Saver"}]});
   options=[];assert.deepEqual(await (await post()).json(),{options:[]});
 });
+
+test("separator-only and truncated postcodes are never priced", () => {
+  for (const country of ["AU", "US"]) {
+    for (const postcode of ["---", " - - ", "0".repeat(21)]) {
+      assert.equal(shipping.parseTrial(JSON.stringify({...parcel, country, postcode})), null);
+    }
+    assert.equal(shipping.validPostcode(country, "0200"), true);
+  }
+});

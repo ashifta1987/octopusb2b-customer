@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rpc } from "@/lib/rpc";
-import { TOPUP_METHODS, TOPUP_MIN_MINOR } from "@/lib/topup";
+import { topupMinor, TOPUP_METHODS, TOPUP_MIN_MINOR } from "@/lib/topup";
 
 /*
  * Top up — BRIEF §3C request_topup. WRITE.
@@ -14,10 +14,10 @@ export type TopupState = { ok: boolean; message: string; bank?:{account:string;s
 
 export async function requestTopup(_prev: TopupState, form: FormData): Promise<TopupState> {
   const raw = String(form.get("amount") ?? "").trim();
-  if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(raw))return {ok:false,message:"Enter a USD amount with up to two decimal places."};
-  const amountMinor = Math.round(Number.parseFloat(raw) * 100);
+  const amountMinor = topupMinor(raw);
+  if (amountMinor === null) return { ok: false, message: "Enter a USD amount with up to two decimal places." };
   const method = String(form.get("method") ?? "");
-  const reference = String(form.get("reference") ?? "").trim().slice(0, 64);
+  const reference = String(form.get("reference") ?? "").trim();
 
   if (!Number.isFinite(amountMinor) || amountMinor < TOPUP_MIN_MINOR) {
     return { ok: false, message: "Enter an amount of at least 1.00." };
@@ -25,7 +25,7 @@ export async function requestTopup(_prev: TopupState, form: FormData): Promise<T
   if (method !== TOPUP_METHODS.bank_transfer) {
     return { ok: false, message: "Only bank transfer is available for top-ups right now." };
   }
-  if (!reference) return { ok: false, message: "A payment reference is needed so finance can match your transfer." };
+  if (!/^TU-[A-F0-9]{20}$/.test(reference)) return { ok: false, message: "Reload the top-up form for a valid transfer reference." };
 
   const supabase = await createClient();
   const {

@@ -10,7 +10,8 @@ export function referenceWeight(grams: number, cm: number[]) {
 
 export const needsPostcode = (country: string) => ["AU", "AR", "MY", "PH"].includes(country);
 export const validPostcode = (country: string, postcode: string) =>
-  (postcode.trim().length > 0 || !needsPostcode(country)) && /^[\p{L}\p{N} -]{0,20}$/u.test(postcode.trim());
+  postcode.trim() === "" ? !needsPostcode(country) :
+    postcode.trim().length <= 20 && /^[\p{L}\p{N} -]+$/u.test(postcode.trim()) && /[\p{L}\p{N}]/u.test(postcode);
 
 type Product = {
   weightG: number | null;

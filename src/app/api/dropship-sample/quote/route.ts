@@ -1,8 +1,8 @@
 import { readDropshipProduct } from "@/lib/dropship";
 import { appUrl } from "@/lib/hosts";
 import { customerProducts } from "@/lib/customer-products";
-import { cleanCountry, cleanPostcode } from "@/lib/destination-memory";
-import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
+import { cleanCountry } from "@/lib/destination-memory";
+import { destinations, productParcel, validPostcode } from "@/lib/shipping-parcel";
 import { getViewer } from "@/lib/viewer";
 import { isObj } from "@/lib/untyped";
 
@@ -30,9 +30,9 @@ export async function POST(request: Request) {
   const variant = typeof body.variant === "string" && /^[0-9a-f-]{36}$/i.test(body.variant) ? body.variant : null;
   const qty = typeof body.qty === "number" && [1, 2, 3].includes(body.qty) ? body.qty : null;
   const country = cleanCountry(typeof body.country === "string" ? body.country : null);
-  const postcode = cleanPostcode(typeof body.postcode === "string" ? body.postcode : "");
+  const postcode = typeof body.postcode === "string" ? body.postcode.trim() : "";
   if (!product || !variant || !qty || !country || !destinations.includes(country)) return Response.json({ error: "bad request" }, { status: 400 });
-  if (needsPostcode(country) && !validPostcode(country, postcode)) return Response.json({ error: "postcode" }, { status: 422 });
+  if ((body.postcode != null && typeof body.postcode !== "string") || !validPostcode(country, postcode)) return Response.json({ error: "postcode" }, { status: 422 });
 
   const data = (await customerProducts(supabase,{p_id:product})).data?.[0];
   const p = readDropshipProduct(data ?? null);
@@ -104,4 +104,3 @@ export async function POST(request: Request) {
     return Response.json({ error: "live" }, { status: 503 });
   }
 }
-

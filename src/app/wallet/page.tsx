@@ -1,3 +1,4 @@
+import { WALLET_USAGE } from "@/lib/topup";
 import {Statements} from "./Statements";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
@@ -33,7 +34,6 @@ export default async function WalletPage() {
   const cur = w.currency;
   const dueSame = due.byCurrency.get(cur) ?? 0;
   const dueOther = [...due.byCurrency.entries()].filter(([c]) => c !== cur);
-  const shortfall = w.availableMinor != null ? Math.max(0, dueSame - w.availableMinor) : 0;
 
   return (
     <Shell>
@@ -81,9 +81,7 @@ export default async function WalletPage() {
           </div>
 
           <p className="text-[13px] text-[#6B7280]">
-            The wallet is prepayment credit. It pays for orders, samples and pool commitments. It is not an escrow
-            account and no third party holds it. It is not withdrawable, except as a refund to the account the money
-            came from — never as cash.
+            {WALLET_USAGE}
           </p>
 
           <section className="rounded-card border border-line bg-white p-4">
@@ -112,12 +110,10 @@ export default async function WalletPage() {
 
           <Card title="Top up">
             <p className="text-[12px] leading-5 text-[#6B7280]">
-              {shortfall > 0
-                ? `Orders waiting for payment need ${money(shortfall, cur)} more than your available balance.`
-                : "Add credit by bank transfer. It shows here once finance confirms receipt."}
+              Add credit by bank transfer. Finance confirms receipt before the credit becomes available.
             </p>
             <div className="mt-3">
-              <ButtonLink href={shortfall > 0 ? `/wallet/top-up?amount=${(shortfall / 100).toFixed(2)}` : "/wallet/top-up"} primary>
+              <ButtonLink href="/wallet/top-up" primary>
                 Top up wallet
               </ButtonLink>
             </div>

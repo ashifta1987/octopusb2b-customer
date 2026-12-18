@@ -1,5 +1,6 @@
 "use client";
 
+import { topupMinor, TOPUP_MIN_MINOR } from "@/lib/topup";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { money } from "@/lib/status";
@@ -19,8 +20,8 @@ export function TopupForm({
   const usd = (c: number) => money(c, currency);
   const [state, action, pending] = useActionState<TopupState, FormData>(requestTopup, null);
   const [raw, setRaw] = useState(initialAmount);
-  const minor = /^\d{1,9}(?:\.\d{1,2})?$/.test(raw) ? Math.round(Number(raw)*100) : 0;
-  const amountMinor = minor>=100 ? minor : 0;
+  const minor = topupMinor(raw) ?? 0;
+  const amountMinor = minor >= TOPUP_MIN_MINOR ? minor : 0;
 
   if (state?.ok) {
     return (

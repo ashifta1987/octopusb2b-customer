@@ -71,10 +71,11 @@ export default async function TopupPage({ searchParams }: { searchParams: Promis
       {demo}
       {back && <div className="mb-3"><ButtonLink href={back}>Return to sample checkout</ButtonLink>
         <p className="mt-2 text-sm">The minimum transfer is US$1. The balance changes after Finance confirms receipt. Review the updated price when you return.</p></div>}
+      <p className="mb-3 text-sm">Bank transfers add wallet credit for eligible services. To pay an order, follow the payment instructions on that order.</p>
       <TopupForm
         initialAmount={amount}
         reference={reference}
-        availableMinor={w.balanceMinor}
+        availableMinor={w.availableMinor}
         currency={w.currency}
       />
     </Shell>
