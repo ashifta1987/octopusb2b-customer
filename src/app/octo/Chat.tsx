@@ -51,7 +51,7 @@ export default function Chat({
   return (
     <section
       aria-label="Octo chat"
-      className="p-5 space-y-3"
+      className="pt-3 space-y-3"
     >
       <div
         ref={log}
@@ -108,7 +108,7 @@ export default function Chat({
           placeholder="Ask about sourcing, a quote or your latest order…"
           maxLength={4000}
           rows={2}
-          className="w-full resize-y rounded-lg p-2 text-lg"
+          className="w-full resize-y rounded-xl border border-slate-300 bg-slate-50 p-3 text-base focus:bg-white"
           disabled={busy}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -120,9 +120,9 @@ export default function Chat({
                 ["Track a shipment", "Can you help me track shipment "],
                 ["Request a quote", "I need a quote for "],
                 ["Find a product", "Help me source "],
-            ["Dropshipping", "How do I start dropshipping "],
+                ["Dropshipping", "How do I start dropshipping "],
               ].map(([label, draft]) => (
-                <button key={label} type="button" className="rounded-full border border-blue-200 px-3 py-2 text-sm font-medium text-navy hover:bg-blue-50"
+                <button key={label} type="button" className="rounded-full border border-blue-200 px-3 min-h-11 text-sm font-medium text-navy hover:bg-blue-50"
                   onClick={() => { setText(draft); input.current?.focus(); }}>
                   {label}
                 </button>
@@ -131,7 +131,7 @@ export default function Chat({
           )}
           <button
             disabled={busy || !text.trim()}
-            className="rounded-full bg-navy px-7 font-semibold text-white disabled:opacity-60 min-h-11"
+            className="rounded-lg bg-primary px-7 font-semibold text-white disabled:opacity-60 min-h-11"
           >
             {busy ? "Sending…" : "Ask Octo →"}
           </button>

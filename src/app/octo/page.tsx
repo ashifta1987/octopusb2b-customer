@@ -13,12 +13,12 @@ export const metadata = { title: "Ask Octo" };
 const tasks = [
   [
     "Track my shipment",
-    "See the latest recorded carrier status.",
+    "See the latest carrier update.",
     "/shipments",
   ],
-  ["Get a quotation", "Share your product, destination and quantity.", "/rfq"],
+  ["Get a quotation", "Enter a product, quantity and destination.", "/rfq"],
   ["Review my quotes", "Check offers before accepting.", "/quotes"],
-  ["View my invoices", "Find billing documents for your account.", "/invoices"],
+  ["View my invoices", "Find your billing documents.", "/invoices"],
   ["Connect my store", "Manage Shopify and sales channels.", "/integrations"],
   ["Review my orders", "Check your order details and status.", "/orders"],
 ];
@@ -80,17 +80,20 @@ export default async function Octo() {
   return (
     <Shell signInHref="/sign-in?next=/octo">
       <Finder guest={!user}><Conversation /></Finder>
-      <section className="mx-auto max-w-5xl space-y-5 px-5 py-8">
+      <section className="mx-auto max-w-5xl space-y-4 py-6">
         <Summary />
-        <h2 className="text-lg font-bold text-heading">What do you need help with?</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-heading">Quick links</h2>
+          <Link href="/support/new" className="py-2 text-sm font-semibold text-primary hover:underline">Contact support →</Link>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {tasks.map(([title, description, href]) => (
             <Link
               key={href}
               href={href}
-              className="rounded-xl border border-line bg-white p-4 hover:border-primary"
+              className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs hover:border-primary hover:shadow-sm"
             >
-              <h2 className="font-semibold text-primary">{title} →</h2>
+              <h3 className="flex justify-between gap-2 font-semibold text-navy">{title}<span aria-hidden="true" className="text-primary">→</span></h3>
               <p className="mt-1 text-sm text-slate-600">{description}</p>
             </Link>
           ))}
