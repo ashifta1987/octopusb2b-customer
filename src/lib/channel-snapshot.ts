@@ -30,6 +30,29 @@ export async function snapshot(db: Client) {
   const data: Json = { ...channels.data, setup: false, products: false, activity: {}, issues, limited: true };
   return { data, error: null };
 }
-export function retryPush(db:Client,job:string,connection:string,key:string){
- return call(db,"customer_channel_retry",{job,connection_id:connection,request_key:key});
+// The retry RPC reuses the failed batch's publication status, even when
+// the listing editor now defaults to a different status.
+export function retryTarget(issue: Json | undefined) {
+  if (!issue || !record(issue) || issue.retryable !== true ||
+      issue.kind !== "push" || issue.status !== "failed" ||
+      typeof issue.id !== "string" || !issue.id ||
+      typeof issue.connection !== "string" || !issue.connection ||
+      typeof issue.shop !== "string" || !issue.shop ||
+      (issue.publish_as !== "ACTIVE" && issue.publish_as !== "DRAFT")) return null;
+  return { job: issue.id, connection: issue.connection, shop: issue.shop, status: issue.publish_as };
+}
+
+type RetryTarget = NonNullable<ReturnType<typeof retryTarget>>;
+
+export async function retryPush(db: Client, reviewed: RetryTarget, key: string, form: FormData) {
+  const confirmations = form.getAll("confirm");
+  if (confirmations.length !== 1 || confirmations[0] !== reviewed.status) return null;
+  const { data, error } = await snapshot(db);
+  if (error || !record(data) || !Array.isArray(data.issues)) return null;
+  const current = retryTarget(data.issues.find(j => record(j) && j.id === reviewed.job));
+  if (!current || current.connection !== reviewed.connection || current.shop !== reviewed.shop ||
+      current.status !== reviewed.status) return null;
+  return call(db, "customer_channel_retry", {
+    job: current.job, connection_id: current.connection, request_key: key,
+  });
 }

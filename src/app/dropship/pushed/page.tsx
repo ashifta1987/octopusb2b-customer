@@ -1,4 +1,4 @@
-import {snapshot,retryPush} from "@/lib/channel-snapshot";
+import {snapshot,retryPush,retryTarget} from "@/lib/channel-snapshot";
 import Pricing from "./Pricing";
 import {Shell} from "@/components/shell/Shell";
 import {getViewer} from "@/lib/viewer";
@@ -13,18 +13,32 @@ import {randomUUID} from "node:crypto";
 const path="/dropship/pushed";
 const rows=(v:Json|undefined)=>Array.isArray(v)?v.filter(isObj):[];
 const str=(v:Json|undefined)=>typeof v==="string"?v:"";
-async function retry(id:string,key:string,form:FormData){
+async function retry(target:NonNullable<ReturnType<typeof retryTarget>>,key:string,form:FormData){
   "use server";
   const {user,supabase}=await getViewer();
   if(!user) redirect("/sign-in?next="+path);
-  const {data,error}=await snapshot(supabase);
-  if(error || !isObj(data) || form.get("confirm")!=="yes")redirect(path+"?result=review");
-  const issue=rows(data.issues).find(j=>j.id===id && j.retryable===true);
-  if(!issue || !str(issue.connection) || str(issue.connection)!==form.get("connection"))redirect(path+"?result=review");
-  const res=await retryPush(supabase,id,str(issue.connection),key);
+  const res=await retryPush(supabase,target,key,form);
+  if(!res)redirect(path+"?result=review");
   revalidatePath("/dropship");revalidatePath("/integrations");revalidatePath(path);
   const queued=!res.error&&isObj(res.data)&&Number(res.data.queued)>0;
   redirect(path+(queued?"?result=submitted":"?result=review"));
+}
+
+function RetryReview({issue}:{issue:Json}) {
+  const target = retryTarget(issue);
+  if (!target) return <p className="mt-3 text-sm">Review this listing in Shopify before trying again. We could not verify the original status or store.</p>;
+  const active = target.status === "ACTIVE";
+  const label = active ? "Active" : "Draft";
+  return <details className="mt-3 text-sm">
+    <summary className="cursor-pointer font-semibold text-primary">Review retry as {label}</summary>
+    <form data-kyc="retry" action={retry.bind(null,target,randomUUID())} className="mt-2 space-y-3">
+      <p>This retry keeps the original <strong>{label}</strong> status even if your default has changed.
+        {" "}{active ? "Customers may see the product on connected sales channels." : "The product will be unpublished, even if it is currently active."}</p>
+      <p>To choose another status, review the product in Octopus Dropship on Shopify.</p>
+      <label className="block break-words"><input type="checkbox" name="confirm" value={target.status} required/> Retry this product as {label} on {target.shop}.</label>
+      <button type="submit" className="rounded bg-blue-800 px-3 py-2 text-white">Retry as {label}</button>
+    </form>
+  </details>;
 }
 
 export default async function Listings({searchParams}:{searchParams:Promise<{tab?:string;result?:string}>}){
@@ -56,19 +70,12 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
       <p className="my-1 text-sm">{str(j.model_no)} · {str(j.status)||str(j.store_status)||(j.ready===true?"Ready":"Review needed")} {str(j.sync_state)}</p>
       <p className="break-words text-sm text-red-800">{str(j.error_code)} {str(j.error_message)||str(j.sync_message)}</p>
       {Array.isArray(j.problems) && <p className="text-sm">{j.problems.map(p=>isObj(p)?str(p.message)||str(p.code):str(p)).filter(Boolean).join(" · ")}</p>}
-      {j.error_code==="METAFIELD_MISMATCH" && <p className="my-2 rounded bg-amber-50 p-3 text-sm text-amber-950">Shopify rejected the listing identifier on the last attempt. Check the product and draft setting before retrying.</p>}
+      {j.error_code==="METAFIELD_MISMATCH" && <p className="my-2 rounded bg-amber-50 p-3 text-sm text-amber-950">Shopify rejected the listing identifier on the last attempt. Check the product and the retry status below.</p>}
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-primary">
         {str(j.product_id) && <Link href={"/dropship-catalogue/"+encodeURIComponent(str(j.product_id))}>Review product</Link>}
         {tab==="issues" && <Link href={"/support/new?push="+encodeURIComponent(str(j.id))}>Get help</Link>}
       </div>
-      {tab==="issues" && j.retryable===true && !!str(j.shop) && <details className="mt-3 text-sm">
-        <summary className="cursor-pointer font-semibold text-primary">Review retry</summary>
-        <form data-kyc="retry" action={retry.bind(null,str(j.id),randomUUID())} className="mt-2 space-y-3">
-          <input type="hidden" name="connection" value={str(j.connection)}/>
-          <label className="block"><input type="checkbox" name="confirm" value="yes" required/> Retry this product on {str(j.shop)} with current listing settings. This may publish or update the live listing.</label>
-          <button className="rounded bg-blue-800 px-3 py-2 text-white">Retry this product</button>
-        </form>
-      </details>}
+      {tab==="issues" && j.retryable===true && <RetryReview issue={j}/>}
     </article>)}</div>}
   </Shell>;
 }
