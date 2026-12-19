@@ -1,3 +1,4 @@
+import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import { Shell } from "@/components/shell/Shell";
 import { Chip } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, PlainText } from "@/components/detail";
@@ -142,6 +143,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         ]}
       />
 
+      <div className="flex flex-wrap items-center justify-between"><ProductActions id={"w:"+product.id} view/><ProductLists/></div>
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
         {/* Left: pictures, seller panel, packing */}
         <div className="flex min-w-0 flex-col gap-4">

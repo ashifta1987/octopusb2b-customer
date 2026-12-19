@@ -1,4 +1,5 @@
-import { SampleOrders } from "@/components/SampleOrders";
+import { Suspense } from "react";
+import OrderCentre from "./OrderCentre";
 import { Shell } from "@/components/shell/Shell";
 import {
   ButtonLink,
@@ -28,6 +29,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const tab = firstParam(sp.tab) ?? "all";
   const page = pageParam(sp.page);
+  const wholesale=firstParam(sp.view)==="wholesale"||!!firstParam(sp.tab);
   const { supabase, user, orgIds } = await getViewer();
 
   return (
@@ -47,13 +49,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ) : (
         <>
           <div className="my-4 flex flex-wrap gap-3 text-sm font-semibold text-indigo-800">
-            <Link href="/dropship">Store orders →</Link>
+            <Link href={wholesale?"/orders":"/orders?view=wholesale"}>{wholesale?"All orders":"Wholesale payment details"} →</Link>
+            <Link href="/brand">Brand projects →</Link>
             <Link href="/shipments">Track shipments →</Link>
             <Link href="/requests?path=sample">Sample history →</Link>
           </div>
-          <SampleOrders />
-          <h2 className="mt-5 text-lg font-bold">Wholesale orders</h2>
-          <List supabase={supabase} tab={tab} page={page} />
+          <Suspense key={JSON.stringify(sp)} fallback={<p role="status">Loading orders…</p>}>
+            {wholesale?<><h2 className="mt-5 text-lg font-bold">Wholesale orders</h2>
+              <List supabase={supabase} tab={tab} page={page}/></>:
+              <OrderCentre q={(firstParam(sp.q)??"").trim().slice(0,100)} source={firstParam(sp.source)??"All"} due={firstParam(sp.due)==="1"} page={page}/>}
+          </Suspense>
         </>
       )}
     </Shell>
@@ -186,7 +191,7 @@ async function List({
           </>
         )}
         <p className="mt-3 text-[12px] text-[#6B7280]">
-          Sourcing and dropship orders both appear here. Incoterm and lead time come from the factory that quoted you,
+          This view shows wholesale payment details. Incoterm and lead time come from the factory that quoted you,
           so they differ from order to order.
         </p>
       </div>

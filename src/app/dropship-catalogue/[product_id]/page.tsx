@@ -1,3 +1,5 @@
+import ImportProduct from "@/components/catalogue/ImportProduct";
+import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import { destinations, productParcel } from "@/lib/shipping-parcel";
 import { Shell } from "@/components/shell/Shell";
 import { LoadFailed, firstParam } from "@/components/catalogue/parts";
@@ -167,6 +169,7 @@ export default async function DropshipProductPage({
       <ProductLiveRates current={country} markets={liveMarkets} goodsCents={unitCents} processingCents={processingCents}>
       <div className={ui.page}>
         <Breadcrumb items={[...crumbs, { label: p.modelNo || title }]} />
+        <div className="flex flex-wrap items-center justify-between"><ProductActions id={"d:"+id} view/><ProductLists/></div>
         <section aria-label="Product overview" className={ui.hero}>
           <Gallery key={id} images={photos} title={title} />
           <div className={ui.overview}>
@@ -201,8 +204,9 @@ export default async function DropshipProductPage({
             {!soldOut && <p className="my-2 text-sm text-slate-600">Samples include an extra fee. Review the full price before checkout.</p>}
             <div className={ui.actions}>
               {!soldOut && <a className={ui.primary} href={sampleHref}>Order a sample</a>}
-              <a href="/integrations">Manage sales channels <span aria-hidden>→</span></a>
+              <a href="/dropship#listing-guide">Store setup <span aria-hidden>→</span></a>
             </div>
+            {!soldOut&&<ImportProduct id={id}/>}
             <p className={ui.fulfil}>Packed in Foshan and shipped under your brand.</p>
           </div>
         </section>

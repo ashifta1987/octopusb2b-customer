@@ -1,3 +1,4 @@
+import {ProductLists} from "@/components/catalogue/Selection";
 import { SampleOrders } from "@/components/SampleOrders";
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
@@ -229,6 +230,11 @@ export default async function Dashboard({
     ],
     ["Shipments created", "/shipments", shipments],
   ] as const;
+  const priorities=[
+    {count:overdue?.length,label:"Overdue invoices",href:"/invoices"},
+    {count:due?.length,label:"Wholesale payments due",href:"/orders?tab=awaiting_payment"},
+    {count:waiting?.length,label:"Quotes to review",href:"/quotes"},
+  ].filter(x=>x.count);
   const issues = [
     ["RFQs", rfqs],
     ["quotes", quotes],
@@ -294,6 +300,18 @@ export default async function Dashboard({
             </Link>
           </p>
         )}
+        <section className="rounded-2xl border border-line bg-white p-4">
+          <h2 className="text-lg font-bold">Next steps for {name(org)}</h2>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {(priorities.length?priorities:[
+              {label:"Browse products",href:"/products",count:0},
+              {label:"Request a quote",href:"/rfq",count:0},
+              {label:"Manage my store",href:"/dropship",count:0}
+            ]).map(item=><Link key={item.href} href={item.href} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm font-semibold hover:bg-indigo-50">
+              {item.label}<span>{item.count||""} →</span></Link>)}
+          </div>
+          <ProductLists/>
+        </section>
         <SampleOrders compact />
         <section className="rounded-2xl bg-navy p-5 text-white sm:p-6">
           <div className="mb-4 flex flex-wrap items-center gap-4 border-b border-white/20 pb-4">
