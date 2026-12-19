@@ -1,5 +1,6 @@
 "use client";
 
+import {Photo} from "@/components/catalogue/Photo";
 import { useRef, useState } from "react";
 import ui from "./product.module.css";
 
@@ -25,13 +26,13 @@ export function Gallery({images,title}: {images: string[]; title: string}) {
   return <div className={ui.gallery}>
     <button type="button" aria-label="Enlarge product photo" className={ui.stage} onClick={()=>viewer.current?.showModal()}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img alt={title} src={src} fetchPriority="high" onError={()=>setFailed(prev=>[...prev,src])}/>
+      <Photo hero alt={title} src={src} fetchPriority="high" onError={()=>setFailed(prev=>[...prev,src])}/>
       <span aria-hidden><svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg></span>
     </button>
     {photos.length>1 && <div className={ui.strip}>
       {photos.map((url,i)=><button key={url} type="button" aria-label={"Photo "+(i+1)} aria-pressed={i===index} onClick={()=>setSelected(i)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img loading="lazy" alt="" src={url} onError={()=>setFailed(prev=>[...prev,url])}/>
+        <Photo sizes="80px" loading="lazy" alt="" src={url} onError={()=>setFailed(prev=>[...prev,url])}/>
       </button>)}
     </div>}
     <dialog ref={viewer} className={ui.viewer} aria-label="Product photos" onKeyDown={e=>{
@@ -40,7 +41,7 @@ export function Gallery({images,title}: {images: string[]; title: string}) {
     }}>
       <div><span>{index+1} / {photos.length}</span><button type="button" onClick={()=>viewer.current?.close()}>Close ×</button></div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={title}/>
+      <Photo hero src={src} alt={title}/>
       {photos.length>1 && <div><button type="button" onClick={()=>move(-1)}>← Previous</button><button type="button" onClick={()=>move(1)}>Next →</button></div>}
     </dialog>
   </div>;

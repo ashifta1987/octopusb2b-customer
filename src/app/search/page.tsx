@@ -1,3 +1,5 @@
+import Form from "next/form";
+import {ResultMark} from "@/components/catalogue/ResultMark";
 import {issuedStatuses} from "@/lib/statement";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Chip, FilterTabs, firstParam, withParams } from "@/components/catalogue/parts";
@@ -28,6 +30,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const kind = firstParam(sp.kind) ?? "";
   const { supabase, user, orgIds } = await getViewer();
   const hits: Hit[] = [];
+  let searchFailed=false;
 
   if (q) {
     const company = Boolean(user) && orgIds.length > 0;
@@ -47,6 +50,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         : Promise.resolve({ data: [], error: null }),
     ]);
     for (const [n, r] of [["products", products], ["orders", orders], ["quotes", quotes], ["documents", docs]] as const) {
+      if(r.error)searchFailed=true;
       if (r.error) console.error(`[search] ${n} failed:`, r.error.message);
     }
     for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/products/${p.slug}` });
@@ -61,7 +65,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <Shell>
       <PageHead title="Search" />
-      <form action="/search" className="mt-3 flex max-w-[760px] gap-2">
+      <ResultMark count={rows.length} failed={searchFailed} query={q+kind}/>
+      <Form data-search="" action="/search" className="mt-3 flex max-w-[760px] gap-2">
         <label htmlFor="sq" className="sr-only">
           Search
         </label>
@@ -72,12 +77,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           autoFocus
           defaultValue={q}
           placeholder="Search products, orders, quotes or documents"
-          className="h-10 flex-1 rounded-control border border-[#CBD2DC] bg-white px-3 text-[13px]"
+          className="h-10 min-w-0 flex-1 rounded-control border border-[#CBD2DC] bg-white px-3 text-[13px]"
         />
         <button type="submit" className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">
           Search
         </button>
-      </form>
+      </Form>
       <TwoCol
         aside={
           <>
@@ -123,7 +128,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             />
             <ul className="rounded-card border border-line bg-white">
               {rows.length === 0 ? (
-                <li className="p-4 text-[13px] text-[#6B7280]">Nothing matches.</li>
+                <li className="p-4 text-[13px] text-[#6B7280]">{searchFailed?"Some results could not load. Try again.":"Nothing matches. Try fewer words or check the spelling."}</li>
               ) : (
                 rows.map((h, i) => (
                   <li key={i} className="border-b border-[#EEF0F4] last:border-0">

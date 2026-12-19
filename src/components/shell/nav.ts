@@ -48,6 +48,7 @@ export const NAV: NavGroup[] = [
     { href: "/support", label: "Tickets" },
     { href: "/documents", label: "Documents" },
     { href: "/notifications", label: "Notifications" },
+    { href: "/performance", label: "Performance" },
   ] },
 ];
 const modules = NAV.flatMap(g => g.items).sort((a,b)=>b.href.length-a.href.length);

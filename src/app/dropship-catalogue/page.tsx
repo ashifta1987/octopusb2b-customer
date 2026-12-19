@@ -1,3 +1,6 @@
+import Form from "next/form";
+import {ResultMark} from "@/components/catalogue/ResultMark";
+import {Photo} from "@/components/catalogue/Photo";
 import {CatalogueTiming} from "@/components/catalogue/CatalogueTiming";
 import {QuoteStart} from "@/components/catalogue/QuoteStart";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
@@ -184,7 +187,8 @@ async function Catalogue({
     <LiveRatesProvider scope={scope} key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <ProductLists/>
-      <form action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
+      <ResultMark count={total} failed={!!error} query={JSON.stringify([q,category,sort,stock,page])}/>
+      <Form data-search="" action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
           Search products
         </label>
@@ -215,7 +219,7 @@ async function Catalogue({
             Reset filters
           </Link>
         )}
-      </form>
+      </Form>
 
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-[13px] text-heading">
@@ -279,7 +283,7 @@ function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
       <Link prefetch={false} href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-3 @min-[640px]/workspace:p-4">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
+          <Photo src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">{p.category ?? "Product photo"}</span>
         )}

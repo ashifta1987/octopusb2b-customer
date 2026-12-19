@@ -9,19 +9,20 @@ const assert = require('node:assert/strict');
     for(const width of [1440,390,320]){
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];
-      page.on('pageerror',error=>errors.push(error.name));
-      for(const route of ['sign-in','octo','products','dropship-catalogue','search','cart',...(process.env.GITHUB_REF_NAME==='main'?['performance']:[])]){
-        const res=await page.goto('https://app.octopusb2b.com/'+route,{waitUntil:'domcontentloaded'});
+      page.on('pageerror',error=>errors.push([error.name,error.message.slice(0,180)]));
+      for(const route of ['sign-in','octo','products','dropship-catalogue','search','cart','performance']){
+        const res=await page.goto((process.env.BASE_URL||'https://app.octopusb2b.com')+'/'+route,{waitUntil:'load'});
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
+        await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
         const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,
           mixed:[...document.images].some(i=>i.currentSrc.startsWith('http://')),
           small:[...document.querySelectorAll('button,a[href],summary,input:not([type=hidden]),select')].filter(el=>{
             const r=el.getBoundingClientRect();
             return !el.matches(':disabled')&&r.width>0&&r.height>0&&(r.width<48||r.height<48)&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-          }).length}));
+          }).map(el=>[el.tagName,el.className.slice(0,42)])}));
         console.log(engine,width,route,res.status(),layout,errors);
-        if(!res.ok()||layout.overflow||layout.mixed||errors.length||(process.env.GITHUB_REF_NAME==="main"&&width<768&&layout.small))failed=true;
+        if(!res.ok()||layout.overflow||layout.mixed||errors.length||(width<768&&layout.small.length))failed=true;
       }
       await page.close();
     }

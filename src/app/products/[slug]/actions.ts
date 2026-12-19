@@ -11,7 +11,8 @@ export type ActionState = { ok: boolean; message: string } | null;
  */
 export async function addToQuoteList(_prev: ActionState, form: FormData): Promise<ActionState> {
   const productId = String(form.get("product_id") ?? "");
-  const qty = Number.parseInt(String(form.get("qty") ?? "").replace(/[^\d]/g, ""), 10);
+  const raw=String(form.get("qty")??"").trim();
+  const qty=/^\d{1,9}$/.test(raw)?Number(raw):0;
   if (!productId) return { ok: false, message: "This product could not be identified. Refresh and try again." };
   if (!Number.isFinite(qty) || qty < 1) return { ok: false, message: "Enter a quantity of at least 1." };
 

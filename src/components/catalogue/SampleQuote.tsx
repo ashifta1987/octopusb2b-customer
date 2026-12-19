@@ -5,8 +5,9 @@ import Link from "next/link";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 import { Flag } from "./DestinationPicker";
 
-type Variant = { id: string; label: string; stock: number | null };
-import { carryPrice, type SamplePrice as Quote } from "@/lib/sample-quote-handoff";
+type Variant = { id: string; label: string; stock: number | null;unit?:number|null };
+import {record,afterPaint} from "@/lib/quality";
+import { validBreakdown, carryPrice, type SamplePrice as Quote } from "@/lib/sample-quote-handoff";
 
 
 function usd(c: number) {
@@ -52,6 +53,9 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
           return;
         }
         const q = j as Quote;
+        const valid=validBreakdown(q,variant,qty,country,postcode);
+        record("mismatch",valid?0:1);
+        if(!valid)throw Error("Stale variant or total");
         setState({ phase: "ready", quote: q, received: Date.now() });
         setPicked((prev) => (q.options.some((o) => o.serviceCode === prev) ? prev : q.options[0]?.serviceCode ?? ""));
       } catch {
@@ -62,6 +66,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
   }, [body, variant, blocked]);
 
   const q = state.quote?.country===country && state.quote.qty===qty && state.quote.variant.id===variant && (state.quote.postcode ?? "")===(postcode ?? "") ? state.quote : undefined;
+  const amount=variants.find(v=>v.id===variant)?.unit;
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? q?.options[0] ?? null;
   const field = "h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
 
@@ -75,9 +80,10 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
     <div className="space-y-4">
       <div className="grid gap-3 rounded-card border border-line bg-white p-4 sm:grid-cols-2">
         <label className="block text-[12px] font-semibold text-heading">Variant
-          <select className={`${field} mt-1 font-normal`} value={variant} onChange={(e) => setVariant(e.target.value)}>
+          <select className={`${field} mt-1 font-normal`} value={variant} onChange={e=>{const start=performance.now();setVariant(e.target.value);setPicked("");afterPaint("variant",start)}}>
             {variants.map((v) => <option key={v.id} value={v.id}>{v.label}{v.stock != null ? ` · ${v.stock} on hand` : ""}</option>)}
           </select>
+          {amount!=null&&<span className="mt-1 block text-xs font-medium text-navy" aria-live="polite">Catalogue goods · {usd(amount)} each</span>}
         </label>
         <label className="block text-[12px] font-semibold text-heading">Quantity
           <select className={`${field} mt-1 font-normal`} value={qty} onChange={(e) => setQty(Number(e.target.value))}>
@@ -147,7 +153,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
           </dl>
           <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} We check the price again before payment.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {checkoutHref && <Link prefetch={false} href={checkoutHref} onClick={() => carryPrice({ scope, productId, service: chosen.serviceCode }, q, state.received ?? 0)} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
+            {checkoutHref && <Link prefetch={false} href={checkoutHref} onClick={() => {try{sessionStorage.setItem("octo.checkout.start",String(Date.now()))}catch{} carryPrice({ scope, productId, service: chosen.serviceCode }, q, state.received ?? 0)}} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
             <span className="text-[12px] text-[#6B7280]">Review delivery details and payment options next.</span>
           </div>
         </section>

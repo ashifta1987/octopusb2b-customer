@@ -236,3 +236,41 @@
   .product-comparison tr>:not(:first-child)+* {border-left:1px solid var(--color-line)}
   .product-comparison button {max-width:100%;padding:6px;font-size:12px}
 }
+
+/* Compact navigation and 48 CSS pixel hit areas on phones and touch screens. */
+@media(max-width:1023px),(pointer:coarse){
+  body :is(a[href],button,summary,select,textarea,input:not([type=hidden],[type=checkbox],[type=radio],[type=range]),[role=button]):not(.sr-only){
+    min-height:48px!important;min-width:48px!important;
+    touch-action:manipulation;
+  }
+  body :is(a[href],summary):not(.hidden):not(.sr-only):not(.flex):not(.grid):not(.block):not(.inline-flex){display:inline-flex;align-items:center}
+  body label:has(input:is([type=checkbox],[type=radio])){min-height:48px;min-width:48px;align-items:center}
+  body input:is([type=checkbox],[type=radio]){position:relative;flex-shrink:0}
+  body input:is([type=checkbox],[type=radio])::before{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:48px;height:48px}
+  .customer-header :is(a[aria-label="Quote cart"],a[aria-label$="notifications"],a[aria-label="Notifications"],summary){display:inline-flex;align-items:center;justify-content:center}
+  .customer-content :is(input,select,textarea){font-size:16px;max-width:100%}
+  .customer-content a[href]{overflow-wrap:anywhere;max-width:100%}
+  .customer-content :is(a,button){white-space:normal}
+  .customer-content form:has(input[type=search]){flex-wrap:wrap}
+  .customer-content :is(input,select){min-width:0}
+}
+@media(max-width:639px){
+  .customer-header{padding:8px 8px 8px 64px;gap:4px;display:flex}
+  .customer-header .portal-badge{order:2;max-width:calc(100% - 54px);margin:0 auto 0 0}
+  .customer-header .portal-search,.customer-header:has(.portal-badge) .portal-search{order:4;flex:1 1 100%;margin-left:-56px}
+  .customer-header .portal-identity{order:3;margin-left:auto}
+  .customer-header{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px;align-items:center}
+  .customer-header details{grid-column:1;grid-row:1}
+  .customer-header a[aria-label="Quote cart"]{grid-column:2;grid-row:1}
+  .customer-header .portal-search,.customer-header:has(.portal-badge) .portal-search{grid-column:1/-1;grid-row:3}
+  .customer-header .portal-identity{grid-row:2;grid-column:2/-1}
+  .customer-header .portal-badge{grid-row:2;grid-column:1;margin-left:-56px;max-width:calc(100% + 56px)}
+  .customer-header .portal-identity img,.customer-header .portal-identity>span{display:none}
+  .customer-header .portal-identity>a{min-width:80px!important;padding-inline:12px}
+  .customer-header details>div{top:60px}
+  .customer-header .portal-search kbd{display:none}
+  .customer-content .product-list-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .customer-content :is(h1,h2,h3){overflow-wrap:anywhere}
+  .customer-content .catalogue-grid article{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}

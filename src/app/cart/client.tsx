@@ -1,5 +1,6 @@
 "use client";
 
+import {measureCart} from "@/lib/quality";
 import { useActionState } from "react";
 import { submitList, updateLine, type ActionState } from "./actions";
 
@@ -16,7 +17,7 @@ export function LineForm({
   targetMinor: number | null;
   customisation: string | null;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(updateLine, null);
+  const [state, action, pending] = useActionState<ActionState, FormData>((state,form)=>measureCart(()=>updateLine(state,form)), null);
   return (
     <form action={action} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="item" value={item} />

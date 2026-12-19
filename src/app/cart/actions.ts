@@ -15,14 +15,15 @@ import { rpc } from "@/lib/rpc";
 export type ActionState = { ok: boolean; message: string } | null;
 
 function int(v: FormDataEntryValue | null) {
-  const n = Number.parseInt(String(v ?? "").replace(/[^\d]/g, ""), 10);
-  return Number.isFinite(n) ? n : NaN;
+  const raw=String(v??"").trim();
+  return /^\d{1,9}$/.test(raw)?Number(raw):NaN;
 }
 function cents(v: FormDataEntryValue | null) {
-  const s = String(v ?? "").replace(/[^\d.]/g, "");
-  if (!s) return undefined;
-  const n = Math.round(Number.parseFloat(s) * 100);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  const s=String(v??"").trim();
+  if(!s)return undefined;
+  if(!/^\d{1,9}(\.\d{1,2})?$/.test(s))return NaN;
+  const [d,f=""]=s.split(".");
+  return Number(d)*100+Number(f.padEnd(2,"0"));
 }
 
 export async function updateLine(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -31,6 +32,7 @@ export async function updateLine(_prev: ActionState, form: FormData): Promise<Ac
   if (!item) return { ok: false, message: "Line not found. Refresh the page." };
   if (!(qty >= 1)) return { ok: false, message: "Enter a quantity of at least 1." };
   const target = cents(form.get("target"));
+  if(target!==undefined && !(target>0))return {ok:false,message:"Use a positive price with up to two decimal places."};
   const customisation = String(form.get("customisation") ?? "").trim().slice(0, 1000);
 
   const supabase = await createClient();

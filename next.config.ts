@@ -17,8 +17,18 @@ const nextConfig: NextConfig = {
   // The embedded Shopify page needs the same deployment target in the browser as on the server.
   env: { NEXT_PUBLIC_PORTAL_ENV: env ?? "development" },
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
+  poweredByHeader:false,
+  async rewrites(){return [{source:"/favicon.ico",destination:"/icon.svg"}]},
   async headers() {
     return [{
+      source:"/:path*",
+      headers:[
+        {key:"Strict-Transport-Security",value:"max-age=31536000"},
+        {key:"X-Content-Type-Options",value:"nosniff"},
+        {key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},
+        {key:"Content-Security-Policy",value:"upgrade-insecure-requests"}
+      ],
+    },{
       source: "/shopify/authorise",
       headers: [
         { key: "Content-Security-Policy", value: "frame-ancestors https://shopify.octopusb2b.com https://admin.shopify.com" },
@@ -34,9 +44,11 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    formats:["image/webp","image/avif"],
+    qualities:[60,75],
     remotePatterns: [
       { protocol: "https", hostname: "qrawnqpxvtjmgncxmffu.supabase.co" },
-      { protocol: "https", hostname: "**" },
+      { protocol: "https", hostname: "ydbxqrizjxpduqbgnwxg.supabase.co" },
     ],
   },
 };

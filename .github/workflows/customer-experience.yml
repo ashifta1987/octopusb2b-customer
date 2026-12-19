@@ -30,9 +30,23 @@ jobs:
           node-version: 22
       - run: npm install --prefix qa --no-save playwright@1.56.1
       - run: qa/node_modules/.bin/playwright install --with-deps "$ENGINE"
-      - run: node qa/portal.cjs
+      - name: Run the pull request locally without production credentials
+        if: github.event_name == 'pull_request'
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: guest-browser-fixture
+        run: |
+          npm ci
+          node qa/public-fixture.cjs &
+          npm run build
+          npm start > /tmp/portal.log 2>&1 &
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://localhost:3000/performance -o /dev/null
+          BASE_URL=http://localhost:3000 node qa/portal.cjs
+      - name: Verify production
+        if: github.event_name != 'pull_request'
+        run: node qa/portal.cjs
   safari:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -41,8 +55,8 @@ jobs:
         run: curl -fsSL --retry 18 --retry-all-errors --retry-delay 10 https://app.octopusb2b.com/performance -o /dev/null
       - run: |
           sudo safaridriver --enable
-          open -a Safari about:blank
-          sleep 8
+          open -a Safari https://app.octopusb2b.com/sign-in
+          sleep 12
           python3 -m venv "$RUNNER_TEMP/selenium"
           "$RUNNER_TEMP/selenium/bin/pip" install selenium==4.38.0
           "$RUNNER_TEMP/selenium/bin/python" qa/safari.py

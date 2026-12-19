@@ -1,5 +1,6 @@
+import {Photo} from "@/components/catalogue/Photo";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Chip } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, PlainText } from "@/components/detail";
 import { createClient } from "@/lib/supabase/server";
@@ -51,6 +52,7 @@ const TERMS = [
 ];
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  preloadShell();
   const { slug } = await params;
   const key = decodeURIComponent(slug);
   const supabase = await createClient();
@@ -151,7 +153,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div className="relative aspect-square bg-[#F1F3F7]">
               {images[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={images[0].url} alt={images[0].alt} className="h-full w-full object-contain" />
+                <Photo hero src={images[0].url} alt={images[0].alt} className="h-full w-full object-contain" />
               ) : (
                 <div className="flex h-full items-center justify-center text-[12px] text-[#6B7280]">
                   Product photograph
@@ -165,7 +167,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <div className="grid grid-cols-5 gap-2 p-2">
                 {images.slice(1, 11).map((im, i) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Photo
                     key={i}
                     src={im.url}
                     alt={im.alt}
@@ -359,7 +361,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <div className="aspect-square bg-[#F1F3F7]">
                   {p.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" />
+                    <Photo src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" />
                   )}
                 </div>
                 <div className="p-3">

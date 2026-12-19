@@ -1,7 +1,7 @@
 import ImportProduct from "@/components/catalogue/ImportProduct";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import { destinations, productParcel } from "@/lib/shipping-parcel";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, PlainText, Table, usdCents } from "@/components/detail";
 import { SignInState } from "@/components/states";
@@ -86,6 +86,7 @@ export default async function DropshipProductPage({
   params: Promise<{ product_id: string }>;
   searchParams: Promise<Search>;
 }) {
+  preloadShell();
   const { product_id } = await params;
   const id = decodeURIComponent(product_id);
   const sp = await searchParams;

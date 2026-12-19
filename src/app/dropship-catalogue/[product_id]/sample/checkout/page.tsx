@@ -1,5 +1,5 @@
 import { customerProducts } from "@/lib/customer-products";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { SampleCheckout, type RememberedDelivery, type SavedAddress } from "@/components/catalogue/SampleCheckout";
 import { getViewer } from "@/lib/viewer";
@@ -37,6 +37,7 @@ function rememberDelivery(rows: { order_number: string; buyer_name: string | nul
 }
 
 export default async function SampleCheckoutPage({ params, searchParams }: { params: Promise<{ product_id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  preloadShell();
   const { product_id: id } = await params;
   const sp = await searchParams;
   const productHref = `/dropship-catalogue/${encodeURIComponent(id)}`;

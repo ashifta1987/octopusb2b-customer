@@ -1,5 +1,5 @@
 import { customerProducts } from "@/lib/customer-products";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
 import { SampleQuote } from "@/components/catalogue/SampleQuote";
@@ -28,6 +28,7 @@ export const metadata: Metadata = { title: "Request a sample · Dropship · Octo
  * quotes every live service and sends the request with the chosen figures.
  */
 export default async function Sample({ params, searchParams }: { params: Promise<{ product_id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  preloadShell();
   const { product_id: id } = await params;
   const sp = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
@@ -49,7 +50,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
   const title = p?.title ?? "Dropship product";
   const variants = (p?.variants ?? [])
     .filter((v) => v.id && v.stockStatus !== "out")
-    .map((v) => ({ id: v.id as string, label: [v.sku, v.options].filter(Boolean).join(" ") || "Variant", stock: v.stock }));
+    .map((v) => ({ id: v.id as string, label: [v.sku, v.options].filter(Boolean).join(" ") || "Variant", stock: v.stock, unit:v.priceCents }));
 
   const options = [...destinations]
     .sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))

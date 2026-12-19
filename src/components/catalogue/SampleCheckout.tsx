@@ -7,7 +7,8 @@ import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 import { goToHostedPayment, type OnlineCheckout } from "@/lib/pay-online";
 import { Flag } from "./DestinationPicker";
 
-import { takePrice, type SamplePrice as Quote } from "@/lib/sample-quote-handoff";
+import {afterPaint,record} from "@/lib/quality";
+import { validBreakdown, takePrice, type SamplePrice as Quote } from "@/lib/sample-quote-handoff";
 
 export type SavedAddress = { id: string; label: string | null; line1: string; line2: string | null; city: string; region: string | null; postal_code: string | null; country: string; is_default: boolean };
 /** Recipient and address from the merchant's last (non-cancelled) sample order. */
@@ -78,7 +79,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
         await Promise.resolve();
         if (ctl.signal.aborted) return;
         const recent = refresh === 0 && takePrice({ scope, productId, service, variant, qty, country, postcode: quotedPostal });
-        if (recent) {
+        if (recent && validBreakdown(recent,variant,qty,country,quotedPostal)) {
           setQ(recent);
           setPicked(service);
           setPhase("ready");
@@ -95,6 +96,9 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
           setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Live prices are shown once your company is verified.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
           setPhase("error"); return;
         }
+        const valid=validBreakdown(j,variant,qty,country,quotedPostal);
+        record("mismatch",valid?0:1);
+        if(!valid)throw Error("Invalid checkout quote");
         setQ(j);
         if (!j.options.some((o) => o.serviceCode === picked)) setPicked(j.options[0]?.serviceCode ?? "");
         setPhase("ready");
@@ -105,6 +109,19 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   }, [scope, productId, service, variant, qty, country, quotedPostal, refresh]);
 
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? null;
+  const measured=useRef(false);
+  useEffect(()=>{
+    if(chosen&&phase==="ready"&&!measured.current){
+      measured.current=true;
+      let start=0;
+      try{
+        const click=Number(sessionStorage.getItem("octo.checkout.start"));
+        sessionStorage.removeItem("octo.checkout.start");
+        if(click&&Date.now()-click<60000)start=click-performance.timeOrigin;
+      }catch{}
+      afterPaint("checkout",start);
+    }
+  },[chosen,phase]);
   const short = chosen && wallet.available != null ? Math.max(0, chosen.total - wallet.available) : 0;
   const walletCovers = !!chosen && wallet.available != null && short === 0;
   // Default to the wallet when it covers the order, otherwise to paying online.
