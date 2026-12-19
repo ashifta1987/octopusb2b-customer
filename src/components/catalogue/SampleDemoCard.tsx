@@ -119,24 +119,24 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
 
   const label = { loading:"Loading card fields…", ready:"Test "+amount+" in sandbox", paying:"Processing test…", verify:"Checking payment…", pending:"Check test status", failed:"Reload card fields", cancelled:"Start a new test", unverified:"Check test status", done:"Payment verified" }[phase];
   return (
-    <section aria-label="Sandbox card payment" className="mt-3 rounded-xl border border-[#BFD3EE] bg-white p-3 text-[#102F50]">
+    <section aria-label="Sandbox card payment" className="mt-3 min-w-0 break-words rounded-xl border border-line bg-white p-3 text-navy">
       <div className="flex items-center justify-between gap-2">
-        <strong className="text-sm">Test card</strong>
+        <strong className="text-sm">Airwallex test card</strong>
         <span className="rounded bg-[#E7F0FF] px-2 py-1 text-[10px] font-bold tracking-wider">SANDBOX</span>
       </div>
       <div hidden={["done","failed","cancelled","unverified","pending"].includes(phase)}>
         <p className="mt-2 text-xs text-[#425573]">Card number, expiry and security code</p>
         <div className="mt-1 rounded-lg border border-[#9BB5D4] bg-white px-2 py-3 focus-within:ring-2 focus-within:ring-blue-500">
-          <div id="octo-sample-card" className="min-h-6 w-full" />
+          <div id="octo-sample-card" className="min-h-7 w-full min-w-0" />
         </div>
       </div>
       <div role="status" className="text-xs">
         {message && <p className="mt-2 text-red-700">{message}</p>}
-        {phase === "failed" && <p className="mt-2">Secure fields could not load.</p>}
+        {phase === "failed" && <p className="mt-2">Secure fields could not load. No payment was submitted.</p>}
         {phase === "cancelled" && <p className="mt-2">Airwallex closed this test. You can start a new one.</p>}
         {phase === "unverified" && <p className="mt-2">We could not verify this test. Check the price and your sign-in, then check the status again.</p>}
         {phase === "pending" && <p className="mt-2">Waiting for Airwallex confirmation. Check again without resubmitting.</p>}
-        {phase === "done" && <p className="mt-3 rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-800">{amount} sandbox payment verified. Test receipt {receipt}</p>}
+        {phase === "done" && <p className="mt-3 rounded-lg break-all bg-emerald-50 p-3 font-semibold text-emerald-800">{amount} sandbox payment verified. Test receipt {receipt}</p>}
       </div>
       {phase !== "done" && <button type="button" disabled={busy || phase==="loading"} onClick={() => {
         if (phase!=="ready") {
@@ -144,7 +144,7 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
           setMessage(""); setPhase("loading"); setAttempt(a => a+1);
         }
         else void pay();
-      }} className="mt-3 w-full rounded-lg bg-[#102F50] px-2 py-3 text-sm font-semibold text-white hover:bg-[#194778] disabled:opacity-60">{label}</button>}
+      }} className="mt-3 w-full rounded-lg bg-navy px-2 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60">{label}</button>}
       <p className="mt-2 text-[11px] leading-4 text-[#425573]">Airwallex test cards only. This test uses your quoted total. It creates no live order, wallet entry or shipment.</p>
     </section>
   );

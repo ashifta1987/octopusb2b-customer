@@ -110,7 +110,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   // Default to the wallet when it covers the order, otherwise to paying online.
   const mode: PayMode = payMode ?? (sandbox ? "sandbox" : walletCovers || !onlinePayments ? "wallet" : "online");
   const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim());
-  const ready = phase==="ready" && !!q?.quoteId && !!chosen && addressOk &&
+  const ready = phase==="ready" && !!q?.quoteId && !!chosen && ((sandbox && mode==="sandbox") || addressOk) &&
     postal===quotedPostal && (q.postcode ?? "")===postal && !paying;
   const canPay = ready && (mode === "online" ? onlinePayments : mode==="wallet" && walletCovers);
   // Keep wallet retry keys unchanged. Never reuse another buyer's sandbox session.
@@ -134,7 +134,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
     amount:(Math.max(100,payErr?.shortfall ?? short)/100).toFixed(2),returnTo:backToSample,
   });
   const pay = async () => {
-    if (mode==="sandbox" || !canPay || !q?.quoteId || !chosen || locked.current) return;
+    if (!addressOk || mode==="sandbox" || !canPay || !q?.quoteId || !chosen || locked.current) return;
     locked.current=true;
     setPaying(true); setPayErr(null);
     let leaving = false;
@@ -224,6 +224,15 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
           </div>
         </section>
 
+        {mode==="sandbox" && sandbox ? (
+          <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-navy">
+            <h2 className="font-bold">Sandbox delivery estimate</h2>
+            <p className="mt-1">{countryLabel} · No delivery address is required for a test.</p>
+            <label className="mt-3 block max-w-xs font-semibold">Postcode
+              <input className={field} value={addr.postalCode} onChange={e=>setAddr({...addr,postalCode:e.target.value})} />
+            </label>
+          </section>
+        ) : (
         <section className="rounded-card border border-line bg-white">
           <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
             <div>
@@ -260,10 +269,10 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             )}
           </div>
           )}
-        </section>
+        </section>)}
       </fieldset>
 
-      <aside className="h-fit rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-4 @min-[880px]/workspace:sticky @min-[880px]/workspace:top-4">
+      <aside className="min-w-0 h-fit rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-3 sm:p-4 @min-[880px]/workspace:sticky @min-[880px]/workspace:top-4">
         <h2 className="text-[15px] font-bold text-heading">Order summary</h2>
         {q ? (
           <dl className="mt-2 space-y-1 text-[13px]">
@@ -289,7 +298,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
               <label className={`flex cursor-pointer items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${mode === "sandbox" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
                 <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "sandbox"} onChange={() => { setPayMode("sandbox"); setPayErr(null); }} />
                 <span>
-                  <span className="block text-[13px] font-semibold text-heading">Test this total with Airwallex</span>
+                  <span className="block text-[13px] font-semibold text-heading">Airwallex · Sandbox</span>
                   <span className="block text-[12px] text-[#425573]">Use a test card only. No live order, charge or shipment.</span>
                 </span>
               </label>
@@ -315,9 +324,9 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
         {mode === "sandbox" && sandbox ? (
           ready && q?.quoteId && chosen ? <SampleDemoCard key={storageKey} storageKey={storageKey} onBusy={setTesting}
             basket={{attempt:idem,quoteId:q.quoteId,variant,qty,country,postcode:postal,service:chosen.serviceCode,total:chosen.total}} />
-            : <p className="mt-3 text-sm">Confirm the delivery address and live price to test payment.</p>
+            : <p className="mt-3 text-sm">Choose a delivery service and confirm the postcode to load the secure test card form.</p>
         ) : mode === "wallet" && short > 0 ? (
-          <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet by {usd(short)} →</Link>
+          <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet by {usd(Math.max(100,payErr?.shortfall ?? short))} →</Link>
         ) : (
           <button type="button" onClick={pay} disabled={!canPay} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
             {paying ? (mode === "online" ? "Opening payment page…" : "Placing order…") : chosen ? (mode === "online" ? `Pay ${usd(chosen.total)} online` : `Pay ${usd(chosen.total)} from wallet`) : "Pay"}

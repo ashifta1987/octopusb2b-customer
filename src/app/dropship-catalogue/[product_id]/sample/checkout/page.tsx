@@ -54,8 +54,9 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   const countryLabel = countryName(country);
   if (orgIds.length !== 1) redirect(productHref + "/sample?country=" + country);
 
-  const testBasket = variant === "5bbf23a0-72ba-45c7-bfcf-ffb6f539b712" && country === "IN" && qty === 1 &&
-            process.env.VERCEL_ENV === "production";
+  // This only enables the eligibility lookup. The database checks the owner,
+  // single-use session and current quote again before authorising a demo intent.
+  const testBasket = process.env.VERCEL_ENV === "production";
   const [products, walletRes, addrRes, orgRes, optRes, providerReady, access, lastRes] = await Promise.all([
     customerProducts(supabase, { p_id: id }),
     rpc(supabase, "my_wallet_summary"),
