@@ -32,3 +32,11 @@ export function takePrice(request: Selection & { variant: string; qty: number; c
       q.qty !== request.qty || !q.options.some(o => o.serviceCode === request.service)) return null;
   return q;
 }
+
+export function validBreakdown(q:SamplePrice,variant:string,qty:number,country:string,postcode:string){
+ if(q?.variant?.id!==variant||q.qty!==qty||q.country!==country||(q.postcode??"")!==postcode||!Array.isArray(q.options))return false;
+ const ok=(x:number)=>Number.isSafeInteger(x)&&x>=0;
+ return [q.goods,q.processing,q.sampleFee].every(ok)&&q.options.every(o=>
+   [o.shipping,o.subtotal,o.vat,o.total].every(ok)&&o.shipping>0&&
+   o.subtotal===q.goods+q.processing+q.sampleFee+o.shipping&&o.total===o.subtotal+o.vat);
+}

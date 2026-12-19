@@ -1,5 +1,6 @@
 "use client";
 
+import {measureCart} from "@/lib/quality";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { addToQuoteList, type ActionState } from "./actions";
@@ -32,9 +33,9 @@ export function PriceBox({
 }) {
   const sorted = useMemo(() => [...tiers].sort((a, b) => a.min_qty - b.min_qty), [tiers]);
   const [raw, setRaw] = useState(String(Math.max(moq, 1)));
-  const qty = Number.parseInt(raw.replace(/[^\d]/g, ""), 10) || 0;
+  const qty = /^\d{1,9}$/.test(raw.trim())?Number(raw):0;
   const unitCents = priceFor(sorted, qty);
-  const [state, action, pending] = useActionState<ActionState, FormData>(addToQuoteList, null);
+  const [state, action, pending] = useActionState<ActionState, FormData>((state,form)=>measureCart(()=>addToQuoteList(state,form)), null);
 
   const lowest = sorted.length ? Math.min(...sorted.map((t) => t.cents)) : fromCents;
 

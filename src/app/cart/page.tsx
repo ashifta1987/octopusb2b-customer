@@ -1,5 +1,6 @@
+import {Photo} from "@/components/catalogue/Photo";
 import { randomUUID } from "node:crypto";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
@@ -21,6 +22,7 @@ function tierPrice(tiers: TierLite[], qty: number): number | null {
 }
 
 export default async function CartPage() {
+  preloadShell();
   const { supabase, user, orgIds } = await getViewer();
 
   if (!user || orgIds.length === 0) {
@@ -109,7 +111,7 @@ export default async function CartPage() {
                         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-control border border-line bg-[#F1F3F7]">
                           {p?.image_url && (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={p.image_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                            <Photo src={p.image_url} alt="" className="h-full w-full object-cover" loading="lazy" />
                           )}
                         </div>
                       <div className="min-w-0">

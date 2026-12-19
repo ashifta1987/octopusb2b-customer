@@ -1,3 +1,4 @@
+import {QualityObserver} from "@/components/QualityObserver";
 import { Inter, Figtree } from "next/font/google";
 import type { Metadata } from "next";
 import "./globals.css";
@@ -6,6 +7,7 @@ const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--portal-i
 const figtree = Figtree({ subsets: ["latin"], display: "swap", variable: "--portal-figtree", preload: false });
 
 export const metadata: Metadata = {
+  robots:{index:false,follow:false},
   title: "Octopus B2B — Customer portal",
   description: "Global sourcing, simplified.",
 };
@@ -19,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             Customer preview · Staging database · Test data only
           </aside>
         )}
+        <QualityObserver/>
         {children}
       </body>
     </html>

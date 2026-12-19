@@ -85,6 +85,8 @@ export async function POST(request: Request) {
       const price=breakdown.find(x=>x.serviceCode===o.serviceCode && x.shipping===o.priceMinor);
       if (!price) throw Error("Service price mismatch");
       const {subtotal,vat}=price;
+      if(![goods,processing,sampleFee,price.shipping,subtotal,vat,price.total].every(n=>Number.isSafeInteger(n)&&n>=0)
+          || subtotal!==goods+processing+sampleFee+price.shipping || price.total!==subtotal+vat)throw Error("Inconsistent sample total");
       return {
         serviceCode: o.serviceCode as string,
         serviceName: titles[o.serviceCode as string] ?? "Octopus Logistics",

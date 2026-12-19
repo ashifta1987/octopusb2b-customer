@@ -30,7 +30,7 @@ export function ProductLiveRates({current,markets,goodsCents,processingCents,chi
   current: string; markets: LiveMarket[]; goodsCents:number|null; processingCents:number|null; children: React.ReactNode;
 }) {
   const primary = useBatch(markets.filter(m => m.country === current));
-  const others = useBatch(markets.filter(m => m.country !== current));
+  const others = useBatch(primary.phase==="loading"?[]:markets.filter(m => m.country !== current));
   const value = useMemo(() => ({
     phase: primary.phase, comparison: others.phase,
     results: new Map([...primary.results, ...others.results]), current, goodsCents, processingCents
@@ -46,6 +46,7 @@ function useBatch(markets: LiveMarket[]) {
   useEffect(()=>{
     if (!key) { setState(null); return; }
     const ctl = new AbortController();
+    const timeout=window.setTimeout(()=>{if(!ctl.signal.aborted){setState({key,phase:"error",results:new Map()});ctl.abort()}},43000);
     const finish = (phase:Phase,results=new Map<string,Result>())=>{
       if (!ctl.signal.aborted) setState({key,phase,results});
     };
@@ -54,16 +55,16 @@ function useBatch(markets: LiveMarket[]) {
       try {
         const res=await fetch("/api/shipping-trial/batch",{
           method:"POST",headers:{"Content-Type":"application/json"},body:key,
-          signal:AbortSignal.any([ctl.signal, AbortSignal.timeout(43000)]),cache:"no-store",
+          signal:ctl.signal,cache:"no-store",
         });
         if (!res.ok) return finish(res.status===403?"verification":res.status===429?"limited":"error");
         const {results}=await res.json() as {results:({id:string}&Result)[]};
         const map=new Map<string,Result>();
         for(const r of results) map.set(r.id,{...r,options:Array.isArray(r.options)?r.options:r.cheapest?[r.cheapest]:[]});
         finish("ready",map);
-      } catch { finish("error"); }
+      } catch { finish("error"); } finally {window.clearTimeout(timeout)}
     })();
-    return ()=>ctl.abort();
+    return ()=>{window.clearTimeout(timeout);ctl.abort()};
   },[key]);
   return useMemo<Batch>(()=>state?.key===key?state:{key,phase:key?"loading":"idle",results:new Map()},[key,state]);
 }

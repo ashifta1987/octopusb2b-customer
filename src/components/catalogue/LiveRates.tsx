@@ -1,5 +1,6 @@
 "use client";
 
+import {record,afterPaint} from "@/lib/quality";
 import type { TrialParcel } from "@/lib/shipping-parcel";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -54,6 +55,7 @@ export function LiveRatesProvider({ items, children, estimates, scope }: { scope
     // Keep only the last batch in this tab, with an exact account and parcel match.
     setRecent(new Map());
     const started=Date.now();
+    const pricingStart=performance.now();
     if(scope)try{
       const prev=JSON.parse(sessionStorage.getItem(previousKey)||"null");
       const age=started-prev?.at;
@@ -96,6 +98,7 @@ export function LiveRatesProvider({ items, children, estimates, scope }: { scope
           const json=await res.json() as {results:({id:string}&Result)[]};
           if(ctl.signal.aborted)return;
           for(const r of json.results)quoted.set(r.id,r);
+          if(i===0 && json.results.some(r=>r.cheapest))afterPaint("shipping",pricingStart);
           // Show completed batches immediately, while global ranking waits for all batches.
           if(i+24<parcels.length)setResults(new Map(quoted));
         } catch {

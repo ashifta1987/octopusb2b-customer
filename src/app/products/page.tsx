@@ -1,3 +1,6 @@
+import Form from "next/form";
+import {ResultMark} from "@/components/catalogue/ResultMark";
+import {Photo} from "@/components/catalogue/Photo";
 import {CatalogueTiming} from "@/components/catalogue/CatalogueTiming";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import { Shell, preloadShell } from "@/components/shell/Shell";
@@ -163,7 +166,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         ]}
       />
 
-      <form action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
+      <ResultMark count={total} failed={!!res.error} query={JSON.stringify([q,category,sort,ready,moqMax,leadMax,page])}/>
+      <Form data-search="" action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
 
         <label htmlFor="cq" className="sr-only">
           Search the catalogue
@@ -231,7 +235,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         <button type="submit" className={buttonClass.secondary}>
           Search
         </button>
-      </form>
+      </Form>
 
       {anyFilter && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -289,7 +293,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
               <div className="aspect-square bg-[#F1F3F7]">
                 {p.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" />
+                  <Photo src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" />
                 ) : null}
               </div>
               <div className="flex flex-1 flex-col gap-1.5 p-3">
