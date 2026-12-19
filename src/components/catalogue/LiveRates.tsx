@@ -13,6 +13,7 @@ type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error"
 
 const Ctx = createContext<{ phase: Phase; results: Map<string, Result> }>({ phase: "idle", results: new Map() });
 
+const Estimates=createContext<Map<string,number>>(new Map());
 export const RatesContext=Ctx;
 
 function usd(cents: number) {
@@ -24,7 +25,13 @@ function usd(cents: number) {
  * hands them to the LiveLanded slots below. The page itself renders at once;
  * prices fill in a moment later, so a slow carrier never blocks the list.
  */
-export function LiveRatesProvider({ items, children }: { items: LiveItem[]; children: React.ReactNode }) {
+export function LiveRatesProvider({ items, children, estimates }: { estimates?:Promise<Map<string,number>>; items: LiveItem[]; children: React.ReactNode }) {
+  const [fallback,setFallback]=useState(new Map<string,number>());
+  useEffect(()=>{
+    let active=true;
+    estimates?.then(r=>{if(active)setFallback(r)});
+    return ()=>{active=false};
+  },[estimates]);
   const payload = useMemo(() => JSON.stringify({ items: items.filter((i) => i.parcel).map((i) => ({ id: i.id, parcel: i.parcel })) }), [items]);
   const any = items.some((i) => i.parcel);
   const [phase, setPhase] = useState<Phase>(any ? "loading" : "idle");
@@ -58,7 +65,7 @@ export function LiveRatesProvider({ items, children }: { items: LiveItem[]; chil
   }, [payload, any]);
 
   const value = useMemo(() => ({ phase, results }), [phase, results]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}><Estimates.Provider value={fallback}>{children}</Estimates.Provider></Ctx.Provider>;
 }
 
 /** One line under the search bar saying where the prices come from. */
@@ -92,6 +99,8 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
 }) {
   const { phase, results } = useContext(Ctx);
   const r = results.get(id);
+  const estimates=useContext(Estimates);
+  estimateCents=estimateCents??estimates.get(id)??null;
   const live = phase === "ready" && r?.cheapest ? r.cheapest : null;
   const fixed = (goodsCents ?? 0) + (processingCents ?? 0);
 
