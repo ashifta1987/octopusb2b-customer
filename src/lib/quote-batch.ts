@@ -29,7 +29,7 @@ const titles: Record<string, string> = {
 
 type Option = { serviceCode?: unknown; priceMinor?: unknown; currency?: unknown; source?: unknown; daysMin?: unknown; daysMax?: unknown; dutyTerms?: unknown };
 
-export async function quoteBatch(raw: string,timeoutMs=40000) {
+export async function quoteBatch(raw: string) {
   const [user,supabase]=await Promise.all([getUser(),createClient()]);
   if (!user) return Response.json({}, { status: 401 });
 
@@ -57,7 +57,7 @@ export async function quoteBatch(raw: string,timeoutMs=40000) {
 
     const r = await fetch(appUrl("hq", "/api/v1/shipping-trial/batch"), {
       method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(17000),
       body: JSON.stringify({ ticket, parcels }),
     });
     if (!r.ok) return Response.json({}, { status: r.status === 400 ? 400 : 503 });

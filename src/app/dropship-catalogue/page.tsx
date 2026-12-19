@@ -20,14 +20,13 @@ import { type BrowserProduct } from "@/lib/customer-products";
 import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
 import { Flag } from "@/components/catalogue/DestinationPicker";
 import Link from "next/link";
-import { quoteBatch } from "@/lib/quote-batch";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
 import { DestinationOnboarding } from "@/components/catalogue/DestinationOnboarding";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
 import { samplePostcode } from "@/lib/sample-postcodes";
-import { LiveLanded, LiveRatesProvider, LiveRatesStatus, type LiveItem, type InitialQuote } from "@/components/catalogue/LiveRates";
+import { LiveLanded, LiveRatesProvider, LiveRatesStatus, type LiveItem } from "@/components/catalogue/LiveRates";
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 function countryName(code: string) {
@@ -57,8 +56,7 @@ export default async function DropshipCatalogue({
   const { user } = await getViewer();
 
   const filters={q,requested:page,category,stock,sort,countryParam:firstParam(sp.country)};
-  // Overlap catalogue reads and header work without starting paid or
-  // rate-limited activity on link prefetches.
+  // Overlap catalogue reads and header work.
   const products=user?loadProducts(filters):null;
   return (
     <Shell>
@@ -174,21 +172,9 @@ async function Catalogue({
     return { id: row.product_id, parcel };
   });
 
-  const requestHeaders=await headers();
-  const direct=requestHeaders.get("sec-fetch-dest")==="document" &&
-    !requestHeaders.has("next-router-prefetch") && !requestHeaders.has("purpose") &&
-    !requestHeaders.has("sec-purpose");
-  const first=liveItems.filter(i=>i.parcel).slice(0,24);
-  const initial:Promise<InitialQuote>|undefined=direct&&first.length
-    ? quoteBatch(JSON.stringify({items:first}), 17500).then(async response=>{
-        if(!response.ok)return {status:response.status};
-        const {results}=await response.json();
-        return {status:200,results:results.map(({id,status,services,cheapest}:NonNullable<InitialQuote["results"]>[number])=>({id,status,services,cheapest}))};
-      }).catch(()=>({status:503}))
-    : undefined;
-
+  // Keep external carrier latency outside the document response.
   return (
-    <LiveRatesProvider initial={initial} key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
+    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <ProductLists/>
       <form action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
