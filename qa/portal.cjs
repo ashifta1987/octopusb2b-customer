@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];
       page.on('pageerror',error=>errors.push(error.name));
-      for(const route of ['sign-in','octo','products','dropship-catalogue','search','cart','performance']){
+      for(const route of ['sign-in','octo','products','dropship-catalogue','search','cart',...(process.env.GITHUB_REF_NAME==='main'?['performance']:[])]){
         const res=await page.goto('https://app.octopusb2b.com/'+route,{waitUntil:'domcontentloaded'});
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));

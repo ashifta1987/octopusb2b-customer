@@ -2,7 +2,7 @@ name: Customer browser checks
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/customer-experience-standards]
     paths: ['qa/**', '.github/workflows/customer-experience.yml']
   schedule:
     - cron: '25 3 * * 1'
@@ -26,3 +26,13 @@ jobs:
       - run: npm install --prefix qa --no-save playwright@1.56.1
       - run: qa/node_modules/.bin/playwright install --with-deps "$ENGINE"
       - run: node qa/portal.cjs
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo safaridriver --enable
+          python3 -m venv "$RUNNER_TEMP/selenium"
+          "$RUNNER_TEMP/selenium/bin/pip" install selenium==4.38.0
+          "$RUNNER_TEMP/selenium/bin/python" qa/safari.py
