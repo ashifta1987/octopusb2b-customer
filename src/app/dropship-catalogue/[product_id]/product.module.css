@@ -1,4 +1,4 @@
-.page {--ink:#102e54;--blue:#1659bc;--edge:#d4e0ed;--quiet:#506681;color:var(--ink);font-size:14px;max-width:1520px;margin:auto;min-width:0}
+.page {--ink:var(--color-navy);--blue:var(--color-primary);--edge:#d4e0ed;--quiet:#506681;color:var(--ink);font-size:14px;max-width:1520px;margin:auto;min-width:0}
 .hero,.panel,.links,.specs>section,.markets>section {border-radius:16px;border:1px solid var(--edge);background:white;box-shadow:0 3px 12px #15365a06}
 .hero,.grid {display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .hero {padding:clamp(14px,2cqi,28px);margin-top:12px;gap:clamp(18px,2.5cqi,36px)}
@@ -36,7 +36,7 @@ button.stage {cursor:zoom-in}
 .actions a {flex:1 1 185px}
 .actions a:hover {background:#edf5ff}
 .actions .primary,.mobile {background:var(--blue);color:white;border-color:var(--blue)}
-.actions .primary:hover,.mobile:hover {background:#103f8d}
+.actions .primary:hover,.mobile:hover {background:var(--color-primary-hover)}
 .fulfil {margin:0}
 .links {margin:16px 0;padding:0 14px;gap:0 20px}
 .links a {padding:13px 4px;font-size:13px;color:var(--ink);font-weight:650;border-bottom:3px solid transparent}

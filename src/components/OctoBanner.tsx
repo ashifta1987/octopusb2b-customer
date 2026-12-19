@@ -1,6 +1,6 @@
 export function OctoBanner({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="relative isolate flex items-center gap-3 overflow-hidden bg-linear-to-br from-navy via-[#123f78] to-[#1760ac] px-5 py-6 text-white sm:gap-5 sm:px-8 sm:py-8">
+    <div className="relative isolate flex items-center gap-3 overflow-hidden bg-navy px-5 py-6 text-white sm:gap-5 sm:px-8 sm:py-6">
       <div
         aria-hidden="true"
         className="absolute -right-12 -top-32 -z-10 size-72 rounded-full border border-white/15 shadow-[0_0_0_32px_#ffffff08,0_0_0_66px_#ffffff08]"

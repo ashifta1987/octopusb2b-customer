@@ -21,7 +21,7 @@ export function TopBar({
 }) {
   const initials = (name ?? email)?.slice(0, 2).toUpperCase() ?? "—";
   return (
-    <header className="flex flex-wrap items-center gap-2 pl-14 lg:pl-5 lg:gap-4 border-b border-line bg-white pr-3 py-2.5">
+    <header className="flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5">
       <div className="hidden xl:block whitespace-nowrap text-[13px] font-semibold text-heading">
         Customer portal
       </div>
@@ -35,7 +35,7 @@ export function TopBar({
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
         </svg>
         <span className="flex-1 truncate text-[13px] text-[#6B7280]">
-          Search orders, quotes, products, invoices…
+          Search…
         </span>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd>

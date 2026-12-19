@@ -299,7 +299,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
               <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "online"} disabled={!onlinePayments} onChange={() => { setPayMode("online"); setPayErr(null); }} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-semibold text-heading">Pay for this order</span>
-                <span className="block text-[11px] text-[#6B7280]">{onlinePayments ? "Card or local bank transfer on a secure payment page. Order starts once the payment is confirmed." : "Online payment is not available right now."}</span>
+                <span className="block text-[11px] text-[#6B7280]">{onlinePayments ? "Card or local bank transfer on a secure payment page. Order starts once the payment is confirmed." : "Online payment is unavailable for this checkout. Use your wallet or contact Support."}</span>
               </span>
             </label>
             )}
@@ -317,7 +317,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             basket={{attempt:idem,quoteId:q.quoteId,variant,qty,country,postcode:postal,service:chosen.serviceCode,total:chosen.total}} />
             : <p className="mt-3 text-sm">Confirm the delivery address and live price to test payment.</p>
         ) : mode === "wallet" && short > 0 ? (
-          <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet</Link>
+          <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet by {usd(short)} →</Link>
         ) : (
           <button type="button" onClick={pay} disabled={!canPay} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
             {paying ? (mode === "online" ? "Opening payment page…" : "Placing order…") : chosen ? (mode === "online" ? `Pay ${usd(chosen.total)} online` : `Pay ${usd(chosen.total)} from wallet`) : "Pay"}

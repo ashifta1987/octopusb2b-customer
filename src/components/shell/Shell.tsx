@@ -3,7 +3,6 @@ import { rpc } from "@/lib/rpc";
 import { VerificationContent } from "./VerificationContent";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
-import { TabStrip } from "./TabStrip";
 import { getViewer } from "@/lib/viewer";
 
 type AccountBadge = { label: "Staff ID" | "Supplier ID" | "Customer ID"; code: string };
@@ -67,7 +66,6 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
           }
           name={(user?.user_metadata?.full_name as string | undefined) ?? null}
         />
-        <TabStrip />
         <VerificationContent status={status} owner={membership?.data?.member_role === "owner"}>{children}</VerificationContent>
       </div>
     </div>

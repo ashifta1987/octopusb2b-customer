@@ -4,11 +4,17 @@ import { useState, type ReactNode } from "react";
 import { OctoBanner } from "@/components/OctoBanner";
 import Link from "next/link";
 
+const journeys = [
+  ["Wholesale", "Browse products", "/products", "M3 10l2-6h14l2 6M4 13v7h16v-7M9 20v-6h6v6M3 10q2 5 6 0 3 5 6 0 4 5 6 0"],
+  ["Dropshipping", "Shop from 1 piece", "/dropship-catalogue", "M2 6h12v11H8M4 17H2V6m12 4h5l3 4v3h-2m-4 0h-2M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"],
+  ["Custom sourcing", "Request a quote", "/rfq", "M5 3h10l4 4v14H5zM9 9h3m-3 4h6m-6 4h4"],
+  ["Private label", "Build your brand", "/brand/new", "M3 3h9l9 9-9 9-9-9zM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"],
+];
+
 const modes = [
-  ["Ask Octo", "", ""],
-  ["Products", "/products", "e.g. Stainless steel cookware"],
-  ["Dropshipping", "/dropship-catalogue", "e.g. USB cables"],
-  ["Turnkey", "/turnkey", "e.g. Packaging line"],
+  ["Products", "/products", "Search wholesale products"],
+  ["Dropshipping", "/dropship-catalogue", "Search stocked products"],
+  ["Turnkey", "/turnkey", "Search turnkey projects"],
 ];
 
 export default function Finder({ children, guest }: { children: ReactNode; guest: boolean }) {
@@ -17,26 +23,26 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
   return (
     <section className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <OctoBanner title="Hi, I’m Octo!" subtitle="Find products, plan a project or get help with an order." />
-      <div className="p-3 sm:p-6">
-        <div
-          role="group"
-          aria-label="Search mode"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-4"
-        >
-          {modes.map(([label], i) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={index === i}
-              onClick={() => setIndex(i)}
-              className="min-h-11 rounded-lg text-sm font-semibold text-slate-600 hover:bg-white aria-pressed:bg-navy aria-pressed:text-white"
-            >
-              {label}
-            </button>
+      <div className="p-3 sm:p-5">
+        <div role="group" aria-label="Start a task" className="grid grid-cols-2 gap-2 @min-[700px]/workspace:grid-cols-4">
+          {journeys.map(([label, hint, href, icon]) => (
+            <Link key={href} href={href} className="group rounded-xl border border-slate-200 bg-slate-50 p-3 text-navy hover:border-indigo-300 hover:bg-indigo-50">
+              <span className="mb-2 flex items-center justify-between text-indigo-700">
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>
+                <span aria-hidden="true">↗</span>
+              </span>
+              <strong className="block text-sm">{label}</strong>
+              <span className="block text-xs text-slate-600">{hint}</span>
+            </Link>
           ))}
         </div>
-        <div hidden={index !== 0}>{children}</div>
-        {path && (
+        {children}
+        <details className="mt-4 border-t border-line pt-3">
+          <summary className="cursor-pointer py-1 text-sm font-semibold text-navy">Search a catalogue</summary>
+          <select aria-label="Catalogue" className="mt-2 rounded-lg border border-line p-2" value={index} onChange={e=>setIndex(Number(e.target.value))}>
+            {modes.map(([label],i)=><option key={label} value={i}>{label}</option>)}
+          </select>
+
           <form key={path} action={path} method="get" role="search" className="pt-5">
             <label className="block text-sm font-semibold" htmlFor="catalog-search">
               Search {modes[index][0]}
@@ -60,11 +66,11 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
             >
               Browse all →
             </Link>
-            {guest && index === 2 && (
+            {guest && index === 1 && (
               <p className="text-sm text-slate-600">Sign in to see dropship stock and prices.</p>
             )}
           </form>
-        )}
+        </details>
       </div>
     </section>
   );

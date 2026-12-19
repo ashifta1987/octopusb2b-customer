@@ -1,3 +1,4 @@
+import { SampleOrders } from "@/components/SampleOrders";
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
 import { NoCompanyState } from "@/components/states";
@@ -293,7 +294,8 @@ export default async function Dashboard({
             </Link>
           </p>
         )}
-        <section className="rounded-2xl bg-linear-to-r from-navy via-[#142e59] to-[#102145] p-5 text-white sm:p-6">
+        <SampleOrders compact />
+        <section className="rounded-2xl bg-navy p-5 text-white sm:p-6">
           <div className="mb-4 flex flex-wrap items-center gap-4 border-b border-white/20 pb-4">
             <h2 className="mr-auto text-base font-bold">My wallet</h2>
             <Link href="/wallet">View wallet →</Link>
@@ -361,7 +363,7 @@ export default async function Dashboard({
                 ).length,
               ],
               [
-                "Orders awaiting payment",
+                "Wholesale orders awaiting payment",
                 due?.length,
                 "/orders?tab=awaiting_payment",
               ],
