@@ -21,7 +21,7 @@ export function TopBar({
 }) {
   const initials = (name ?? email)?.slice(0, 2).toUpperCase() ?? "—";
   return (
-    <header className="flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5">
+    <header className="customer-header flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5">
       <div className="hidden xl:block whitespace-nowrap text-[13px] font-semibold text-heading">
         Customer portal
       </div>
@@ -29,7 +29,7 @@ export function TopBar({
       <Link
         href="/search"
         aria-label="Search"
-        className="flex min-w-0 w-full order-last lg:order-none lg:flex-1 items-center gap-2 rounded-[9px] border border-line bg-[#F6F7F9] px-2.5 py-2"
+        className="portal-search flex min-w-0 w-full order-last lg:order-none lg:flex-1 items-center gap-2 rounded-[9px] border border-line bg-[#F6F7F9] px-2.5 py-2"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA1AE" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
@@ -41,7 +41,7 @@ export function TopBar({
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd>
       </Link>
       {uid && badge && (
-        <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+        <span className="portal-badge inline-flex max-w-full items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
           <span className="whitespace-nowrap">{badge.label}</span>
           <strong className="break-all">{badge.code}</strong>
         </span>
@@ -63,7 +63,7 @@ export function TopBar({
 
       <LiveBell key={uid} uid={uid} />
 
-      <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
+      <div className="portal-identity ml-auto flex items-center gap-2 whitespace-nowrap">
         {email ? (
           <>
             {avatar ? (

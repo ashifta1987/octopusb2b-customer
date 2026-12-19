@@ -120,7 +120,8 @@ async function Catalogue({
   }
 
   // Cheapest rate-card shipping per product: the fallback when live is down.
-  const estimates = new Map<string, number>();
+  const estimates = (async()=>{
+  const fallback = new Map<string, number>();
   if (data && data.length) {
     const client = supabase as unknown as {
       rpc(name: "customer_browser_freight", args: { p_country: string; p_products: string[] }):
@@ -128,9 +129,11 @@ async function Catalogue({
     };
     const res = await client.rpc("customer_browser_freight", { p_country: country, p_products: data.map((r) => r.product_id) });
     if (res.error) console.error("[dropship-catalogue] customer_browser_freight failed:", res.error.message);
-    for (const e of res.data ?? []) if (e.shipping_cents != null) estimates.set(e.product_id, e.shipping_cents);
+    for (const e of res.data ?? []) if (e.shipping_cents != null) fallback.set(e.product_id, e.shipping_cents);
   }
 
+  return fallback;
+  })().catch(()=>new Map<string,number>());
   const rows = data ?? [];
   const total = rows[0]?.total_count ?? 0;
   const pages = Math.ceil(total / PAGE_SIZE);
@@ -157,7 +160,7 @@ async function Catalogue({
   });
 
   return (
-    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page])} items={liveItems}>
+    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page])} items={liveItems} estimates={estimates}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <ProductLists/>
       <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
@@ -215,7 +218,7 @@ async function Catalogue({
       ) : (
         <Refine multiple={pages>1} items={rows.map(p=>({id:p.product_id,name:p.title??"",category:p.category||"Other",stock:p.stock_status??"",price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
           {rows.map((p) => (
-            <DropshipCard key={p.product_id} p={p} country={country} estimate={estimates.get(p.product_id) ?? null} liveParcel={!!liveItems.find((i) => i.id === p.product_id)?.parcel} />
+            <DropshipCard key={p.product_id} p={p} country={country} estimate={null} liveParcel={!!liveItems.find((i) => i.id === p.product_id)?.parcel} />
           ))}
         </Refine>
       )}
@@ -261,7 +264,7 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
 
       <div className="flex grow flex-col p-3">
         <h3 className="line-clamp-2 text-[13px] leading-[18px] font-[650]">
-          <Link prefetch={false} href={href} className="text-heading hover:text-primary">
+          <Link prefetch={false} href={href} className="block min-h-9 text-heading hover:underline">
             {p.title}
           </Link>
         </h3>

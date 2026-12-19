@@ -213,3 +213,26 @@
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition-duration:0s!important;scroll-behavior:auto!important}
 }
+
+@media (max-width:639px) {
+  .customer-header {padding:8px 10px 8px 60px;gap:6px;min-height:60px}
+  .customer-header .portal-badge {margin-right:auto;padding:10px 6px;min-height:42px}
+  .customer-header .portal-badge span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .customer-header .portal-search {width:auto;flex:1 1 45%;min-height:42px;order:2;margin-left:-50px}
+  .customer-header .portal-identity {order:3}
+  .customer-header:has(.portal-badge) .portal-search {flex-basis:calc(100% - 72px)}
+  .customer-header:not(:has(.portal-badge)) .portal-search {margin-left:0;flex-basis:100%;order:4}
+  .customer-header .portal-identity button {min-height:42px}
+  .customer-header details summary {padding:11px 8px}
+  .customer-header details>div {position:fixed;top:56px;right:12px}
+  .customer-header a[aria-label="Quote cart"] {min-width:32px;display:grid;place-items:center;min-height:42px}
+  .product-list-tabs {display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:4px}
+  .product-list-tabs button {padding:6px 3px;line-height:1.25;min-height:44px}
+  .product-comparison table {min-width:0!important;width:100%;font-size:12px}
+  .product-comparison :is(table,tbody,thead) {display:block}
+  .product-comparison tr {display:grid;grid-template-columns:repeat(var(--compare-count),minmax(0,1fr));grid-template-rows:auto auto}
+  .product-comparison tr>:first-child {grid-column:1/-1;grid-row:1;width:100%;text-align:left;background:#eff3fa;padding:6px}
+  .product-comparison tr>:not(:first-child) {grid-row:2;display:block;padding:8px 4px;overflow-wrap:anywhere}
+  .product-comparison tr>:not(:first-child)+* {border-left:1px solid var(--color-line)}
+  .product-comparison button {max-width:100%;padding:6px;font-size:12px}
+}
