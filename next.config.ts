@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_PORTAL_ENV: env ?? "development" },
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
   poweredByHeader:false,
-  async rewrites(){return [{source:"/favicon.ico",destination:"/icon.svg"}]},
+  async rewrites(){return [{source:"/sourcing/:path*",destination:"/products/:path*"},{source:"/dropshipping/:path*",destination:"/dropship-catalogue/:path*"},{source:"/favicon.ico",destination:"/icon.svg"}]},
   async headers() {
     return [{
       source:"/:path*",
@@ -39,8 +39,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/", destination: "/octo", permanent: false },
-      { source: "/catalogue", destination: "/products", permanent: false },
-      { source: "/product/:slug", destination: "/products/:slug", permanent: false },
+      { source: "/catalogue", destination: "/sourcing", permanent: false },
+      { source: "/product/:slug", destination: "/sourcing/:slug", permanent: false },
     ];
   },
   images: {

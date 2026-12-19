@@ -23,13 +23,19 @@ const assert = require('node:assert/strict');
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];
       page.on('pageerror',error=>errors.push([error.name,error.message.slice(0,180)]));
-      for(const route of ['sign-in','octo','products','dropship-catalogue','search','cart','performance']){
+      for(const route of ['sign-in','octo','products','dropship-catalogue','sourcing','dropshipping','turnkey','search','cart','performance']){
         const res=await page.goto((process.env.BASE_URL||'https://app.octopusb2b.com')+'/'+route,{waitUntil:'load'});
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
         await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
         if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
         assert(await page.evaluate(()=>document.styleSheets.length>0&&!document.body.innerText.includes('This page could not be found')&&!document.body.innerText.includes('Application error')),route);
+        if(['products','dropship-catalogue','sourcing','dropshipping','turnkey'].includes(route)){
+          const active=({products:'sourcing','dropship-catalogue':'dropshipping'})[route]||route;
+          assert.equal(new URL(page.url()).pathname,'/'+active);
+          assert.equal(await page.locator('nav[aria-label="Catalogues"] a').count(),3);
+          assert.equal(await page.locator('nav[aria-label="Catalogues"] [aria-current=page]').getAttribute('href'),'/'+active);
+        }
         const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,
           viewport:[innerWidth,document.documentElement.scrollWidth,document.styleSheets.length], mixed:location.protocol==="https:"&&[...document.images].some(i=>i.currentSrc.startsWith('http://')),
           small:[...document.querySelectorAll('button,a[href],summary,input:not([type=hidden]),select')].filter(el=>{

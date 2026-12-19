@@ -26,7 +26,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 24;
-const PATH = "/products";
+const PATH = "/sourcing";
 
 const SORTS = {
   best: { label: "Best match" },
@@ -135,7 +135,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         <div className="grow" />
         <ButtonLink href="/cart">Quote list</ButtonLink>
         <ButtonLink href="/rfq" primary>
-          New RFQ
+          Request a quote
         </ButtonLink>
       </div>
 
@@ -144,8 +144,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
       </div>
 
       <p className="mt-1.5 text-[13px] text-[#6B7280]">
-        Made to order by verified China factories. Each factory sets its own minimum and Incoterm — both shown on
-        every product. For stock you can order a single piece at a time, see the dropship catalogue.
+        Compare factory minimums, production times and trade terms. Add products to your quote cart for a bulk enquiry.
       </p>
 
       <ProductLists />
@@ -287,7 +286,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           {products.map((p,i) => (
             <article key={p.id} className="flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary">
             <Link prefetch={false}
-              href={`/products/${p.slug ?? p.id}`}
+              href={`/sourcing/${p.slug ?? p.id}`}
               className="flex grow flex-col overflow-hidden"
             >
               <div className="aspect-square bg-[#F1F3F7]">
@@ -317,7 +316,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
                 </div>
               </div>
             </Link>
-            <ProductActions id={"w:"+p.id}/>
+            <Link prefetch={false} className="mx-3 mb-2 inline-flex min-h-12 items-center justify-center rounded-lg bg-navy text-sm font-semibold text-white" href={`/sourcing/${p.slug ?? p.id}`}>View bulk pricing</Link>
+                <ProductActions id={"w:"+p.id}/>
             </article>
           ))}
         </div>

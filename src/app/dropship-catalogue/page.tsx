@@ -8,6 +8,7 @@ import {Refine,Filters} from "@/components/catalogue/Refine";
 import {Suspense} from "react";
 import { Shell, loadShell } from "@/components/shell/Shell";
 import {
+  CatalogueSwitcher,
   Chip,
   EmptyState,
   LoadFailed,
@@ -42,7 +43,7 @@ export const dynamic = "force-dynamic";
 
 /** Matches the design ("24 of 212", "Page 1 of 9"). The RPC pages server-side. */
 const PAGE_SIZE = 24;
-const PATH = "/dropship-catalogue";
+const PATH = "/dropshipping";
 
 type Search = { [key: string]: string | string[] | undefined };
 
@@ -66,13 +67,14 @@ export default async function DropshipCatalogue({
   return (
     <Shell>
       <Header />
+      <div className="my-3"><CatalogueSwitcher active="dropship" /></div>
       {sp.timings==="1" && <CatalogueTiming shipping/>}
 
       {!user ? (
         <EmptyState
           title="Sign in to see dropship stock and prices."
           body="Dropship is open to every account — no company needed. A personal email is enough to sign up."
-          action={{ label: "Sign in", href: "/sign-in" }}
+          action={{ label: "Sign in", href: "/sign-in?next=%2Fdropshipping" }}
         />
 
       ) : (
@@ -88,7 +90,7 @@ function Header() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship catalogue</h1>
+        <h1 className="text-[19px] leading-7 font-bold text-heading">Dropshipping catalogue</h1>
         <Chip tone="green">Minimum order 1 pc</Chip>
         <Chip tone="grey">Ships from Foshan</Chip>
         <Link className="inline-flex min-h-11 items-center rounded-lg border border-white bg-white px-3 text-sm font-semibold text-navy hover:underline sm:ml-auto" href="/shipments#shipping-calculator">Check shipping prices →</Link>
@@ -312,10 +314,10 @@ function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
 
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           <Link
-            prefetch={false} href={`${href}#profit`}
+            prefetch={false} href={soldOut?`${href}#profit`:`${href}#store-import`}
             className="inline-flex min-h-11 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-            Check margin
+            {soldOut?"Check margin":"Store import"}
           </Link>
           {!soldOut && <Link
             prefetch={false} href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}

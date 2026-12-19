@@ -207,7 +207,7 @@ export default async function DropshipProductPage({
               {!soldOut && <a className={ui.primary} href={sampleHref}>Order a sample</a>}
               <a href="/dropship#listing-guide">Store setup <span aria-hidden>→</span></a>
             </div>
-            {!soldOut&&<ImportProduct id={id}/>}
+            {!soldOut&&<div id="store-import" className="scroll-mt-32"><ImportProduct id={id}/></div>}
             <p className={ui.fulfil}>Packed in Foshan and shipped under your brand.</p>
           </div>
         </section>
