@@ -20,17 +20,22 @@ export function QualityObserver(){
     };
     document.addEventListener("submit",begin,true);
     const problem=()=>record("js",1);
-    const onLoad=(e:Event)=>{
-      const img=e.target;
+    const seen=new WeakMap<HTMLImageElement,string>();
+    const measure=(img:EventTarget|null,type:string)=>{
       if(!(img instanceof HTMLImageElement)||!img.hasAttribute("data-product-photo"))return;
-      record("imageError",e.type==="error"?1:0);
-      if(e.type==="load"){
+      const key=type+img.currentSrc;
+      if(seen.get(img)===key)return;
+      seen.set(img,key);
+      record("imageError",type==="error"?1:0);
+      if(type==="load"){
         const entry=performance.getEntriesByName(img.currentSrc).at(-1) as PerformanceResourceTiming|undefined;
         if(img.hasAttribute("data-hero")&&entry?.encodedBodySize)record("hero",entry.encodedBodySize);
         const mime=(entry as (PerformanceResourceTiming&{contentType?:string})|undefined)?.contentType;
         if(mime)record("format",/^image\/(webp|avif)$/.test(mime)?0:1);
       }
     };
+    const onLoad=(e:Event)=>measure(e.target,e.type);
+    for(const img of document.images)if(img.complete&&img.currentSrc)measure(img,img.naturalWidth?"load":"error");
     addEventListener("error",problem);
     addEventListener("unhandledrejection",problem);
     document.addEventListener("load",onLoad,true);

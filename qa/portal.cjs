@@ -2,6 +2,19 @@ const { chromium, firefox, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 (async()=>{
   const engine = process.env.ENGINE;
+  if(!process.env.BASE_URL&&engine==='chrome'){
+    const https=require('node:https');
+    for(const path of ['/favicon.ico','/robots.txt','/performance']){
+      await new Promise((resolve,reject)=>{
+        https.get('https://app.octopusb2b.com'+path,{minVersion:'TLSv1.3'},res=>{
+          console.log(path,res.socket.getProtocol(),res.statusCode,res.headers['content-type']);
+          res.resume();
+          if(res.statusCode!==200||(!path.includes('performance')&&res.headers['content-type']?.includes('text/html')))reject(Error('Unexpected response '+path));
+          else resolve();
+        }).on('error',reject)
+      });
+    }
+  }
   const browser = await (engine==='firefox'?firefox:engine==='webkit'?webkit:chromium).launch(
     engine==='chrome'||engine==='msedge'?{channel:engine}:{});
   let failed=false;
@@ -16,6 +29,7 @@ const assert = require('node:assert/strict');
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
         await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
         if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
+        assert(await page.evaluate(()=>document.styleSheets.length>0&&!document.body.innerText.includes('This page could not be found')&&!document.body.innerText.includes('Application error')),route);
         const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,
           viewport:[innerWidth,document.documentElement.scrollWidth,document.styleSheets.length], mixed:location.protocol==="https:"&&[...document.images].some(i=>i.currentSrc.startsWith('http://')),
           small:[...document.querySelectorAll('button,a[href],summary,input:not([type=hidden]),select')].filter(el=>{
