@@ -79,7 +79,7 @@ function Header() {
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship catalogue</h1>
         <Chip tone="green">Minimum order 1 pc</Chip>
         <Chip tone="grey">Ships from Foshan</Chip>
-        <Link className="ml-auto text-sm font-semibold text-primary" href="/shipments#shipping-calculator">Check shipping prices →</Link>
+        <Link className="inline-flex min-h-11 items-center rounded-lg border border-white bg-white px-3 text-sm font-semibold text-navy hover:underline sm:ml-auto" href="/shipments#shipping-calculator">Check shipping prices →</Link>
       </div>
     </>
   );
@@ -121,7 +121,7 @@ async function Catalogue({
 
   // Cheapest rate-card shipping per product: the fallback when live is down.
   const estimates = (async()=>{
-  const fallback = new Map<string, number>();
+    const fallback = new Map<string, number>();
   if (data && data.length) {
     const client = supabase as unknown as {
       rpc(name: "customer_browser_freight", args: { p_country: string; p_products: string[] }):
@@ -172,7 +172,7 @@ async function Catalogue({
           name="q"
           type="search"
           defaultValue={q}
-          placeholder="Search name, category or model" maxLength={80}
+          placeholder="Search products or models" maxLength={80}
           className="h-9 min-w-0 flex-[1_1_260px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
         <input type="hidden" name="country" value={country} />
