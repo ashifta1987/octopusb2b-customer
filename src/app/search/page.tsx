@@ -49,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         ? supabase.from("documents").select("id, number, doc_type").in("org_id",orgIds).in("status",issuedStatuses).ilike("number", `%${q}%`).limit(10)
             .returns<{ id: string; number: string; doc_type: string }[]>()
         : Promise.resolve({ data: [], error: null }),
-      supabase.from("turnkey_projects").select("project_id,title,category").ilike("title",`%${q}%`).limit(24),
+      supabase.from("turnkey_projects").select("project_id,title,category").ilike("title",`%${q}%`).limit(24).returns<{project_id:string;title:string;category:string|null}[]>(),
       user ? customerProducts(supabase,{p_search:q,p_page:1}) : Promise.resolve({data:[],error:null}),
     ]);
     for (const [n, r] of [["turnkey",turnkey],["dropshipping",stock],["products", products], ["orders", orders], ["quotes", quotes], ["documents", docs]] as const) {
