@@ -27,7 +27,7 @@ function GoogleMark() {
 }
 
 const googleButton =
-  "flex w-full items-center justify-center gap-2.5 min-h-12! rounded-lg border border-slate-400 bg-white px-4 py-[11px] text-[14px] font-semibold text-[#374151] " +
+  "flex w-full items-center justify-center gap-2.5 min-h-12! rounded-lg border border-slate-300 bg-white px-4 py-[11px] text-[14px] font-semibold text-[#374151] " +
   "hover:bg-[#F8F9FB] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
 export function SignInForm() {
@@ -113,7 +113,7 @@ export function SignInForm() {
   }
 
   return (
-    <section aria-labelledby="sign-in-title" className="w-full min-w-0 max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-navy/10 sm:p-8">
+    <section aria-labelledby="sign-in-title" className="w-full min-w-0 max-w-[436px] rounded-2xl border border-slate-100 bg-white p-5 shadow-sm shadow-navy/5 sm:p-8">
       <div className="mb-6 text-center">
         <Image
           src="/octopus-b2b-logo.jpg"
@@ -122,11 +122,11 @@ export function SignInForm() {
           height={338}
           preload
           unoptimized
-          className="mx-auto mb-6 h-auto w-52 max-w-full sm:w-60"
+          className="mx-auto mb-4 h-auto w-52 max-w-full sm:w-56"
         />
-        <h1 id="sign-in-title" className="text-2xl font-bold tracking-tight text-navy">Sign in</h1>
+        <h1 id="sign-in-title" className="text-[28px] leading-9 font-bold tracking-tight text-navy">Sign in</h1>
         {!sentTo && (
-          <p className="mt-1.5 text-sm text-slate-600">New here? Signing in creates a free account.</p>
+          <p className="mt-2 text-sm text-slate-600">New here? Signing in creates a free account.</p>
         )}
       </div>
       <div className="space-y-5 wrap-anywhere">
@@ -174,7 +174,7 @@ export function SignInForm() {
               )}
             </button>
 
-            <div className="my-[18px] flex items-center gap-3 text-[12px] text-slate-600">
+            <div className="my-5 flex items-center gap-3 text-[12px] text-slate-600">
               <span className="h-px flex-1 bg-line" />
               or use email
               <span className="h-px flex-1 bg-line" />
@@ -199,7 +199,7 @@ export function SignInForm() {
               <button
                 type="submit"
                 disabled={busy !== null || !redirectTo}
-                className="mt-2.5 flex w-full items-center justify-center min-h-12! rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 flex w-full items-center justify-center min-h-12! rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {busy === "email" ? "Sending…" : "Email me a sign-in link"}
               </button>
@@ -207,7 +207,7 @@ export function SignInForm() {
           </>
         )}
 
-        <p className="text-center text-xs leading-5 text-slate-600">
+        <p className="text-center text-[13px] leading-5 text-slate-600">
           By continuing, you agree to our{" "}
           <Link href="/terms" className="font-semibold text-primary underline underline-offset-2">
             Terms
