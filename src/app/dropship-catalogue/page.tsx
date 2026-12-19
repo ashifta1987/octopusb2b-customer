@@ -1,7 +1,9 @@
+import {CatalogueTiming} from "@/components/catalogue/CatalogueTiming";
+import {QuoteStart} from "@/components/catalogue/QuoteStart";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import {Refine,Filters} from "@/components/catalogue/Refine";
 import {Suspense} from "react";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, loadShell } from "@/components/shell/Shell";
 import {
   Chip,
   EmptyState,
@@ -61,6 +63,7 @@ export default async function DropshipCatalogue({
   return (
     <Shell>
       <Header />
+      {sp.timings==="1" && <CatalogueTiming shipping/>}
 
       {!user ? (
         <EmptyState
@@ -172,9 +175,13 @@ async function Catalogue({
     return { id: row.product_id, parcel };
   });
 
+  const {status,user,orgIds}=await loadShell();
+  const scope=status==="verified" && user && orgIds.length===1 ? user.id+"."+orgIds[0] : "";
   // Keep external carrier latency outside the document response.
   return (
-    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
+    <>
+    <QuoteStart items={liveItems}/>
+    <LiveRatesProvider scope={scope} key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <ProductLists/>
       <form action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
@@ -244,6 +251,7 @@ async function Catalogue({
         </div>
       )}
     </LiveRatesProvider>
+    </>
   );
 }
 
@@ -271,7 +279,7 @@ function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
       <Link prefetch={false} href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-3 @min-[640px]/workspace:p-4">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading={priority?"eager":"lazy"} decoding="async" />
+          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">{p.category ?? "Product photo"}</span>
         )}

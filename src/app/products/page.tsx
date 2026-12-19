@@ -1,3 +1,4 @@
+import {CatalogueTiming} from "@/components/catalogue/CatalogueTiming";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import {
@@ -125,6 +126,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
 
   return (
     <Shell>
+      {sp.timings==="1" && <CatalogueTiming/>}
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Sourcing catalogue</h1>
         <div className="grow" />
