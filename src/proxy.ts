@@ -13,6 +13,14 @@ import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
  * Verified factors require a second step before portal access. */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (request.method === "GET" || request.method === "HEAD") {
+    const canonical=pathname.replace(/^\/products(?=\/|$)/,"/sourcing").replace(/^\/dropship-catalogue(?=\/|$)/,"/dropshipping");
+    if(canonical!==pathname){
+      const url=request.nextUrl.clone();
+      url.pathname=canonical;
+      return NextResponse.redirect(url,307);
+    }
+  }
   const bookmark = customerBookmark(request.method, request.nextUrl.hostname, pathname, search);
   if (bookmark) return NextResponse.redirect(bookmark, 307);
   const target = legacyRedirect(request.method, pathname, search);

@@ -89,16 +89,14 @@ export default async function TurnkeyCatalogue({
         <div className="grow" />
         <ButtonLink href="/turnkey-projects">My projects</ButtonLink>
         <ButtonLink href="/turnkey-projects/new" primary>
-          Start an enquiry
+          Start a project
         </ButtonLink>
       </div>
       <div className="mt-3">
         <CatalogueSwitcher active="turnkey" />
       </div>
       <p className="mt-1.5 text-[13px] text-[#6B7280]">
-        {allCount > 0 && <>{allCount.toLocaleString()} </>}complete businesses we have built and shipped:
-        layout, equipment, bill of quantities, production, consolidated shipment and installation. One
-        quote, one contract, one invoice.
+        {allCount > 0 && <>{allCount.toLocaleString()} </>}project concepts. Explore layouts, equipment and installation needs, then request a tailored proposal.
       </p>
 
       <FilterTabs
@@ -167,7 +165,7 @@ export default async function TurnkeyCatalogue({
         <EmptyState
           title={q ? `No project matches “${q}”.` : "No projects in this category yet."}
           body="Send us your floor plan and what you want to open — we will scope it with you."
-          action={{ label: "Start an enquiry", href: "/turnkey-projects/new" }}
+          action={{ label: "Start a project", href: "/turnkey-projects/new" }}
         />
       ) : (
         <div className="mt-4 grid catalogue-grid gap-4">
@@ -187,7 +185,7 @@ export default async function TurnkeyCatalogue({
             </div>
           </div>
           <ButtonLink href="/turnkey-projects/new" primary>
-            Start an enquiry
+            Start a project
           </ButtonLink>
         </div>
         <Pager page={page} pages={pages} hrefFor={hrefFor} />
@@ -236,15 +234,15 @@ function TurnkeyCardView({ p }: { p: TurnkeyCard }) {
         <div className="mt-0.5 text-[11px] text-[#6B7280]">
           {p.lead_time_days ? `About ${p.lead_time_days} days` : "Lead time quoted per project"}
         </div>
-        <div className="mt-2.5 flex gap-[7px]">
+        <div className="mt-2.5 flex flex-wrap gap-[7px]">
           <Link
             href={withParams("/turnkey-projects/new", { project_id: p.project_id })}
-            className="grow rounded-control border border-[#CBD2DC] bg-white px-2.5 py-1.5 text-center text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
+            className="grow rounded-control inline-flex items-center justify-center bg-navy px-2.5 py-2 text-center text-[12px] font-semibold text-white"
           >
-            Enquire
+            Start project
           </Link>
           <Link href={href} className="px-2 py-1.5 text-[12px] font-semibold text-primary">
-            View
+            Details
           </Link>
         </div>
       </div>

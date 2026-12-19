@@ -3,9 +3,9 @@ import Link from "next/link";
 /** Shared pieces of the three catalogue pages (sourcing, dropship, turnkey). */
 
 const CATALOGUES = [
-  { key: "sourcing", label: "Sourcing catalogue", href: "/products", note: "Made to order · factory sets MOQ and terms" },
-  { key: "dropship", label: "Dropship catalogue", href: "/dropship-catalogue", note: "Our own stock · from 1 pc · ex-warehouse" },
-  { key: "turnkey", label: "Turnkey catalogue", href: "/turnkey", note: "Whole businesses · priced on enquiry" },
+  { key: "sourcing", label: "Sourcing", href: "/sourcing", note: "Wholesale prices and factory quotes" },
+  { key: "dropship", label: "Dropshipping", href: "/dropshipping", note: "Live freight and store imports" },
+  { key: "turnkey", label: "Turnkey", href: "/turnkey", note: "Equipment and complete projects" },
 ] as const;
 
 export type CatalogueKey = (typeof CATALOGUES)[number]["key"];
@@ -21,23 +21,23 @@ export function CatalogueSwitcher({ active }: { active: CatalogueKey }) {
         const on = c.key === active;
         return (
           <Link
-            key={c.key}
+            key={c.key} prefetch={false}
             href={c.href}
             aria-current={on ? "page" : undefined}
             className={[
-              "flex min-w-0 flex-col gap-0.5 rounded-control px-3.5 py-[9px]",
+              "flex min-h-12 min-w-0 flex-col justify-center gap-1 rounded-control px-1 py-2 text-center sm:px-3 sm:text-left",
               on ? "bg-navy text-white" : "hover:bg-blue-50",
             ].join(" ")}
           >
             <span
               className={[
-                "text-[13px]",
+                "text-[11px] sm:text-sm",
                 on ? "font-bold text-white" : "font-semibold text-[#44536B]",
               ].join(" ")}
             >
               {c.label}
             </span>
-            <span className={on ? "text-xs text-blue-100" : "text-xs text-slate-600"}>{c.note}</span>
+            <span className={on ? "hidden lg:block text-xs text-blue-100" : "hidden lg:block text-xs text-slate-600"}>{c.note}</span>
           </Link>
         );
       })}

@@ -1,3 +1,4 @@
+import {customerProducts} from "@/lib/customer-products";
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
 import {issuedStatuses} from "@/lib/statement";
@@ -10,7 +11,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 type Search = { [key: string]: string | string[] | undefined };
-type Hit = { kind: "Product" | "Order" | "Quote" | "Document"; title: string; sub: string; href: string };
+type Hit = { kind: "Product" | "Dropshipping" | "Turnkey" | "Order" | "Quote" | "Document"; title: string; sub: string; href: string };
 
 /** Strip characters that carry meaning in PostgREST filters. */
 function clean(q: string) {
@@ -34,7 +35,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   if (q) {
     const company = Boolean(user) && orgIds.length > 0;
-    const [products, orders, quotes, docs] = await Promise.all([
+    const [products, orders, quotes, docs, turnkey, stock] = await Promise.all([
       supabase.from("products").select("id, slug, title, moq, incoterm").ilike("title", `%${q}%`).limit(24)
         .returns<{ id: string; slug: string; title: string; moq: number; incoterm: string | null }[]>(),
       company
@@ -48,18 +49,22 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         ? supabase.from("documents").select("id, number, doc_type").in("org_id",orgIds).in("status",issuedStatuses).ilike("number", `%${q}%`).limit(10)
             .returns<{ id: string; number: string; doc_type: string }[]>()
         : Promise.resolve({ data: [], error: null }),
+      supabase.from("turnkey_projects").select("project_id,title,category").ilike("title",`%${q}%`).limit(24).returns<{project_id:string;title:string;category:string|null}[]>(),
+      user ? customerProducts(supabase,{p_search:q,p_page:1}) : Promise.resolve({data:[],error:null}),
     ]);
-    for (const [n, r] of [["products", products], ["orders", orders], ["quotes", quotes], ["documents", docs]] as const) {
+    for (const [n, r] of [["turnkey",turnkey],["dropshipping",stock],["products", products], ["orders", orders], ["quotes", quotes], ["documents", docs]] as const) {
       if(r.error)searchFailed=true;
       if (r.error) console.error(`[search] ${n} failed:`, r.error.message);
     }
-    for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/products/${p.slug}` });
+    for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/sourcing/${p.slug??p.id}` });
+    for (const d of stock.data??[]) hits.push({kind:"Dropshipping",title:d.title,sub:"Stock, shipping and margin",href:"/dropshipping/"+encodeURIComponent(d.product_id)});
+    for (const t of turnkey.data??[]) hits.push({kind:"Turnkey",title:t.title,sub:t.category??"Project",href:"/turnkey/"+encodeURIComponent(t.project_id)});
     for (const o of orders.data ?? []) hits.push({ kind: "Order", title: o.code, sub: o.title, href: `/orders/${encodeURIComponent(o.code)}` });
     for (const x of quotes.data ?? []) hits.push({ kind: "Quote", title: x.code, sub: x.status, href: `/quotes/${encodeURIComponent(x.code)}` });
     for (const d of docs.data ?? []) hits.push({ kind: "Document", title: d.number, sub: d.doc_type, href: "/documents/"+d.id });
   }
 
-  const kinds = ["Product", "Order", "Quote", "Document"] as const;
+  const kinds = ["Product", "Dropshipping", "Turnkey", "Order", "Quote", "Document"] as const;
   const rows = kind ? hits.filter((h) => h.kind === kind) : hits;
 
   return (
@@ -76,7 +81,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           type="search"
           autoFocus
           defaultValue={q}
-          placeholder="Search products, orders, quotes or documents"
+          placeholder="Search all catalogues, orders and documents"
           className="h-10 min-w-0 flex-1 rounded-control border border-[#CBD2DC] bg-white px-3 text-[13px]"
         />
         <button type="submit" className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">
@@ -123,7 +128,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <FilterTabs
               tabs={[
                 { label: "All", href: withParams("/search", { q }), count: hits.length, on: !kind },
-                ...kinds.map((k) => ({ label: `${k}s`, href: withParams("/search", { q, kind: k }), count: hits.filter((h) => h.kind === k).length, on: kind === k })),
+                ...kinds.map((k) => ({ label: k==="Product"?"Sourcing":k==="Dropshipping"||k==="Turnkey"?k:`${k}s`, href: withParams("/search", { q, kind: k }), count: hits.filter((h) => h.kind === k).length, on: kind === k })),
               ]}
             />
             <ul className="rounded-card border border-line bg-white">
@@ -133,7 +138,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 rows.map((h, i) => (
                   <li key={i} className="border-b border-[#EEF0F4] last:border-0">
                     <Link href={h.href} className="flex items-center gap-3 p-3 hover:bg-[#FAFBFD]">
-                      <Chip tone={h.kind === "Product" ? "blue" : "grey"}>{h.kind}</Chip>
+                      <Chip tone={h.kind === "Product" ? "blue" : "grey"}>{h.kind==="Product"?"Sourcing":h.kind}</Chip>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold text-heading">{h.title}</span>
                         <span className="block truncate text-[12px] text-[#6B7280]">{h.sub}</span>

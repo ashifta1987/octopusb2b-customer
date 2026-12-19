@@ -276,3 +276,5 @@
   .customer-content .catalogue-grid article{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+@media(max-width:500px){.customer-content .catalogue-links{grid-template-columns:1fr 1.4fr 1fr}.catalogue-links a{overflow-wrap:normal!important}}

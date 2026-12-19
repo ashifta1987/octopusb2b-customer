@@ -11,7 +11,7 @@ export function Sidebar() {
 
   const selected=sectionFor(pathname).href;
   const [closed,setClosed]=useState<string[]>(() => NAV.flatMap(({ group, items }) =>
-    group && !["Home", "Commerce", "Sourcing"].includes(group) &&
+    group && !["Home", "Catalogues", "Commerce", "Sourcing"].includes(group) &&
     !items.some(item => item.href === selected) ? [group] : []
   ));
   const [compact,setCompact] = useState(false);

@@ -6,8 +6,13 @@ export const NAV: NavGroup[] = [
     { href: "/octo", label: "Ask Octo" },
     { href: "/dashboard", label: "Dashboard" },
   ] },
+  { group: "Catalogues", items: [
+    { href: "/sourcing", label: "Sourcing" },
+    { href: "/dropshipping", label: "Dropshipping" },
+    { href: "/turnkey", label: "Turnkey solutions" },
+  ] },
   { group: "Sourcing", items: [
-    { href: "/products", label: "Products" },
+    { href: "/cart", label: "Quote cart" },
     { href: "/requests", label: "RFQs" },
     { href: "/quotes", label: "Quotes" },
     { href: "/sample", label: "Samples" },
@@ -16,13 +21,12 @@ export const NAV: NavGroup[] = [
   { group: "Commerce", items: [
     { href: "/orders", label: "Orders" },
     { href: "/orders/approvals", label: "Approvals & limits" },
-    { href: "/dropship", label: "Dropshipping" },
+    { href: "/dropship", label: "My stores" },
     { href: "/integrations", label: "Sales channels" },
   ] },
   { group: "Manufacturing", items: [
     { href: "/brand/new", label: "Private label" },
     { href: "/brand", label: "Brand projects" },
-    { href: "/turnkey", label: "Turnkey" },
     { href: "/turnkey-projects", label: "Turnkey projects" },
     { href: "/visit-china", label: "Visit China" },
   ] },
@@ -53,9 +57,9 @@ export const NAV: NavGroup[] = [
 ];
 const modules = NAV.flatMap(g => g.items).sort((a,b)=>b.href.length-a.href.length);
 export const SECTION: Record<string,{label:string;href:string}> = Object.fromEntries(modules.map(m=>[m.href,m]));
-export const PINNED = ["/octo","/dashboard","/products","/quotes","/orders","/wallet"].map(p=>SECTION[p]);
+export const PINNED = ["/octo","/dashboard","/sourcing","/quotes","/orders","/wallet"].map(p=>SECTION[p]);
 export function sectionFor(path:string) {
-  const aliases:Record<string,string> = {"/rfq":"/requests","/cart":"/products","/dropship-catalogue":"/dropship","/account/invitations":"/settings/team","/help":"/support","/terms":"/settings","/verify-account":"/settings/security"};
+  const aliases:Record<string,string> = {"/rfq":"/requests","/products":"/sourcing","/dropship-catalogue":"/dropshipping","/account/invitations":"/settings/team","/help":"/support","/terms":"/settings","/verify-account":"/settings/security"};
   const first = Object.keys(aliases).find(k=>path===k||path.startsWith(k+"/"));
   if(first)return SECTION[aliases[first]];
   if(path==="/search")return {href:path,label:"Search"};
