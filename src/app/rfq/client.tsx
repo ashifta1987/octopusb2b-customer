@@ -34,6 +34,7 @@ export function RfqForm({
   idem: string;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(sendRfq, null);
+  const [fileNote,setFileNote] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const [notice,setNotice]=useState(savedAt ? "Saved draft restored" : "");
   const [saving,setSaving]=useState(false);
@@ -53,6 +54,9 @@ export function RfqForm({
       action={action}
       onChange={() => {setDirty(true);setNotice("");}}
       onReset={() => {
+        const input=formRef.current?.elements.namedItem("files");
+        if(input instanceof HTMLInputElement) input.setCustomValidity("");
+        setFileNote("");
         setDirty(false);
         setQtyRaw(String(draft.qty ?? initialQty ?? product?.moq ?? ""));
       }}
@@ -75,9 +79,11 @@ export function RfqForm({
               if(!formRef.current) return;
               setSaving(true);
               try {
-                const result=await saveDraft(new FormData(formRef.current));
+                const data = new FormData(formRef.current);
+                data.delete("files");
+                const result=await saveDraft(data);
                 if(typeof result==="string") setNotice(result);
-                else {setNotice("Draft saved");setVersion(result.version);setDirty(false);}
+                else {setNotice(fileNote ? "Draft text saved. Reattach files if you leave this page." : "Draft saved");setVersion(result.version);setDirty(false);}
               } catch {setNotice("Draft could not be saved. Please retry.");}
               finally {setSaving(false);}
             }}>
@@ -171,11 +177,33 @@ export function RfqForm({
                 />
               </div>
               <div>
+                <label className={label} htmlFor="rfq-files">Drawings, photos or specifications (optional)</label>
+                <input id="rfq-files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg"
+                  aria-describedby="file-help file-note"
+                  className="mt-2 w-full rounded-xl border border-dashed border-slate-400 bg-slate-50 p-3 text-sm file:mr-3 file:rounded-lg file:bg-navy file:px-3 file:py-2 file:text-white"
+                  onChange={event => {
+                    const input=event.currentTarget;
+                    const selected=Array.from(input.files ?? []);
+                    const bytes=selected.reduce((n,f)=>n+f.size,0);
+                    const problem=selected.length>4 || bytes>2097152 ? "Select up to four files totalling 2 MB or less."
+                      : selected.some(f=>f.size<8 || !/\.(pdf|png|jpe?g)$/i.test(f.name)) ? "Choose a non-empty PDF, JPG or PNG." : "";
+                    input.setCustomValidity(problem);
+                    setFileNote(problem || selected.map(f=>f.name).join(" · "));
+                  }} />
+                <p className={help} id="file-help">Up to 4 files · PDF, JPG or PNG · 2 MB combined. Files are sent with the RFQ and excluded from saved drafts.</p>
+                <p id="file-note" role="status" className="break-words text-xs font-medium">{fileNote}</p>
+                {fileNote && <button type="button" className="min-h-10 text-sm underline" onClick={()=>{
+                  const input=formRef.current?.elements.namedItem("files");
+                  if(input instanceof HTMLInputElement){input.value="";input.setCustomValidity("");}
+                  setFileNote("");
+                }}>Clear files</button>}
+              </div>
+              <div>
                 <label className={label} htmlFor="reference">Product or artwork link (optional)</label>
                 <input type="url" name="reference" id="reference" defaultValue={draft.reference}
                   maxLength={1500} placeholder="https://" className={`${input} mt-1`} aria-describedby="reference-help" />
                 <div id="reference-help" className={help}>
-                  Share a view-only HTTPS link with the sourcing team. For private files, send a PDF, JPEG or PNG through <Link href="/support/new" target="_blank" rel="noopener" className="underline">Support (new tab)</Link> with your RFQ number after submission.
+                  Share a view-only HTTPS link for other formats or larger files.
                 </div>
               </div>
             </div>

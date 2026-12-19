@@ -157,6 +157,10 @@ async function List({
 
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i.path, (counts.get(i.path) ?? 0) + 1);
+  const rfqIds=(rfqs.data ?? []).map(r=>r.id);
+  const attachments = rfqIds.length ? await (supabase as unknown as import("@supabase/supabase-js").SupabaseClient)
+    .from("customer_rfq_files").select("id,rfq_id,filename").in("rfq_id",rfqIds)
+    .returns<{id:string;rfq_id:string;filename:string}[]>() : {data:[],error:null};
   const rows = items
     .filter((i) => !path || i.path === path)
     .filter((i) => !q || i.ref.toLowerCase().includes(q) || i.product.toLowerCase().includes(q));
@@ -220,6 +224,9 @@ async function List({
                   <Link href={r.href} className="font-semibold text-primary">
                     {r.ref}
                   </Link>
+                  {r.path==="rfq" && attachments.data?.filter(f=>"rfq-"+f.rfq_id===r.key).map(f=>(
+                    <a key={f.id} href={"/api/rfq-files/"+f.id} download className="mt-1 block max-w-52 truncate py-1 text-xs text-indigo-800 underline" title={f.filename}>↓ {f.filename}</a>
+                  ))}
                 </td>
                 <td>{PATH_LABEL[r.path]}</td>
                 <td className="max-w-[280px] truncate">{r.product}</td>
@@ -238,6 +245,7 @@ async function List({
           </Table>
         )}
         <p className="mt-3 text-[12px] text-[#6B7280]">
+          {attachments.error && <span role="status" className="block">File links could not load. Refresh to try again.</span>}
           Showing {rows.length} of {items.length}. Make My Brand requests appear under Make My Brand.
         </p>
       </div>

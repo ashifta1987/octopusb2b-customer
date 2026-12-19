@@ -56,7 +56,24 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
 
   const context=await draftScope(product);
   if(!context) return {ok:false,message:"Sign in with one company before sending a quote request."};
-  const { error } = product
+  const files = form.getAll("files").filter((v): v is File => typeof v !== "string" && !!v.name);
+  if (files.length > 4 || files.reduce((bytes,f)=>bytes+f.size,0)>2097152)
+    return {ok:false,message:"Choose up to four files totalling 2 MB or less."};
+  const uploads: {name:string;content:string}[]=[];
+  for (const f of files) {
+    const data=Buffer.from(await f.arrayBuffer());
+    const ext=f.name.split(".").pop()?.toLowerCase();
+    const magic=ext==="png" ? "89504e470d0a1a0a" : ext==="pdf" ? "255044462d" : ext==="jpg" || ext==="jpeg" ? "ffd8ff" : "";
+    if (!magic || data.length<8 || !data.subarray(0,8).toString("hex").startsWith(magic) ||
+        f.name.length>160 || /[\/\\\x00-\x1f]/.test(f.name))
+      return {ok:false,message:"Check the file format and name. Use PDF, JPG or PNG only."};
+    uploads.push({name:f.name,content:data.toString("base64")});
+  }
+  // The database commits the files and RFQ together, including any existing RFQ fee.
+  const { error } = uploads.length
+    ? await (supabase as unknown as {rpc(name:string,args:object):Promise<{error:{message:string}|null}>})
+        .rpc("customer_rfq_with_files",{p_form:{product,title,qty,country,city,incoterm,target:target||null,spec,neededBy,idem},p_files:uploads})
+    : product
     ? await rpc(supabase, "shop_submit_rfq", {
         p_product: product,
         p_quantity: qty,
@@ -82,7 +99,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
 
   if (error) {
     if (error.message.includes("KYC_")) return {ok:false,message:"Approval is required. Save your draft and complete business verification."};
-    console.error("[rfq] submit failed:", error.message);
+    console.error("[rfq] submit failed");
     return {
       ok: false,
       message: "We could not send your RFQ just now. Nothing was sent. If you have not joined a company yet, do that first.",
