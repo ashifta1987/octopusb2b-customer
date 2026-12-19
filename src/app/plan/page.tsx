@@ -1,4 +1,4 @@
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, Facts, Intro, KV, PageHead, TwoCol, formatDate } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
@@ -15,6 +15,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function PlanPage() {
+  preloadShell();
   const { supabase, user, orgIds } = await getViewer();
 
   return (

@@ -1,7 +1,7 @@
 import {adminLink} from "@/lib/shopify-links";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import { ChannelName } from "@/components/ChannelName";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, PageHead, Stat, Table, TwoCol, formatDate } from "@/components/detail";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
@@ -24,6 +24,7 @@ import { portalHref } from "@/lib/mother-links";
 export const dynamic = "force-dynamic";
 
 export default async function DropshipStorePage() {
+  preloadShell();
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead

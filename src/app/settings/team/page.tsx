@@ -1,7 +1,7 @@
 import {BusinessTeam} from "./BusinessTeam";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
-import {Shell} from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import {PageHead,Card,formatDate} from "@/components/detail";
 import {ButtonLink} from "@/components/catalogue/parts";
 import {getViewer} from "@/lib/viewer";
@@ -66,6 +66,7 @@ function Roles({value="support"}:{value?:string}){
   return <select className={field} name="role" aria-label="Dropshipping role" defaultValue={value}>{value==="unassigned"&&<option value="unassigned" disabled>Choose a role to grant access</option>}<option value="support">Support</option><option value="manager">Manager</option></select>;
 }
 export default async function TeamPage({searchParams}:{searchParams:Promise<{done?:string;business?:string}>}){
+  preloadShell();
  const ctx=await load();
  const {done,business}=await searchParams;
  const head=<PageHead title="Team access" actions={<ButtonLink href="/settings#team">Settings</ButtonLink>}/>;

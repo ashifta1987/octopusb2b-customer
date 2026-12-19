@@ -1,5 +1,5 @@
 import Link from "next/link";
-import {Shell} from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import {ButtonLink,LoadFailed} from "@/components/catalogue/parts";
 import {Card,PageHead,formatDate} from "@/components/detail";
 import {getViewer} from "@/lib/viewer";
@@ -10,6 +10,7 @@ import {orderRefs} from "@/lib/orders";
 type Payment={id:string;order_id:string|null;purpose:string;method:string;amount_cents:number;currency:string;status:string;created_at:string;confirmed_at:string|null};
 type Due={code:string;status:string;total_cents:number;paid_cents:number;currency:string;deposit_cents:number;balance_due_at:string|null};
 export default async function Payments({searchParams}:{searchParams:Promise<{page?:string}>}){
+  preloadShell();
  const {user,orgIds,supabase}=await getViewer();
  const heading=<PageHead title="Payments" actions={<><ButtonLink href="/wallet#statements">Statements</ButtonLink><ButtonLink href="/invoices">Invoices</ButtonLink></>}/>;
  if(!user||!orgIds.length)return <Shell>{heading}{!user?<SignInState what="payments"/>:<NoCompanyState what="payments"/>}</Shell>;

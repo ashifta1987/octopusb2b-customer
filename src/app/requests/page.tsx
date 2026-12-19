@@ -89,9 +89,15 @@ async function List({
 
   // Pool titles: pools is public, products is public.
   const poolIds = [...new Set((pledges.data ?? []).map((p) => p.pool_id))];
-  const pools = poolIds.length
-    ? await supabase.from("pools").select(POOL_REF_COLUMNS).in("id", poolIds).returns<PoolRef[]>()
-    : { data: [] as PoolRef[], error: null };
+  const rfqIds=(rfqs.data ?? []).map(r=>r.id);
+  const [pools,attachments] = await Promise.all([
+    poolIds.length
+    ? supabase.from("pools").select(POOL_REF_COLUMNS).in("id", poolIds).returns<PoolRef[]>()
+    : { data: [] as PoolRef[], error: null },
+    rfqIds.length ? (supabase as unknown as import("@supabase/supabase-js").SupabaseClient)
+    .from("customer_rfq_files").select("id,rfq_id,filename").in("rfq_id",rfqIds)
+    .returns<{id:string;rfq_id:string;filename:string}[]>() : {data:[],error:null},
+  ]);
   if (pools.error) console.error("[requests] pools lookup failed:", pools.error.message);
   const productIds = [...new Set((pools.data ?? []).map((p) => p.product_id))];
   const titles = productIds.length
@@ -157,10 +163,7 @@ async function List({
 
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i.path, (counts.get(i.path) ?? 0) + 1);
-  const rfqIds=(rfqs.data ?? []).map(r=>r.id);
-  const attachments = rfqIds.length ? await (supabase as unknown as import("@supabase/supabase-js").SupabaseClient)
-    .from("customer_rfq_files").select("id,rfq_id,filename").in("rfq_id",rfqIds)
-    .returns<{id:string;rfq_id:string;filename:string}[]>() : {data:[],error:null};
+
   const rows = items
     .filter((i) => !path || i.path === path)
     .filter((i) => !q || i.ref.toLowerCase().includes(q) || i.product.toLowerCase().includes(q));

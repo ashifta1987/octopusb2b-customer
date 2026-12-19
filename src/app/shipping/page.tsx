@@ -1,4 +1,4 @@
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
 import { Card, Intro, PageHead } from "@/components/detail";
 import { createClient } from "@/lib/supabase/server";
@@ -35,12 +35,12 @@ const TERMS = [
 ];
 
 export default async function ShippingGuide() {
+  preloadShell();
   const supabase = await createClient();
   // Counted live, so the page cannot drift from the catalogue.
-  const [exw, fob] = await Promise.all([
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("incoterm", "EXW"),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("incoterm", "FOB"),
-  ]);
+  const {data:counts} = await (supabase as unknown as {
+    rpc(name:"customer_shipping_counts_v1"):PromiseLike<{data:{exw:number;fob:number}|null}>
+  }).rpc("customer_shipping_counts_v1");
 
   return (
     <Shell>
@@ -54,8 +54,8 @@ export default async function ShippingGuide() {
       <div className="mt-4 flex max-w-[900px] flex-col gap-4">
         <Card title="What the catalogue uses today">
           <p className="text-[13px] text-[#374151]">
-            Of the sourcing products live right now, <strong>{exw.count ?? 0}</strong> are quoted EXW and{" "}
-            <strong>{fob.count ?? 0}</strong> FOB. Two products from two factories can differ, so always read the
+            Of the sourcing products live right now, <strong>{counts?.exw ?? "—"}</strong> are quoted EXW and{" "}
+            <strong>{counts?.fob ?? "—"}</strong> FOB. Two products from two factories can differ, so always read the
             Incoterm on the product rather than assuming.
           </p>
         </Card>

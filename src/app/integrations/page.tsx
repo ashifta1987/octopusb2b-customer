@@ -2,7 +2,7 @@ import {storeAddress, approvalUrl, wooReady} from "@/lib/woo-start";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import {snapshot} from "@/lib/channel-snapshot";
 import { ChannelName } from "@/components/ChannelName";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Intro, PageHead, Table } from "@/components/detail";
 import { gateState } from "@/components/states";
@@ -81,6 +81,7 @@ async function changeChannel(form: FormData) {
 }
 
 export default async function IntegrationsPage({searchParams}: {searchParams: Promise<{result?:string;shopify?:string;connect?:string;success?:string}>}) {
+  preloadShell();
   const {result,shopify,connect,success} = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
   const head = (

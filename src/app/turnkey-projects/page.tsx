@@ -2,7 +2,7 @@ import {PurchaseGate} from "@/components/PurchaseControls";
 import {rpc} from "@/lib/rpc";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, KV, Muted, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
 import { gateState } from "@/components/states";
@@ -37,6 +37,7 @@ async function decide(project:string,id:string,updated:string,form:FormData){
   redirect(back+"&result="+(error?"review":decision));
 }
 export default async function TurnkeyProjectsPage({searchParams}:{searchParams:Promise<{project?:string;result?:string}>}) {
+  preloadShell();
   const sp=await searchParams;
   const { supabase, user, orgIds } = await getViewer();
   const head = (
