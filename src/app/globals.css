@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: var(--portal-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --color-navy: #090E36;
   --color-navy-active: #242e60;
   --color-side-text: #e8f0fc;
@@ -122,7 +122,7 @@
 /* Match the Octopus HQ heading panel. Keep forms, status chips and menus independent. */
 @media screen {
   .customer-content h1:not(.sr-only) {
-    font: 800 clamp(1.55rem, 2.3vw, 2.125rem)/1.1 Figtree, var(--font-sans);
+    font: 800 clamp(1.55rem, 2.3vw, 2.125rem)/1.1 var(--portal-figtree, Figtree), var(--font-sans);
     letter-spacing: -.02em;
     overflow-wrap: anywhere;
     color: white;
@@ -146,7 +146,7 @@
   .customer-content .customer-title > div > p,
   .customer-content .customer-title > a:not([class*="rounded"]) {
     color: #d1d1df;
-    font-family: Figtree, var(--font-sans);
+    font-family: var(--portal-figtree, Figtree), var(--font-sans);
   }
   .customer-content .customer-title:has(+ .customer-intro) {
     margin-bottom: 0;
@@ -160,7 +160,7 @@
     max-width: none;
     background: var(--color-navy);
     color: #d1d1df;
-    font: 400 .9375rem/1.5 Figtree, var(--font-sans);
+    font: 400 .9375rem/1.5 var(--portal-figtree, Figtree), var(--font-sans);
   }
   .customer-content .customer-title > :is(a,button)[class*="rounded"]:not(:disabled) {
     background: white;

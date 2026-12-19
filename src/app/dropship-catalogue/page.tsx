@@ -20,13 +20,14 @@ import { type BrowserProduct } from "@/lib/customer-products";
 import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
 import { Flag } from "@/components/catalogue/DestinationPicker";
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { quoteBatch } from "@/lib/quote-batch";
+import { cookies, headers } from "next/headers";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
 import { DestinationOnboarding } from "@/components/catalogue/DestinationOnboarding";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
 import { samplePostcode } from "@/lib/sample-postcodes";
-import { LiveLanded, LiveRatesProvider, LiveRatesStatus, type LiveItem } from "@/components/catalogue/LiveRates";
+import { LiveLanded, LiveRatesProvider, LiveRatesStatus, type LiveItem, type InitialQuote } from "@/components/catalogue/LiveRates";
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 function countryName(code: string) {
@@ -55,6 +56,10 @@ export default async function DropshipCatalogue({
 
   const { user } = await getViewer();
 
+  const filters={q,requested:page,category,stock,sort,countryParam:firstParam(sp.country)};
+  // Overlap catalogue reads and header work without starting paid or
+  // rate-limited activity on link prefetches.
+  const products=user?loadProducts(filters):null;
   return (
     <Shell>
       <Header />
@@ -68,7 +73,7 @@ export default async function DropshipCatalogue({
 
       ) : (
         <Suspense fallback={<p role="status" className="mt-4 rounded-xl bg-white p-5">Loading products and stock…</p>}>
-          <Catalogue q={q} requested={page} category={category} stock={stock} sort={sort} countryParam={firstParam(sp.country)} />
+          <Catalogue {...filters} products={products!} />
         </Suspense>
       )}
     </Shell>
@@ -88,13 +93,23 @@ function Header() {
   );
 }
 
+type FiltersInput={q:string;requested:number;category:string;stock:string;sort:string;countryParam?:string};
+async function loadProducts({q,requested,category,stock,sort}:FiltersInput){
+  const supabase=await createClient();
+  type Result={rows:BrowserProduct[];categories:string[];total:number;page:number};
+  return (supabase as unknown as {
+    rpc(name:string,args:object):Promise<{data:Result|null;error:{message:string}|null}>
+  }).rpc("customer_catalogue_v1",{p_search:q,p_category:category,p_stock:stock,p_sort:sort,p_page:Math.min(requested,2147483647)});
+
+}
+
 async function Catalogue({
-  q,
-  requested,category,stock,sort,
+  q, products,
+  category,stock,sort,
   countryParam,
 }: {
   q: string;
-  requested:number;category:string;stock:string;sort:string;
+  products:ReturnType<typeof loadProducts>;category:string;stock:string;sort:string;
   countryParam: string | undefined;
 }) {
   const supabase = await createClient();
@@ -113,10 +128,7 @@ async function Catalogue({
   const pickerOptions = [...destinations]
     .sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))
     .map((c) => ({ country: c, label: countryName(c), hasRoutes: false }));
-  type Result={rows:BrowserProduct[];categories:string[];total:number;page:number};
-  const {data:catalogue,error}=await (supabase as unknown as {
-    rpc(name:string,args:object):Promise<{data:Result|null;error:{message:string}|null}>
-  }).rpc("customer_catalogue_v1",{p_search:q,p_category:category,p_stock:stock,p_sort:sort,p_page:Math.min(requested,2147483647)});
+  const {data:catalogue,error}=await products;
   const data=catalogue?.rows??[];
   const live=sort==="landed";
   const page=live?1:catalogue?.page??1;
@@ -146,7 +158,7 @@ async function Catalogue({
 
 
   // Live carrier quotes: one parcel per card, priced in a single request
-  // from the browser once the page is up.
+  // with up to 24 parcels per batch.
   const liveItems: LiveItem[] = rows.map((row) => {
     const flags = (row.restricted_flags && typeof row.restricted_flags === "object" && !Array.isArray(row.restricted_flags)
       ? row.restricted_flags : {}) as Record<string, unknown>;
@@ -162,8 +174,21 @@ async function Catalogue({
     return { id: row.product_id, parcel };
   });
 
+  const requestHeaders=await headers();
+  const direct=requestHeaders.get("sec-fetch-dest")==="document" &&
+    !requestHeaders.has("next-router-prefetch") && !requestHeaders.has("purpose") &&
+    !requestHeaders.has("sec-purpose");
+  const first=liveItems.filter(i=>i.parcel).slice(0,24);
+  const initial:Promise<InitialQuote>|undefined=direct&&first.length
+    ? quoteBatch(JSON.stringify({items:first}), 17500).then(async response=>{
+        if(!response.ok)return {status:response.status};
+        const {results}=await response.json();
+        return {status:200,results:results.map(({id,status,services,cheapest}:NonNullable<InitialQuote["results"]>[number])=>({id,status,services,cheapest}))};
+      }).catch(()=>({status:503}))
+    : undefined;
+
   return (
-    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
+    <LiveRatesProvider initial={initial} key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <ProductLists/>
       <form action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
@@ -221,8 +246,8 @@ async function Catalogue({
         />
       ) : (
         <Refine live={live} items={rows.map(p=>({id:p.product_id,price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
-          {rows.map((p) => (
-            <DropshipCard key={p.product_id} p={p} country={country} estimate={null} liveParcel={!!liveItems.find((i) => i.id === p.product_id)?.parcel} />
+          {rows.map((p,index) => (
+            <DropshipCard key={p.product_id} p={p} country={country} estimate={null} priority={index===0} liveParcel={!!liveItems[index]?.parcel} />
           ))}
         </Refine>
       )}
@@ -236,7 +261,8 @@ async function Catalogue({
   );
 }
 
-function DropshipCard({ p, country, estimate, liveParcel = false }: {
+function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
+  priority:boolean;
   p: BrowserProduct;
   country: string;
   /** Cheapest rate-card shipping in cents, the fallback when live is unavailable; null when none. */
@@ -259,7 +285,7 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
       <Link prefetch={false} href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-3 @min-[640px]/workspace:p-4">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" loading="lazy" />
+          <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading={priority?"eager":"lazy"} decoding="async" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">{p.category ?? "Product photo"}</span>
         )}

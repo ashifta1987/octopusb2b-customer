@@ -1,3 +1,4 @@
+import {cache} from "react";
 import {productLists} from "@/lib/product-lists";
 import {SelectionProvider} from "@/components/catalogue/Selection";
 import { currentKyc } from "@/lib/current-kyc";
@@ -37,7 +38,8 @@ async function accountBadge(
   return code ? { label: "Supplier ID", code } : null;
 }
 
-export async function Shell({ children, signInHref }: { children: React.ReactNode; signInHref?: string }) {
+// Only share work within this render, never across accounts or requests.
+export const loadShell = cache(async () => {
   // Shares the request's single auth call with getViewer().
   const {user,orgIds,supabase} = await getViewer();
   const [membership, staff, company, selections] = await Promise.all([
@@ -52,6 +54,11 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
   const status = !user || staff?.data ? null : orgIds.length === 0 ? "setup" :
     orgIds.length > 1 ? "multiple" : currentKyc(company?.data);
 
+  return {user,orgIds,membership,badge,status,selections};
+});
+
+export async function Shell({ children, signInHref }: { children: React.ReactNode; signInHref?: string }) {
+  const {user,orgIds,membership,badge,status,selections} = await loadShell();
   return (
     <div className="relative flex min-h-screen">
       <Sidebar />

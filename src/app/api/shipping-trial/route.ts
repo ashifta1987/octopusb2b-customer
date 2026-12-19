@@ -1,9 +1,10 @@
 import { parseTrial } from "@/lib/shipping-parcel";
-import { getViewer } from "@/lib/viewer";
+import { getUser } from "@/lib/viewer";
+import { createClient } from "@/lib/supabase/server";
 import { appUrl } from "@/lib/hosts";
 
 export async function POST(request:Request) {
-  const {user,supabase}=await getViewer();
+  const [user,supabase]=await Promise.all([getUser(),createClient()]);
   if(!user) return Response.json({}, {status:401});
   const raw=await request.text();
   const parcel=raw.length<=800 ? parseTrial(raw) : null;

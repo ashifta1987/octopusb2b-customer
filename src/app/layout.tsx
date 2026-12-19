@@ -1,5 +1,9 @@
+import { Inter, Figtree } from "next/font/google";
 import type { Metadata } from "next";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--portal-inter" });
+const figtree = Figtree({ subsets: ["latin"], display: "swap", variable: "--portal-figtree", preload: false });
 
 export const metadata: Metadata = {
   title: "Octopus B2B — Customer portal",
@@ -8,15 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Inter:opsz,wght@14..32,400..700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="en" className={`${inter.variable} ${figtree.variable}`}>
       <body>
         {process.env.VERCEL_ENV === "preview" && (
           <aside className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
