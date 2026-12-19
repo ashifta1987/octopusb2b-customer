@@ -9,6 +9,7 @@ import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 export type LiveItem = { id: string; parcel: (TrialParcel & { postcode?: string }) | null };
 type Cheapest = { serviceName: string; priceMinor: number; daysMin: number | null; daysMax: number | null; dutyTerms?: "DDP" | "DAP" | null };
 type Result = { status: number; services: number; cheapest: Cheapest | null };
+export type InitialQuote = {status:number;results?:({id:string}&Result)[]};
 type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error";
 
 const Ctx = createContext<{ phase: Phase; results: Map<string, Result> }>({ phase: "idle", results: new Map() });
@@ -25,7 +26,7 @@ function usd(cents: number) {
  * hands them to the LiveLanded slots below. The page itself renders at once;
  * prices fill in a moment later, so a slow carrier never blocks the list.
  */
-export function LiveRatesProvider({ items, children, estimates }: { estimates?:Promise<Map<string,number>>; items: LiveItem[]; children: React.ReactNode }) {
+export function LiveRatesProvider({ items, children, estimates, initial }: { initial?:Promise<InitialQuote>; estimates?:Promise<Map<string,number>>; items: LiveItem[]; children: React.ReactNode }) {
   const [fallback,setFallback]=useState(new Map<string,number>());
   useEffect(()=>{
     let active=true;
@@ -47,6 +48,18 @@ export function LiveRatesProvider({ items, children, estimates }: { estimates?:P
       const parcels=JSON.parse(payload).items as LiveItem[];
       for(let i=0;i<parcels.length;i+=24){
         if(ctl.signal.aborted)return;
+        // A direct document request already started batch one. Never spend
+        // a second trial ticket for the same batch on hydration.
+        if(i===0&&initial){
+          const first=await initial;
+          if(ctl.signal.aborted)return;
+          if(!first.results){
+            setPhase(first.status===403?"verification":first.status===429?"limited":"error");
+            return;
+          }
+          for(const r of first.results)quoted.set(r.id,r);
+          continue;
+        }
         const timer=window.setTimeout(()=>{if(!ctl.signal.aborted){setPhase("error");ctl.abort()}},18000);
         try{
           const res=await fetch("/api/shipping-trial/batch",{
@@ -65,7 +78,7 @@ export function LiveRatesProvider({ items, children, estimates }: { estimates?:P
       if(!ctl.signal.aborted){setResults(quoted);setPhase("ready");}
     })();
     return ()=>ctl.abort();
-  }, [payload, any]);
+  }, [payload, any, initial]);
 
   const value = useMemo(() => ({ phase, results }), [phase, results]);
   return <Ctx.Provider value={value}><Estimates.Provider value={fallback}>{children}</Estimates.Provider></Ctx.Provider>;

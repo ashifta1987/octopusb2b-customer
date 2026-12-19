@@ -74,7 +74,7 @@ export function Sidebar() {
               return (
                 <Link
                   key={it.href}
-                  href={it.href}
+                  href={it.href} prefetch={false}
                   aria-current={on ? "page" : undefined}
                   className={[
                     // The 3px accent bar is on every item, transparent when

@@ -29,10 +29,13 @@ export const getUser = cache(async () => {
  */
 export const getViewer = cache(async () => {
   const supabase = await createClient();
-  const user = await getUser();
+  // The database uses this request's own session and RLS. Discard its
+  // answer unless the auth service independently confirms the user.
+  const [user, { data, error }] = await Promise.all([
+    getUser(),
+    rpc(supabase, "my_org_ids"),
+  ]);
   if (!user) return { supabase, user: null, orgIds: [] as string[] };
-
-  const { data, error } = await rpc(supabase, "my_org_ids");
   if (error) console.error("[viewer] my_org_ids failed:", error.message);
   return { supabase, user, orgIds: data ?? [] };
 });

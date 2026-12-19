@@ -1,5 +1,5 @@
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, loadShell } from "@/components/shell/Shell";
 import {
   ButtonLink,
   CatalogueSwitcher,
@@ -67,6 +67,8 @@ function FilterChip({ label, href }: { label: string; href: string }) {
 }
 
 export default async function SourcingCatalogue({ searchParams }: { searchParams: Promise<Search> }) {
+  // Start the account header alongside the page queries.
+  void loadShell().catch(() => {}); // Shell awaits the same promise and propagates errors.
   const sp = await searchParams;
   const rawCategory=firstParam(sp.category) ?? "";
   const category=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawCategory)?rawCategory:"";
