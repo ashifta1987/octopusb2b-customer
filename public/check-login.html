@@ -1,0 +1,8 @@
+<!doctype html><title>Phone viewport checks</title><style>body{margin:0;display:flex;gap:4px}iframe{border:0;flex:none}pre{position:fixed;bottom:0;background:white}</style><iframe width="320" height="568" src="/sign-in"></iframe><iframe width="390" height="844" src="/sign-in"></iframe><iframe width="430" height="932" src="/sign-in?error=otp_expired"></iframe><pre></pre><script>
+function report(){
+document.querySelector('pre').textContent=Array.from(document.querySelectorAll('iframe'),frame=>{
+const d=frame.contentDocument,s=d.querySelector('main section');if(!s)return "loading";
+const r=s.getBoundingClientRect(),i=d.querySelector("input");
+return JSON.stringify({width:frame.width,overflow:d.documentElement.scrollWidth>d.documentElement.clientWidth,card:[r.x,r.width,r.bottom],buttons:Array.from(d.querySelectorAll("main button"),b=>[b.offsetHeight,b.disabled]),email:i.offsetHeight,emptyBlocked:i.validity.valueMissing,logo:d.querySelector("main img").naturalWidth,alert:!!d.querySelector("[role=alert]")})
+}).join("\n")
+}setInterval(report,750)</script>
