@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { OctoBanner } from "@/components/OctoBanner";
+import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -28,7 +28,7 @@ function GoogleMark() {
 
 const googleButton =
   "flex w-full items-center justify-center gap-2.5 min-h-12! rounded-lg border border-slate-400 bg-white px-4 py-[11px] text-[14px] font-semibold text-[#374151] " +
-  "hover:bg-[#F8F9FB] disabled:cursor-not-allowed disabled:opacity-60";
+  "hover:bg-[#F8F9FB] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
 export function SignInForm() {
   const [email, setEmail] = useState("");
@@ -113,9 +113,23 @@ export function SignInForm() {
   }
 
   return (
-    <div className="w-full max-w-[480px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy/10">
-      <OctoBanner title="Sign in" subtitle="New to Octopus B2B? Signing in creates your free account." />
-      <div className="space-y-5 p-5 sm:p-8">
+    <section aria-labelledby="sign-in-title" className="w-full min-w-0 max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-navy/10 sm:p-8">
+      <div className="mb-6 text-center">
+        <Image
+          src="/octopus-b2b-logo.jpg"
+          alt="Octopus B2B — Global Sourcing, Simplified"
+          width={1280}
+          height={338}
+          preload
+          unoptimized
+          className="mx-auto mb-6 h-auto w-52 max-w-full sm:w-60"
+        />
+        <h1 id="sign-in-title" className="text-2xl font-bold tracking-tight text-navy">Sign in</h1>
+        {!sentTo && (
+          <p className="mt-1.5 text-sm text-slate-600">New here? Signing in creates a free account.</p>
+        )}
+      </div>
+      <div className="space-y-5 wrap-anywhere">
         {error && (
           <p
             role="alert"
@@ -137,7 +151,7 @@ export function SignInForm() {
             <button
               type="button"
               onClick={() => setSentTo(null)}
-              className="mt-3 text-[13px] font-semibold text-primary hover:text-primary-hover"
+              className="mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary hover:text-primary-hover"
             >
               Use a different address
             </button>
@@ -185,7 +199,7 @@ export function SignInForm() {
               <button
                 type="submit"
                 disabled={busy !== null || !redirectTo}
-                className="mt-2.5 flex w-full items-center justify-center min-h-12! rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+                className="mt-2.5 flex w-full items-center justify-center min-h-12! rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {busy === "email" ? "Sending…" : "Email me a sign-in link"}
               </button>
@@ -200,13 +214,7 @@ export function SignInForm() {
           </Link>
           .
         </p>
-        <div className="border-t border-line pt-4 text-sm leading-5 text-slate-600">
-          <p>For business verification, submit your documents in Settings after you sign in.</p>
-          <Link className="mt-3 inline-block py-1 font-semibold text-primary hover:underline" href="/octo">
-            ← Explore Ask Octo
-          </Link>
-        </div>
       </div>
-    </div>
+    </section>
   );
 }
