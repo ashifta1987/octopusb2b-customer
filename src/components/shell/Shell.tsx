@@ -1,3 +1,4 @@
+import {productLists} from "@/lib/product-lists";
 import {SelectionProvider} from "@/components/catalogue/Selection";
 import { currentKyc } from "@/lib/current-kyc";
 import { rpc } from "@/lib/rpc";
@@ -39,10 +40,11 @@ async function accountBadge(
 export async function Shell({ children, signInHref }: { children: React.ReactNode; signInHref?: string }) {
   // Shares the request's single auth call with getViewer().
   const {user,orgIds,supabase} = await getViewer();
-  const [membership, staff, company] = await Promise.all([
+  const [membership, staff, company, selections] = await Promise.all([
     user && orgIds.length === 1 ? supabase.from("org_members").select("member_role").eq("user_id",user.id).eq("org_id",orgIds[0]).maybeSingle().returns<{member_role:string}|null>() : null,
     user ? rpc(supabase, "is_staff") : null,
     user && orgIds.length === 1 ? supabase.from("organizations").select("buyer_code,kyc_status,kyc_valid_until,archived_at").eq("id",orgIds[0]).maybeSingle().returns<{buyer_code:string|null;kyc_status:string;kyc_valid_until:string|null;archived_at:string|null}|null>() : null,
+    user ? productLists(supabase).catch(()=>null) : null,
   ]);
   const badge = user
     ? await accountBadge(supabase, user.id, staff?.data, orgIds.length, company?.data?.buyer_code).catch(() => null)
@@ -67,7 +69,7 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
           }
           name={(user?.user_metadata?.full_name as string | undefined) ?? null}
         />
-        <SelectionProvider scope={user ? user.id+"."+[...orgIds].sort().join(".") : ""} key={user?.id+":"+orgIds.join(".")}>
+        <SelectionProvider initial={selections?.data??null} scope={user ? user.id+"."+[...orgIds].sort().join(".") : ""} key={user?.id+":"+orgIds.join(".")}>
         <VerificationContent status={status} owner={membership?.data?.member_role === "owner"}>{children}</VerificationContent>
         </SelectionProvider>
       </div>

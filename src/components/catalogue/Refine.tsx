@@ -1,46 +1,46 @@
 "use client";
-import {Children,useState,type ReactNode} from "react";
-import {useContext} from "react";
+import {Children,useContext,useState,type ReactNode} from "react";
 import {RatesContext} from "./LiveRates";
 
-type Attribute={id:string;category:string;stock:string;price:number|null;name:string;processing:number|null};
-export function Refine({items,children,multiple}:{items:Attribute[];children:ReactNode;multiple:boolean}) {
-  const [category,setCategory]=useState("");
-  const [stock,setStock]=useState("");
-  const [sort,setSort]=useState("");
-  const {results,phase}=useContext(RatesContext);
-  const nodes=Children.toArray(children);
-  const cost=(r:Attribute)=>{
-    if(sort!=="landed")return r.price;
-    const quote=results.get(r.id)?.cheapest;
-    return phase==="ready"&&quote&&r.price!=null&&r.processing!=null?r.price+r.processing+quote.priceMinor:null;
-  };
-  const rows=items.map((item,index)=>({item,index})).filter(({item:r})=>
-    (!category||category===r.category)&&(!stock||(stock==="low"?["low","low_stock"].includes(r.stock):["low","low_stock","in_stock"].includes(r.stock))));
-  if(sort)rows.sort(({item:a},{item:b})=>{
-    if(sort==="name")return a.name.localeCompare(b.name);
-    const x=cost(a),y=cost(b);
-    if(x==null||y==null)return x==null?(y==null?0:1):-1;
-    return x-y;
-  });
-  const control="min-h-11 max-w-full flex-auto rounded-lg border border-line bg-white px-3 text-sm";
-  return <>
-    <div className="my-3 flex flex-wrap items-center gap-2">
-      <select aria-label="Product category" value={category} onChange={e=>setCategory(e.target.value)} className={control}>
-        <option value="">All categories</option>{[...new Set(items.map(i=>i.category))].sort().map(c=><option key={c}>{c}</option>)}
-      </select>
-      <select aria-label="Stock" value={stock} onChange={e=>setStock(e.target.value)} className={control}>
-        <option value="">Any stock level</option><option value="available">In stock including low stock</option><option value="low">Low stock</option>
-      </select>
-      <select aria-label="Sort products" value={sort} onChange={e=>setSort(e.target.value)} className={control}>
-        <option value="">Recommended</option><option value="landed">Lowest live landed cost</option><option value="goods">Lowest goods price</option><option value="name">Name A–Z</option>
-      </select>
-      {(category||stock||sort)&&<button className="min-h-11 px-2 text-sm font-semibold underline" onClick={()=>{setCategory("");setStock("");setSort("")}}>Reset filters</button>}
-    </div>
-    <p role="status" className="text-xs text-slate-600">{rows.length} of {items.length} products{multiple?" · Filters and sorting apply to this page":""}{sort==="landed"?" · Items without a live rate appear last":""}</p>
-    {!rows.length&&<p className="mt-4 rounded-xl bg-white p-5">No matching products. Try another category or reset filters.</p>}
-    <div className="mt-3 grid grid-cols-1 gap-3 @min-[460px]/workspace:grid-cols-2 @min-[720px]/workspace:grid-cols-3 @min-[980px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
-      {rows.map(({index})=>nodes[index])}
-    </div>
-  </>;
+export function Filters({categories,category,stock,sort}:{categories:string[];category:string;stock:string;sort:string}){
+ const control="min-h-11 min-w-0 max-w-full flex-auto rounded-lg border border-line bg-white px-3 text-sm";
+ const apply=(event:React.ChangeEvent<HTMLSelectElement>)=>event.currentTarget.form?.requestSubmit();
+ return <div className="flex w-full flex-wrap items-center gap-2">
+   <select aria-label="Product category" name="category" defaultValue={category} onChange={apply} className={control}>
+     <option value="">All categories</option>
+     {[...new Set([...categories,...(category?[category]:[])])].map(name=><option key={name} value={name}>{name}</option>)}
+   </select>
+   <select aria-label="Stock" name="stock" defaultValue={stock} onChange={apply} className={control}>
+     <option value="">Any stock level</option><option value="available">In stock including low stock</option><option value="low">Low stock</option>
+   </select>
+   <select aria-label="Sort products" name="sort" defaultValue={sort} onChange={apply} className={control}>
+     <option value="">Recommended</option><option value="landed">Lowest live landed cost</option><option value="goods">Lowest goods price</option><option value="name">Name A–Z</option>
+   </select>
+ </div>
+}
+
+type Item={id:string;price:number|null;processing:number|null};
+export function rank(items:Item[],prices:Map<string,{cheapest:{priceMinor:number}|null}>){
+ const cost=(item:Item)=>{
+   const rate=prices.get(item.id)?.cheapest;
+   return rate&&item.price!=null&&item.processing!=null?item.price+item.processing+rate.priceMinor:Infinity;
+ };
+ return items.map((item,index)=>({index,total:cost(item)})).sort((a,b)=>a.total-b.total||a.index-b.index);
+}
+
+export function Refine({items,children,live}:{items:Item[];children:ReactNode;live:boolean}){
+ const {phase,results}=useContext(RatesContext);
+ const [count,setCount]=useState(24);
+ const nodes=Children.toArray(children);
+ const sorted=live&&phase==="ready"?rank(items,results):null;
+ return <>
+   {live&&<p role="status" className="my-3 text-sm text-slate-600">
+     {sorted?sorted.some(i=>Number.isFinite(i.total))?"Sorted across all matches. Products without a live rate appear last.":"No live rates available. Showing recommended order.":
+      phase==="loading"?"Comparing live shipping across all matches…":"Live comparison unavailable. Showing recommended order."}
+   </p>}
+   <div className="mt-3 grid grid-cols-1 gap-3 @min-[460px]/workspace:grid-cols-2 @min-[720px]/workspace:grid-cols-3 @min-[980px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
+     {sorted?sorted.slice(0,count).map(r=>nodes[r.index]):nodes.slice(0,count)}
+   </div>
+   {live&&count<nodes.length&&<button type="button" onClick={()=>setCount(c=>c+24)} className="my-4 min-h-11 rounded-lg bg-navy px-5 text-sm font-semibold text-white">Show more products ({count} of {nodes.length})</button>}
+ </>;
 }
