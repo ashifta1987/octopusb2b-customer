@@ -41,27 +41,30 @@ export function LiveRatesProvider({ items, children, estimates }: { estimates?:P
     setResults(new Map());
     if (!any) {setPhase("idle");return;}
     const ctl = new AbortController();
-    const timeout=window.setTimeout(()=>{ctl.abort();setPhase("error");},18000);
     setPhase("loading");
     (async () => {
-      try {
-        const res = await fetch("/api/shipping-trial/batch", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: ctl.signal,
-        });
-        if (ctl.signal.aborted) return;
-        if (res.status === 403) { setPhase("verification"); return; }
-        if (res.status === 429) { setPhase("limited"); return; }
-        if (!res.ok) { setPhase("error"); return; }
-        const { results } = (await res.json()) as { results: ({ id: string } & Result)[] };
-        const map = new Map<string, Result>();
-        for (const r of results ?? []) map.set(r.id, { status: r.status, services: r.services, cheapest: r.cheapest });
-        setResults(map);
-        setPhase("ready");
-      } catch {
-        if (!ctl.signal.aborted) setPhase("error");
+      const quoted=new Map<string,Result>();
+      const parcels=JSON.parse(payload).items as LiveItem[];
+      for(let i=0;i<parcels.length;i+=24){
+        if(ctl.signal.aborted)return;
+        const timer=window.setTimeout(()=>{if(!ctl.signal.aborted){setPhase("error");ctl.abort()}},18000);
+        try{
+          const res=await fetch("/api/shipping-trial/batch",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({items:parcels.slice(i,i+24)}),signal:ctl.signal
+          });
+          if(ctl.signal.aborted)return;
+          if(!res.ok){setPhase(res.status===403?"verification":res.status===429?"limited":"error");return;}
+          const json=await res.json() as {results:({id:string}&Result)[]};
+          for(const r of json.results)quoted.set(r.id,r);
+        } catch {
+          if(!ctl.signal.aborted)setPhase("error");
+          return;
+        } finally {window.clearTimeout(timer);}
       }
-    })().finally(()=>window.clearTimeout(timeout));
-    return () => {window.clearTimeout(timeout);ctl.abort();};
+      if(!ctl.signal.aborted){setResults(quoted);setPhase("ready");}
+    })();
+    return ()=>ctl.abort();
   }, [payload, any]);
 
   const value = useMemo(() => ({ phase, results }), [phase, results]);

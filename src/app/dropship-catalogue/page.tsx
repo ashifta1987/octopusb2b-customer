@@ -1,5 +1,5 @@
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
-import {Refine} from "@/components/catalogue/Refine";
+import {Refine,Filters} from "@/components/catalogue/Refine";
 import {Suspense} from "react";
 import { Shell } from "@/components/shell/Shell";
 import {
@@ -15,7 +15,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 
-import { customerProducts, type BrowserProduct } from "@/lib/customer-products";
+import { type BrowserProduct } from "@/lib/customer-products";
 
 import { imageUrl, onHand, sku, stockChip, unitPriceCents, usd } from "@/lib/dropship";
 import { Flag } from "@/components/catalogue/DestinationPicker";
@@ -47,7 +47,10 @@ export default async function DropshipCatalogue({
   searchParams: Promise<Search>;
 }) {
   const sp = await searchParams;
-  const q = firstParam(sp.q)?.trim() ?? "";
+  const q = firstParam(sp.q)?.trim().slice(0,80) ?? "";
+  const category=firstParam(sp.category)?.trim().slice(0,200)??"";
+  const stock=["available","low"].includes(firstParam(sp.stock)??"")?firstParam(sp.stock)!:"";
+  const sort=["goods","name","landed"].includes(firstParam(sp.sort)??"")?firstParam(sp.sort)!:"";
   const page = pageParam(sp.page);
 
   const { user } = await getViewer();
@@ -65,7 +68,7 @@ export default async function DropshipCatalogue({
 
       ) : (
         <Suspense fallback={<p role="status" className="mt-4 rounded-xl bg-white p-5">Loading products and stock…</p>}>
-          <Catalogue q={q} page={page} countryParam={firstParam(sp.country)} />
+          <Catalogue q={q} requested={page} category={category} stock={stock} sort={sort} countryParam={firstParam(sp.country)} />
         </Suspense>
       )}
     </Shell>
@@ -87,11 +90,11 @@ function Header() {
 
 async function Catalogue({
   q,
-  page,
+  requested,category,stock,sort,
   countryParam,
 }: {
   q: string;
-  page: number;
+  requested:number;category:string;stock:string;sort:string;
   countryParam: string | undefined;
 }) {
   const supabase = await createClient();
@@ -110,19 +113,19 @@ async function Catalogue({
   const pickerOptions = [...destinations]
     .sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))
     .map((c) => ({ country: c, label: countryName(c), hasRoutes: false }));
-  const { data, error } = await customerProducts(supabase, {
-    p_page: page,
-    ...(q ? { p_search: q } : {}),
-  });
-
-  if (error) {
-    console.error("[dropship-catalogue] customer_product_browser failed:", error.message);
-  }
+  type Result={rows:BrowserProduct[];categories:string[];total:number;page:number};
+  const {data:catalogue,error}=await (supabase as unknown as {
+    rpc(name:string,args:object):Promise<{data:Result|null;error:{message:string}|null}>
+  }).rpc("customer_catalogue_v1",{p_search:q,p_category:category,p_stock:stock,p_sort:sort,p_page:Math.min(requested,2147483647)});
+  const data=catalogue?.rows??[];
+  const live=sort==="landed";
+  const page=live?1:catalogue?.page??1;
+  if(error)console.error("[catalogue] filter lookup failed");
 
   // Cheapest rate-card shipping per product: the fallback when live is down.
   const estimates = (async()=>{
     const fallback = new Map<string, number>();
-  if (data && data.length) {
+  if (data.length && data.length<=24) {
     const client = supabase as unknown as {
       rpc(name: "customer_browser_freight", args: { p_country: string; p_products: string[] }):
         Promise<{ data: { product_id: string; shipping_cents: number | null }[] | null; error: { message: string } | null }>;
@@ -135,12 +138,12 @@ async function Catalogue({
   return fallback;
   })().catch(()=>new Map<string,number>());
   const rows = data ?? [];
-  const total = rows[0]?.total_count ?? 0;
-  const pages = Math.ceil(total / PAGE_SIZE);
-  const hrefFor = (p: number) => withParams(PATH, { country, q, page: p > 1 ? p : undefined });
+  const total = catalogue?.total ?? 0;
+  const pages = live?1:Math.ceil(total / PAGE_SIZE);
+  const hrefFor = (p: number) => withParams(PATH, { country, q, category,stock,sort,page: p > 1 ? p : undefined });
 
   const marketLabel = countryName(country);
-  const shown = rows.length;
+
 
   // Live carrier quotes: one parcel per card, priced in a single request
   // from the browser once the page is up.
@@ -160,10 +163,10 @@ async function Catalogue({
   });
 
   return (
-    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page])} items={liveItems} estimates={estimates}>
+    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page,category,stock,sort])} items={liveItems} estimates={estimates}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <ProductLists/>
-      <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
+      <form action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
           Search products
         </label>
@@ -188,17 +191,18 @@ async function Catalogue({
         <button type="submit" className={buttonClass.secondary}>
           Search
         </button>
-        {q && (
+        <Filters category={category} stock={stock} sort={sort} categories={catalogue?.categories??[]}/>
+        {(category||q||stock||sort) && (
           <Link href={withParams(PATH, { country })} className="text-[12px] font-semibold text-primary">
-            Clear search
+            Reset filters
           </Link>
         )}
       </form>
 
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-[13px] text-heading">
-          <strong className="font-bold">{shown.toLocaleString()}</strong>{" "}
-          {shown === 1 ? "product" : "products"} · Shipping destination{" "}
+          <strong className="font-bold">{total.toLocaleString()}</strong>{" "}
+          {total === 1 ? "product" : "products"} · Shipping destination{" "}
           <span className="inline-flex items-center gap-1.5 align-middle"><Flag code={country} /> <strong className="font-semibold">{marketLabel}</strong></span>
           {q && <> matching “{q}”</>}
           {pages > 1 && <span className="text-[#6B7280]"> · page {page} of {pages}</span>}
@@ -212,11 +216,11 @@ async function Catalogue({
         <LoadFailed what="The dropship catalogue" />
       ) : rows.length === 0 ? (
         <EmptyState
-          title={pages > 1 ? "No available products on this page. Try another page." : q ? `No products match “${q}”.` : "No products are published yet."}
+          title={category||q||stock?"No products match your filters.":"No products are published yet."}
           body="Try another search or check back later."
         />
       ) : (
-        <Refine multiple={pages>1} items={rows.map(p=>({id:p.product_id,name:p.title??"",category:p.category||"Other",stock:p.stock_status??"",price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
+        <Refine live={live} items={rows.map(p=>({id:p.product_id,price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
           {rows.map((p) => (
             <DropshipCard key={p.product_id} p={p} country={country} estimate={null} liveParcel={!!liveItems.find((i) => i.id === p.product_id)?.parcel} />
           ))}
