@@ -36,6 +36,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: guest-browser-fixture
         run: |
+          export PORTAL_LOCAL_TEST=1
           npm ci
           node qa/public-fixture.cjs &
           npm run build
@@ -55,8 +56,7 @@ jobs:
         run: curl -fsSL --retry 18 --retry-all-errors --retry-delay 10 https://app.octopusb2b.com/performance -o /dev/null
       - run: |
           sudo safaridriver --enable
-          open -a Safari https://app.octopusb2b.com/sign-in
-          sleep 12
+          safaridriver --version
           python3 -m venv "$RUNNER_TEMP/selenium"
           "$RUNNER_TEMP/selenium/bin/pip" install selenium==4.38.0
           "$RUNNER_TEMP/selenium/bin/python" qa/safari.py

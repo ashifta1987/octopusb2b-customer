@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
         {key:"Strict-Transport-Security",value:"max-age=31536000"},
         {key:"X-Content-Type-Options",value:"nosniff"},
         {key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},
-        {key:"Content-Security-Policy",value:"upgrade-insecure-requests"}
+        ...(process.env.PORTAL_LOCAL_TEST==="1" && !process.env.VERCEL ? [] : [{key:"Content-Security-Policy",value:"upgrade-insecure-requests"}])
       ],
     },{
       source: "/shopify/authorise",

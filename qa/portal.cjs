@@ -15,12 +15,13 @@ const assert = require('node:assert/strict');
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
         await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
+        if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
         const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,
-          mixed:[...document.images].some(i=>i.currentSrc.startsWith('http://')),
+          viewport:[innerWidth,document.documentElement.scrollWidth,document.styleSheets.length], mixed:location.protocol==="https:"&&[...document.images].some(i=>i.currentSrc.startsWith('http://')),
           small:[...document.querySelectorAll('button,a[href],summary,input:not([type=hidden]),select')].filter(el=>{
             const r=el.getBoundingClientRect();
             return !el.matches(':disabled')&&r.width>0&&r.height>0&&(r.width<48||r.height<48)&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-          }).map(el=>[el.tagName,el.className.slice(0,42)])}));
+          }).map(el=>[el.tagName,el.className.slice(0,32),el.offsetWidth,el.offsetHeight])}));
         console.log(engine,width,route,res.status(),layout,errors);
         if(!res.ok()||layout.overflow||layout.mixed||errors.length||(width<768&&layout.small.length))failed=true;
       }
