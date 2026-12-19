@@ -1,0 +1,30 @@
+const { chromium, firefox, webkit } = require('playwright');
+const assert = require('node:assert/strict');
+(async()=>{
+  const engine = process.env.ENGINE;
+  const browser = await (engine==='firefox'?firefox:engine==='webkit'?webkit:chromium).launch(
+    engine==='chrome'||engine==='msedge'?{channel:engine}:{});
+  let failed=false;
+  try{
+    for(const width of [1440,390,320]){
+      const page=await browser.newPage({viewport:{width,height:900}});
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.name));
+      for(const route of ['sign-in','octo','products','dropship-catalogue','search','cart','performance']){
+        const res=await page.goto('https://app.octopusb2b.com/'+route,{waitUntil:'domcontentloaded'});
+        await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
+        await page.evaluate(()=>document.fonts.ready.then(()=>true));
+        const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,
+          mixed:[...document.images].some(i=>i.currentSrc.startsWith('http://')),
+          small:[...document.querySelectorAll('button,a[href],summary,input:not([type=hidden]),select')].filter(el=>{
+            const r=el.getBoundingClientRect();
+            return !el.matches(':disabled')&&r.width>0&&r.height>0&&(r.width<48||r.height<48)&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          }).length}));
+        console.log(engine,width,route,res.status(),layout,errors);
+        if(!res.ok()||layout.overflow||layout.mixed||errors.length||(width<768&&layout.small))failed=true;
+      }
+      await page.close();
+    }
+  }finally{await browser.close()}
+  assert(!failed,'Review the failing route, browser and viewport above');
+})().catch(e=>{console.error(e);process.exitCode=1});
