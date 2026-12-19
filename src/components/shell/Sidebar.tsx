@@ -10,7 +10,10 @@ export function Sidebar() {
   const pathname = usePathname();
 
   const selected=sectionFor(pathname).href;
-  const [closed,setClosed]=useState<string[]>([]);
+  const [closed,setClosed]=useState<string[]>(() => NAV.flatMap(({ group, items }) =>
+    group && !["Home", "Commerce", "Sourcing"].includes(group) &&
+    !items.some(item => item.href === selected) ? [group] : []
+  ));
   const [compact,setCompact] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -56,7 +59,7 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav aria-label="Customer workspace" className="px-2.5 pb-20 flex-1 overflow-y-auto" ref={node=>{ if(node){const item=node.querySelector('[aria-current="page"]');if(item && item instanceof HTMLElement && item.offsetTop>node.scrollTop+node.clientHeight) node.scrollTop=item.offsetTop-100;} }}>
+      <nav aria-label="Customer workspace" className="px-2.5 pb-3 min-h-0 flex-1 overflow-y-auto" ref={node=>{ if(node){const item=node.querySelector('[aria-current="page"]');if(item && item instanceof HTMLElement && item.offsetTop>node.scrollTop+node.clientHeight) node.scrollTop=item.offsetTop-100;} }}>
         {NAV.map((g, gi) => (
           <div key={gi} className="mb-1">
             {g.group && (
@@ -96,14 +99,20 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
+      <button type="button" aria-label="Collapse navigation" aria-expanded="true"
+        className="hidden shrink-0 border-t border-white/15 px-6 py-3 text-left text-sm text-white hover:bg-white/10 lg:block"
+        onClick={()=>setCompact(true)}>‹ Collapse menu</button>
     </div>
   );
   return (
     <>
-      <aside className={compact ? "hidden" : "sticky top-0 hidden h-dvh w-[248px] shrink-0 lg:block"}>{content}</aside>
-      <button type="button" aria-label={compact?"Expand navigation":"Collapse navigation"} aria-expanded={!compact} className="fixed bottom-4 left-3 z-30 hidden rounded border border-blue-300 bg-blue-950 px-3 py-2 text-sm text-white lg:block" onClick={()=>setCompact(!compact)}>{compact?"☰ Menu":"‹ Collapse"}</button>
-      <button aria-label="Open navigation" className="fixed top-2 left-2 z-30 rounded bg-blue-950 px-3 py-2 text-white lg:hidden" onClick={()=>{drawer.current?.showModal();drawer.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});}}>☰</button>
-      <dialog ref={drawer} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[290px] max-w-[90vw] bg-navy p-0 backdrop:bg-blue-950/50" onClick={e=>{if(e.target===drawer.current || (e.target as Element).closest("a"))drawer.current?.close()}}>
+      <aside className={`sticky top-0 hidden h-dvh shrink-0 bg-navy lg:block ${compact ? "w-14" : "w-[232px]"}`}>
+        {compact ? <button type="button" aria-label="Expand navigation" title="Expand navigation"
+          aria-expanded="false" className="size-14 text-xl text-white hover:bg-white/10"
+          onClick={()=>setCompact(false)}>☰</button> : content}
+      </aside>
+      <button aria-label="Open navigation" className="absolute top-2 left-2 z-30 size-11 rounded-lg bg-navy text-white lg:hidden" onClick={()=>{drawer.current?.showModal();drawer.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});}}>☰</button>
+      <dialog aria-label="Customer menu" ref={drawer} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[290px] max-w-[90vw] bg-navy p-0 backdrop:bg-blue-950/50" onClick={e=>{if(e.target===drawer.current || (e.target as Element).closest("a"))drawer.current?.close()}}>
         <button className="w-full p-3 text-right text-white" onClick={()=>drawer.current?.close()}>Close menu ×</button>
         <div className="h-[calc(100dvh-48px)]">{content}</div>
       </dialog>

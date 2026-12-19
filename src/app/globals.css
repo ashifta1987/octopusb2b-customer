@@ -2,14 +2,14 @@
 
 @theme {
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --color-navy: #102e54;
-  --color-navy-active: #173e6d;
+  --color-navy: #090E36;
+  --color-navy-active: #242e60;
   --color-side-text: #e8f0fc;
   --color-side-group: #a8c8eb;
-  --color-heading: #102e54;
-  --color-primary: #18539b;
-  --color-primary-hover: #1F5BB0;
-  --color-page: #F5F7FA;
+  --color-heading: #090E36;
+  --color-primary: #090E36;
+  --color-primary-hover: #20295a;
+  --color-page: #f5f7fc;
   --color-line: #E4E7EC;
   --color-danger: #E0263C;
   --radius-card: 10px;
@@ -42,15 +42,14 @@
   * { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
 }
 
-/* Local to the customer's workspace. The sidebar, header and tab strip keep
-   the original global tokens. */
+/* Workspace controls inherit the brand palette. */
 @layer components {
   .customer-content {
-    --color-primary: #102e54;
-    --color-primary-hover: #143665;
-    --color-heading: #102e54;
+    --color-primary: #090E36;
+    --color-primary-hover: #20295a;
+    --color-heading: #090E36;
     --color-line: #c9d8e8;
-    --color-band: #102e54;
+    --color-band: #090E36;
     --radius-card: 12px;
     --radius-button: 8px;
     min-width: 0;
@@ -174,7 +173,7 @@
 }
 
 .customer-rail nav {scrollbar-width:thin;scrollbar-color:#57769d transparent;position:relative}
-.customer-rail a[aria-current] {background:#22568f;border-left-color:#9ed5ff}
+.customer-rail a[aria-current] {background:#293568;border-left-color:#9ed5ff}
 .customer-rail :focus-visible {outline:2px solid white;outline-offset:-2px}
 .customer-content {overflow-wrap:anywhere}
 .customer-content :is(h2,h3){letter-spacing:-.012em}
@@ -202,5 +201,15 @@
 }
 @media print {
  .customer-rail,body>div>aside,body>div>button,header,nav,.no-print {display:none!important}
- .customer-content {padding:0;color:#102e54}
+ .customer-content {padding:0;color:#090E36}
+}
+
+.customer-rail nav button {min-height:40px}
+.customer-rail nav a {min-height:40px}
+.customer-rail :focus-visible {outline-color:#a9d5ff;outline-offset:-2px}
+@media (max-width:1023px) {
+  .customer-rail nav :is(button,a) {min-height:44px}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {transition-duration:0s!important;scroll-behavior:auto!important}
 }

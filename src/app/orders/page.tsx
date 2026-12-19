@@ -1,3 +1,4 @@
+import { SampleOrders } from "@/components/SampleOrders";
 import { Shell } from "@/components/shell/Shell";
 import {
   ButtonLink,
@@ -44,7 +45,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ) : orgIds.length === 0 ? (
         <NoCompanyState what="Orders" />
       ) : (
-        <List supabase={supabase} tab={tab} page={page} />
+        <>
+          <div className="my-4 flex flex-wrap gap-3 text-sm font-semibold text-indigo-800">
+            <Link href="/dropship">Store orders →</Link>
+            <Link href="/shipments">Track shipments →</Link>
+            <Link href="/requests?path=sample">Sample history →</Link>
+          </div>
+          <SampleOrders />
+          <h2 className="mt-5 text-lg font-bold">Wholesale orders</h2>
+          <List supabase={supabase} tab={tab} page={page} />
+        </>
       )}
     </Shell>
   );
@@ -112,7 +122,7 @@ async function List({
       <div className="mt-4">
         {rows.length === 0 ? (
           <EmptyState
-            title={all.length === 0 ? "No orders yet." : "Nothing in this list."}
+            title={all.length === 0 ? "No wholesale orders yet." : "Nothing in this list."}
             body={
               all.length === 0
                 ? "An order is created when you accept a quote. Send a request and the quotes come back to you."

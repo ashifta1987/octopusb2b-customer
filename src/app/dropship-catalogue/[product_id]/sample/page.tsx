@@ -103,7 +103,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
               <ul className="space-y-1">
                 {history.data.map((o) => (
                   <li key={o.store_order_id} className="flex flex-wrap items-center gap-x-3">
-                    <span className="font-mono text-heading">{o.order_number}</span>
+                    <Link className="font-mono text-heading underline" href={`/dropship/orders/${encodeURIComponent(o.order_number)}`}>{o.order_number} →</Link>
                     <span className="text-[#6B7280]">{humanise(o.merchant_status)}</span>
                     <span className="tabular-nums text-heading">{money(o.total_cents, "USD")}</span>
                   </li>

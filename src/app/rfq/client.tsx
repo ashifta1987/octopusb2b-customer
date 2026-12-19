@@ -171,10 +171,11 @@ export function RfqForm({
                 />
               </div>
               <div>
-                <span className={label}>Attachments</span>
-                {/* STUB: neither RFQ function takes files. See GAPS.md. */}
-                <div className={help}>
-                  File upload is not available on RFQs yet. Send drawings or artwork through Support after you submit.
+                <label className={label} htmlFor="reference">Product or artwork link (optional)</label>
+                <input type="url" name="reference" id="reference" defaultValue={draft.reference}
+                  maxLength={1500} placeholder="https://" className={`${input} mt-1`} aria-describedby="reference-help" />
+                <div id="reference-help" className={help}>
+                  Share a view-only HTTPS link with the sourcing team. For private files, send a PDF, JPEG or PNG through <Link href="/support/new" target="_blank" rel="noopener" className="underline">Support (new tab)</Link> with your RFQ number after submission.
                 </div>
               </div>
             </div>

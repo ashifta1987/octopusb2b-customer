@@ -207,7 +207,7 @@ async function Catalogue({
           body="Try another search or check back later."
         />
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 @min-[640px]/workspace:grid-cols-3 @min-[900px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
+        <div className="mt-3 grid grid-cols-1 gap-3 @min-[460px]/workspace:grid-cols-2 @min-[720px]/workspace:grid-cols-3 @min-[980px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
           {rows.map((p) => (
             <DropshipCard key={p.product_id} p={p} country={country} estimate={estimates.get(p.product_id) ?? null} liveParcel={!!liveItems.find((i) => i.id === p.product_id)?.parcel} />
           ))}
@@ -273,18 +273,18 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
         </div>
         {meta && <div className="mt-0.5 truncate text-[11px] text-[#6B7280]">{meta}</div>}
 
-        <div className="mt-2.5 flex gap-1.5">
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
           <Link
             href={`${href}#profit`}
-            className="inline-flex h-8 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
+            className="inline-flex min-h-11 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-            Price it
+            Check margin
           </Link>
           {!soldOut && <Link
             href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
-            className="inline-flex h-8 items-center justify-center rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[12px] font-semibold text-heading hover:border-navy"
+            className="inline-flex min-h-11 items-center justify-center rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[12px] font-semibold text-heading hover:border-navy"
           >
-            Sample
+            Sample + fee
           </Link>}
         </div>
       </div>

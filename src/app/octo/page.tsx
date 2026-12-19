@@ -20,7 +20,7 @@ const tasks = [
   ["Review my quotes", "Check offers before accepting.", "/quotes"],
   ["View my invoices", "Find your billing documents.", "/invoices"],
   ["Connect my store", "Manage Shopify and sales channels.", "/integrations"],
-  ["Review my orders", "Check your order details and status.", "/orders"],
+  ["Track samples", "Check payment and delivery status.", "/requests?path=sample"],
 ];
 
 async function Summary() {
@@ -48,7 +48,7 @@ async function Summary() {
         href="/support?tab=you"
         className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950"
       >
-        <h2 className="font-semibold">Waiting for your reply</h2>
+        <h2 className="font-semibold">{waiting.count ? "Waiting for your reply" : "Support"}</h2>
         <p className="text-sm">
           {waiting.error || waiting.count == null
             ? "Check your tickets"
@@ -60,7 +60,7 @@ async function Summary() {
         href="/orders"
         className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-teal-950"
       >
-        <h2 className="font-semibold">Latest orders</h2>
+        <h2 className="font-semibold">Latest wholesale orders</h2>
         {orders.data?.length ? (
           orders.data.map((row) => (
             <p className="text-sm" key={row.code}>

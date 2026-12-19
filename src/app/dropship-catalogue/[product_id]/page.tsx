@@ -192,6 +192,13 @@ export default async function DropshipProductPage({
                 <small><LiveHeadlineSub published={null} fallback="See shipping options below" /></small>
               </div>
             </div>
+            {p.variants.length === 1 && p.variants[0]?.options && (
+              <p className="my-2 rounded-lg bg-slate-50 p-3 text-sm">
+                <strong>Available option · {p.variants[0].options}</strong>
+                <span className="block text-xs text-slate-600">Photos may show a different colour. Check the option before ordering.</span>
+              </p>
+            )}
+            {!soldOut && <p className="my-2 text-sm text-slate-600">Samples include an extra fee. Review the full price before checkout.</p>}
             <div className={ui.actions}>
               {!soldOut && <a className={ui.primary} href={sampleHref}>Order a sample</a>}
               <a href="/integrations">Manage sales channels <span aria-hidden>→</span></a>

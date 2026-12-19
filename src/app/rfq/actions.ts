@@ -28,7 +28,16 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
   const qty = Number.parseInt(String(form.get("qty") ?? "").replace(/[^\d]/g, ""), 10);
   const targetRaw = String(form.get("target") ?? "").replace(/[^\d.]/g, "");
   const target = targetRaw ? Math.round(Number.parseFloat(targetRaw) * 100) : undefined;
-  const spec = String(form.get("spec") ?? "").trim().slice(0, 4000);
+  const reference = String(form.get("reference") ?? "").trim();
+  if (reference) {
+    let url: URL | undefined;
+    try { url = new URL(reference); } catch { /* Show field guidance below. */ }
+    if (!url || url.protocol !== "https:" || url.username || url.password || reference.length > 1500 || /[\r\n]/.test(reference)) {
+      return { ok: false, field: "reference", message: "Use an HTTPS link without login details." };
+    }
+  }
+  const spec = [String(form.get("spec") ?? "").trim(), reference && `Reference: ${reference}`].filter(Boolean).join("\n");
+  if (spec.length > 4000) return { ok: false, field: "spec", message: "Keep the description and reference together under 4,000 characters." };
   const country = String(form.get("country") ?? "").trim();
   const city = String(form.get("city") ?? "").trim();
   const incoterm = String(form.get("incoterm") ?? "").trim();
