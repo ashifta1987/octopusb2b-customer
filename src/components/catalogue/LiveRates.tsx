@@ -13,6 +13,13 @@ type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error"
 
 const Ctx = createContext<{ phase: Phase; results: Map<string, Result> }>({ phase: "idle", results: new Map() });
 
+type EarlyScript=HTMLScriptElement & {
+  quoteRequest?:Promise<Response|null>; cancelQuote?:()=>void;
+};
+const previousKey="octopus.last-catalogue-quote.v1";
+const recentMs=60000;
+const Recent=createContext<Map<string,number>>(new Map());
+
 const Estimates=createContext<Map<string,number>>(new Map());
 export const RatesContext=Ctx;
 
@@ -25,7 +32,8 @@ function usd(cents: number) {
  * hands them to the LiveLanded slots below. The page itself renders at once;
  * prices fill in a moment later, so a slow carrier never blocks the list.
  */
-export function LiveRatesProvider({ items, children, estimates }: { estimates?:Promise<Map<string,number>>; items: LiveItem[]; children: React.ReactNode }) {
+export function LiveRatesProvider({ items, children, estimates, scope }: { scope?:string; estimates?:Promise<Map<string,number>>; items: LiveItem[]; children: React.ReactNode }) {
+  const [recent,setRecent]=useState(new Map<string,number>());
   const [fallback,setFallback]=useState(new Map<string,number>());
   useEffect(()=>{
     let active=true;
@@ -41,6 +49,25 @@ export function LiveRatesProvider({ items, children, estimates }: { estimates?:P
     setResults(new Map());
     if (!any) {setPhase("idle");return;}
     const ctl = new AbortController();
+    let expiry:number|undefined;
+    // A last-seen amount is display-only. Never use it for sorting or checkout.
+    // Keep only the last batch in this tab, with an exact account and parcel match.
+    setRecent(new Map());
+    const started=Date.now();
+    if(scope)try{
+      const prev=JSON.parse(sessionStorage.getItem(previousKey)||"null");
+      const age=started-prev?.at;
+      if(prev?.scope===scope && age>=0 && age<recentMs && Array.isArray(prev.prices)){
+        const amounts=new Map<string,number>();
+        for(const item of items){
+          const hit=prev.prices.find((entry:{key:string})=>entry.key===JSON.stringify(item));
+          if(Number.isSafeInteger(hit?.amount)&&hit.amount>0)amounts.set(item.id,hit.amount);
+        }
+        setRecent(amounts);
+        expiry=window.setTimeout(()=>setRecent(new Map()),recentMs-age);
+      }else if(prev)sessionStorage.removeItem(previousKey);
+    }catch{}
+    let abortEarly:(()=>void)|undefined;
     setPhase("loading");
     (async () => {
       const quoted=new Map<string,Result>();
@@ -49,11 +76,22 @@ export function LiveRatesProvider({ items, children, estimates }: { estimates?:P
         if(ctl.signal.aborted)return;
         const timer=window.setTimeout(()=>{if(!ctl.signal.aborted){setPhase("error");ctl.abort()}},18000);
         try{
-          const res=await fetch("/api/shipping-trial/batch",{
+          const body=JSON.stringify({items:parcels.slice(i,i+24)});
+          const script=i===0 && typeof document!=="undefined" ?
+            document.getElementById("catalogue-quote-start") as EarlyScript|null : null;
+          let early:Promise<Response|null>|undefined;
+          if(script?.quoteRequest && script.dataset.batch===body){
+            early=script.quoteRequest;
+            abortEarly=script.cancelQuote;
+            delete script.quoteRequest;
+            delete script.cancelQuote;
+          }
+          const res=early?await early:await fetch("/api/shipping-trial/batch",{
             method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({items:parcels.slice(i,i+24)}),signal:ctl.signal
+            body,signal:ctl.signal
           });
           if(ctl.signal.aborted)return;
+          if(!res)throw Error("Price request unavailable");
           if(!res.ok){setPhase(res.status===403?"verification":res.status===429?"limited":"error");return;}
           const json=await res.json() as {results:({id:string}&Result)[]};
           if(ctl.signal.aborted)return;
@@ -65,13 +103,21 @@ export function LiveRatesProvider({ items, children, estimates }: { estimates?:P
           return;
         } finally {window.clearTimeout(timer);}
       }
-      if(!ctl.signal.aborted){setResults(quoted);setPhase("ready");}
+      if(!ctl.signal.aborted){
+        if(scope)try{
+          const prices=parcels.slice(0,24).map(item=>({
+            key:JSON.stringify(item),amount:quoted.get(item.id)?.cheapest?.priceMinor
+          })).filter(entry=>entry.amount!=null);
+          sessionStorage.setItem(previousKey,JSON.stringify({scope,at:started,prices}));
+        }catch{}
+        setResults(quoted);setPhase("ready");
+      }
     })();
-    return ()=>ctl.abort();
-  }, [payload, any]);
+    return ()=>{ctl.abort();abortEarly?.();window.clearTimeout(expiry)};
+  }, [payload, any, scope]);
 
   const value = useMemo(() => ({ phase, results }), [phase, results]);
-  return <Ctx.Provider value={value}><Estimates.Provider value={fallback}>{children}</Estimates.Provider></Ctx.Provider>;
+  return <Ctx.Provider value={value}><Estimates.Provider value={fallback}><Recent.Provider value={recent}>{children}</Recent.Provider></Estimates.Provider></Ctx.Provider>;
 }
 
 /** One line under the search bar saying where the prices come from. */
@@ -85,7 +131,7 @@ export function LiveRatesStatus({ countryLabel, note }: { countryLabel: string; 
     limited: "Live prices paused for a minute (too many checks). Showing rate-card estimates where available.",
     error: "Live prices unavailable right now. Showing rate-card estimates where available.",
   }[phase];
-  return <span aria-live="polite">{text}{note && phase === "ready" ? ` ${note}` : ""}</span>;
+  return <span data-rates={phase} aria-live="polite">{text}{note && phase === "ready" ? ` ${note}` : ""}</span>;
 }
 
 /**
@@ -105,6 +151,7 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
 }) {
   const { phase, results } = useContext(Ctx);
   const r = results.get(id);
+  const previous=useContext(Recent).get(id);
   const estimates=useContext(Estimates);
   estimateCents=estimateCents??estimates.get(id)??null;
   const live = (phase === "ready" || phase === "loading") && r?.cheapest ? r.cheapest : null;
@@ -121,6 +168,10 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
     meta = [live.daysMin != null && live.daysMax != null ? `${live.daysMin}–${live.daysMax} days` : null,
       r && r.services > 1 ? `${r.services} services` : live.serviceName].filter(Boolean).join(" · ");
     duty = dutyLabel(live.dutyTerms);
+  } else if (phase==="loading" && hasParcel && previous!=null && goodsCents!=null) {
+    label="Landed · recent";
+    value=usd(fixed+previous);
+    meta="Last minute · checking live price";
   } else if (phase === "loading" && hasParcel && estimateCents != null && goodsCents != null) {
     label = "Landed · est.";
     value = "~" + usd(fixed + estimateCents);
@@ -144,7 +195,7 @@ export function LiveLanded({ id, country, goodsCents, processingCents, estimateC
       <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
         <Flag code={country} className="!h-[10px] !w-[14px]" /> {label}
       </div>
-      <div className="text-[17px] font-bold leading-6 tabular-nums text-heading">{value}</div>
+      <div data-quote={live && goodsCents!=null?"live":undefined} className="text-[17px] font-bold leading-6 tabular-nums text-heading">{value}</div>
       {meta && <div className="text-[11px] text-[#6B7280]">{meta}</div>}
       {duty && (
         <span title={duty.long} className={`mt-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[duty.tone]}`}>
