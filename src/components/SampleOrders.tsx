@@ -8,9 +8,10 @@ export async function SampleOrders({ compact = false }: { compact?: boolean }) {
   if (!user || orgIds.length !== 1) return null;
   const { data, error } = await rpc(supabase, "list_my_dropship_sample_orders", {});
   const samples = [...(data ?? [])].sort((a,b) => b.created_at.localeCompare(a.created_at));
-  const due = samples.filter(s => s.merchant_status === "awaiting_payment");
+  const pending = (s: (typeof samples)[number]) => s.merchant_status === "awaiting_payment";
+  const due = samples.filter(pending);
   if (compact && !error && !due.length) return null;
-  const visible = compact ? due.slice(0, 1) : [...due, ...samples.filter(s => !due.includes(s))].slice(0, 3);
+  const visible = compact ? due.slice(0, 1) : [...due, ...samples.filter(s => !pending(s))].slice(0, 3);
   return (
     <section aria-label="Sample orders" className="my-4 rounded-xl border border-line bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -23,7 +24,7 @@ export async function SampleOrders({ compact = false }: { compact?: boolean }) {
           <Link key={s.store_order_id} href={`/dropship/orders/${encodeURIComponent(s.order_number)}`}
             className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm hover:underline">
             <span className="min-w-0 grow basis-48 break-words"><strong>{s.order_number}</strong> · {s.title_snapshot}</span>
-            <span className={due.includes(s) ? "font-semibold text-amber-800" : "text-slate-600"}>{humanise(s.merchant_status)}</span>
+            <span className={pending(s) ? "font-semibold text-amber-800" : "text-slate-600"}>{humanise(s.merchant_status)}</span>
             <strong>{money(s.total_cents, "USD")} →</strong>
           </Link>
         ))}

@@ -50,7 +50,7 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
     orgIds.length > 1 ? "multiple" : currentKyc(company?.data);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="relative flex min-h-screen">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar uid={user?.id} badge={badge}

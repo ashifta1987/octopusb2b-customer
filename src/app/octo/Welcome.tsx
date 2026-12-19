@@ -16,7 +16,8 @@ export default function Welcome({ guest }: { guest: boolean }) {
   const topic = choice === null ? null : topics[choice];
   return (
     <div className="pt-5 text-center">
-      <p className="mb-3 font-semibold">Choose a topic to get started</p>
+      <details>
+      <summary className="mb-3 cursor-pointer py-2 text-sm font-semibold text-navy">How do I get started?</summary>
       <div className="flex flex-wrap justify-center gap-2">
         {topics.map(([label], i) => (
           <button key={label} type="button" aria-pressed={choice === i}
@@ -35,6 +36,7 @@ export default function Welcome({ guest }: { guest: boolean }) {
           </div>
         )}
       </div>
+      </details>
       {guest && <p className="mt-4 text-sm text-slate-600">Have a question about your order? <Link href="/sign-in?next=/octo" className="inline-block font-semibold text-primary underline underline-offset-2">Sign in to chat</Link>.</p>}
     </div>
   );
