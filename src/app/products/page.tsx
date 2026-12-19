@@ -215,7 +215,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           <option value="">Any</option>
           {MOQ_STEPS.map((n) => (
             <option key={n} value={n}>
-              under {n.toLocaleString()}
+              up to {n.toLocaleString()}
             </option>
           ))}
         </select>
@@ -231,7 +231,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           <option value="">Any</option>
           {LEAD_STEPS.map((n) => (
             <option key={n} value={n}>
-              under {n} days
+              up to {n} days
             </option>
           ))}
         </select>
@@ -242,6 +242,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
 
       {anyFilter && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
+          {ready&&<FilterChip label="Ready to ship" href={withParams(PATH,{...keep,ready:undefined})}/>}
           {category && (
             <FilterChip
               label={`Category: ${nameOf.get(category) ?? "selected"}`}
@@ -250,13 +251,13 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           )}
           {moqMax && (
             <FilterChip
-              label={`MOQ under ${moqMax.toLocaleString()}`}
+              label={`MOQ up to ${moqMax.toLocaleString()}`}
               href={withParams(PATH, { ready, category, q, sort: keep.sort, lead: leadMax })}
             />
           )}
           {leadMax && (
             <FilterChip
-              label={`Lead time under ${leadMax} days`}
+              label={`Lead time up to ${leadMax} days`}
               href={withParams(PATH, { ready, category, q, sort: keep.sort, moq: moqMax })}
             />
           )}

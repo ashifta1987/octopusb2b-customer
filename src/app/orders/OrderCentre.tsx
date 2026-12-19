@@ -1,3 +1,4 @@
+import type { StoreOrder } from "@/lib/storeorders";
 import Link from "next/link";
 import {getViewer} from "@/lib/viewer";
 import {rpc} from "@/lib/rpc";
@@ -11,7 +12,7 @@ export default async function OrderCentre({source,q,page,due}:{source:string;q:s
   const {supabase,orgIds}=await getViewer();
   const [bulk,store,samples]=await Promise.all([
     supabase.from("orders").select(ORDER_COLUMNS).order("created_at",{ascending:false}).limit(500).returns<OrderRow[]>(),
-    supabase.from("store_orders").select("id,order_number,external_order_name,kind,channel,merchant_status,destination_country,total_cents,created_at").order("created_at",{ascending:false}).limit(500),
+    supabase.from("store_orders").select("id,order_number,external_order_name,kind,channel,merchant_status,destination_country,total_cents,created_at").order("created_at",{ascending:false}).limit(500).returns<Pick<StoreOrder,"id"|"order_number"|"external_order_name"|"kind"|"channel"|"merchant_status"|"destination_country"|"total_cents"|"created_at">[]>(),
     orgIds.length===1?rpc(supabase,"list_my_dropship_sample_orders",{}):{data:[],error:null},
   ]);
   const entries:Entry[]=[];
