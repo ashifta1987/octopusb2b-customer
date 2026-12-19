@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { getViewer } from "@/lib/viewer";
 import Centre from "./Centre";
 
 export const dynamic = "force-dynamic";
 
 export default async function Verification({searchParams}:{searchParams:Promise<{org?:string}>}) {
+  preloadShell();
   const { user, orgIds, supabase } = await getViewer();
   if (!user) redirect("/sign-in?next=/verification");
   const requested=(await searchParams).org;

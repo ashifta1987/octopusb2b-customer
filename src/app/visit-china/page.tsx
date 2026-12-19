@@ -1,4 +1,4 @@
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed, EmptyState } from "@/components/catalogue/parts";
 import { Card, Intro, PageHead, TwoCol, formatDate } from "@/components/detail";
 import { gateState } from "@/components/states";
@@ -12,6 +12,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function VisitChinaPage() {
+  preloadShell();
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead

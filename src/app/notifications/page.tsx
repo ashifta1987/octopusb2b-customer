@@ -1,7 +1,7 @@
 import {alerts,defaults,type Alert} from "@/lib/alerts";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { EmptyState, FilterTabs, Pager, pageParam, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { PageHead } from "@/components/detail";
 import { SignInState } from "@/components/states";
@@ -42,6 +42,7 @@ async function save(form:FormData){
   redirect("/notifications?preferences="+(error?"failed":"saved")+"#preferences");
 }
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  preloadShell();
   const sp=await searchParams;
   const tab=firstParam(sp.tab)??"unread";
   const {supabase,user}=await getViewer();
@@ -49,15 +50,21 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   if(!user)return <Shell><PageHead title="Notifications"/><SignInState what="your notifications" /></Shell>;
   const api=alerts(supabase);
   const count=()=>api.feed().select("item",{head:true,count:"exact"});
-  const [all,unread,support,prefs]=await Promise.all([count(),count().is("read_at",null),count().eq("kind","support").is("read_at",null),api.prefs()]);
+  const counts=Promise.all([count(),count().is("read_at",null),count().eq("kind","support").is("read_at",null),api.prefs()]);
+  const requested=pageParam(sp.page);
+  const key=tab==="all"||tab==="support"?tab:"unread";
+  function readPage(page:number){
+    let query=api.feed().select("*");
+    if(key!=="all")query=query.is("read_at",null);
+    if(key==="support")query=query.eq("kind","support");
+    return query.order("created_at",{ascending:false}).order("item").range(25*(page-1),25*page-1).returns<Alert[]>();
+  }
+  const [[all,unread,support,prefs],first]=await Promise.all([counts,requested===1?readPage(1):null]);
   const tabs=[{key:"unread",label:"Unread",count:unread.count??0},{key:"support",label:"Unread replies",count:support.count??0},{key:"all",label:"All",count:all.count??0}];
   const active=tabs.find(t=>t.key===tab)??tabs[0];
   const pages=Math.ceil(active.count/25);
   const page=Math.min(pageParam(sp.page),Math.max(1,pages));
-  let query=api.feed().select("*");
-  if(active.key!=="all")query=query.is("read_at",null);
-  if(active.key==="support")query=query.eq("kind","support");
-  const result=await query.order("created_at",{ascending:false}).order("item").range(25*(page-1),25*page-1).returns<Alert[]>();
+  const result=first??await readPage(page);
   const rows=result.data??[];
   const ids=rows.filter(n=>!n.read_at).map(n=>n.item);
   const choices=prefs.data??defaults;

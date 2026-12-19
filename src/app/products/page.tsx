@@ -1,5 +1,5 @@
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
-import { Shell, loadShell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import {
   ButtonLink,
   CatalogueSwitcher,
@@ -15,7 +15,7 @@ import {
 } from "@/components/catalogue/parts";
 import { createClient } from "@/lib/supabase/server";
 import { money } from "@/lib/status";
-import { PRODUCT_CARD_COLUMNS, type ProductCard } from "@/lib/types";
+import type { ProductCard } from "@/lib/types";
 import { getCatalogueFacets } from "@/lib/public-data";
 import Link from "next/link";
 
@@ -67,8 +67,7 @@ function FilterChip({ label, href }: { label: string; href: string }) {
 }
 
 export default async function SourcingCatalogue({ searchParams }: { searchParams: Promise<Search> }) {
-  // Start the account header alongside the page queries.
-  void loadShell().catch(() => {}); // Shell awaits the same promise and propagates errors.
+  preloadShell();
   const sp = await searchParams;
   const rawCategory=firstParam(sp.category) ?? "";
   const category=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawCategory)?rawCategory:"";
@@ -82,28 +81,18 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
 
   const supabase = await createClient();
 
-  // Public reads. RLS already restricts products to live, non-archived rows
-  // with the supplier listing live. Do not add those filters here.
-  let list = supabase.from("products").select(PRODUCT_CARD_COLUMNS, { count: "exact" });
-  if (category) list = list.eq("category_id", category);
-  for (const word of q.split(" ").filter(Boolean).slice(0,10))
-    list = list.or(`title.ilike.*${word}*,slug.ilike.*${word}*`);
-  if (ready) list=list.eq("ready_to_ship",true);
-  if (moqMax) list = list.lte("moq", moqMax);
-  if (leadMax) list = list.lte("lead_time_days", leadMax);
-
-  if (sort === "price") list = list.order("min_price_usd_cents", { ascending: true, nullsFirst: false });
-  else if (sort === "moq") list = list.order("moq", { ascending: true, nullsFirst: false });
-  else if (sort === "lead") list = list.order("lead_time_days", { ascending: true, nullsFirst: false });
-  else list = list.order("featured", { ascending: false });
-  list = list.order("created_at", { ascending: false });
-
-  const from = (page - 1) * PAGE_SIZE;
-  // The tab names and counts are the same for every visitor, so they come
-  // from a five-minute cache rather than a full read of every product's
-  // category on each request.
+  // One RLS-filtered scan produces both the exact total and the requested page.
+  const client=supabase as unknown as {
+    rpc(name:"customer_sourcing_page_v1",args:Record<string,unknown>):PromiseLike<{
+      data:{total:number;rows:ProductCard[]}|null;error:{message:string}|null
+    }>;
+  };
   const [res, facets] = await Promise.all([
-    list.range(from, from + PAGE_SIZE - 1).returns<ProductCard[]>(),
+    client.rpc("customer_sourcing_page_v1",{
+      p_words:q.split(" ").filter(Boolean).slice(0,10), p_category:category||null,
+      p_ready:!!ready, p_moq:moqMax??null, p_lead:leadMax??null,
+      p_sort:sort, p_offset:Math.min((page-1)*PAGE_SIZE,2147483647)
+    }),
     getCatalogueFacets(),
   ]);
 
@@ -111,8 +100,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   // message leaks column and policy names.
   if (res.error) console.error("[catalogue] products query failed:", res.error.message);
 
-  const products = res.data ?? [];
-  const total = res.count ?? 0;
+  const products = res.data?.rows ?? [];
+  const total = res.data?.total ?? 0;
   const pages = Math.ceil(total / PAGE_SIZE);
 
   const counts = new Map(Object.entries(facets.counts));
@@ -298,7 +287,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
               <div className="aspect-square bg-[#F1F3F7]">
                 {p.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading={i<2?"eager":"lazy"} decoding="async" />
+                  <img src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" />
                 ) : null}
               </div>
               <div className="flex flex-1 flex-col gap-1.5 p-3">

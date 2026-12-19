@@ -1,6 +1,6 @@
 import { WALLET_USAGE } from "@/lib/topup";
 import {Statements} from "./Statements";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
 import { Card } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
@@ -12,6 +12,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function WalletPage() {
+  preloadShell();
   const { supabase, user, orgIds } = await getViewer();
 
   if (!user || orgIds.length === 0) {

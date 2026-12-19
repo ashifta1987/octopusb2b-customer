@@ -57,6 +57,12 @@ export const loadShell = cache(async () => {
   return {user,orgIds,membership,badge,status,selections};
 });
 
+// Begin header reads alongside page-specific queries. The Shell awaits the
+// same React-cached promise and reports any failure through the page boundary.
+export function preloadShell() {
+  void loadShell().catch(() => {});
+}
+
 export async function Shell({ children, signInHref }: { children: React.ReactNode; signInHref?: string }) {
   const {user,orgIds,membership,badge,status,selections} = await loadShell();
   return (

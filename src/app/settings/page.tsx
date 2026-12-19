@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip } from "@/components/catalogue/parts";
 import { Card, KV, Muted, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
 import { ActionForm, Field, field } from "@/components/forms";
@@ -32,6 +32,7 @@ const SECTIONS = [
 ];
 
 export default async function SettingsPage() {
+  preloadShell();
   const { supabase, user, orgIds } = await getViewer();
   if (!user)
     return (

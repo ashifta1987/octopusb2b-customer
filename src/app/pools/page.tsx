@@ -1,4 +1,4 @@
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, Intro, KV, PageHead, TwoCol, formatDate } from "@/components/detail";
 import { SignInState } from "@/components/states";
@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 type Search = { [key: string]: string | string[] | undefined };
 
 export default async function PoolsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  preloadShell();
   const sp = await searchParams;
   const tab = firstParam(sp.tab) ?? "open";
   const { supabase, user, orgIds } = await getViewer();

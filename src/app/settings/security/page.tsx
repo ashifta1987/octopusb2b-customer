@@ -1,5 +1,5 @@
 import {SecurityControls} from "@/components/SecurityControls";
-import {Shell} from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import {PageHead,Card} from "@/components/detail";
 import {ButtonLink} from "@/components/catalogue/parts";
 import {getViewer} from "@/lib/viewer";
@@ -7,6 +7,7 @@ import {snapshot} from "@/lib/account-security";
 import {redirect} from "next/navigation";
 const date=(value:string)=>new Date(value).toUTCString();
 export default async function Security(){
+  preloadShell();
  const {user,supabase}=await getViewer();
  if(!user)redirect("/sign-in?next=/settings/security");
  const info=await snapshot(supabase);

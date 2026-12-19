@@ -7,7 +7,7 @@ import {Quotes} from "./quotes";
 import {ReviewPanel} from "./reviews";
 import Link from "next/link";
 import Image from "next/image";
-import {Shell} from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import {PageHead,formatDate} from "@/components/detail";
 import {ButtonLink,LoadFailed} from "@/components/catalogue/parts";
 import {gateState} from "@/components/states";
@@ -29,6 +29,7 @@ closed:"This project is closed. Use Repeat order to review a new draft."};
 const panel="rounded-lg border border-blue-100 bg-white p-3 sm:p-5 [overflow-wrap:anywhere]";
 const action="inline-flex min-h-11 items-center justify-center rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50";
 export default async function BrandPage({searchParams}:{searchParams:Promise<{project?:string;stage?:string;q?:string;tab?:string;view?:string;period?:string}>}){
+  preloadShell();
  const sp=await searchParams;
  const {user,orgIds,supabase}=await getViewer();
  const gate=gateState(user,orgIds,"your brand projects","Brand projects");

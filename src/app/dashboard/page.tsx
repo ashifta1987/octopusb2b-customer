@@ -1,7 +1,7 @@
 import {ProductLists} from "@/components/catalogue/Selection";
 import { SampleOrders } from "@/components/SampleOrders";
 import Link from "next/link";
-import { Shell, loadShell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { NoCompanyState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import {
@@ -145,6 +145,7 @@ export default async function Dashboard({
 }: {
   searchParams: Promise<{ days?: string; org?: string }>;
 }) {
+  preloadShell();
   const { user, orgIds, supabase } = await getViewer();
   if (!user)
     return (
@@ -163,8 +164,6 @@ export default async function Dashboard({
         <NoCompanyState what="your dashboard" />
       </Shell>
     );
-  // Start the account header alongside the page queries.
-  void loadShell().catch(() => {}); // Shell awaits the same promise and propagates errors.
   const sp = await searchParams;
   const days = [30, 90, 365].includes(Number(sp.days)) ? Number(sp.days) : 30;
   const org = sp.org && orgIds.includes(sp.org) ? sp.org : orgIds[0];

@@ -1,4 +1,4 @@
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, PageHead } from "@/components/detail";
 import { gateState } from "@/components/states";
@@ -15,6 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 
 export default async function BrandNewPage({ searchParams }: { searchParams: Promise<Search> }) {
+  preloadShell();
   const sp = await searchParams;
   let productParam = firstParam(sp.product) ?? "";
   const { supabase, user, orgIds } = await getViewer();

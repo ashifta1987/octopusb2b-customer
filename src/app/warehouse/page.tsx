@@ -1,4 +1,4 @@
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, KV, PageHead, Stat, Table, TwoCol, formatDate, Intro } from "@/components/detail";
 import { gateState } from "@/components/states";
@@ -16,6 +16,7 @@ type Asn = Pick<
 >;
 
 export default async function WarehousePage() {
+  preloadShell();
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <>

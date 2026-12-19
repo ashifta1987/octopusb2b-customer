@@ -1,5 +1,5 @@
 import {progress,TicketTiming} from "./progress";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, Pager, pageParam, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
 import { gateState } from "@/components/states";
@@ -29,6 +29,7 @@ const TONE: Record<string, "blue" | "amber" | "green" | "grey"> = {
 };
 
 export default async function SupportPage({ searchParams }: { searchParams: Promise<Search> }) {
+  preloadShell();
   const sp = await searchParams;
   const requested = firstParam(sp.tab) ?? "";
   const tab = ["you","closed"].includes(requested) ? requested : "open";
@@ -50,19 +51,23 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   if (gate) return <Shell>{head}{gate}</Shell>;
 
   // tickets is org-scoped (BRIEF §3B).
-  const counts = await Promise.all(Object.keys(GROUPS).map(async key => {
-    const result = await supabase.from("tickets").select("id",{count:"exact",head:true})
-      .in("org_id",orgIds).in("status",GROUPS[key]);
-    return {key,count:result.count,error:result.error};
-  }));
-  const total = (key:string) => counts.find(c=>c.key===key)?.count ?? 0;
-  const pages = Math.ceil(total(tab)/25);
-  const page = Math.min(pageParam(sp.page),Math.max(1,pages));
-  const {data,error} = await supabase.from("tickets")
+  function readPage(page:number) {
+    return supabase.from("tickets")
     .select("id, code, subject, status, category, priority, created_at, updated_at")
     .in("org_id",orgIds).in("status",GROUPS[tab])
     .order("updated_at",{ascending:false}).order("id")
     .range((page-1)*25,page*25-1).returns<Ticket[]>();
+  }
+  const totals = Promise.all(Object.keys(GROUPS).map(async key => {
+    const result = await supabase.from("tickets").select("id",{count:"exact",head:true})
+      .in("org_id",orgIds).in("status",GROUPS[key]);
+    return {key,count:result.count,error:result.error};
+  }));
+  const [counts,first]=await Promise.all([totals,pageParam(sp.page)===1?readPage(1):null]);
+  const total = (key:string) => counts.find(c=>c.key===key)?.count ?? 0;
+  const pages = Math.ceil(total(tab)/25);
+  const page = Math.min(pageParam(sp.page),Math.max(1,pages));
+  const {data,error} = first??await readPage(page);
   const rows = data ?? [];
   const timing=await progress(supabase,rows.map(t=>t.id));
   if(counts.some(c=>c.error))return <Shell>{head}<LoadFailed what="Ticket counts" /></Shell>;

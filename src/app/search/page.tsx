@@ -1,5 +1,5 @@
 import {issuedStatuses} from "@/lib/statement";
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Chip, FilterTabs, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, PageHead, TwoCol } from "@/components/detail";
 import { getViewer } from "@/lib/viewer";
@@ -22,6 +22,7 @@ function clean(q: string) {
  * the org-scoped tables; no org filter is added here.
  */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Search> }) {
+  preloadShell();
   const sp = await searchParams;
   const q = clean(firstParam(sp.q) ?? "");
   const kind = firstParam(sp.kind) ?? "";

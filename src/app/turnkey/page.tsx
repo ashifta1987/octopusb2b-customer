@@ -1,4 +1,4 @@
-import { Shell } from "@/components/shell/Shell";
+import { Shell, preloadShell } from "@/components/shell/Shell";
 import {
   ButtonLink,
   CatalogueSwitcher,
@@ -43,6 +43,7 @@ export default async function TurnkeyCatalogue({
 }: {
   searchParams: Promise<Search>;
 }) {
+  preloadShell();
   const sp = await searchParams;
   const category = firstParam(sp.category) ?? "";
   const q = cleanSearch(firstParam(sp.q) ?? "");
