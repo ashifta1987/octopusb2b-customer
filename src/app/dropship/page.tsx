@@ -1,3 +1,4 @@
+import {adminLink} from "@/lib/shopify-links";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import { ChannelName } from "@/components/ChannelName";
 import { Shell } from "@/components/shell/Shell";
@@ -51,7 +52,7 @@ export default async function DropshipStorePage() {
   // their tables, which RLS scopes to the organisation (decision in NIGHT-REPORT).
   const [dash, orders, listings, channels, pushes] = await Promise.all([
     rpc(supabase, "ds_dashboard"),
-    supabase.from("store_orders").select(STORE_ORDER_COLUMNS).order("created_at", { ascending: false }).limit(20).returns<StoreOrder[]>(),
+    supabase.from("store_orders").select(STORE_ORDER_COLUMNS).neq("kind","sample").order("created_at", { ascending: false }).limit(20).returns<StoreOrder[]>(),
     supabase.from("dropship_listings").select(LISTING_COLUMNS).order("saved_at", { ascending: false }).limit(50).returns<Listing[]>(),
     rpc(supabase, "ds_channels_page"),
     rpc(supabase, "ds_pushed_list"),
@@ -61,6 +62,8 @@ export default async function DropshipStorePage() {
   if (listings.error) console.error("[dropship] dropship_listings failed:", listings.error.message);
 
   const { connections } = readDsChannels(channels.data);
+  const shops=connections.filter(c=>adminLink(c));
+  const storeUrl=shops.length===1?adminLink(shops[0]):null;
   const d = readDsDashboard(dash.data);
   const failed = isObj(pushes.data) && Array.isArray(pushes.data.failed)
     ? new Set(pushes.data.failed.map((job, index) =>
@@ -83,6 +86,26 @@ export default async function DropshipStorePage() {
   return (
     <Shell>
       {head}
+      <section id="listing-guide" className="my-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">Sell with Shopify</h2>
+          {storeUrl?<a href={storeUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white">Review in Shopify ↗</a>:
+          <Link className="text-sm font-semibold underline" href="/integrations">{channels.error?"Check connection":shops.length?"Choose store":"Connect Shopify"} →</Link>}
+        </div>
+        <p className="mt-1 break-words text-sm text-slate-600">{channels.error?"Store status unavailable.":storeUrl?"Connected to "+shops[0].shop:shops.length?"Select the correct store before publishing.":"Connect your Shopify store in Sales channels to publish."}</p>
+        <ol className="mt-4 grid grid-cols-2 gap-2 @min-[760px]/workspace:grid-cols-4">
+          {[
+            ["Choose products","Check landed cost","/dropship-catalogue"],
+            ["Import list","Review variants","/dropship/pushed?tab=import"],
+            ["Pricing rules","Check margins","/dropship/pushed?tab=pricing"],
+            [failed?"Resolve issues":"Linked products",failed?failed+" need review":"Check listing status","/dropship/pushed?tab="+(failed?"issues":"linked")]
+          ].map(([label,detail,href],i)=><li key={href}><Link href={href} prefetch={false}
+            className="block h-full rounded-xl border border-line bg-slate-50 p-3 hover:border-indigo-400">
+            <span className="mb-2 flex justify-between text-xs font-semibold text-indigo-700">0{i+1}<span aria-hidden="true">→</span></span>
+            <strong className="block text-sm">{label}</strong><span className="text-xs text-slate-600">{detail}</span></Link></li>)}
+        </ol>
+        <p className="mt-3 text-xs text-slate-600">In Shopify, review the destination store, choose Draft or Active and confirm the listing. Importing alone does not publish.</p>
+      </section>
       <TwoCol
         aside={
           <>
@@ -131,6 +154,7 @@ export default async function DropshipStorePage() {
           </>
         }
       >
+        <Link className="mb-3 inline-flex py-2 text-sm font-semibold underline" href="/orders">All orders and samples →</Link>
         {pushes.error && <LoadFailed what="Product links and push issues" />}
         {dash.error && <LoadFailed what="Payment and stock indicators" />}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">

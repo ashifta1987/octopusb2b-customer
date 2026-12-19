@@ -1,3 +1,6 @@
+import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
+import {Refine} from "@/components/catalogue/Refine";
+import {Suspense} from "react";
 import { Shell } from "@/components/shell/Shell";
 import {
   Chip,
@@ -61,7 +64,9 @@ export default async function DropshipCatalogue({
         />
 
       ) : (
-        <Catalogue q={q} page={page} countryParam={firstParam(sp.country)} />
+        <Suspense fallback={<p role="status" className="mt-4 rounded-xl bg-white p-5">Loading products and stock…</p>}>
+          <Catalogue q={q} page={page} countryParam={firstParam(sp.country)} />
+        </Suspense>
       )}
     </Shell>
   );
@@ -152,8 +157,9 @@ async function Catalogue({
   });
 
   return (
-    <LiveRatesProvider items={liveItems}>
+    <LiveRatesProvider key={JSON.stringify([country,postcode,q,page])} items={liveItems}>
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
+      <ProductLists/>
       <form action={PATH} className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
           Search products
@@ -163,7 +169,7 @@ async function Catalogue({
           name="q"
           type="search"
           defaultValue={q}
-          placeholder="Search product or SKU"
+          placeholder="Search name, category or model" maxLength={80}
           className="h-9 min-w-0 flex-[1_1_260px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
         <input type="hidden" name="country" value={country} />
@@ -207,11 +213,11 @@ async function Catalogue({
           body="Try another search or check back later."
         />
       ) : (
-        <div className="mt-3 grid grid-cols-1 gap-3 @min-[460px]/workspace:grid-cols-2 @min-[720px]/workspace:grid-cols-3 @min-[980px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
+        <Refine multiple={pages>1} items={rows.map(p=>({id:p.product_id,name:p.title??"",category:p.category||"Other",stock:p.stock_status??"",price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
           {rows.map((p) => (
             <DropshipCard key={p.product_id} p={p} country={country} estimate={estimates.get(p.product_id) ?? null} liveParcel={!!liveItems.find((i) => i.id === p.product_id)?.parcel} />
           ))}
-        </div>
+        </Refine>
       )}
 
       {pages > 1 && (
@@ -243,7 +249,7 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
 
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-[0_6px_20px_#142c5514]">
-      <Link href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-3 @min-[640px]/workspace:p-4">
+      <Link prefetch={false} href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-3 @min-[640px]/workspace:p-4">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" loading="lazy" />
@@ -255,7 +261,7 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
 
       <div className="flex grow flex-col p-3">
         <h3 className="line-clamp-2 text-[13px] leading-[18px] font-[650]">
-          <Link href={href} className="text-heading hover:text-primary">
+          <Link prefetch={false} href={href} className="text-heading hover:text-primary">
             {p.title}
           </Link>
         </h3>
@@ -275,19 +281,20 @@ function DropshipCard({ p, country, estimate, liveParcel = false }: {
 
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           <Link
-            href={`${href}#profit`}
+            prefetch={false} href={`${href}#profit`}
             className="inline-flex min-h-11 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
             Check margin
           </Link>
           {!soldOut && <Link
-            href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
+            prefetch={false} href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
             className="inline-flex min-h-11 items-center justify-center rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[12px] font-semibold text-heading hover:border-navy"
           >
             Sample + fee
           </Link>}
         </div>
       </div>
+      <ProductActions id={"d:"+p.product_id}/>
     </article>
   );
 }

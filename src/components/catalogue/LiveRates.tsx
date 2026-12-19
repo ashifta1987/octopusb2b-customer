@@ -13,6 +13,8 @@ type Phase = "idle" | "loading" | "ready" | "verification" | "limited" | "error"
 
 const Ctx = createContext<{ phase: Phase; results: Map<string, Result> }>({ phase: "idle", results: new Map() });
 
+export const RatesContext=Ctx;
+
 function usd(cents: number) {
   return `US$ ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -29,8 +31,10 @@ export function LiveRatesProvider({ items, children }: { items: LiveItem[]; chil
   const [results, setResults] = useState<Map<string, Result>>(new Map());
 
   useEffect(() => {
-    if (!any) return;
+    setResults(new Map());
+    if (!any) {setPhase("idle");return;}
     const ctl = new AbortController();
+    const timeout=window.setTimeout(()=>{ctl.abort();setPhase("error");},18000);
     setPhase("loading");
     (async () => {
       try {
@@ -49,8 +53,8 @@ export function LiveRatesProvider({ items, children }: { items: LiveItem[]; chil
       } catch {
         if (!ctl.signal.aborted) setPhase("error");
       }
-    })();
-    return () => ctl.abort();
+    })().finally(()=>window.clearTimeout(timeout));
+    return () => {window.clearTimeout(timeout);ctl.abort();};
   }, [payload, any]);
 
   const value = useMemo(() => ({ phase, results }), [phase, results]);

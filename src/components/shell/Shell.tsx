@@ -1,3 +1,4 @@
+import {SelectionProvider} from "@/components/catalogue/Selection";
 import { currentKyc } from "@/lib/current-kyc";
 import { rpc } from "@/lib/rpc";
 import { VerificationContent } from "./VerificationContent";
@@ -66,7 +67,9 @@ export async function Shell({ children, signInHref }: { children: React.ReactNod
           }
           name={(user?.user_metadata?.full_name as string | undefined) ?? null}
         />
+        <SelectionProvider scope={user ? user.id+"."+[...orgIds].sort().join(".") : ""} key={user?.id+":"+orgIds.join(".")}>
         <VerificationContent status={status} owner={membership?.data?.member_role === "owner"}>{children}</VerificationContent>
+        </SelectionProvider>
       </div>
     </div>
   );

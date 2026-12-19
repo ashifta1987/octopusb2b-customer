@@ -1,3 +1,4 @@
+import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import { Shell } from "@/components/shell/Shell";
 import {
   ButtonLink,
@@ -67,10 +68,12 @@ function FilterChip({ label, href }: { label: string; href: string }) {
 
 export default async function SourcingCatalogue({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const category = firstParam(sp.category) ?? "";
+  const rawCategory=firstParam(sp.category) ?? "";
+  const category=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawCategory)?rawCategory:"";
   const q = cleanSearch(firstParam(sp.q) ?? "");
+  const ready=firstParam(sp.ready)==="1"?"1":undefined;
   const sortParam = firstParam(sp.sort) ?? "best";
-  const sort: SortKey = sortParam in SORTS ? (sortParam as SortKey) : "best";
+  const sort: SortKey = Object.hasOwn(SORTS,sortParam) ? (sortParam as SortKey) : "best";
   const page = pageParam(sp.page);
   const moqMax = numParam(firstParam(sp.moq), MOQ_STEPS);
   const leadMax = numParam(firstParam(sp.lead), LEAD_STEPS);
@@ -81,7 +84,9 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   // with the supplier listing live. Do not add those filters here.
   let list = supabase.from("products").select(PRODUCT_CARD_COLUMNS, { count: "exact" });
   if (category) list = list.eq("category_id", category);
-  if (q) list = list.or(`title.ilike.*${q}*,slug.ilike.*${q}*`);
+  for (const word of q.split(" ").filter(Boolean).slice(0,10))
+    list = list.or(`title.ilike.*${word}*,slug.ilike.*${word}*`);
+  if (ready) list=list.eq("ready_to_ship",true);
   if (moqMax) list = list.lte("moq", moqMax);
   if (leadMax) list = list.lte("lead_time_days", leadMax);
 
@@ -117,13 +122,14 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
     .slice(0, 8);
 
   const keep = {
+    ready,
     category,
     q,
     sort: sort === "best" ? undefined : sort,
     moq: moqMax,
     lead: leadMax,
   };
-  const anyFilter = Boolean(q || category || moqMax || leadMax);
+  const anyFilter = Boolean(ready || q || category || moqMax || leadMax);
   const hrefFor = (p: number) => withParams(PATH, { ...keep, page: p > 1 ? p : undefined });
 
   return (
@@ -146,17 +152,18 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         every product. For stock you can order a single piece at a time, see the dropship catalogue.
       </p>
 
+      <ProductLists />
       <FilterTabs
         tabs={[
           {
             label: "All products",
-            href: withParams(PATH, { q, sort: keep.sort, moq: moqMax, lead: leadMax }),
+            href: withParams(PATH, { ready, q, sort: keep.sort, moq: moqMax, lead: leadMax }),
             count: allCount,
             on: !category,
           },
           ...categories.map(([id, n]) => ({
             label: nameOf.get(id) ?? "",
-            href: withParams(PATH, { category: id, q, sort: keep.sort, moq: moqMax, lead: leadMax }),
+            href: withParams(PATH, { ready, category: id, q, sort: keep.sort, moq: moqMax, lead: leadMax }),
             count: n,
             on: category === id,
           })),
@@ -164,7 +171,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
       />
 
       <form action={PATH} className="mt-3.5 flex flex-wrap items-center gap-2">
-        {category && <input type="hidden" name="category" value={category} />}
+
         <label htmlFor="cq" className="sr-only">
           Search the catalogue
         </label>
@@ -173,9 +180,14 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           name="q"
           type="search"
           defaultValue={q}
-          placeholder="Search the catalogue"
+          placeholder="Search by product name or keywords"
           className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
+        <select name="category" aria-label="All categories" defaultValue={category} className="min-h-10 max-w-full rounded-lg border border-line bg-white px-2 text-sm">
+          <option value="">All categories</option>
+          {[...nameOf.entries()].filter(([id])=>counts.has(id)).sort((a,b)=>a[1].localeCompare(b[1])).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+        </select>
+        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" name="ready" value="1" defaultChecked={!!ready}/> Ready to ship</label>
         <label htmlFor="cs" className="text-[12px] text-[#6B7280]">
           Sort
         </label>
@@ -233,25 +245,25 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           {category && (
             <FilterChip
               label={`Category: ${nameOf.get(category) ?? "selected"}`}
-              href={withParams(PATH, { q, sort: keep.sort, moq: moqMax, lead: leadMax })}
+              href={withParams(PATH, { ready, q, sort: keep.sort, moq: moqMax, lead: leadMax })}
             />
           )}
           {moqMax && (
             <FilterChip
               label={`MOQ under ${moqMax.toLocaleString()}`}
-              href={withParams(PATH, { category, q, sort: keep.sort, lead: leadMax })}
+              href={withParams(PATH, { ready, category, q, sort: keep.sort, lead: leadMax })}
             />
           )}
           {leadMax && (
             <FilterChip
               label={`Lead time under ${leadMax} days`}
-              href={withParams(PATH, { category, q, sort: keep.sort, moq: moqMax })}
+              href={withParams(PATH, { ready, category, q, sort: keep.sort, moq: moqMax })}
             />
           )}
           {q && (
             <FilterChip
               label={`“${q}”`}
-              href={withParams(PATH, { category, sort: keep.sort, moq: moqMax, lead: leadMax })}
+              href={withParams(PATH, { ready, category, sort: keep.sort, moq: moqMax, lead: leadMax })}
             />
           )}
           <Link href={PATH} className="text-[12px] font-semibold text-primary">
@@ -274,16 +286,16 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         />
       ) : (
         <div className="mt-4 grid catalogue-grid gap-4">
-          {products.map((p) => (
-            <Link
-              key={p.id}
+          {products.map((p,i) => (
+            <article key={p.id} className="flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary">
+            <Link prefetch={false}
               href={`/products/${p.slug ?? p.id}`}
-              className="flex flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary"
+              className="flex grow flex-col overflow-hidden"
             >
               <div className="aspect-square bg-[#F1F3F7]">
                 {p.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" />
+                  <img src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading={i<2?"eager":"lazy"} decoding="async" />
                 ) : null}
               </div>
               <div className="flex flex-1 flex-col gap-1.5 p-3">
@@ -307,6 +319,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
                 </div>
               </div>
             </Link>
+            <ProductActions id={"w:"+p.id}/>
+            </article>
           ))}
         </div>
       )}

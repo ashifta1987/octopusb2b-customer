@@ -1,3 +1,6 @@
+import { Guide } from "./Guide";
+import {ProductLists} from "@/components/catalogue/Selection";
+import {Suspense} from "react";
 import Welcome from "./Welcome";
 import Chat from "./Chat";
 import type { Database } from "@/lib/database.types";
@@ -76,12 +79,14 @@ async function Summary() {
 }
 
 export default async function Octo() {
-  const { user } = await getViewer();
+  const { user,orgIds } = await getViewer();
   return (
     <Shell signInHref="/sign-in?next=/octo">
-      <Finder guest={!user}><Conversation /></Finder>
+      <Finder guest={!user}><Suspense fallback={<p role="status">Loading chat…</p>}><Conversation /></Suspense></Finder>
       <section className="mx-auto max-w-5xl space-y-4 py-6">
-        <Summary />
+        {user&&<Guide scope={user.id+"."+orgIds.join(".")}/>}
+        <ProductLists/>
+        <Suspense fallback={null}><Summary /></Suspense>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-heading">Quick links</h2>
           <Link href="/support/new" className="py-2 text-sm font-semibold text-primary hover:underline">Contact support →</Link>
