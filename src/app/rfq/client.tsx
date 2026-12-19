@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import type { Draft } from "./drafts";
 import { saveDraft, sendRfq, type ActionState } from "./actions";
 
@@ -52,6 +52,13 @@ export function RfqForm({
     <form data-kyc="rfq"
       ref={formRef}
       action={action}
+      onSubmit={event=>{
+        // Keep selected files and uncontrolled fields intact after a validation error.
+        event.preventDefault();
+        if(pending || saving) return;
+        const payload = new FormData(event.currentTarget);
+        startTransition(()=>action(payload));
+      }}
       onChange={() => {setDirty(true);setNotice("");}}
       onReset={() => {
         const input=formRef.current?.elements.namedItem("files");
@@ -130,7 +137,7 @@ export function RfqForm({
                   <input id="title" name="title" defaultValue={draft.title} required placeholder="What should the factory make?" className={`${input} mt-1`} />
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 @min-[460px]/workspace:grid-cols-2">
                 <div>
                   <label htmlFor="qty" className={label}>
                     Quantity
@@ -178,9 +185,12 @@ export function RfqForm({
               </div>
               <div>
                 <label className={label} htmlFor="rfq-files">Drawings, photos or specifications (optional)</label>
+                <div className="relative mt-2 flex min-h-12 flex-wrap items-center justify-center gap-2 rounded-xl border border-dashed border-slate-400 bg-slate-50 px-2 py-3 focus-within:ring-2 focus-within:ring-indigo-500">
+                  <span aria-hidden="true" className="rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white">{fileNote ? "Replace files" : "Choose files"}</span>
+                  <span aria-hidden="true" className="text-xs text-slate-600">PDF · JPG · PNG</span>
                 <input id="rfq-files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg"
                   aria-describedby="file-help file-note"
-                  className="mt-2 w-full rounded-xl border border-dashed border-slate-400 bg-slate-50 p-3 text-sm file:mr-3 file:rounded-lg file:bg-navy file:px-3 file:py-2 file:text-white"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   onChange={event => {
                     const input=event.currentTarget;
                     const selected=Array.from(input.files ?? []);
@@ -190,6 +200,7 @@ export function RfqForm({
                     input.setCustomValidity(problem);
                     setFileNote(problem || selected.map(f=>f.name).join(" · "));
                   }} />
+                </div>
                 <p className={help} id="file-help">Up to 4 files · PDF, JPG or PNG · 2 MB combined. Files are sent with the RFQ and excluded from saved drafts.</p>
                 <p id="file-note" role="status" className="break-words text-xs font-medium">{fileNote}</p>
                 {fileNote && <button type="button" className="min-h-10 text-sm underline" onClick={()=>{
@@ -211,7 +222,7 @@ export function RfqForm({
 
           <section className="rounded-card border border-line bg-white p-4">
             <h2 className="mb-3 text-[14px] font-[650] text-heading">Where it goes</h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 @min-[460px]/workspace:grid-cols-2">
               <div>
                 <label htmlFor="city" className={label}>
                   Destination port or city
