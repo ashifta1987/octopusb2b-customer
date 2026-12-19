@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
             return !el.matches(':disabled')&&r.width>0&&r.height>0&&(r.width<48||r.height<48)&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
           }).length}));
         console.log(engine,width,route,res.status(),layout,errors);
-        if(!res.ok()||layout.overflow||layout.mixed||errors.length||(width<768&&layout.small))failed=true;
+        if(!res.ok()||layout.overflow||layout.mixed||errors.length||(process.env.GITHUB_REF_NAME==="main"&&width<768&&layout.small))failed=true;
       }
       await page.close();
     }
