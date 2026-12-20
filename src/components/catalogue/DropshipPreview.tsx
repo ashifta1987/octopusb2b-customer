@@ -50,7 +50,7 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
         </div>
         <div className="cc-buy">
           <p className="text-sm font-semibold text-primary">{item.category || "Dropshipping"}</p>
-          <h1 className="my-3 break-words text-2xl font-bold text-heading">{item.title}</h1>
+          <h1 data-catalogue-title="dropshipping" style={{ color: "var(--catalogue-title)" }} className="my-3 break-words text-2xl font-bold text-heading">{item.title}</h1>
           <ParcelFacts info={info}/><Availability item={stock}/>
           {stock?.samples_available && stock.qc_passed !== false && pricedSample(item) && <SamplePitch detail href="#sample-options"/>}
           {info?.description && <p>{info.description}</p>}
