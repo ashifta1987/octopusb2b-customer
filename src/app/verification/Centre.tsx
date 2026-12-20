@@ -2,7 +2,7 @@
 
 import { CountryPicker } from "@/components/country";
 import { useEffect, useRef, useState } from "react";
-import { documentsFor, expiryError, statusLabels } from "./requirements";
+import { accountTypeOf, accountTypes, documentsFor, expiryError, requiredDocuments, statusLabels } from "./requirements";
 import { callingPrefix, internationalPhone, localInput } from "./phone";
 import { PostalAddress } from "./PostalAddress";
 import { countries, countryCode, countryName } from "./countries";
@@ -15,11 +15,17 @@ type Snapshot = {
   history?: {type:string; date:string; expires:string|null; permanent:boolean; version:number}[];
   revision: string | null; details: Details | null;
 };
-const groups = [
-  { company: "Registered business name", registration: "Registration number", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
-  { contact: "Authorised representative", phone: "Phone number", email: "Email" },
-] as const;
-const steps = ["Business", "Representative", "Documents", "Review"];
+/** Field labels per step; a personal account has no registration number and the "representative" is the person. */
+function groupsFor(kind: "company" | "individual") {
+  return kind === "individual" ? [
+    { company: "Full legal name (as on your ID)", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
+    { contact: "Your name for contact", phone: "Phone number", email: "Email" },
+  ] as const : [
+    { company: "Registered business name", registration: "Registration number", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
+    { contact: "Authorised representative", phone: "Phone number", email: "Email" },
+  ] as const;
+}
+const stepsFor = (kind: "company" | "individual") => kind === "individual" ? ["About you", "Contact", "Documents", "Review"] : ["Business", "Representative", "Documents", "Review"];
 const primary = "rounded-md bg-blue-700 px-4 py-2 font-medium text-white disabled:opacity-50";
 const secondary = "rounded-md border border-slate-300 bg-white px-3 py-2 text-blue-800 disabled:opacity-50";
 
@@ -36,7 +42,11 @@ export default function Centre({ org, user }: { org: string; user: string }) {
   const [client] = useState(() => createClient());
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [fields, setFields] = useState<Details>({});
-  const documents = documentsFor(fields.country);
+  const kind = accountTypeOf(fields.account_type);
+  const groups = groupsFor(kind);
+  const steps = stepsFor(kind);
+  const required = requiredDocuments(kind);
+  const documents = documentsFor(fields.country, kind);
   const today = new Date().toISOString().slice(0,10);
   const prefix = callingPrefix(fields.country ?? "");
   const [step, setStep] = useState(0);
@@ -155,7 +165,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       <summary className="cursor-pointer font-semibold">Submitted document history</summary>
       <ul className="mt-2 divide-y divide-slate-200">{snapshot.history.map(item =>
         <li className="py-2" key={item.type+item.version}>
-          {documentsFor("")[item.type]?.split(" (")[0] ?? "Document"} · Version {item.version}
+          {(documentsFor("")[item.type] ?? documentsFor("", "individual")[item.type])?.split(" (")[0] ?? "Document"} · Version {item.version}
           <p className="text-xs text-slate-600">Submitted {new Date(item.date).toLocaleDateString()} · {item.expires ? "Expires "+item.expires : item.permanent ? "No expiry" : "Expiry not recorded"}</p>
         </li>)}</ul>
     </details>}
@@ -186,6 +196,18 @@ export default function Centre({ org, user }: { org: string; user: string }) {
           className={"rounded px-3 py-2 font-medium " + (i === step ? "bg-blue-700 text-white" : "text-slate-600")}>{i+1}. {name}</li>)}
       </ol>
       <fieldset disabled={busy} className="space-y-4 p-5">
+        {step === 0 && <fieldset>
+          <legend className="font-medium">Who is buying?</legend>
+          <div className="mt-1 grid gap-2 sm:grid-cols-2">
+            {accountTypes.map(t => <label key={t.value} className={"flex cursor-pointer gap-3 rounded-md border p-3 " + (kind === t.value ? "border-blue-700 bg-blue-50" : "border-slate-300 bg-white")}>
+              <input type="radio" name="account_type" className="mt-1" value={t.value} checked={kind === t.value}
+                onChange={() => update(t.value === "individual"
+                  ? { account_type: t.value, registration: "", business_registration: "", business_registration_expiry: "", tax_registration: "", tax_registration_expiry: "" }
+                  : { account_type: t.value })} />
+              <span><span className="block font-medium">{t.label}</span><span className="block text-xs text-slate-600">{t.hint}</span></span>
+            </label>)}
+          </div>
+        </fieldset>}
         {step < 2 && Object.entries(groups[step]).map(([key,label]) =>
           key === "state" ? <PostalAddress key={fields.country || "region"} fields={fields} update={update} /> :
           key === "city" || key === "postal" ? null : <label key={key} className="block font-medium">{label}
@@ -218,16 +240,18 @@ export default function Centre({ org, user }: { org: string; user: string }) {
             value={fields[key] ?? ""} onChange={e => change(key, e.target.value)} />
           )}
         </label>)}
-        {step === 2 && <p>Upload the documents for {countryName(fields.country)} as PDF, JPEG or PNG up to 2 MB each. Contact support if a certificate does not apply.</p>}
-        {step === 3 && <dl className="space-y-2">{groups.flatMap(group => Object.entries(group).map(([key,label]) =>
-          <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : fields[key] || "—"}</dd></div>))}</dl>}
+        {step === 2 && <p>{kind === "individual"
+          ? "Upload a clear copy of your passport or national ID as PDF, JPEG or PNG up to 2 MB. The name must match the name you entered."
+          : "Upload the documents for " + countryName(fields.country) + " as PDF, JPEG or PNG up to 2 MB each. Contact support if a certificate does not apply."}</p>}
+        {step === 3 && <dl className="space-y-2">{[{ account_type: "Account type" }, ...groups].flatMap(group => Object.entries(group).map(([key,label]) =>
+          <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : key === "account_type" ? (kind === "individual" ? "Personal" : "Company") : fields[key] || "—"}</dd></div>))}</dl>}
         {step >= 2 && Object.entries(documents).map(([key,label]) => (
           <div key={key} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <div className="min-w-0">
               <p className="font-medium text-slate-900">{label}</p>
               <p className="mt-1 text-xs text-slate-600" role="status">
                 {fields[key] ? "Uploaded · " + fields[key].split(".").pop()?.toUpperCase()
-                  : key === "authorised_id" ? "No file selected" : "Required"}
+                  : required.includes(key) ? "Required" : "No file selected"}
               </p>
               {fields[key] && (step === 2 ? <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
                 <label>Expiry date
@@ -240,7 +264,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
               </div> : <p className="text-sm">{fields[key+"_expiry"] === "none" ? "No expiry" : "Expires "+fields[key+"_expiry"]}</p>)}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {key === "authorised_id" && fields[key] && step === 2 && <button type="button" className={secondary} onClick={()=>update({[key]:"",[key+"_expiry"]:""})}>Remove</button>}
+              {!required.includes(key) && fields[key] && step === 2 && <button type="button" className={secondary} onClick={()=>update({[key]:"",[key+"_expiry"]:""})}>Remove</button>}
               {fields[key] && <button type="button" className={secondary} onClick={() => void run(() => view(fields[key]))}>Preview</button>}
               {step === 2 && (
                 <label className="relative inline-flex min-h-11 cursor-pointer items-center gap-2 overflow-hidden rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-2 has-disabled:opacity-50">
@@ -250,7 +274,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
                   {fields[key] ? "Replace file" : "Choose file"}
                   <input className="absolute inset-0 h-full w-full cursor-pointer opacity-0 file:cursor-pointer" type="file"
                     aria-label={(fields[key] ? "Replace file for " : "Choose file for ") + label}
-                    accept="application/pdf,image/jpeg,image/png" required={!fields[key] && key !== "authorised_id"}
+                    accept="application/pdf,image/jpeg,image/png" required={!fields[key] && required.includes(key)}
                     onChange={e => {
                       const file = e.target.files?.[0];
                       e.target.value = "";
@@ -263,7 +287,9 @@ export default function Centre({ org, user }: { org: string; user: string }) {
         ))}
         {step === 3 && <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
           <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
-          I am authorised to represent this business and confirm that these details and documents are accurate.
+          {kind === "individual"
+            ? "I confirm that I am the person named above and that these details and documents are accurate."
+            : "I am authorised to represent this business and confirm that these details and documents are accurate."}
         </label>}
       </fieldset>
       {error && <p role="alert" className="px-5 pb-3 text-red-700">{error}</p>}

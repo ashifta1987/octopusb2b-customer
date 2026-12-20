@@ -27,6 +27,7 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
     p_country: get("country"),
     p_phone: get("phone", 40),
     p_business_type: get("business_type", 60),
+    p_account_type: get("account_type", 20) === "individual" ? "individual" : "company",
     city: get("city", 120),
   };
   if (!v.p_full_name) return { ok: false, message: "Add your full name." };
@@ -60,6 +61,7 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
     p_country: v.p_country || orgs.data?.country || me.data?.country || null,
     p_phone: v.p_phone || me.data?.phone || null,
     p_business_type: v.p_business_type || orgs.data?.business_type || null,
+    p_account_type: v.p_account_type,
     ...(v.city ? { p_city: v.city } : {}),
   } as never);
   if (error) {
@@ -67,7 +69,7 @@ export async function completeOnboarding(_prev: FormState, form: FormData): Prom
     return { ok: false, message: "We could not save those details just now. Nothing was changed — try again." };
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: "Company details saved. Continue to Business verification to review your KYC status." };
+  return { ok: true, message: "Account details saved. Continue to Verification to review your KYC status." };
 }
 
 export async function saveProfile(_:FormState,form:FormData):Promise<FormState>{
