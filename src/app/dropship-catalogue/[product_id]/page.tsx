@@ -149,7 +149,9 @@ export default async function DropshipProductPage({
   // Every destination is priced live; no market is "published" any more.
   const pickerOptions = markets.map((c) => ({ country: c.country, label: countryName(c.country) ?? c.country, hasRoutes: false }));
 
-  const sampleHref = `/dropshipping/${encodeURIComponent(id)}/sample?country=${country}`;
+  const sampleHref = `/dropshipping/${encodeURIComponent(id)}/sample?` + new URLSearchParams({
+    country, ...(postcode && validPostcode(country, postcode) ? { postcode } : {}),
+  });
 
   // Live prices: the current market when it has no published lane, plus the
   // key markets merchants compare (skipping any that already have a lane).

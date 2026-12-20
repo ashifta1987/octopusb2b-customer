@@ -1,3 +1,4 @@
+import { CommerceSteps } from "@/components/CommerceSteps";
 import {PurchaseGate} from "@/components/PurchaseControls";
 import {rpc} from "@/lib/rpc";
 import {redirect} from "next/navigation";
@@ -113,11 +114,20 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
 
   const stage = stageBy.get(current.stage);
   const seq = stage?.seq ?? 0;
+  const accepted = quote?.status === "accepted";
+  const deposit = quote?.deposit_cents;
+  const validDeposit = quote && deposit != null && deposit >= 0 && deposit <= quote.total_cents;
+  const reviewable = quote?.status === "sent" && current.status === "open" &&
+    (!quote.valid_until || quote.valid_until >= new Date().toISOString().slice(0,10));
 
   return (
     <Shell>
       {head}
+      <CommerceSteps journey="turnkey" current={accepted ? 2 : quote ? 1 : 0} />
       {sp.result && <p className="mb-3 rounded border bg-white p-3" role="status">{sp.result==="sent" && current.stage==="enquiry"?"Enquiry received. We’ll confirm the consultation fee before work begins.":sp.result==="accept"?"Quote accepted. Review the deposit invoice in Documents.":sp.result==="changes"?"Changes requested.":"Could not confirm your decision. Review the latest version and expiry date."}</p>}
+      {accepted && <div className="journey-note mb-4 flex flex-wrap items-center justify-between gap-3">
+        <strong>Quote accepted</strong><ButtonLink href="/documents" primary>View invoice documents</ButtonLink>
+      </div>}
       <TwoCol
         aside={
           <>
@@ -131,7 +141,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
                 ]}
               />
             </Card>
-            <Card title="How it is paid">
+            <Card title="Deposit and payment">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 Review the current quote and supplier terms. Acceptance issues a deposit invoice. Payment is separate.
               </p>
@@ -148,11 +158,11 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
         <Card title={`${current.code} · ${current.title}`} aside={<Chip tone="blue">{stage?.name ?? humanise(current.stage)}</Chip>}>
           {stage?.client_text && <p className="text-[13px] text-[#374151]">{stage.client_text}</p>}
           {(stages.data ?? []).length > 0 && (
-            <ol className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${(stages.data ?? []).length}, minmax(0, 1fr))` }}>
+            <ol className="mt-3 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(112px,100%),1fr))" }}>
               {(stages.data ?? []).map((s) => (
                 <li key={s.code} className="min-w-0">
                   <div className={`h-1 rounded-full ${s.seq <= seq ? "bg-primary" : "bg-line"}`} />
-                  <div className={`mt-1 truncate text-[11px] ${s.seq === seq ? "font-semibold text-heading" : "text-[#6B7280]"}`}>{s.name}</div>
+                  <div className={`mt-1 break-words text-[12px] ${s.seq === seq ? "font-semibold text-heading" : "text-[#6B7280]"}`}>{s.name}</div>
                 </li>
               ))}
             </ol>
@@ -177,27 +187,27 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
                   </tr>
                 ))}
               </Table>
-              <div className="mt-2 flex justify-between text-[13px]">
-                {/* BRIEF §6: never label a BOQ subtotal with a single Incoterm. */}
-                <span className="text-[#6B7280]">Subtotal — terms vary by supplier</span>
-                <span className="font-semibold text-heading tabular-nums">{money(quote?.total_cents, quote?.currency)}</span>
-              </div>
+              {quote && <dl className="journey-summary mt-3">
+                <div><dt>Quote total</dt><dd>{money(quote.total_cents,quote.currency)}</dd></div>
+                <div><dt>Deposit</dt><dd>{validDeposit && deposit != null ? money(deposit,quote.currency) : "Pending confirmation"}</dd></div>
+                {validDeposit && deposit != null && <div><dt>Balance after deposit</dt><dd>{money(quote.total_cents-deposit,quote.currency)}</dd></div>}
+              </dl>}
+              <p className="mt-2 text-xs text-slate-600">Delivery terms vary by supplier. Accepting a quote issues a deposit invoice. Payment is separate.</p>
               {quote && <div className="mt-4 space-y-3 border-t pt-3 text-sm">
                 <p>{quote.message}</p>
-                <p>Valid until {quote.valid_until??"no expiry specified"} · Deposit {quote.deposit_cents==null?"pending confirmation":money(quote.deposit_cents,quote.currency)}</p>
-                {quote.status==="sent" && current.status==="open" && (!quote.valid_until || quote.valid_until>=new Date().toISOString().slice(0,10)) && <>
+                <p>Valid until {quote.valid_until ?? "no expiry specified"}</p>
+                {reviewable && <>
                   <PurchaseGate kind="turnkey" id={quote.id}/>
-                  {quote.deposit_cents!=null && <details>
-                    <summary className="cursor-pointer font-semibold text-primary">Review acceptance</summary>
+                  {validDeposit && quote.deposit_cents != null && <div className="journey-note">
                     <form className="mt-3 space-y-3" action={decide.bind(null,current.id,quote.id,quote.updated_at)}>
                       <label className="block"><input required type="checkbox" name="confirm" value="yes"/> I am authorized to accept version {quote.version} for {money(quote.total_cents,quote.currency)} and request a deposit invoice for {money(quote.deposit_cents,quote.currency)}.</label>
-                      <button name="decision" value="accept" className="rounded bg-blue-800 px-4 py-2 text-white">Accept quote and issue invoice</button>
+                      <button name="decision" value="accept" className="min-h-12 w-full rounded-button bg-primary px-4 py-2 font-semibold text-white hover:bg-primary-hover">Accept quote and issue invoice</button>
                     </form>
-                  </details>}
+                  </div>}
                   <details><summary className="cursor-pointer font-semibold text-primary">Request changes</summary>
                     <form action={decide.bind(null,current.id,quote.id,quote.updated_at)}>
                       <label>What needs changing?<textarea name="comment" className="my-2 block w-full rounded border p-2" required maxLength={2000}/></label>
-                      <button className="rounded border border-blue-700 px-3 py-2 text-primary" name="decision" value="changes">Send change request</button>
+                      <button className="rounded border border-primary px-3 py-2 text-primary" name="decision" value="changes">Send change request</button>
                     </form>
                   </details>
                 </>}

@@ -1,3 +1,5 @@
+import { CommerceSteps } from "@/components/CommerceSteps";
+import { sampleSandboxOnly } from "@/lib/sample-mode";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { customerProducts } from "@/lib/customer-products";
 import { Shell, preloadShell } from "@/components/shell/Shell";
@@ -59,18 +61,19 @@ export default async function Sample({ params, searchParams }: { params: Promise
   return (
     <Shell>
       <Breadcrumb items={[
-        { label: "Dropship catalogue", href: `/dropship-catalogue?country=${country}` },
-        { label: "Product", href: `/dropship-catalogue/${encodeURIComponent(id)}?country=${country}` },
+        { label: "Dropship catalogue", href: `/dropshipping?country=${country}` },
+        { label: "Product", href: `/dropshipping/${encodeURIComponent(id)}?country=${country}` },
         { label: "Sample" },
       ]} />
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold text-navy">Request a sample</h1>
-        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-navy">Airwallex test mode</span>
+      <div className="customer-title mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-bold text-heading">Request a sample</h1>
+        {sampleSandboxOnly && <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-navy">Airwallex test mode</span>}
       </div>
+      <CommerceSteps journey="dropshipping" current={0} />
       {p && <ProductSummary title={title} image={p.images.find(url => url.startsWith("https://"))} description={p.description}
         href={`/dropshipping/${id}?country=${country}`} />}
 
-      <section className="mt-4 rounded-card border border-line border-l-[5px] border-l-navy bg-white px-4 py-3">
+      <section className="mt-4 rounded-card border border-line border-l-[5px] border-l-primary bg-white px-4 py-3">
         <DestinationPicker current={country} postcode={postcode} options={options} />
       </section>
 
@@ -92,7 +95,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
             countryLabel={countryLabel}
             postcode={postcode}
             postcodeNeeded={needsPostcode(country)}
-            initialVariant={first(sp.variant)}
+            initialService={first(sp.service)} initialVariant={first(sp.variant)}
             initialQty={Number(first(sp.qty)) || undefined}
           />
         )}

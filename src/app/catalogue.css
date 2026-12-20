@@ -224,3 +224,93 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
   .sourcing-rfq section.p-5 { padding: 14px; }
   .sourcing-rfq input:not([type=radio]), .sourcing-rfq textarea { font-size: 16px; }
 }
+
+/* Customer portal uses the same section colours as the catalogue headings. */
+.customer-content {
+  --journey: var(--color-navy);
+  --wash: #f1f5fb;
+  --color-line: #d8e2ef;
+  --radius-card: 10px;
+  min-width: 0;
+}
+.customer-content[data-journey="dropshipping"] { --journey:#1254bc; --wash:#edf5ff }
+.customer-content[data-journey="turnkey"] { --journey:#4842aa; --wash:#f2f0ff }
+.customer-content[data-journey="sourcing"] { --journey:#006e72; --wash:#eaf8f6 }
+.customer-content[data-journey] {
+  --color-primary: var(--journey);
+  --color-primary-hover: color-mix(in srgb, var(--journey) 82%, black);
+}
+.customer-content > .customer-title,
+.customer-content > .flex:has(> h1.text-heading),
+.customer-content > h1.text-heading {
+  border-inline-start-color: var(--journey);
+}
+.customer-content[data-journey] :is(.customer-title h1,h1.text-heading,h2.text-heading) {color:var(--journey)}
+.commerce-steps {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+  background:white;
+  padding:4px;
+  margin:0 0 14px;
+  border:1px solid var(--color-line);
+  border-radius:10px;
+}
+.commerce-steps li {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  font-size:14px;
+  font-weight:650;
+  border-radius:7px;
+  color:var(--catalogue-title, #475569);
+  gap:7px;
+  text-align:center;
+}
+.commerce-steps span {display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#edf2f8;font-size:12px}
+.commerce-steps li[aria-current] {background:var(--wash);color:var(--journey)}
+.commerce-steps li[aria-current] span {background:var(--journey);color:white}
+.customer-content[data-journey] :is(.cc-start,.cc-buy>a:last-child,.cc-sample-buy,.cc-sample-pitch a) {
+  background:var(--journey);border-color:var(--journey);color:white;
+}
+.customer-content[data-journey] :is(.cc-start,.cc-buy>a:last-child,.cc-sample-buy,.cc-sample-pitch a):hover {background:var(--color-primary-hover)}
+.customer-content[data-journey] :is(.cc-drop,.cc-card):hover {border-color:var(--journey)}
+.customer-content[data-journey] :is(input,select,textarea):focus-visible {outline-color:var(--journey)}
+.customer-content[data-journey] label:has(input[name="service"]:checked) {
+  border-color:var(--journey);background:var(--wash);box-shadow:0 0 0 1px var(--journey);
+}
+.customer-content label:has(input.sr-only:focus-visible) {outline:2px solid var(--journey);outline-offset:3px}
+.journey-note {background:var(--wash);border-inline-start:4px solid var(--journey);border-radius:8px;padding:12px 14px;font-size:14px}
+.journey-summary {background:var(--color-navy);color:white;padding:16px;border-radius:10px;display:grid;gap:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.journey-summary div {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.journey-summary dd {font-weight:700}
+.journey-summary div:first-child {font-size:16px;padding-bottom:10px;border-bottom:1px solid #ffffff40}
+.sample-pricing {display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.sample-pricing > * {min-width:0;overflow-wrap:anywhere}
+@container workspace (min-width:840px) {
+  .sample-pricing {grid-template-columns:minmax(0,1fr) 320px}
+  .sample-pricing > aside {position:sticky;top:16px}
+}
+@container workspace (max-width:510px) {
+  .commerce-steps li {font-size:12px;gap:4px}
+}
+@container workspace (max-width:360px) {
+  .commerce-steps li {flex-direction:column;padding:5px 0}
+}
+
+.customer-content .catalogue-links {grid-template-columns:repeat(3,minmax(0,1fr))}
+.customer-content :is(.portal-task,.catalogue-links a)[data-catalogue-title] {
+  background:color-mix(in srgb,var(--catalogue-title) 6%,white);
+  border-color:color-mix(in srgb,var(--catalogue-title) 22%,white);
+}
+.customer-content .portal-task[data-catalogue-title] :is(strong,span:first-child),
+.customer-content .catalogue-links a[data-catalogue-title] span:first-child {color:var(--catalogue-title)}
+.customer-content .catalogue-links a[data-catalogue-title][aria-current] {background:var(--catalogue-title)}
+.customer-content .catalogue-links a[data-catalogue-title][aria-current] span {color:white}
+.customer-content :is(.portal-task,.catalogue-links a)[data-catalogue-title]:hover {box-shadow:inset 0 0 0 1px var(--catalogue-title)}
+@container workspace (max-width:480px) {
+  .customer-content .catalogue-links {grid-template-columns:1.2fr 1fr 1fr}
+  .customer-content .catalogue-links a {white-space:normal;text-align:center}
+  .customer-content .portal-task:last-child {grid-column:1/-1}
+}

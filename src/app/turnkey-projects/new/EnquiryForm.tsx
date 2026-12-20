@@ -16,7 +16,7 @@ export function EnquiryForm({children}: {children: React.ReactNode}) {
   }}>
     <fieldset disabled={pending} className="min-w-0">{children}</fieldset>
     {state && !pending && <p role="alert" className="my-3 text-sm text-red-800">{state.message}</p>}
-    <button disabled={pending} className="mt-4 rounded-button bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+    <button disabled={pending} className="mt-4 min-h-12 w-full rounded-button bg-primary hover:bg-primary-hover px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
       {pending ? "Sending…" : "Send enquiry"}
     </button>
   </form>;
@@ -50,7 +50,7 @@ export function ProjectPicker({ projects, preset, className }: { projects: Proje
       <span className="min-w-0 flex-1">
         <span className="block text-xs text-slate-600">{project?.category ?? "Business type"}</span>
         <strong className="block text-base">{project?.title ?? "Choose a project"}</strong>
-        <span className="text-sm font-semibold text-blue-700">{project ? "Change project" : "Browse projects"} →</span>
+        <span className="text-sm font-semibold text-primary">{project ? "Change project" : "Browse projects"} →</span>
       </span>
     </button>
     {project?.short_reason && <p className="mt-2 text-sm text-slate-600">{project.short_reason}</p>}

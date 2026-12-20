@@ -1,3 +1,4 @@
+import { CommerceSteps } from "@/components/CommerceSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { customerProducts } from "@/lib/customer-products";
 import { Shell, preloadShell, loadShell } from "@/components/shell/Shell";
@@ -61,6 +62,9 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   if (!country || !destinations.includes(country) || !variant || ![1, 2, 3].includes(qty) || (service && !/^OCT-[A-Z0-9]{2,6}$/.test(service))) {
     redirect(`${productHref}/sample${country ? `?country=${country}` : ""}`);
   }
+  const editSample = productHref + "/sample?" + new URLSearchParams({
+    country, variant, qty: String(qty), service, ...(postcode ? { postcode } : {}),
+  });
   const countryLabel = countryName(country);
   if (orgIds.length !== 1) return (
     <Shell>
@@ -105,15 +109,16 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   return (
     <Shell>
       <Breadcrumb items={[
-        { label: "Dropship catalogue", href: `/dropship-catalogue?country=${country}` },
+        { label: "Dropship catalogue", href: `/dropshipping?country=${country}` },
         { label: "Product", href: `${productHref}?country=${country}` },
-        { label: "Sample", href: `${productHref}/sample?country=${country}` },
+        { label: "Sample", href: editSample },
         { label: "Checkout" },
       ]} />
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold text-navy">Sample checkout</h1>
+      <div className="customer-title mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-bold text-heading">Sample checkout</h1>
         {sampleSandboxOnly && (<span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-navy">Airwallex test mode</span>)}
       </div>
+      <CommerceSteps journey="dropshipping" current={1} />
       {p && <ProductSummary title={title} image={p.images.find(url => url.startsWith("https://"))} description={p.description}
         href={`${productHref}?country=${country}`}>
         <span className="rounded bg-blue-50 px-2 font-semibold text-navy">Qty {qty}</span>
@@ -130,7 +135,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
       <div className="mt-4">
         {orgIds.length !== 1 || !p || !v ? (
           <p className="rounded-card border border-line bg-white p-4 text-[13px] text-[#6B7280]">
-            This sample or quantity is unavailable for your account. Try another option. <Link href={`${productHref}/sample`} className="font-semibold text-primary">Back to the sample page</Link>
+            This sample or quantity is unavailable for your account. Try another option. <Link href={editSample} className="font-semibold text-primary">Back to the sample page</Link>
           </p>
         ) : (
           <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[id,variant,qty,service,country,postcode].join(":")}
