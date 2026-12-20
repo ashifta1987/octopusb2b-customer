@@ -84,3 +84,18 @@ button.stage {cursor:zoom-in}
   .markets tbody td:nth-child(5)::before {content:"Shipping ";color:var(--quiet)}
   .markets tbody td:nth-child(6)::before {content:"Landed ";color:var(--quiet)}
 }
+
+.page {--blue:#1055c4;--ink:#090e36}
+.page .hero {padding:0;border:0;box-shadow:none;background:transparent;gap:16px}
+.page :is(.gallery,.stage,.strip button,.panel,.links,.quote,.overview,.stock,.out,.neutral,.actions a,.mobile,.specs>section,.markets>section) {border-radius:6px}
+.page .stage {background:#f3f7fc;border-color:#ccd9e9}
+.page .overview {background:white;border:1px solid #ccd9e9;padding:clamp(14px,2cqi,26px);overflow-wrap:anywhere;gap:12px}
+.page .overview h1.title {text-align:left;text-wrap:wrap;font-size:clamp(22px,2.35cqi,32px)}
+.page .quote {background:#f5f8fd;border-color:#dfe7f2}
+.page .quote strong {color:#084db5}
+.page .overview :global(.cc-stock) {margin:0;border-top:0;padding-top:0}
+.page .specs>section>div:first-child:has(h2) {border-radius:5px 5px 0 0}
+@container workspace (min-width:760px) {
+  .page .hero {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:start}
+  .page .stage {height:clamp(330px,41cqi,590px);flex:none}
+}

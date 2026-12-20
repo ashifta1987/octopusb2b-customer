@@ -168,7 +168,7 @@ export default async function TurnkeyCatalogue({
           action={{ label: "Start a project", href: "/turnkey-projects/new" }}
         />
       ) : (
-        <div className="mt-4 grid catalogue-grid gap-4">
+        <div className="cc-grid mt-4">
           {projects.map((p) => (
             <TurnkeyCardView key={p.project_id} p={p} />
           ))}
@@ -197,55 +197,32 @@ export default async function TurnkeyCatalogue({
 function TurnkeyCardView({ p }: { p: TurnkeyCard }) {
   const href = `${PATH}/${encodeURIComponent(p.project_id)}`;
   const hero = publicMediaUrl(p.hero_image_path);
-  const meta = [p.category, p.floor_area_m2 ? `${p.floor_area_m2.toLocaleString()} sqm` : null]
-    .filter(Boolean)
-    .join(" · ");
-
+  const summary = p.short_reason?.trim() || "";
+  const equipment = /^main equipment\s*:\s*/i;
   return (
-    <article className="flex flex-col overflow-hidden rounded-card border border-line bg-white">
-      {hero ? (
-        <Image
-          src={hero}
-          alt={p.hero_image_alt ?? p.title}
-          width={480}
-          height={360}
-          sizes="(max-width: 900px) 50vw, 300px"
-          className="aspect-[4/3] w-full bg-[#F1F3F7] object-cover"
-        />
-      ) : (
-        <div className="flex aspect-[4/3] items-center justify-center bg-[#F1F3F7] px-3 text-center text-[12px] text-[#6B7280]">
-          {p.category}
+    <article className="cc-card cc-project">
+      <Link href={href} prefetch={false} className="cc-main">
+        <div className="cc-photo">
+          {hero ? <Image src={hero} alt={p.hero_image_alt ?? p.title} width={640} height={400}
+            sizes="(max-width: 600px) 32vw, (max-width: 1000px) 45vw, 420px" /> : p.category}
         </div>
-      )}
-      <div className="flex grow flex-col px-3.5 py-3">
-        {p.is_starter_pick && <Chip tone="green">Starter pick</Chip>}
-        <h3 className={`${p.is_starter_pick ? "mt-2" : ""} line-clamp-2 text-[13px] leading-[18px] font-[650]`}>
-          <Link href={href} className="text-heading hover:text-primary">
-            {p.title}
-          </Link>
-        </h3>
-        <div className="mt-[3px] text-[11px] text-[#6B7280]">{meta}</div>
-        {p.short_reason && (
-          <div className="mt-1.5 line-clamp-2 text-[11px] text-[#6B7280]">{p.short_reason}</div>
-        )}
-        <div className="grow" />
-        {/* Turnkey is never "from USD …". Terms and lead time vary by supplier. */}
-        <div className="mt-2.5 text-[13px] font-[650] text-heading">Price on enquiry</div>
-        <div className="mt-0.5 text-[11px] text-[#6B7280]">
-          {p.lead_time_days ? `About ${p.lead_time_days} days` : "Lead time quoted per project"}
+        <div className="cc-project-name">
+          <span className="cc-category">{p.category}</span>
+          <h2>{p.title}</h2>
+          {p.is_starter_pick && <Chip tone="green">Starter pick</Chip>}
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-[7px]">
-          <Link
-            href={withParams("/turnkey-projects/new", { project_id: p.project_id })}
-            className="grow rounded-control inline-flex items-center justify-center bg-navy px-2.5 py-2 text-center text-[12px] font-semibold text-white"
-          >
-            Start project
-          </Link>
-          <Link href={href} className="px-2 py-1.5 text-[12px] font-semibold text-primary">
-            Details
-          </Link>
+        {summary && <div className="cc-summary">
+          <b>{equipment.test(summary) ? "Main equipment" : "Project overview"}</b>
+          <p>{summary.replace(equipment,"")}</p>
+        </div>}
+        <div className="cc-flags">
+          <span>Price on enquiry</span>
+          {!!p.floor_area_m2 && <span>{p.floor_area_m2.toLocaleString()} m²</span>}
+          {!!p.lead_time_days && <span>About {p.lead_time_days} days</span>}
         </div>
-      </div>
+        <strong className="cc-open">View project <span aria-hidden>↗</span></strong>
+      </Link>
+      <Link className="cc-start" href={withParams("/turnkey-projects/new",{project_id:p.project_id})}>Start project</Link>
     </article>
   );
 }

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./catalogue.css";
 
 @theme {
   --font-sans: var(--portal-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

@@ -116,8 +116,8 @@
 @container workspace (max-width: 700px) {
   .overview { grid-template-columns: minmax(0,1fr); gap:12px; }
   .visuals, .order { display:contents; }
-  .title { grid-row:1; }
-  .gallery {grid-row:2}
+  .heading { grid-row:2; }
+  .gallery {grid-row:1}
   .pricing {grid-row:3}
   .options {grid-row:4}
   .seller { grid-row:5; gap:10px; }
@@ -159,4 +159,19 @@
   .quoteBar .quote span {display:none;}
   .summary strong,.quantity output {font-size:15px;}
   .sections a {font-size:12px}
+}
+
+.product {--accent:#0955ba}
+.product :is(.gallery,.pricing,.heading,.seller details,.options,.sections,.similar a,.tiers button,.quote,.actions a,.actions button) {border-radius:6px}
+.product .heading {background:white;border:1px solid #ccd9e9;padding:clamp(14px,2cqi,24px)}
+.product .heading .title:not(:global(.sr-only)) {margin:0;color:#090e36;text-align:left}
+.product .hero {background:#f3f7fc}
+.product .hero img {padding:4%;mix-blend-mode:multiply}
+.product .summary {border-bottom:1px solid #dfe7f2;padding-bottom:12px;gap:12px}
+.product .summary>div:first-child strong {color:#084db5}
+.product .quoteBar .quote {background:#1055c4;border-color:#1055c4}
+.product .pricing {border-color:#ccd9e9}
+.product .description {font-size:15px;line-height:1.55}
+@container workspace (min-width:900px) {
+  .product .overview {grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}
 }

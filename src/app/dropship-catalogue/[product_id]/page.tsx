@@ -1,3 +1,4 @@
+import { Availability, ParcelFacts, publicDetails } from "@/components/catalogue/HqFacts";
 import { cardTitle } from "@/lib/catalogue-copy";
 import ImportProduct from "@/components/catalogue/ImportProduct";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
@@ -116,6 +117,7 @@ export default async function DropshipProductPage({
     );
   }
 
+  const published = p.onlyForYou ? null : await publicDetails(id);
   const onHand = p.variants.reduce<number | null>((sum, v) => (v.stock == null ? sum : (sum ?? 0) + v.stock), null);
 
   const soldOut = p.stockStatus === "out" || p.stockStatus === "out_of_stock";
@@ -143,7 +145,7 @@ export default async function DropshipProductPage({
   // Every destination is priced live; no market is "published" any more.
   const pickerOptions = markets.map((c) => ({ country: c.country, label: countryName(c.country) ?? c.country, hasRoutes: false }));
 
-  const sampleHref = `/dropship-catalogue/${encodeURIComponent(id)}/sample?country=${country}`;
+  const sampleHref = `/dropshipping/${encodeURIComponent(id)}/sample?country=${country}`;
 
   // Live prices: the current market when it has no published lane, plus the
   // key markets merchants compare (skipping any that already have a lane).
@@ -177,19 +179,19 @@ export default async function DropshipProductPage({
               <span className={soldOut ? ui.out : onHand ? ui.stock : ui.neutral}>
                 {soldOut ? "Out of stock" : onHand != null ? onHand.toLocaleString("en-US") + " available" : "Stock unconfirmed"}
               </span>
-              <span>Ships from Foshan</span>
+              
               {p.minOrder != null && <span>Min. {p.minOrder} pc</span>}
               {p.onlyForYou && <span>Exclusive to your company</span>}
             </div>
             <h1 className={ui.title}>{cardTitle(title)}</h1>
-            {cardTitle(title) !== title && <details className="my-2 text-sm [overflow-wrap:anywhere]">
-              <summary className="cursor-pointer text-blue-700">Full product name</summary>{title}
-            </details>}
+
             <div className={ui.info}>
               {p.modelNo && <span>Model {p.modelNo}</span>}
               {(p.sku || p.variants.length === 1) && <Sku value={p.sku || p.variants[0]?.sku} />}
               {p.variants.length > 1 && <a href="#specifications">{p.variants.length} variants</a>}
             </div>
+            <ParcelFacts info={published?.info}/>
+            {!soldOut && <Availability item={published?.stock}/>}
             <DestinationPicker current={country} postcode={postcode} options={pickerOptions} />
             <div className={ui.quote}>
               <div><small>Goods per piece</small><strong>{unitCents != null ? usdCents(unitCents) : "—"}</strong><small>Ex-works</small></div>
@@ -210,7 +212,7 @@ export default async function DropshipProductPage({
               <a href="/dropship#listing-guide">Store setup <span aria-hidden>→</span></a>
             </div>
             {!soldOut&&<div id="store-import" className="scroll-mt-32"><ImportProduct id={id}/></div>}
-            <p className={ui.fulfil}>Packed in Foshan and shipped under your brand.</p>
+
           </div>
         </section>
         <nav className={ui.links} aria-label="On this product page">

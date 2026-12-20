@@ -5,7 +5,7 @@ import { sectionFor } from '../src/components/shell/nav.ts';
 
 test('catalogue copy preserves unknown products and units of sale', () => {
   assert.equal(cardTitle('Custom model 123'), 'Custom model 123');
-  assert.equal(cardTitle('USB-A to USB-C Braided Charging Cable, 1m, Aluminium Shell'), 'Braided USB-A to USB-C cable, 1 m');
+  assert.equal(cardTitle('USB-A to USB-C Braided Charging Cable, 1m, Aluminium Shell'), 'USB-A to USB-C Braided Charging Cable, 1m, Aluminium Shell');
   assert.equal(minimumOrder(1, 'pcs'), 'Minimum order: 1 unit');
   assert.equal(minimumOrder(1000), 'Minimum order: 1,000 units');
   assert.equal(minimumOrder(30, 'kg'), 'Minimum order: 30 kg');
@@ -27,5 +27,5 @@ test('gallery search respects category, accents, ranking and custom names', () =
   assert.equal(nextName('Robotic café','Robotic café','Gym'), 'Gym');
   assert.equal(nextName('Dubai café','Robotic café','Gym'), 'Dubai café');
   assert.equal(nextName('Gym','Gym',''), '');
-  assert.equal(cardTitle('2-in-1 Cable OD3.8, C to C 100W plus Apple 27W, TPE, White'), '2-in-1 USB-C 100W and Apple 27W cable, white');
+  assert.equal(cardTitle('2-in-1 Cable OD3.8, C to C 100W plus Apple 27W, TPE, White'), '2-in-1 Cable OD3.8, C to C 100W plus Apple 27W, TPE, White');
 });

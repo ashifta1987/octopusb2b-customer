@@ -83,6 +83,9 @@ export default async function TurnkeyProjectPage({
   const hero = publicMediaUrl(project.hero_image_path);
   const enquire = withParams("/turnkey-projects/new", { project_id: project.project_id });
 
+  const summary = project.short_reason?.trim() || "";
+  const equipmentPrefix = /^main equipment\s*:\s*/i;
+  const mainItems = equipmentPrefix.test(summary) ? summary.replace(equipmentPrefix,"").split(/,\s+/).filter(Boolean) : [];
   const steps = [
     { label: "Enquiry", when: "today" },
     { label: "Site survey", when: "scheduled with you" },
@@ -102,25 +105,15 @@ export default async function TurnkeyProjectPage({
         ]}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[19px] leading-7 font-bold text-heading">{project.title}</h1>
-        {project.is_starter_pick && <Chip tone="green">Starter pick</Chip>}
-        {lead && <Chip tone="grey">About {lead} days</Chip>}
-        <div className="grow" />
-        <ButtonLink href={enquire} primary>
-          Enquire about this project
-        </ButtonLink>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="cc-project-detail">
+        <div className="cc-project-hero">
           {hero ? (
             <Image
               src={hero}
               alt={project.hero_image_alt ?? project.title}
               width={800}
               height={600}
-              sizes="(max-width: 900px) 100vw, 420px"
+              sizes="(max-width: 900px) 100vw, 600px"
               priority
               className="aspect-[4/3] w-full rounded-card border border-line bg-[#F1F3F7] object-cover"
             />
@@ -130,6 +123,24 @@ export default async function TurnkeyProjectPage({
             </div>
           )}
 
+          <section className="cc-buy">
+            <span className="cc-category">{project.category}</span>
+            <h1>{project.title}</h1>
+            {project.is_starter_pick && <Chip tone="green">Starter pick</Chip>}
+            {mainItems.length > 0 ? <>
+              <h2>Main equipment</h2>
+              <ul>{mainItems.map((item,i)=><li key={i}><span aria-hidden>◇</span>{item}</li>)}</ul>
+            </> : summary ? <p>{summary}</p> : null}
+            <div className="cc-flags">
+              <span>Price on enquiry</span>
+              {!!project.floor_area_m2 && <span>{project.floor_area_m2.toLocaleString()} m²</span>}
+              {!!lead && <span>About {lead} days</span>}
+            </div>
+            <ButtonLink href={enquire} primary>Enquire about this project →</ButtonLink>
+          </section>
+        </div>
+        <div className="cc-project-columns">
+        <div className="flex min-w-0 flex-col gap-4">
           <Card title="What is included">
             <ul className="space-y-1.5 text-[13px] text-[#374151]">
               {INCLUDED.map((x) => (
@@ -197,13 +208,11 @@ export default async function TurnkeyProjectPage({
             </p>
           </Card>
 
-          {(project.overview_md || project.short_reason || project.highlights.length > 0) && (
+          {(project.overview_md || project.highlights.length > 0) && (
             <Card title="Overview">
               {project.overview_md ? (
                 <PlainText text={project.overview_md} />
-              ) : (
-                project.short_reason && <p className="text-[13px] text-[#374151]">{project.short_reason}</p>
-              )}
+              ) : null}
               {project.highlights.length > 0 && (
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-[#374151]">
                   {project.highlights.map((h) => (
@@ -276,6 +285,7 @@ export default async function TurnkeyProjectPage({
             </p>
           </aside>
         </div>
+      </div>
       </div>
     </Shell>
   );

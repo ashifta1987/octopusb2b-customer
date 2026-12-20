@@ -38,7 +38,7 @@ export function Refine({items,children,live}:{items:Item[];children:ReactNode;li
      {sorted?sorted.some(i=>Number.isFinite(i.total))?"Sorted across all matches. Products without a live rate appear last.":"No live rates available. Showing recommended order.":
       phase==="loading"?"Comparing live shipping across all matches…":"Live comparison unavailable. Showing recommended order."}
    </p>}
-   <div className="mt-3 grid grid-cols-1 gap-3 @min-[460px]/workspace:grid-cols-2 @min-[720px]/workspace:grid-cols-3 @min-[980px]/workspace:grid-cols-4 @min-[1250px]/workspace:grid-cols-5 @min-[640px]/workspace:gap-4">
+   <div className="cc-drop-grid mt-3">
      {sorted?sorted.slice(0,count).map(r=>nodes[r.index]):nodes.slice(0,count)}
    </div>
    {live&&count<nodes.length&&<button type="button" onClick={()=>setCount(c=>c+24)} className="my-4 min-h-11 rounded-lg bg-navy px-5 text-sm font-semibold text-white">Show more products ({count} of {nodes.length})</button>}
