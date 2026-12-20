@@ -220,6 +220,7 @@ async function List({
             action={{ label: "New request", href: "/rfq" }}
           />
         ) : (
+          <div className="request-history">
           <Table
             caption="Your requests, newest first"
             head={[
@@ -248,7 +249,7 @@ async function List({
                 <td>
                   <Chip tone={r.status.tone}>{r.status.label}</Chip>
                 </td>
-                <td>{r.who}</td>
+                <td><span className="md:hidden">Waiting on </span>{r.who}</td>
                 <td className="text-right">
                   <Link href={r.href} className="font-semibold text-primary">
                     {r.cta}
@@ -257,6 +258,7 @@ async function List({
               </tr>
             ))}
           </Table>
+          </div>
         )}
         <p className="mt-3 text-[12px] text-[#6B7280]">
           {attachments.error && <span role="status" className="block">File links could not load. Refresh to try again.</span>}

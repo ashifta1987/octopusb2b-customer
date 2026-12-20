@@ -20,20 +20,24 @@ export async function requestPreview(db: Client, id?: string): Promise<Preview |
 export async function historyPhotos(db: Client, ids: (string | null | undefined)[], dropship = false) {
   const keys = [...new Set(ids.filter((id): id is string => !!id))];
   const photos = new Map<string, string>();
+  if (dropship) {
+    // Use the same viewer-scoped catalogue as checkout. Repeated orders
+    // share one lookup per product, with bounded concurrency for long lists.
+    for (let i = 0; i < keys.length; i += 5) {
+      await Promise.all(keys.slice(i, i + 5).map(async id => {
+        const row = (await customerProducts(db, { p_id: id })).data?.[0];
+        if (!isObj(row) || row.product_id !== id) return;
+        const url = readDropshipProduct(row)?.images.find(u => u.startsWith("https://"));
+        if (url) photos.set(id, url);
+      }));
+    }
+    return photos;
+  }
   for (let n = 0; n < keys.length; n += 80) {
     const batch = keys.slice(n, n + 80);
-    if (dropship) {
-      const { data } = await db.from("dropship_products").select("id,images").in("id", batch)
-        .returns<{ id: string; images: string[] | null }[]>();
-      for (const p of data ?? []) {
-        const url = p.images?.find(u => typeof u === "string" && u.startsWith("https://"));
-        if (url) photos.set(p.id, url);
-      }
-    } else {
-      const { data } = await db.from("products").select("id,image_url").in("id", batch)
-        .returns<{ id: string; image_url: string | null }[]>();
-      for (const p of data ?? []) if (p.image_url) photos.set(p.id, p.image_url);
-    }
+    const { data } = await db.from("products").select("id,image_url").in("id", batch)
+      .returns<{ id: string; image_url: string | null }[]>();
+    for (const p of data ?? []) if (p.image_url) photos.set(p.id, p.image_url);
   }
   return photos;
 }
