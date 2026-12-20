@@ -187,7 +187,7 @@ export default async function DropshipProductPage({
               {p.minOrder != null && <span>Min. {p.minOrder} pc</span>}
               {p.onlyForYou && <span>Exclusive to your company</span>}
             </div>
-            <h1 className={ui.title}>{cardTitle(title)}</h1>
+            <h1 data-catalogue-title="dropshipping" style={{ color: "var(--catalogue-title)" }} className={ui.title}>{cardTitle(title)}</h1>
 
             <div className={ui.info}>
               {p.modelNo && <span>Model {p.modelNo}</span>}
