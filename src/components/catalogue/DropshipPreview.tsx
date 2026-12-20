@@ -43,7 +43,7 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
           <h1 className="my-3 break-words text-2xl font-bold text-heading">{item.title}</h1>
           <ParcelFacts info={info}/><Availability item={stock}/>
           {info?.description && <p>{info.description}</p>}
-          <GuestSample id={id} offer={item} countries={countries} country={destinations.includes(initial) ? initial : DEFAULT_COUNTRY} />
+          {stock?.qc_passed !== false && <GuestSample id={id} offer={item} countries={countries} country={destinations.includes(initial) ? initial : DEFAULT_COUNTRY} />}
           <Link prefetch={false} href={path + "/" + id + "?access=trade"} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary">Sign in to import this product →</Link>
         </div>
       </article>
@@ -69,7 +69,7 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
           {item.unit_cents && Number.isSafeInteger(item.unit_cents) && item.unit_cents > 0
             ? <p className="mb-1 text-base font-bold tabular-nums text-heading">From US${(item.unit_cents / 100).toFixed(2)} <span className="text-xs font-normal">/ unit</span></p>
             : <p className="mb-1 text-sm text-slate-600">Price on request</p>}
-          <Availability item={stocks.get(item.product_id)}/><span className="cc-start">{item.unit_cents ? "Choose a sample" : "View product"} →</span>
+          <Availability item={stocks.get(item.product_id)}/><span className="cc-start">{item.unit_cents && stocks.get(item.product_id)?.samples_available ? "Choose a sample" : "View product"} →</span>
         </div>
         </div>
       </Link>)}
