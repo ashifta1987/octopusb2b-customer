@@ -45,9 +45,21 @@ const PATHS = [
 ] as const;
 const PATH_LABEL: Record<Item["path"], string> = { rfq: "Bulk quote", pool: "Group order", sample: "Sample", dropship: "Dropship", shipment: "Warehouse shipment" };
 
+const actions = {
+  rfq: { href: "/rfq", label: "Request a quote", hint: "Choose a sourcing product or describe what you need." },
+  sample: { href: "/sample", label: "Find a sample", hint: "Browse samples and review delivery costs before ordering." },
+  shipment: { href: "/warehouse/shipment", label: "Request shipment", hint: "Your warehouse shipment requests and replies will appear here." },
+  dropship: { href: "/dropship/new", label: "Request dropshipping", hint: "Tell us which product you want to sell in your store." },
+  pool: { href: "/pools", label: "Browse group orders", hint: "Join a group order to combine quantities with other buyers." },
+};
+function actionFor(path: string) {
+  return PATHS.some(p => p.key === path) ? actions[path as keyof typeof actions] : actions.rfq;
+}
+
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const path = firstParam(sp.path) ?? "";
+  const selected = firstParam(sp.path);
+  const path = PATHS.find(p => p.key === selected)?.key ?? "";
   const q = (firstParam(sp.q) ?? "").trim().toLowerCase();
   const { supabase, user, orgIds } = await getViewer();
 
@@ -56,10 +68,8 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       <div data-catalogue-title={path === "rfq" ? "sourcing" : undefined} className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">{path === "rfq" ? "Quote requests" : "Requests"}</h1>
         <div className="grow" />
-        <ButtonLink href="/warehouse/shipment" primary={path==="shipment"}>Request shipment</ButtonLink>
-        <ButtonLink href="/rfq" primary={path!=="shipment"}>
-          New request
-        </ButtonLink>
+        {!path && <ButtonLink href="/warehouse/shipment">Request shipment</ButtonLink>}
+        <ButtonLink href={actionFor(path).href} primary>{actionFor(path).label}</ButtonLink>
       </div>
       {path === "rfq" && <SourcingSteps current="Request" />}
       {!user ? (
@@ -184,8 +194,8 @@ async function List({
       sent: d.created_at,
       status: { label: d.merchant_label || humanise(d.merchant_status), tone: "blue" },
       who: "—",
-      href: "/dropship",
-      cta: "Open",
+      href: d.dropship_product_id ? `/dropshipping/${encodeURIComponent(d.dropship_product_id)}` : "/dropship",
+      cta: d.dropship_product_id ? "View product" : "My stores",
     })),
   ].sort((a, b) => (b.sent ?? "").localeCompare(a.sent ?? ""));
 
@@ -234,8 +244,8 @@ async function List({
         {rows.length === 0 ? (
           <EmptyState
             title={q || path ? "No requests match." : "No requests yet."}
-            body={path==="shipment"?"Your shipment requests and warehouse replies will appear here.":"Ask for a quote on any catalogue product, or describe something we do not list."}
-            action={path==="shipment"?{label:"Request shipment",href:"/warehouse/shipment"}:{ label: "New request", href: "/rfq" }}
+            body={q ? "Try another reference or clear the search." : actionFor(path).hint}
+            action={q ? { href: withParams("/requests", {path: path || undefined}), label: "Clear search" } : actionFor(path)}
           />
         ) : (
           <div className="request-history">

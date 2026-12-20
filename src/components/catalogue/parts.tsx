@@ -75,7 +75,7 @@ export function FilterTabs({
   tabs: { label: string; href: string; count?: number; on: boolean }[];
 }) {
   return (
-    <nav className="mt-3.5 flex gap-1 overflow-x-auto rounded-card border border-line bg-white p-1">
+    <nav aria-label="Filter results" className="portal-tabs mt-3.5 flex gap-1 overflow-x-auto rounded-card border border-line bg-white p-1">
       {tabs.map((t) => (
         <Link
           key={t.href}
@@ -99,9 +99,9 @@ export function FilterTabs({
 }
 
 const BTN_SECONDARY =
-  "inline-flex h-9 items-center whitespace-nowrap rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-navy hover:border-navy hover:bg-blue-50";
+  "inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-navy hover:border-navy hover:bg-blue-50";
 const BTN_PRIMARY =
-  "inline-flex h-9 items-center whitespace-nowrap rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover";
+  "inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover";
 
 export function ButtonLink({
   href,

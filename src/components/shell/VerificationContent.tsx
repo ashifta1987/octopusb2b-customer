@@ -7,9 +7,9 @@ import { useRef, type SyntheticEvent } from "react";
 import { verificationNotice } from "./verification-notice";
 
 const catalogues = [
-  { key: "sourcing", match: /^\/(sourcing|products|cart|rfq|quotes)(\/|$)/ },
-  { key: "dropshipping", match: /^\/(dropship|dropshipping|dropship-catalogue)(\/|$)/ },
-  { key: "turnkey", match: /^\/(turnkey|turnkey-projects)(\/|$)/ },
+  { key: "sourcing", match: /^\/(sourcing|products|cart|rfq|quotes|pools|brand)(\/|$)/ },
+  { key: "dropshipping", match: /^\/(dropship|dropshipping|dropship-catalogue|integrations)(\/|$)/ },
+  { key: "turnkey", match: /^\/(turnkey|turnkey-projects|visit-china)(\/|$)/ },
 ];
 
 export function VerificationContent({ status, owner, children }: {
@@ -17,7 +17,7 @@ export function VerificationContent({ status, owner, children }: {
 }) {
   const path = usePathname();
   const section = catalogues.find(c => c.match.test(path));
-  const showCatalogues = /^\/(dashboard|search|dropship|requests|quotes|orders|turnkey-projects|cart)\/?$/.test(path);
+  const showCatalogues = /^\/(dashboard|search|dropship|turnkey-projects)\/?$/.test(path);
   const dialog = useRef<HTMLDialogElement>(null);
   const notice = status ? verificationNotice(status, owner) : null;
 
@@ -34,7 +34,7 @@ export function VerificationContent({ status, owner, children }: {
   }
 
   const action = notice && <Link className="inline-flex shrink-0 items-center rounded-md bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800" href={notice.href}>{notice.link}</Link>;
-  return <main data-journey={section?.key} className="customer-content mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6"
+  return <main data-journey={section?.key} data-area={path.split("/")[1]} className="customer-content mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6"
     onClickCapture={intercept} onSubmitCapture={intercept}>
     {notice && /^\/(?:octo|dashboard|cart|rfq|quotes|orders|wallet|shipments|warehouse|pay|integrations|brand|dropship|turnkey-projects|plan)(?:\/|$)/.test(path) && <section role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
       <div><h2 className="font-semibold">{notice.title}</h2>

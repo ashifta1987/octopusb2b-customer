@@ -67,7 +67,7 @@ export function SubmitForm({ countries, idem }: { countries: string[]; idem: str
   const [state, action, pending] = useActionState<ActionState, FormData>(submitList, null);
   const [country, setCountry] = useState("");
   return (
-    <form data-kyc="rfq" action={action} id="send-rfq" className="space-y-3">
+    <form data-kyc="rfq" action={action} id="send-rfq" className="scroll-mt-6 space-y-3">
       <input type="hidden" name="idem" value={idem} />
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div>
@@ -116,7 +116,7 @@ export function SubmitForm({ countries, idem }: { countries: string[]; idem: str
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
       >
         {pending ? "Sending…" : "Request one quote"}
       </button>

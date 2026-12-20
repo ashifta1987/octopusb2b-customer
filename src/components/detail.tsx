@@ -37,9 +37,9 @@ export function Card({
   return (
     <section id={id} className={`rounded-card border border-line bg-white p-4 ${className}`}>
       {(title || aside) && (
-        <div className="-mx-4 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-t-[11px] bg-[var(--color-band)] px-4 py-3 text-white">
-          {title && <h2 className="text-sm font-semibold text-white">{title}</h2>}
-          {aside && <div className="text-xs text-blue-100 [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">{aside}</div>}
+        <div className="portal-card-heading -mx-4 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          {title && <h2 className="text-[15px] font-bold">{title}</h2>}
+          {aside && <div className="text-xs text-slate-600 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4">{aside}</div>}
         </div>
       )}
       {children}

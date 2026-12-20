@@ -97,14 +97,14 @@ export function Board({signed,summary,unavailable}:{signed:boolean;summary:Summa
   </section>
  }
  return <div className="mx-auto max-w-6xl space-y-5 pb-10">
-   <header className="rounded-2xl bg-[#090E36] p-5 text-white sm:p-7">
-    <div className="text-xs font-semibold uppercase tracking-widest text-blue-200">Octopus B2B · Service quality</div>
-    <h1 className="mt-2 text-3xl font-bold !text-white">Performance</h1>
-    <div className="mt-5 grid grid-cols-3 gap-3">{[[goals.length,"Benchmarks"],[primary.length,"Measured"],[primary.filter(r=>r.slow).length,"Over target"]].map(([value,label])=><div key={label} className="border-l border-white/30 pl-3"><strong className="text-2xl">{value}</strong><div className="text-xs text-blue-100">{label}</div></div>)}</div>
+   <header className="portal-performance rounded-card border border-line bg-white p-4 text-heading sm:p-5">
+    <div className="text-xs font-semibold uppercase tracking-widest text-slate-600">Octopus B2B · Service quality</div>
+    <h1 className="mt-2 text-3xl font-bold text-heading">Performance</h1>
+    <div className="mt-5 grid grid-cols-3 gap-3">{[[goals.length,"Benchmarks"],[primary.length,"Measured"],[primary.filter(r=>r.slow).length,"Over target"]].map(([value,label])=><div key={label} className="rounded-lg border border-line bg-slate-50 p-2 sm:p-3"><strong className="text-2xl">{value}</strong><div className="text-xs text-slate-600">{label}</div></div>)}</div>
    </header>
    <div className="flex flex-wrap items-center gap-2">
     {(summary?["tab","mobile","desktop"]:["tab"]).map(k=><button key={k} aria-pressed={scope===k} onClick={()=>setScope(k)} className="min-h-12 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-navy aria-pressed:bg-navy aria-pressed:text-white">{k==="tab"?"This tab":k==="mobile"?"Mobile · 30 days":"Desktop · 30 days"}</button>)}
-    <Link className="ml-auto inline-flex min-h-12 items-center px-2 text-sm font-semibold text-navy underline" href="/products">Browse products</Link>
+    <Link className="ml-auto inline-flex min-h-12 items-center px-2 text-sm font-semibold text-navy underline" href="/sourcing">Browse products</Link>
     <button className="min-h-12 rounded-lg border border-line bg-white px-3 text-sm" onClick={()=>location.reload()}>Refresh</button>
    </div>
    <p className="text-sm leading-6 text-slate-600">{scope==="tab"?"This tab retains up to 600 measurements across visits. Visit a page, interact, then return here.":"Consenting signed-in sessions from the last 30 days."} Times show the 75th percentile. Colours reflect only the measured value and its tolerance. Other requirements need separate checks. Small samples are provisional.</p>

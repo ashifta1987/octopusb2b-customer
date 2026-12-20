@@ -22,7 +22,7 @@ export async function SampleOrders({ compact = false }: { compact?: boolean }) {
         <Link href="/requests?path=sample" className="text-sm font-semibold text-indigo-800 hover:underline">All samples →</Link>
       </div>
       {error ? <p role="status">Sample history is unavailable. Try again from All samples.</p>
-        : !samples.length ? <Link className="inline-block py-2 text-sm underline" href="/dropship-catalogue">Browse products for a sample</Link>
+        : !samples.length ? <Link className="inline-block py-2 text-sm underline" href="/dropshipping">Browse products for a sample</Link>
         : visible.map(s => (
           <Link key={s.store_order_id} href={`/dropship/orders/${encodeURIComponent(s.order_number)}`}
             className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm hover:underline">

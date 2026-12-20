@@ -25,11 +25,11 @@ type Address = Pick<T["addresses"]["Row"], "id" | "label" | "line1" | "line2" | 
 
 const SECTIONS = [
   ["#company", "Company"],
-  ["#team", "Team"],
+  ["/settings/team", "Team"],
   ["#addresses", "Addresses"],
-  ["#security", "Security"],
+  ["/settings/security", "Security"],
   ["/terms", "Terms"],
-  ["/settings/close-account", "Close account"],
+  ["/notifications#preferences", "Notifications"],
 ];
 
 export default async function SettingsPage() {
@@ -70,7 +70,7 @@ export default async function SettingsPage() {
   return (
     <Shell>
       <PageHead title="Settings" />
-      <nav className="mt-3 flex gap-0.5 border-b border-line">
+      <nav aria-label="Settings shortcuts" className="portal-shortcuts mt-3">
         {SECTIONS.map(([h, l]) => (
           <Link key={h} href={h} className="px-[13px] py-[9px] text-[13px] text-[#6B7280] hover:text-heading">
             {l}

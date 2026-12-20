@@ -45,12 +45,12 @@ export default async function OrderCentre({source,q,page,due}:{source:string;q:s
       <input className="min-h-11 min-w-0 grow basis-60 rounded-lg border border-line px-3" type="search" aria-label="Search orders" name="q" maxLength={100} placeholder="Order number, product or status" defaultValue={q}/>
       <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="due" value="1" defaultChecked={due}/> Awaiting payment</label>
       <button className="min-h-11 rounded-lg bg-navy px-5 font-semibold text-white">Search</button>
-      {(q||due)&&<Link className="underline" href="/orders">Clear</Link>}
+      {(q||due)&&<Link className="underline" href={withParams("/orders",{source:selected})}>Clear</Link>}
     </form>
-    <div className="my-4 flex flex-wrap gap-2">{types.map(t=><Link key={t} prefetch={false} aria-current={selected===t?"page":undefined} href={url(t)}
+    <div className="portal-shortcuts my-4">{types.map(t=><Link key={t} prefetch={false} aria-current={selected===t?"page":undefined} href={url(t)}
       className="rounded-lg border border-line bg-white px-3 py-3 text-sm font-semibold aria-[current=page]:bg-navy aria-[current=page]:text-white">
       {t} · {filtered.filter(o=>t==="All"||o.type===t).length}</Link>)}</div>
-    {!rows.length?<p className="rounded-xl bg-white p-5">{failures.length?"No matches in available orders.":entries.length?"No orders match these filters.":"Your orders will appear here."} <Link href={entries.length?"/orders":"/products"} className="underline">{entries.length?"Show all":"Browse products"}</Link></p>:
+    {!rows.length?<p className="rounded-xl bg-white p-5">{failures.length?"No matches in available orders.":entries.length?"No orders match these filters.":"Your orders will appear here."} <Link href={entries.length?"/orders":"/sourcing"} className="underline">{entries.length?"Show all":"Browse products"}</Link></p>:
     <ul className="divide-y divide-slate-200 rounded-xl border border-line bg-white">{rows.slice((current-1)*20,current*20).map(o=>
       <li key={o.href}><Link prefetch={false} className="flex flex-wrap items-center gap-3 p-4 text-sm hover:bg-slate-50" href={o.href}>
         <div className="min-w-0 grow basis-56"><span className="text-xs text-slate-600">{o.type} · {formatDate(o.date)}</span>
