@@ -68,7 +68,6 @@ async function List({
     return <LoadFailed what="Your quotes" />;
   }
 
-  const photos = await historyPhotos(supabase, (rfqs.data ?? []).map(r => r.product_id));
   const rfqById = new Map((rfqs.data ?? []).map((r) => [r.id, r]));
   const rfqFilter = rfqCode ? (rfqs.data ?? []).find((r) => r.code === rfqCode) : undefined;
   const all = (quotes.data ?? []).filter((q) => !rfqCode || q.rfq_id === rfqFilter?.id);
@@ -80,6 +79,7 @@ async function List({
   }
   const rows = all.filter((q) => quoteStatus(q.status, q.valid_until).group === tab);
 
+  const photos = await historyPhotos(supabase, rows.map(q => rfqById.get(q.rfq_id)?.product_id));
   const soon = all
     .filter((q) => quoteStatus(q.status, q.valid_until).group === "awaiting")
     .filter((q) => new Date(q.valid_until).getTime() - Date.now() < 3 * 86400_000)

@@ -68,7 +68,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
         <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-navy">Airwallex test mode</span>
       </div>
       {p && <ProductSummary title={title} image={p.images.find(url => url.startsWith("https://"))} description={p.description}
-        href={`/dropshipping/${id}?country=${country}`}></ProductSummary>}
+        href={`/dropshipping/${id}?country=${country}`} />}
 
       <section className="mt-4 rounded-card border border-line border-l-[5px] border-l-navy bg-white px-4 py-3">
         <DestinationPicker current={country} postcode={postcode} options={options} />

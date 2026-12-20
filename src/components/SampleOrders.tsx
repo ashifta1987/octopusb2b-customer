@@ -1,3 +1,5 @@
+import { Photo } from "./catalogue/Photo";
+import { historyPhotos } from "@/lib/product-previews";
 import Link from "next/link";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
@@ -12,6 +14,7 @@ export async function SampleOrders({ compact = false }: { compact?: boolean }) {
   const due = samples.filter(pending);
   if (compact && !error && !due.length) return null;
   const visible = compact ? due.slice(0, 1) : [...due, ...samples.filter(s => !pending(s))].slice(0, 3);
+  const photos = await historyPhotos(supabase, visible.map(s => s.product_id), true);
   return (
     <section aria-label="Sample orders" className="my-4 rounded-xl border border-line bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -23,7 +26,12 @@ export async function SampleOrders({ compact = false }: { compact?: boolean }) {
         : visible.map(s => (
           <Link key={s.store_order_id} href={`/dropship/orders/${encodeURIComponent(s.order_number)}`}
             className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm hover:underline">
-            <span className="min-w-0 grow basis-48 break-words"><strong>{s.order_number}</strong> · {s.title_snapshot}</span>
+            <span className="flex min-w-0 grow basis-48 items-center gap-2">
+              <span className="size-12 shrink-0 overflow-hidden rounded-lg border border-line">
+                <Photo src={photos.get(s.product_id) ?? ""} alt="" sizes="48px" className="h-full w-full object-contain" />
+              </span>
+              <span className="min-w-0 [overflow-wrap:anywhere]"><strong>{s.order_number}</strong><span className="line-clamp-2 text-[13px]">{s.title_snapshot}</span></span>
+            </span>
             <span className={pending(s) ? "font-semibold text-amber-800" : "text-slate-600"}>{humanise(s.merchant_status)}</span>
             <strong>{money(s.total_cents, "USD")} →</strong>
           </Link>

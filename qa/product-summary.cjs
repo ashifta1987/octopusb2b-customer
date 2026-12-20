@@ -6,9 +6,14 @@ const ts = require("typescript");
 module.exports = async function checkSummary(page, width) {
   const styles = await page.locator('link[rel="stylesheet"]').evaluateAll(links => links.map(l => l.href));
   assert(styles.length);
+  const css = await Promise.all(styles.map(async url => {
+    const response = await page.request.get(url);
+    assert(response.ok());
+    return response.text();
+  }));
   await page.goto("about:blank");
   await page.setContent('<main class="customer-content p-4"><form></form></main>');
-  for (const url of styles) await page.addStyleTag({url});
+  for (const content of css) await page.addStyleTag({content});
   await page.addScriptTag({content: `
     const modules = {"next/link":"a", "next/image":"img"};
     const require = name => modules[name];
