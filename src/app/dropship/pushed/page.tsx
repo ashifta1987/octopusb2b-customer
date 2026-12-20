@@ -65,7 +65,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     {store && <p className="mb-3 break-all text-sm">{store}</p>}
     <nav aria-label="Store listings" className="mb-4 flex flex-wrap gap-2">
       {[["issues","Failed pushes"],["linked","Linked products"],["import","Import list"],["pricing","Pricing rules"]].map(([id,name])=><Link key={id} href={path+"?tab="+id} aria-current={id===tab?"page":undefined} className={"rounded-md border border-blue-300 px-4 py-2 text-sm font-semibold "+(id===tab?"bg-blue-900 text-white":"bg-white text-blue-900")}>{name}</Link>)}
-      <Link href="/integrations" className="p-2 text-primary">Sales channels</Link>
+      <Link href="/integrations" className="p-2 text-primary">Shopify</Link>
     </nav>
     {imports&&<section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4 text-sm">
       <div className="min-w-0 grow basis-56"><h2 className="font-bold">Prepare your store listing</h2>

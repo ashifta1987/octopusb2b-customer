@@ -60,7 +60,7 @@ export default async function Connect({searchParams}:{searchParams:Promise<{fail
           <button className="rounded-button bg-navy px-4 py-3 font-semibold text-white">Connect this store</button>
         </form>
       </> : <p role="alert">Connection unavailable. Check that you manage one verified company with active dropshipping, then reopen Octopus Dropship in Shopify.</p>}
-      <Link className="inline-block underline" href="/integrations">My sales channels</Link>
+      <Link className="inline-block underline" href="/integrations">My Shopify stores</Link>
     </section>
   </Shell>;
 }

@@ -62,7 +62,7 @@ export default async function DropshipStorePage() {
   if (orders.error) console.error("[dropship] store_orders failed:", orders.error.message);
   if (listings.error) console.error("[dropship] dropship_listings failed:", listings.error.message);
 
-  const { connections } = readDsChannels(channels.data);
+  const connections = readDsChannels(channels.data).connections.filter(c => c.platform === "shopify");
   const shops=connections.filter(c=>adminLink(c));
   const storeUrl=shops.length===1?adminLink(shops[0]):null;
   const d = readDsDashboard(dash.data);
@@ -93,7 +93,7 @@ export default async function DropshipStorePage() {
           {storeUrl?<a href={storeUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white">Review in Shopify ↗</a>:
           <Link className="text-sm font-semibold underline" href="/integrations">{channels.error?"Check connection":shops.length?"Choose store":"Connect Shopify"} →</Link>}
         </div>
-        <p className="mt-1 break-words text-sm text-slate-600">{channels.error?"Store status unavailable.":storeUrl?"Connected to "+shops[0].shop:shops.length?"Select the correct store before publishing.":"Connect your Shopify store in Sales channels to publish."}</p>
+        <p className="mt-1 break-words text-sm text-slate-600">{channels.error?"Store status unavailable.":storeUrl?"Connected to "+shops[0].shop:shops.length?"Select the correct store before publishing.":"Connect your store on the Shopify page to publish."}</p>
         <ol className="mt-4 grid grid-cols-2 gap-2 @min-[760px]/workspace:grid-cols-4">
           {[
             ["Choose products","Check landed cost","/dropship-catalogue"],
@@ -110,8 +110,8 @@ export default async function DropshipStorePage() {
       <TwoCol
         aside={
           <>
-            <Card title="Sales channels">
-              {channels.error ? <LoadFailed what="Your sales channels" /> : connections.length ? (
+            <Card title="Shopify">
+              {channels.error ? <LoadFailed what="Your Shopify stores" /> : connections.length ? (
                 <ul className="divide-y divide-blue-100">
                   {connections.map((store,index) => (
                     <li key={index} className="py-3 text-sm">
@@ -173,7 +173,7 @@ export default async function DropshipStorePage() {
             <EmptyState
               title="No store orders yet."
               body="Orders appear here as soon as your store sends them, or when you place one by hand."
-              action={{ label: "Connect a channel", href: "/integrations" }}
+              action={{ label: "Shopify setup", href: "/integrations" }}
             />
           ) : (
             <Table
