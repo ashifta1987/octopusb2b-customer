@@ -22,7 +22,7 @@ export const NAV: NavGroup[] = [
     { href: "/orders", label: "Orders" },
     { href: "/orders/approvals", label: "Approvals & limits" },
     { href: "/dropship", label: "My stores" },
-    { href: "/integrations", label: "Sales channels" },
+    { href: "/integrations", label: "Shopify" },
   ] },
   { group: "Manufacturing", items: [
     { href: "/brand/new", label: "Build your brand" },

@@ -56,10 +56,10 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
               <p className="mt-2 text-[12px] text-[#6B7280]">We reply with the landed price per market before anything is charged.</p>
             </Card>
             <Card title="Already selling?">
-              <p className="text-[12px] text-[#6B7280]">Connect the store first and your products and orders sync both ways.</p>
+              <p className="text-[12px] text-[#6B7280]">Connect Shopify to manage your products and orders.</p>
               <div className="mt-2">
                 <Link href="/integrations" className="text-[12px] font-semibold text-primary">
-                  Connect a channel
+                  Shopify setup
                 </Link>
               </div>
             </Card>

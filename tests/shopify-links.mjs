@@ -22,3 +22,14 @@ test("reject mismatches and avoid implicit store selection",()=>{
   assert.equal(storeDestination([store],"other.myshopify.com","orders"),null);
   assert.equal(storeDestination([store,{...store,shop:"other.myshopify.com"}],shop,"linked"),"/integrations?shopify=multiple");
 });
+
+import { readFileSync } from "node:fs";
+test("Shopify setup offers search while the listing is unavailable and includes local media", () => {
+  const page = readFileSync(new URL("../src/app/integrations/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /https:\/\/apps\.shopify\.com\/search\?q=Octopus%20Dropship/);
+  assert.doesNotMatch(page, /woocommerce|ds_channel_waitlist|ebay/i);
+  for (const file of ["shopify-guide.mp4","shopify-guide.webp"]) {
+    assert.ok(page.includes('/'+file));
+    assert.ok(readFileSync(new URL("../public/"+file,import.meta.url)).length > 10000);
+  }
+});
