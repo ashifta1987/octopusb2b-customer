@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { historyPhotos } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, type Tone, firstParam, withParams } from "@/components/catalogue/parts";
 import { Table, formatDate } from "@/components/detail";
@@ -24,6 +26,7 @@ type Item = {
   ref: string;
   path: "rfq" | "pool" | "sample" | "dropship";
   product: string;
+  image?: string;
   sent: string | null;
   status: { label: string; tone: Tone };
   who: string;
@@ -106,6 +109,10 @@ async function List({
   const poolById = new Map((pools.data ?? []).map((p) => [p.id, p]));
   const titleById = new Map((titles.data ?? []).map((p) => [p.id, p.title]));
 
+  const [photos, dropshipPhotos] = await Promise.all([
+    historyPhotos(supabase, [...productIds, ...(rfqs.data ?? []).map(r => r.product_id)]),
+    historyPhotos(supabase, [...(samples.data ?? []).map(s => s.product_id), ...(dsReqs.data ?? []).map(d => d.dropship_product_id)], true),
+  ]);
   const items: Item[] = [
     ...(rfqs.data ?? []).map((r): Item => {
       const st = rfqStatus(r.status);
@@ -114,6 +121,7 @@ async function List({
         ref: r.code,
         path: "rfq",
         product: r.title,
+        image: photos.get(r.product_id ?? ''),
         sent: r.created_at,
         status: st,
         who: st.who,
@@ -129,6 +137,7 @@ async function List({
         key: `pool-${p.id}`,
         ref: pool?.code ?? "Pool",
         path: "pool",
+        image: photos.get(pool?.product_id ?? ''),
         product: (pool && titleById.get(pool.product_id)) ?? "—",
         sent: p.joined_at,
         status: pct != null && p.status === "pending" ? { label: `${pct}% filled`, tone: "amber" } : st,
@@ -142,6 +151,7 @@ async function List({
       ref: s.order_number,
       path: "sample",
       product: s.title_snapshot,
+      image: dropshipPhotos.get(s.product_id),
       sent: s.created_at,
       status: { label: humanise(s.merchant_status), tone: s.delivered_at ? "green" : "blue" },
       who: s.delivered_at ? "—" : "Courier",
@@ -153,6 +163,7 @@ async function List({
       ref: d.rfq_code,
       path: "dropship",
       product: d.title,
+      image: dropshipPhotos.get(d.dropship_product_id),
       sent: d.created_at,
       status: { label: d.merchant_label || humanise(d.merchant_status), tone: "blue" },
       who: "—",
@@ -232,7 +243,7 @@ async function List({
                   ))}
                 </td>
                 <td>{PATH_LABEL[r.path]}</td>
-                <td className="max-w-[280px] truncate">{r.product}</td>
+                <td className="max-w-[280px]"><div className="min-w-44"><ProductSummary compact title={r.product} image={r.image} /></div></td>
                 <td>{formatDate(r.sent) ?? "—"}</td>
                 <td>
                   <Chip tone={r.status.tone}>{r.status.label}</Chip>

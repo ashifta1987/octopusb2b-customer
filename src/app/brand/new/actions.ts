@@ -66,7 +66,7 @@ export async function searchProducts(term:string):Promise<Product[]> {
  const {data:{user}}=await client.auth.getUser();
  if(!user)return [];
  const q=term.trim().replace(/[%_*]/g,"").slice(0,80);
- let query=client.from("products").select("id,title,image_url").eq("status","live");
+ let query=client.from("products").select("id,title,image_url,description").eq("status","live");
  if(q)query=query.ilike("title","%"+q+"%");
  const {data,error}=await query.order("title").limit(12).returns<Product[]>();
  if(error)throw new Error("Product search unavailable");

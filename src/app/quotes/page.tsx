@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { historyPhotos } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Table, formatDate } from "@/components/detail";
@@ -77,6 +79,7 @@ async function List({
   }
   const rows = all.filter((q) => quoteStatus(q.status, q.valid_until).group === tab);
 
+  const photos = await historyPhotos(supabase, rows.map(q => rfqById.get(q.rfq_id)?.product_id));
   const soon = all
     .filter((q) => quoteStatus(q.status, q.valid_until).group === "awaiting")
     .filter((q) => new Date(q.valid_until).getTime() - Date.now() < 3 * 86400_000)
@@ -152,7 +155,7 @@ async function List({
                       {q.code}
                     </Link>
                   </td>
-                  <td className="max-w-[260px] truncate">{rfq?.title ?? "—"}</td>
+                  <td className="max-w-[260px]"><div className="min-w-44"><ProductSummary compact title={rfq?.title ?? "—"} image={photos.get(rfq?.product_id ?? "")} /></div></td>
                   <td className="text-right tabular-nums">
                     {q.quantity.toLocaleString()} {rfq?.unit ?? ""}
                   </td>

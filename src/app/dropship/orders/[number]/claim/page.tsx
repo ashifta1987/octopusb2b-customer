@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { historyPhotos } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb, Card, PageHead, formatDate } from "@/components/detail";
 import { ActionForm, Field, area } from "@/components/forms";
@@ -36,12 +38,18 @@ export default async function ClaimPage({ params }: { params: Promise<{ number: 
     .returns<StoreOrder[]>();
   const o = data?.[0];
   if (!o) notFound();
+  const { data: lines } = await supabase.from("store_order_items").select("id,product_id,title_snapshot,variant_label,qty")
+    .eq("store_order_id", o.id).returns<{id: string; product_id: string; title_snapshot: string; variant_label: string | null; qty: number}[]>();
+  const photos = await historyPhotos(supabase, (lines ?? []).map(l => l.product_id), true);
 
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
       <PageHead title={`Claim on ${o.external_order_name ?? o.order_number}`} />
       <div className="mt-4 max-w-[760px] flex flex-col gap-4">
+        {lines?.map(line => <ProductSummary key={line.id} title={line.title_snapshot} image={photos.get(line.product_id)}>
+          <span>Qty {line.qty}</span><span>{line.variant_label}</span>
+        </ProductSummary>)}
         <Card title="Before you start">
           <p className="text-[13px] text-[#374151]">
             A claim is for a parcel that is lost or arrived damaged. It opens a case and a support ticket, and the

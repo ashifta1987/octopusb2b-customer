@@ -1,3 +1,4 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { customerProducts } from "@/lib/customer-products";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
@@ -59,13 +60,15 @@ export default async function Sample({ params, searchParams }: { params: Promise
     <Shell>
       <Breadcrumb items={[
         { label: "Dropship catalogue", href: `/dropship-catalogue?country=${country}` },
-        { label: title, href: `/dropship-catalogue/${encodeURIComponent(id)}?country=${country}` },
+        { label: "Product", href: `/dropship-catalogue/${encodeURIComponent(id)}?country=${country}` },
         { label: "Sample" },
       ]} />
-      <div className="customer-title flex flex-col !items-start gap-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Dropship sample · Airwallex test mode</div>
-        <h1 className="text-heading">Request a sample · {title}</h1>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-bold text-navy">Request a sample</h1>
+        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-navy">Airwallex test mode</span>
       </div>
+      {p && <ProductSummary title={title} image={p.images.find(url => url.startsWith("https://"))} description={p.description}
+        href={`/dropshipping/${id}?country=${country}`} />}
 
       <section className="mt-4 rounded-card border border-line border-l-[5px] border-l-navy bg-white px-4 py-3">
         <DestinationPicker current={country} postcode={postcode} options={options} />

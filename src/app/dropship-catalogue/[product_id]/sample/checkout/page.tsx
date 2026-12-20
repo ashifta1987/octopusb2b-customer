@@ -1,3 +1,4 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { customerProducts } from "@/lib/customer-products";
 import { Shell, preloadShell, loadShell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
@@ -105,14 +106,20 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     <Shell>
       <Breadcrumb items={[
         { label: "Dropship catalogue", href: `/dropship-catalogue?country=${country}` },
-        { label: title, href: `${productHref}?country=${country}` },
+        { label: "Product", href: `${productHref}?country=${country}` },
         { label: "Sample", href: `${productHref}/sample?country=${country}` },
         { label: "Checkout" },
       ]} />
-      <div className="customer-title flex flex-col !items-start gap-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample checkout · {sampleSandboxOnly ? "Airwallex test mode" : "Delivery and payment"}</div>
-        <h1 className="text-heading">{qty} × {v ? [v.sku, v.options].filter(Boolean).join(" ") : "sample"} · {title}</h1>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-bold text-navy">Sample checkout</h1>
+        {sampleSandboxOnly && (<span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-navy">Airwallex test mode</span>)}
       </div>
+      {p && <ProductSummary title={title} image={p.images.find(url => url.startsWith("https://"))} description={p.description}
+        href={`${productHref}?country=${country}`}>
+        <span className="rounded bg-blue-50 px-2 font-semibold text-navy">Qty {qty}</span>
+        {v?.options && <span>{v.options}</span>}
+        {v?.sku && <span className="font-mono">{v.sku}</span>}
+      </ProductSummary>}
 
       {sampleSandboxOnly && (
         <p role="status" className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-navy">

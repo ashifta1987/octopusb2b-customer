@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { orderPreview } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb, Card, PageHead } from "@/components/detail";
 import { ActionForm, Field, area } from "@/components/forms";
@@ -38,6 +40,7 @@ export default async function CancelOrderPage({ params }: { params: Promise<{ co
   const order = data?.[0];
   if (!order) notFound();
 
+  const itemPreview = await orderPreview(supabase, order.id);
   const paid = order.paid_cents > 0;
 
   return (
@@ -45,7 +48,8 @@ export default async function CancelOrderPage({ params }: { params: Promise<{ co
       <Breadcrumb items={crumbs} />
       <PageHead title={`Cancel ${order.code}`} />
       <div className="mt-4 max-w-[760px] flex flex-col gap-4">
-        <Card title={order.title}>
+        <Card>
+          <div className="mb-3"><ProductSummary compact title={order.title} image={itemPreview?.image} description={itemPreview?.description} /></div>
           <p className="text-[13px] text-[#374151]">
             This order is at <strong>{orderStatus(order.status).label}</strong>, for{" "}
             {order.quantity.toLocaleString()} units at {money(order.total_cents, order.currency)}.

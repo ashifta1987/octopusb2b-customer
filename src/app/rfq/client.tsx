@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
 import type { Draft } from "./drafts";
@@ -8,6 +9,8 @@ import { saveDraft, sendRfq, type ActionState } from "./actions";
 type Product = {
   id: string;
   title: string;
+  image_url: string | null;
+  description: string | null;
   moq: number;
   unit: string;
   incoterm: string | null;
@@ -127,12 +130,9 @@ export function RfqForm({
                   Product
                 </label>
                 {product ? (
-                  <div className="mt-1 flex items-center justify-between rounded-control border border-line bg-[#FAFBFC] px-2.5 py-2 text-[13px]">
-                    <span className="truncate text-heading">{product.title}</span>
-                    <Link href="/rfq" className="ml-3 whitespace-nowrap text-[12px] font-semibold text-primary">
-                      Something else
-                    </Link>
-                  </div>
+                  <ProductSummary title={product.title} image={product.image_url} description={product.description}>
+                    <Link href="/rfq" className="font-semibold text-primary">Something else</Link>
+                  </ProductSummary>
                 ) : (
                   <input id="title" name="title" defaultValue={draft.title} required placeholder="What should the factory make?" className={`${input} mt-1`} />
                 )}

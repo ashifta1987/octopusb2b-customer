@@ -1,3 +1,4 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Card, Intro, KV, PageHead, TwoCol, formatDate } from "@/components/detail";
@@ -51,11 +52,11 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
   const all = pools.data ?? [];
   const pledges = mine.data ?? [];
   const joinedIds = new Set(pledges.map((p) => p.pool_id));
-  const titles = new Map<string, string>();
-  const ids = [...new Set(all.map((p) => p.product_id))];
+  const titles = new Map<string, {title: string; image_url: string | null}>();
+  const ids = [...new Set([...all.map((p) => p.product_id), ...(product ? [product] : [])])];
   if (ids.length) {
-    const t = await supabase.from("products").select("id, title, moq, unit").in("id", ids).returns<{ id: string; title: string; moq: number; unit: string }[]>();
-    for (const p of t.data ?? []) titles.set(p.id, p.title);
+    const t = await supabase.from("products").select("id, title, image_url, moq, unit").in("id", ids).returns<{ id: string; title: string; image_url: string | null; moq: number; unit: string }[]>();
+    for (const p of t.data ?? []) titles.set(p.id, p);
   }
 
   const inGroup = (p: PoolRow, g: string) =>
@@ -71,6 +72,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
       {head}
       {product && (
         <div className="my-4 rounded-card border border-line bg-white p-4">
+          {titles.has(product) && <div className="mb-3"><ProductSummary compact title={titles.get(product)!.title} image={titles.get(product)?.image_url} /></div>}
           <p className="mb-3 text-sm">Looking for a smaller production run? Ask the sourcing team to review this product for an MOQ pool. No funds are reserved.</p>
           <ButtonLink href={"/support/new?topic=pool&product="+product} primary>Request a pool for this product</ButtonLink>
         </div>
@@ -128,9 +130,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
                   return (
                     <div key={p.id} className="flex items-center gap-4 border-b border-[#EEF0F4] p-4 last:border-0">
                       <div className="min-w-0 flex-1">
-                        <Link href={`/pools/${encodeURIComponent(p.code)}`} className="text-[13px] font-semibold text-heading hover:text-primary">
-                          {titles.get(p.product_id) ?? "Pool"}
-                        </Link>
+                        <ProductSummary compact title={titles.get(p.product_id)?.title ?? "Pool"} image={titles.get(p.product_id)?.image_url} href={`/pools/${encodeURIComponent(p.code)}`} />
                         <div className="text-[12px] text-[#6B7280]">
                           {p.code} · target {p.target_qty.toLocaleString()}
                         </div>

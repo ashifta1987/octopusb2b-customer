@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { requestPreview } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { getViewer } from "@/lib/viewer";
@@ -26,6 +28,9 @@ export default async function SampleDonePage({ searchParams }: { searchParams: P
         .maybeSingle<{ id: string; order_number: string; kind: string | null; payment_state: string; merchant_status: string; total_cents: number | null; destination_country: string | null; cancelled_at: string | null; created_at: string }>()
     : { data: null };
   const order = data && data.kind === "sample" ? data : null;
+  const item = order ? (await supabase.from("store_order_items").select("product_id,title_snapshot,variant_label,qty")
+    .eq("store_order_id", order.id).limit(1).maybeSingle<{ product_id: string; title_snapshot: string; variant_label: string | null; qty: number }>()).data : null;
+  const preview = await requestPreview(supabase, item?.product_id);
   const onlinePayments = order?.payment_state === "unpaid" && !order.cancelled_at && await samplePaymentReady();
 
   return (
@@ -35,6 +40,9 @@ export default async function SampleDonePage({ searchParams }: { searchParams: P
         <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample order</div>
         <h1 className="text-heading">{order ? order.order_number : "Order not found"}</h1>
       </div>
+      {item && <div className="mt-4"><ProductSummary title={item.title_snapshot} image={preview?.image}>
+        <span>Qty {item.qty}</span><span>{item.variant_label}</span>
+      </ProductSummary></div>}
       <div className="mt-4">
         {order ? (
           <SampleDone

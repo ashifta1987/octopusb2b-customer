@@ -251,10 +251,10 @@ export type QuoteListItem = Pick<
  * select so the price tiers can be looked up.
  */
 export type QuoteCartLine = QuoteListItem & {
-  products: Pick<Row<"products">, "title" | "slug" | "image_url" | "unit" | "moq" | "incoterm"> | null;
+  products: Pick<Row<"products">, "title" | "slug" | "image_url" | "description" | "unit" | "moq" | "incoterm"> | null;
 };
 export const QUOTE_CART_COLUMNS =
-  "id, seq, product_id, quantity, notes, target_price_minor, customisation, saved_for_later, products(title, slug, image_url, unit, moq, incoterm)";
+  "id, seq, product_id, quantity, notes, target_price_minor, customisation, saved_for_later, products(title, slug, image_url, description, unit, moq, incoterm)";
 
 export type PledgeRow = Pick<Row<"pool_pledges">, "id" | "pool_id" | "qty" | "status" | "joined_at">;
 export const PLEDGE_COLUMNS = "id, pool_id, qty, status, joined_at";

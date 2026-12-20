@@ -50,10 +50,10 @@ export default async function BrandNewPage({ searchParams }: { searchParams: Pro
      colours:j.colours??"",notes:(j.note??"").replace(/^Target unit price \(USD\) [\d.]+(?:\r?\n|$)/,"")
     };
   }
-  let product: { id: string; title: string; image_url:string|null } | null = null;
+  let product: { id: string; title: string; image_url:string|null; description:string|null } | null = null;
   if (UUID.test(productParam)) {
-    const { data } = await supabase.from("products").select("id, title, image_url").eq("id", productParam).maybeSingle()
-      .returns<{ id: string; title: string; image_url:string|null } | null>();
+    const { data } = await supabase.from("products").select("id, title, image_url, description").eq("id", productParam).maybeSingle()
+      .returns<{ id: string; title: string; image_url:string|null; description:string|null } | null>();
     product = data ?? null;
   }
 

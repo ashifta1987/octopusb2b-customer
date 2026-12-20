@@ -33,10 +33,10 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
     const [p, t] = await Promise.all([
       supabase
         .from("products")
-        .select("id, title, moq, unit, incoterm")
+        .select("id, title, image_url, description, moq, unit, incoterm")
         .eq("id", productParam)
         .maybeSingle()
-        .returns<Pick<ProductDetail, "id" | "title" | "moq" | "unit" | "incoterm"> | null>(),
+        .returns<Pick<ProductDetail, "id" | "title" | "image_url" | "description" | "moq" | "unit" | "incoterm"> | null>(),
       supabase
         .from("price_tiers")
         .select("min_qty, unit_price_usd_cents")
