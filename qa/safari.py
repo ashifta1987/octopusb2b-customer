@@ -8,7 +8,17 @@ with Safari() as driver:
     driver.set_window_size(1440,900)
     for path in ['sign-in?from=website','sign-in','octo','products','dropship-catalogue','sourcing','dropshipping','turnkey','search','cart', 'performance']:
         driver.get(os.getenv("BASE_URL","https://app.octopusb2b.com")+"/"+path)
-        WebDriverWait(driver,20).until(lambda d:d.find_elements(By.CSS_SELECTOR,'main,h1,input[type=email]'))
+        # The previous page can still have a main element while Safari follows
+        # the catalogue alias and website redirects. Wait for the destination first.
+        expected = (urlparse(os.getenv("BASE_URL","https://app.octopusb2b.com")).hostname
+                    if path == "sign-in?from=website" else "www.hostoctopus.com")
+        try:
+            WebDriverWait(driver,20).until(lambda d: urlparse(d.current_url).hostname == expected
+                and d.execute_script("return document.readyState") == "complete"
+                and d.find_elements(By.CSS_SELECTOR,'main,h1,input[type=email]'))
+        except Exception:
+            print("Safari navigation", path, "expected", expected, "reached", urlparse(driver.current_url).hostname)
+            raise
         assert not driver.execute_script("return document.documentElement.scrollWidth>innerWidth"),path
         body=driver.execute_script("return document.body.innerText")
         host = urlparse(driver.current_url).hostname
