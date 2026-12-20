@@ -63,13 +63,13 @@ export function preloadShell() {
   void loadShell().catch(() => {});
 }
 
-export async function Shell({ children, signInHref }: { children: React.ReactNode; signInHref?: string }) {
+export async function Shell({ children, signInHref, compactMobile }: { children: React.ReactNode; signInHref?: string; compactMobile?: boolean }) {
   const {user,orgIds,membership,badge,status,selections} = await loadShell();
   return (
     <div className="relative flex min-h-screen">
       <Sidebar key={user ? "member" : "guest"} signedIn={Boolean(user)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar uid={user?.id} badge={badge}
+        <TopBar compactMobile={compactMobile} uid={user?.id} badge={badge}
           role={membership?.data?.member_role?.replaceAll("_"," ") ?? (orgIds.length>1 ? "Multiple companies" : undefined)}
           signInHref={signInHref}
           email={user?.email}

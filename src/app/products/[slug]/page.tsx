@@ -1,6 +1,6 @@
 import { getUser } from "@/lib/viewer";
-import {Photo} from "@/components/catalogue/Photo";
-import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
+import { Photo } from "@/components/catalogue/Photo";
+import { ProductLists, ProductActions } from "@/components/catalogue/Selection";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Chip } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, Muted, PlainText } from "@/components/detail";
@@ -22,6 +22,9 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PriceBox } from "./PriceBox";
+import { Gallery } from "./Gallery";
+import { productCopy } from "./product-copy";
+import styles from "./sourcing.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +59,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   preloadShell();
   const { slug } = await params;
   const key = decodeURIComponent(slug);
-  const [supabase,viewer] = await Promise.all([createClient(),getUser()]);
+  const [supabase, viewer] = await Promise.all([createClient(), getUser()]);
 
   // Public read. RLS shows only live, unarchived products from live suppliers.
   const { data: product, error } = await supabase
@@ -136,250 +139,257 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const incoterm = product.incoterm?.trim() || null;
   const unit = product.unit || "pcs";
 
-  return (
-    <Shell>
-      <Breadcrumb
-        items={[
-          { label: "Sourcing catalogue", href: "/products" },
-          ...(category.data ? [{ label: category.data.name }] : []),
-          { label: product.title },
-        ]}
-      />
+  const copy = productCopy(product.description, Boolean(specs.data?.length));
+  const specifications = specs.data?.length ? specs.data : copy.specs;
+  const packing = [
+    { label: "Product size", value: product.product_size_mm },
+    { label: "Colour box", value: product.colour_box_mm },
+    { label: "Master carton", value: product.carton_size_mm },
+    { label: "Qty / carton", value: product.qty_per_carton },
+    { label: "Gross weight", value: product.gross_weight },
+    { label: "Net weight", value: product.net_weight },
+  ].filter((row) => row.value != null && String(row.value).trim());
+  const sampleHref = `/support/new?sample=${encodeURIComponent(product.id)}&item=${encodeURIComponent(product.title.slice(0, 95))}`;
 
-      <div className="flex flex-wrap items-center justify-between"><ProductActions id={"w:"+product.id} view/><ProductLists/></div>
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
-        {/* Left: pictures, seller panel, packing */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="overflow-hidden rounded-card border border-line bg-white">
-            <div className="relative aspect-square bg-[#F1F3F7]">
-              {images[0] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <Photo hero src={images[0].url} alt={images[0].alt} className="h-full w-full object-contain" />
-              ) : (
-                <div className="flex h-full items-center justify-center text-[12px] text-[#6B7280]">
-                  Product photograph
-                </div>
+  return (
+    <Shell compactMobile>
+      <div className={styles.product}>
+        <div className={styles.toolbar}>
+          <Breadcrumb
+            items={[
+              { label: "Sourcing", href: "/sourcing" },
+              ...(category.data ? [{ label: category.data.name }] : []),
+            ]}
+          />
+          <ProductActions id={"w:" + product.id} view />
+        </div>
+
+        <div className={styles.overview}>
+          <div className={styles.visuals}>
+            <Gallery
+              key={product.id}
+              ready={Boolean(product.ready_to_ship)}
+              images={images.filter((im, i) => images.findIndex((x) => x.url === im.url) === i).slice(0, 11)}
+            />
+            <div className={styles.seller}>
+              <details>
+                <summary>Who you buy from</summary>
+                <Facts
+                  cols={1}
+                  rows={[
+                    { label: "Seller", value: "Octopus, as principal" },
+                    { label: "Made by", value: "A factory in our network — named with your quote" },
+                    { label: "Manufacturing country", value: product.origin_country },
+                    { label: "Payment", value: "See the quote and invoice for payment terms." },
+                  ]}
+                />
+              </details>
+              {packing.length > 0 && (
+                <details>
+                  <summary>Packing and dimensions</summary>
+                  <Facts rows={packing} />
+                </details>
               )}
-              <div className="absolute left-3 top-3 flex gap-1.5">
-                {product.ready_to_ship && <Chip tone="green">Ready to ship</Chip>}
-              </div>
+              <details>
+                <summary>Order and payment terms</summary>
+                <aside className="rounded-card border border-line bg-[#FAFBFC] p-4">
+                  <p className="mt-1.5 text-[13px] leading-5 text-[#374151]">
+                    Octopus is the seller on every order. We buy from the factory and sell to you, so your
+                    invoice, payment and any claim run through Octopus. Review the deposit and total on your
+                    quote. Request payment instructions from the order page.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5 text-[10.5px] font-semibold tracking-wide text-[#3F3F46]">
+                    {[
+                      incoterm ? `${incoterm} · INCOTERMS 2020` : null,
+                      "HONG KONG LAW",
+                      "HKIAC ARBITRATION",
+                      "WALLET PREPAYMENT",
+                    ]
+                      .filter(Boolean)
+                      .map((b) => (
+                        <span key={b} className="rounded-full border border-line bg-white px-2 py-0.5">
+                          {b}
+                        </span>
+                      ))}
+                  </div>
+                </aside>
+              </details>
             </div>
-            {images.length > 1 && (
-              <div className="grid grid-cols-5 gap-2 p-2">
-                {images.slice(1, 11).map((im, i) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <Photo
-                    key={i}
-                    src={im.url}
-                    alt={im.alt}
-                    loading="lazy"
-                    className="aspect-square w-full rounded-control border border-line object-cover"
-                  />
+          </div>
+          <div className={styles.order}>
+            <h1 className={styles.title}>{product.title}</h1>
+            <Card title="Price by quantity" className={styles.pricing} aside={incoterm || "Factory terms"}>
+              <PriceBox
+                guest={!viewer}
+                productId={product.id}
+                sampleHref={sampleHref}
+                tiers={priceTiers}
+                moq={product.moq}
+                unit={unit}
+                fromCents={product.min_price_usd_cents}
+              />
+              <div className={styles.facts}>
+                <Facts
+                  cols={4}
+                  rows={[
+                    // BRIEF §6: read products.incoterm, "—" when null, never default to FOB.
+                    { label: "Incoterm", value: incoterm },
+                    {
+                      label: "Lead time",
+                      value: product.lead_time_days ? `About ${product.lead_time_days} days` : "Not set",
+                    },
+                    {
+                      label: "HS code",
+                      value: product.hs_code ? (
+                        <>
+                          {product.hs_code}
+                          {hsShort && (
+                            <span className="block text-[11px] font-normal text-[#854D0E]">
+                              Short code — to be confirmed for your destination
+                            </span>
+                          )}
+                        </>
+                      ) : null,
+                    },
+                    { label: "Ships from", value: product.origin_country },
+                  ]}
+                />
+              </div>
+            </Card>
+
+            <details className={styles.options}>
+              <summary>More ways to order</summary>
+              <div>
+                {[
+                  {
+                    title: "Join an MOQ pool",
+                    href: `/pools?product=${product.id}`,
+                    sub: "Share the factory minimum with other buyers.",
+                  },
+                  {
+                    title: "Make My Brand",
+                    href: `/brand/new?product=${product.id}`,
+                    sub: "Add your logo, box and instructions.",
+                  },
+                  {
+                    title: "Private dropshipping",
+                    href: `/dropship/new?product=${product.id}&private=1`,
+                    sub: "Store your own stock in our warehouse.",
+                  },
+                  {
+                    title: "Dropshipping",
+                    href: `/dropship/new?product=${product.id}`,
+                    sub: "Sell from stock we hold in China.",
+                  },
+                ].map(({ title, href, sub }) => (
+                  <Link key={href} href={href} className="block">
+                    <strong>{title} →</strong>
+                    <span>{sub}</span>
+                  </Link>
                 ))}
+              </div>
+            </details>
+            {viewer && (
+              <div className={styles.lists}>
+                <ProductLists />
               </div>
             )}
           </div>
+        </div>
+        <nav aria-label="Product sections" className={styles.sections}>
+          {[
+            ["#details", "Overview"],
+            ["#specifications", "Specs"],
+            ["#shipping", "Shipping"],
+            ["#similar", "Similar"],
+          ].map(([href, label]) => (
+            <a key={href} href={href} className="inline-flex justify-center items-center">
+              {label}
+            </a>
+          ))}
+        </nav>
 
-          <Card title="Who you buy from">
-            <Facts
-              cols={1}
-              rows={[
-                { label: "Seller", value: "Octopus, as principal" },
-                { label: "Made by", value: "A factory in our network — named with your quote" },
-                { label: "Manufacturing country", value: product.origin_country },
-                { label: "Payment", value: "See the quote and invoice for payment terms." },
-              ]}
-            />
+        <div className={styles.description}>
+          <Card id="details" title="Product overview">
+            {copy.overview ? (
+              <PlainText text={copy.overview} />
+            ) : (
+              <Muted>
+                {specifications.length
+                  ? "See the product specifications below."
+                  : "Ask for product details with your quote."}
+              </Muted>
+            )}
           </Card>
-
-          <Card title="Carton and logistics">
-            <Facts
-              rows={[
-                { label: "Product size", value: product.product_size_mm },
-                { label: "Colour box", value: product.colour_box_mm },
-                { label: "Master carton", value: product.carton_size_mm },
-                { label: "Qty / carton", value: product.qty_per_carton },
-                { label: "Gross weight", value: product.gross_weight },
-                { label: "Net weight", value: product.net_weight },
-              ]}
-            />
+          <Card id="specifications" title="Specifications">
+            {specifications.length > 0 ? (
+              <Facts cols={2} rows={specifications.map((s) => ({ label: s.name, value: s.value }))} />
+            ) : (
+              <Muted>Specifications come with the quote.</Muted>
+            )}
           </Card>
         </div>
 
-        {/* Right: title, price, paths, structure */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <div>
-            <h1 className="text-[19px] leading-7 font-bold text-heading">{product.title}</h1>
+        <section id="shipping" className="mt-6">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="text-[15px] font-[650] text-heading">International shipping terms</h2>
           </div>
-
-          <Card title="Price by quantity" aside="Factory terms">
-            <PriceBox
-              guest={!viewer}
-              productId={product.id}
-              tiers={priceTiers}
-              moq={product.moq}
-              unit={unit}
-              fromCents={product.min_price_usd_cents}
-            />
-            <div className="mt-4 border-t border-line pt-3">
-              <Facts
-                cols={4}
-                rows={[
-                  { label: "Minimum order", value: `${product.moq.toLocaleString()} ${unit}` },
-                  // BRIEF §6: read products.incoterm, "—" when null, never default to FOB.
-                  { label: "Incoterm", value: incoterm },
-                  {
-                    label: "Lead time",
-                    value: product.lead_time_days ? `About ${product.lead_time_days} days` : "Not set",
-                  },
-                  {
-                    label: "HS code",
-                    value: product.hs_code ? (
-                      <>
-                        {product.hs_code}
-                        {hsShort && (
-                          <span className="block text-[11px] font-normal text-[#854D0E]">
-                            Short code — to be confirmed for your destination
-                          </span>
-                        )}
-                      </>
-                    ) : null,
-                  },
-                  { label: "Packing", value: product.qty_per_carton },
-                  { label: "Ships from", value: product.origin_country },
-                ]}
-              />
-            </div>
-          </Card>
-
-          <Card title="Other ways to request it" aside="Every path is a request — nothing is bought at a listed price">
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { t: "Request a sample", tag: "Evaluate first", tone: "grey", href: `/support/new?sample=${encodeURIComponent(product.id)}&item=${encodeURIComponent(product.title.slice(0,95))}`, sub: "Check the product before you commit to a run" },
-                { t: "Request an MOQ pool", tag: "Below MOQ", tone: "amber", href: `/pools?product=${product.id}`, sub: "Factory price by sharing a run with other buyers" },
-                { t: "Request Make My Brand", tag: "OEM / logo", tone: "blue", href: `/brand/new?product=${product.id}`, sub: "Logo, box and manual produced with the run" },
-                { t: "Request private dropshipping", tag: "Your own stock", tone: "blue", href: `/dropship/new?product=${product.id}&private=1`, sub: "Your own stock in our warehouse, sold only by you" },
-                { t: "Request dropshipping", tag: "We hold the stock", tone: "blue", href: `/dropship/new?product=${product.id}`, sub: "White-label from Foshan, no stock of your own" },
-              ].map((p) => (
-                <Link
-                  key={p.t}
-                  href={p.href}
-                  className="rounded-card border border-line bg-white px-3.5 py-3 hover:border-primary"
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {TERMS.map((t) => {
+              const mine = incoterm?.toUpperCase() === t.code;
+              return (
+                <article
+                  key={t.code}
+                  className={`rounded-card border bg-white p-4 ${mine ? "border-primary" : "border-line"}`}
                 >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-heading">{p.t}</span>
-                    <Chip tone={p.tone as "grey" | "amber" | "blue"}>{p.tag}</Chip>
-                  </span>
-                  <span className="mt-1 block text-[12px] text-[#6B7280]">{p.sub}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-bold text-heading">{t.code}</span>
+                    {mine && <Chip tone="blue">This product</Chip>}
+                  </div>
+                  <h3 className="mt-1 text-[13px] font-semibold text-heading">{t.name}</h3>
+                  <p className="mt-1 text-[12px] leading-5 text-[#6B7280]">{t.body}</p>
+                </article>
+              );
+            })}
+          </div>
+          {!incoterm && (
+            <p className="mt-2 text-[12px] text-[#6B7280]">
+              This factory has not set an Incoterm on the listing yet. It is confirmed on your quote.
+            </p>
+          )}
+        </section>
+
+        <section id="similar" className="mt-6 pb-4">
+          <h2 className="mb-3 text-[15px] font-[650] text-heading">Similar products</h2>
+          {similar.data && similar.data.length > 0 ? (
+            <div className={styles.similar}>
+              {similar.data.map((p) => (
+                <Link
+                  key={p.id}
+                  href={`/sourcing/${p.slug ?? p.id}`}
+                  className="flex flex-col items-stretch overflow-hidden rounded-card border border-line bg-white hover:border-primary"
+                >
+                  <div className="aspect-square bg-[#F1F3F7]">
+                    {p.image_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <Photo src={p.image_url} alt="" className="h-full w-full object-contain" loading="lazy" />
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <div className="line-clamp-2 text-[13px] font-semibold text-heading">{p.title}</div>
+                    <div className="mt-1 flex justify-between text-[11px] text-[#6B7280]">
+                      <span>MOQ {p.moq.toLocaleString()}</span>
+                      <span>{p.incoterm ?? "—"}</span>
+                    </div>
+                  </div>
                 </Link>
               ))}
             </div>
-          </Card>
-
-          <aside className="rounded-card border border-line bg-[#FAFBFC] p-4">
-            <h3 className="text-[14px] font-[650] text-heading">How the order is structured</h3>
-            <p className="mt-1.5 text-[13px] leading-5 text-[#374151]">
-              Octopus is the seller on every order. We buy from the factory and sell to you, so your invoice,
-              payment and any claim run through Octopus. Review the deposit and total on your quote. Request payment instructions from the order page.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1.5 text-[10.5px] font-semibold tracking-wide text-[#3F3F46]">
-              {[incoterm ? `${incoterm} · INCOTERMS 2020` : null, "HONG KONG LAW", "HKIAC ARBITRATION", "WALLET PREPAYMENT"]
-                .filter(Boolean)
-                .map((b) => (
-                  <span key={b} className="rounded-full border border-line bg-white px-2 py-0.5">
-                    {b}
-                  </span>
-                ))}
-            </div>
-          </aside>
-        </div>
-      </div>
-
-      <nav aria-label="Product sections" className="mt-6 flex gap-0.5 border-b border-line">
-        {[
-          ["#details", "Details"],
-          ["#specifications", "Specifications"],
-          ["#shipping", "Shipping and duties"],
-          ["#similar", "Similar products"],
-        ].map(([href, label]) => (
-          <a key={href} href={href} className="px-[13px] py-[9px] text-[13px] text-[#6B7280] hover:text-heading">
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      <div className="mt-4 grid grid-cols-2 gap-4">
-        <Card id="details" title="Product overview">
-          {product.description ? <PlainText text={product.description} /> : <Muted>No description from the factory yet.</Muted>}
-        </Card>
-        <Card id="specifications" title="Specifications">
-          {specs.data && specs.data.length > 0 ? (
-            <Facts cols={2} rows={specs.data.map((s) => ({ label: s.name, value: s.value }))} />
           ) : (
-            <Muted>Specifications come with the quote.</Muted>
+            <Muted>No similar products listed yet.</Muted>
           )}
-        </Card>
+        </section>
       </div>
-
-      <section id="shipping" className="mt-6">
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-[15px] font-[650] text-heading">International shipping terms</h2>
-        </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {TERMS.map((t) => {
-            const mine = incoterm?.toUpperCase() === t.code;
-            return (
-              <article
-                key={t.code}
-                className={`rounded-card border bg-white p-4 ${mine ? "border-primary" : "border-line"}`}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-bold text-heading">{t.code}</span>
-                  {mine && <Chip tone="blue">This product</Chip>}
-                </div>
-                <h3 className="mt-1 text-[13px] font-semibold text-heading">{t.name}</h3>
-                <p className="mt-1 text-[12px] leading-5 text-[#6B7280]">{t.body}</p>
-              </article>
-            );
-          })}
-        </div>
-        {!incoterm && (
-          <p className="mt-2 text-[12px] text-[#6B7280]">
-            This factory has not set an Incoterm on the listing yet. It is confirmed on your quote.
-          </p>
-        )}
-      </section>
-
-      <section id="similar" className="mt-6 pb-4">
-        <h2 className="mb-3 text-[15px] font-[650] text-heading">Similar products</h2>
-        {similar.data && similar.data.length > 0 ? (
-          <div className="grid catalogue-grid gap-4">
-            {similar.data.map((p) => (
-              <Link
-                key={p.id}
-                href={`/products/${p.slug ?? p.id}`}
-                className="flex flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary"
-              >
-                <div className="aspect-square bg-[#F1F3F7]">
-                  {p.image_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <Photo src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" />
-                  )}
-                </div>
-                <div className="p-3">
-                  <div className="line-clamp-2 text-[13px] font-semibold text-heading">{p.title}</div>
-                  <div className="mt-1 flex justify-between text-[11px] text-[#6B7280]">
-                    <span>MOQ {p.moq.toLocaleString()}</span>
-                    <span>{p.incoterm ?? "—"}</span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <Muted>No similar products listed yet.</Muted>
-        )}
-      </section>
     </Shell>
   );
 }
