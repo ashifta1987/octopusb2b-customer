@@ -53,14 +53,15 @@ export async function publicDetails(id:string) {
 
 export function Availability({item}:{item?:Stock}) {
   if (!item) return null;
+  const clear = item.qc_passed !== false;
   const labels = [
     [item.own_units==null?"Supplier stock":"Own stock: "+item.own_units.toLocaleString("en-US"),(item.own_units??0)>0],
     [item.qc_passed==null?"QC pending verification":item.qc_passed?"QC passed":"QC failed",item.qc_passed===true],
-    [item.ready_to_ship?"Ready to ship":"Not ready to ship",item.ready_to_ship],
-    [item.samples_available?"Samples available":"Samples unavailable",item.samples_available],
+    [clear && item.ready_to_ship?"Ready to Ship":"Not ready to ship",clear && item.ready_to_ship],
+    [clear && item.samples_available?"Samples available":"Samples unavailable",clear && item.samples_available],
   ] as const;
   return <ul className="cc-stock" aria-label="Warehouse availability">{labels.map(([label,yes])=>
-    <li key={label} data-confirmed={yes}><span aria-hidden>{yes?"✓":"–"}</span>{label}</li>)}</ul>;
+    <li key={label} data-ready={label==="Ready to Ship"} data-confirmed={yes}><span aria-hidden>{yes?"✓":"–"}</span>{label}</li>)}</ul>;
 }
 
 export function ParcelFacts({info}:{info?:PackageInfo}) {

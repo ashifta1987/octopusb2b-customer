@@ -300,7 +300,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
                   {p.incoterm && <span>{p.incoterm}</span>}
                   {!!p.lead_time_days && <span>{p.lead_time_days} days</span>}
                 </div>}
-                <strong className="cc-open">View bulk pricing <span aria-hidden>↗</span></strong>
+                <strong className="cc-open">View product <span aria-hidden>↗</span></strong>
               </Link>
               <ProductActions id={"w:"+p.id}/>
             </article>
