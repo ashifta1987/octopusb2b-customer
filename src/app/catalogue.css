@@ -246,7 +246,7 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
   border-inline-start-color: var(--journey);
 }
 .customer-content[data-journey] :is(.customer-title h1,h1.text-heading,h2.text-heading) {color:var(--journey)}
-.service-nav,.commerce-steps {
+.commerce-steps {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:4px;
@@ -256,7 +256,7 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
   border:1px solid var(--color-line);
   border-radius:10px;
 }
-.customer-content .service-nav a,.commerce-steps li {
+.commerce-steps li {
   display:flex;
   align-items:center;
   justify-content:center;
@@ -268,8 +268,6 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
   gap:7px;
   text-align:center;
 }
-.service-nav a {background:color-mix(in srgb,var(--catalogue-title) 7%,white)}
-.customer-content .service-nav a:is([aria-current],:hover) {background:var(--catalogue-title);color:white}
 .commerce-steps span {display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#edf2f8;font-size:12px}
 .commerce-steps li[aria-current] {background:var(--wash);color:var(--journey)}
 .commerce-steps li[aria-current] span {background:var(--journey);color:white}
@@ -295,9 +293,24 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
   .sample-pricing > aside {position:sticky;top:16px}
 }
 @container workspace (max-width:510px) {
-  .service-nav {grid-template-columns:1fr 1.4fr 1fr}
-  .customer-content .service-nav a,.commerce-steps li {font-size:12px;gap:4px}
+  .commerce-steps li {font-size:12px;gap:4px}
 }
 @container workspace (max-width:360px) {
   .commerce-steps li {flex-direction:column;padding:5px 0}
+}
+
+.customer-content .catalogue-links {grid-template-columns:repeat(3,minmax(0,1fr))}
+.customer-content :is(.portal-task,.catalogue-links a)[data-catalogue-title] {
+  background:color-mix(in srgb,var(--catalogue-title) 6%,white);
+  border-color:color-mix(in srgb,var(--catalogue-title) 22%,white);
+}
+.customer-content .portal-task[data-catalogue-title] :is(strong,span:first-child),
+.customer-content .catalogue-links a[data-catalogue-title] span:first-child {color:var(--catalogue-title)}
+.customer-content .catalogue-links a[data-catalogue-title][aria-current] {background:var(--catalogue-title)}
+.customer-content .catalogue-links a[data-catalogue-title][aria-current] span {color:white}
+.customer-content :is(.portal-task,.catalogue-links a)[data-catalogue-title]:hover {box-shadow:inset 0 0 0 1px var(--catalogue-title)}
+@container workspace (max-width:480px) {
+  .customer-content .catalogue-links {grid-template-columns:1.2fr 1fr 1fr}
+  .customer-content .catalogue-links a {white-space:normal;text-align:center}
+  .customer-content .portal-task:last-child {grid-column:1/-1}
 }

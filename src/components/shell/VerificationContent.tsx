@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { CatalogueSwitcher } from "@/components/catalogue/parts";
 import { usePathname } from "next/navigation";
 import { useRef, type SyntheticEvent } from "react";
 import { verificationNotice } from "./verification-notice";
 
 const catalogues = [
-  { key: "sourcing", name: "Sourcing", href: "/sourcing", match: /^\/(sourcing|products|cart|rfq|quotes)(\/|$)/ },
-  { key: "dropshipping", name: "Dropshipping", href: "/dropshipping", match: /^\/(dropship|dropshipping|dropship-catalogue)(\/|$)/ },
-  { key: "turnkey", name: "Turnkey", href: "/turnkey", match: /^\/(turnkey|turnkey-projects)(\/|$)/ },
+  { key: "sourcing", match: /^\/(sourcing|products|cart|rfq|quotes)(\/|$)/ },
+  { key: "dropshipping", match: /^\/(dropship|dropshipping|dropship-catalogue)(\/|$)/ },
+  { key: "turnkey", match: /^\/(turnkey|turnkey-projects)(\/|$)/ },
 ];
 
 export function VerificationContent({ status, owner, children }: {
@@ -16,7 +17,7 @@ export function VerificationContent({ status, owner, children }: {
 }) {
   const path = usePathname();
   const section = catalogues.find(c => c.match.test(path));
-  const showCatalogues = /^\/(dashboard|octo|search|products|sourcing|dropshipping|dropship-catalogue|turnkey|dropship|requests|quotes|orders|turnkey-projects|cart)\/?$/.test(path);
+  const showCatalogues = /^\/(dashboard|search|dropship|requests|quotes|orders|turnkey-projects|cart)\/?$/.test(path);
   const dialog = useRef<HTMLDialogElement>(null);
   const notice = status ? verificationNotice(status, owner) : null;
 
@@ -41,16 +42,7 @@ export function VerificationContent({ status, owner, children }: {
       </div>
       {action}
     </section>}
-    {showCatalogues && (
-      <nav aria-label="Shop by service" className="service-nav">
-        {catalogues.map(c => (
-          <Link key={c.key} href={c.href} prefetch={false} data-catalogue-title={c.key}
-            aria-current={section === c && [c.href, "/products", "/dropship-catalogue"].includes(path) ? "page" : undefined}>
-            {c.name}
-          </Link>
-        ))}
-      </nav>
-    )}
+    {showCatalogues && <div className="mb-4"><CatalogueSwitcher /></div>}
     {children}
     {notice && <dialog ref={dialog} aria-labelledby="verification-heading" aria-describedby="verification-body"
       className="fixed inset-0 m-auto w-[min(92vw,440px)] rounded-lg border border-slate-200 bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50">

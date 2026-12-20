@@ -3,15 +3,15 @@ import Link from "next/link";
 /** Shared pieces of the three catalogue pages (sourcing, dropship, turnkey). */
 
 const CATALOGUES = [
-  { key: "sourcing", label: "Product sourcing", href: "/sourcing", note: "Wholesale prices and factory quotes" },
   { key: "dropship", label: "Dropshipping", href: "/dropshipping", note: "Live freight and store imports" },
+  { key: "sourcing", label: "Product sourcing", href: "/sourcing", note: "Wholesale prices and factory quotes" },
   { key: "turnkey", label: "Business setup", href: "/turnkey", note: "Equipment and complete projects" },
 ] as const;
 
 export type CatalogueKey = (typeof CATALOGUES)[number]["key"];
 
 /** Catalogue links stack when the available workspace is narrow. */
-export function CatalogueSwitcher({ active }: { active: CatalogueKey }) {
+export function CatalogueSwitcher({ active }: { active?: CatalogueKey }) {
   return (
     <nav
       aria-label="Catalogues"
@@ -23,6 +23,7 @@ export function CatalogueSwitcher({ active }: { active: CatalogueKey }) {
           <Link
             key={c.key} prefetch={false}
             href={c.href}
+            data-catalogue-title={c.key === "dropship" ? "dropshipping" : c.key}
             aria-current={on ? "page" : undefined}
             className={[
               "flex min-h-12 min-w-0 flex-col justify-center gap-1 rounded-control px-1 py-2 text-center sm:px-3 sm:text-left",

@@ -348,7 +348,6 @@
     color:white;background:var(--journey);border-color:var(--journey);
   }
   .customer-content .customer-title :is(a,button).bg-primary:hover {filter:brightness(.92)}
-  .customer-content .service-nav a {white-space:normal}
   .customer-content .journey-note[href] {display:flex}
   @container workspace (min-width:840px) { .customer-content .sample-pricing a[href="#sample-total"] {display:none} }
   @container workspace (min-width:880px) { .customer-content a[href="#checkout-summary"] {display:none} }
