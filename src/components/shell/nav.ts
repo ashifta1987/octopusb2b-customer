@@ -51,16 +51,39 @@ export const NAV: NavGroup[] = [
   ] },
   { group: "Support", items: [
     { href: "/support", label: "Support requests" },
+    { href: "/help", label: "Help and FAQs" },
     { href: "/documents", label: "Documents" },
     { href: "/notifications", label: "Notifications" },
     { href: "/performance", label: "Performance" },
   ] },
 ];
+const keywords: Record<string,string> = {
+  "/verification": "kyc identity",
+  "/wallet": "balance top up statement",
+  "/pay": "payment due",
+  "/shipments": "shipping calculator freight rates tracking",
+  "/warehouse": "inbound stock inventory",
+  "/requests": "rfq history",
+  "/settings/team": "members invite invitations",
+  "/dropship": "dropship store listings import",
+  "/turnkey": "turnkey projects",
+  "/turnkey-projects": "turnkey enquiries",
+  "/plan": "billing plan",
+  "/support": "tickets help",
+  "/cart": "rfq",
+  "/sample": "samples",
+};
+
+export function matchesPage(item: NavItem, group: string | null, query: string) {
+  const text = [item.label,group,item.href.replace(/[/-]/g," "),keywords[item.href]].join(" ").toLowerCase();
+  return query.toLowerCase().trim().split(/\s+/).every(word => text.includes(word));
+}
+
 const modules = NAV.flatMap(g => g.items).sort((a,b)=>b.href.length-a.href.length);
 export const SECTION: Record<string,{label:string;href:string}> = Object.fromEntries(modules.map(m=>[m.href,m]));
 export const PINNED = ["/octo","/dashboard","/sourcing","/quotes","/orders","/wallet"].map(p=>SECTION[p]);
 export function sectionFor(path:string) {
-  const aliases:Record<string,string> = {"/rfq":"/requests","/products":"/sourcing","/dropship-catalogue":"/dropshipping","/account/invitations":"/settings/team","/help":"/support","/terms":"/settings","/verify-account":"/settings/security"};
+  const aliases:Record<string,string> = {"/rfq":"/requests","/products":"/sourcing","/dropship-catalogue":"/dropshipping","/account/invitations":"/settings/team","/terms":"/settings","/verify-account":"/settings/security"};
   const first = Object.keys(aliases).find(k=>path===k||path.startsWith(k+"/"));
   if(first)return SECTION[aliases[first]];
   if(path==="/search")return {href:path,label:"Search"};

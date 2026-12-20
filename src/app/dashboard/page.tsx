@@ -305,7 +305,7 @@ export default async function Dashboard({
           <h2 className="text-lg font-bold">Next steps for {name(org)}</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {(priorities.length?priorities:[
-              {label:"Browse products",href:"/products",count:0},
+              {label:"Browse products",href:"/sourcing",count:0},
               {label:"Request a quote",href:"/rfq",count:0},
               {label:"Manage my store",href:"/dropship",count:0}
             ]).map(item=><Link key={item.href} href={item.href} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm font-semibold hover:bg-indigo-50">

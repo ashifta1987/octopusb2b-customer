@@ -182,7 +182,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
             {lines.map((l) => (
               <tr key={l.id}>
                 <td>
-                  <div className="min-w-44"><ProductSummary compact title={l.title_snapshot} image={photos.get(l.product_id ?? "")} href={`/dropship-catalogue/${l.product_id}`} /></div>
+                  <div className="min-w-44"><ProductSummary compact title={l.title_snapshot} image={photos.get(l.product_id ?? "")} href={l.product_id ? `/dropshipping/${encodeURIComponent(l.product_id)}` : undefined} /></div>
                   <div className="text-[11px] text-[#6B7280]">
                     {l.model_no}
                     {l.variant_label && ` · ${l.variant_label}`}

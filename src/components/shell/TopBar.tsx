@@ -56,7 +56,7 @@ export function TopBar({
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
         </svg>
         <span className={`flex-1 truncate text-[13px] text-[#6B7280] ${uid ? "" : "hidden sm:block"}`}>
-          Search…
+          Search pages, products and orders…
         </span>
         {uid && <><kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>
         <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd></>}
@@ -70,8 +70,8 @@ export function TopBar({
 
       <details className={uid ? "relative" : "relative hidden md:block"}>
         <summary className="cursor-pointer list-none whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
-        <div className="absolute right-0 top-full z-40 mt-1 w-52 rounded-md border border-blue-200 bg-white p-1 shadow-md">
-          {[["/rfq","Request a quote"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/warehouse/shipment","Request shipment"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
+        <div className="absolute right-0 top-full z-40 mt-1 w-52 max-h-[70dvh] overflow-y-auto rounded-md border border-blue-200 bg-white p-1 shadow-md">
+          {[["/rfq","Request a quote"],["/sample","Order a sample"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/warehouse/shipment","Request shipment"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} prefetch={false} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
         </div>
       </details>
 

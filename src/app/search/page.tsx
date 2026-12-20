@@ -1,3 +1,4 @@
+import { NAV, matchesPage } from "@/components/shell/nav";
 import {customerProducts} from "@/lib/customer-products";
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
@@ -31,6 +32,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const kind = firstParam(sp.kind) ?? "";
   const { supabase, user, orgIds } = await getViewer();
   const hits: Hit[] = [];
+  const pages = user && q && !kind ? NAV.flatMap(group =>
+    group.items.filter(item => matchesPage(item,group.group,q))
+  ).slice(0,6) : [];
   let searchFailed=false;
 
   if (q) {
@@ -56,7 +60,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       if(r.error)searchFailed=true;
       if (r.error) console.error(`[search] ${n} failed:`, r.error.message);
     }
-    for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/sourcing/${p.slug??p.id}` });
+    for (const p of products.data ?? []) hits.push({ kind: "Product", title: p.title, sub: `MOQ ${p.moq.toLocaleString()} · ${p.incoterm ?? "—"}`, href: `/sourcing/${encodeURIComponent(p.slug || p.id)}` });
     for (const d of stock.data??[]) hits.push({kind:"Dropshipping",title:d.title,sub:"Stock, shipping and margin",href:"/dropshipping/"+encodeURIComponent(d.product_id)});
     for (const t of turnkey.data??[]) hits.push({kind:"Turnkey",title:t.title,sub:t.category??"Project",href:"/turnkey/"+encodeURIComponent(t.project_id)});
     for (const o of orders.data ?? []) hits.push({ kind: "Order", title: o.code, sub: o.title, href: `/orders/${encodeURIComponent(o.code)}` });
@@ -81,13 +85,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           type="search"
           autoFocus
           defaultValue={q}
-          placeholder="Search all catalogues, orders and documents"
+          placeholder="Find pages, products, orders and documents"
           className="h-10 min-w-0 flex-1 rounded-control border border-[#CBD2DC] bg-white px-3 text-[13px]"
         />
         <button type="submit" className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">
           Search
         </button>
       </Form>
+      {pages.length > 0 && <nav aria-label="Matching pages" className="mt-4 flex flex-wrap items-center gap-2">
+        <strong className="text-sm">Go to</strong>
+        {pages.map(item => <Link prefetch={false} key={item.href} href={item.href} className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-primary hover:bg-blue-50">{item.label}</Link>)}
+      </nav>}
       <TwoCol
         aside={
           <>
@@ -133,7 +141,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             />
             <ul className="rounded-card border border-line bg-white">
               {rows.length === 0 ? (
-                <li className="p-4 text-[13px] text-[#6B7280]">{searchFailed?"Some results could not load. Try again.":"Nothing matches. Try fewer words or check the spelling."}</li>
+                <li className="p-4 text-[13px] text-[#6B7280]">{searchFailed?"Some results could not load. Try again.":"No matching records. Try fewer words or check the spelling."}</li>
               ) : (
                 rows.map((h, i) => (
                   <li key={i} className="border-b border-[#EEF0F4] last:border-0">
@@ -150,7 +158,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             </ul>
           </>
         ) : (
-          <p className="text-[13px] text-[#6B7280]">Type a product name, an order or quote code, or a document number.</p>
+          <p className="text-[13px] text-[#6B7280]">Find a page by name, search for a product, or enter an order, quote or document number.</p>
         )}
       </TwoCol>
     </Shell>

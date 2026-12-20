@@ -55,6 +55,8 @@ function context(sp: Search) {
   }
   if (topic === "pricing") return {subject:"Pricing rule change",body:"Store address:\nRequested pricing changes:\n",category:"dropship"};
   if (topic === "channel") return { subject: "Connect a sales channel", body: "Store address:\n\n", category: "dropship" };
+  if (topic === "close") return { subject: "Help with account closure", body: "Please explain what I need to complete before closing my account.", category: "general" };
+  if (topic === "refund") return { subject: "Refund enquiry", body: "Order or invoice reference: ", category: "payment" };
   if (topic === "terms") return { subject: "Question about the terms", body: "", category: "general" };
   return { subject: "", body: "", category: "general" };
 }

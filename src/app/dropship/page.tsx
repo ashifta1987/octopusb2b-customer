@@ -33,7 +33,7 @@ export default async function DropshipStorePage() {
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
           <ButtonLink href="/integrations">Manage stores</ButtonLink>
-          <ButtonLink href="/dropship-catalogue" primary>
+          <ButtonLink href="/dropshipping" primary>
             Find products
           </ButtonLink>
         </>
@@ -96,7 +96,7 @@ export default async function DropshipStorePage() {
         <p className="mt-1 break-words text-sm text-slate-600">{channels.error?"Store status unavailable.":storeUrl?"Connected to "+shops[0].shop:shops.length?"Select the correct store before publishing.":"Connect your store on the Shopify page to publish."}</p>
         <ol className="mt-4 grid grid-cols-2 gap-2 @min-[760px]/workspace:grid-cols-4">
           {[
-            ["Choose products","Check landed cost","/dropship-catalogue"],
+            ["Choose products","Check landed cost","/dropshipping"],
             ["Import list","Review variants","/dropship/pushed?tab=import"],
             ["Pricing rules","Check margins","/dropship/pushed?tab=pricing"],
             [failed?"Resolve issues":"Linked products",failed?failed+" need review":"Check listing status","/dropship/pushed?tab="+(failed?"issues":"linked")]
@@ -217,7 +217,7 @@ export default async function DropshipStorePage() {
             <EmptyState
               title="No listings saved yet."
               body="Pick products from the dropship catalogue and push them to your store."
-              action={{ label: "Open the dropship catalogue", href: "/dropship-catalogue" }}
+              action={{ label: "Open the dropship catalogue", href: "/dropshipping" }}
             />
           ) : (
             <Table
@@ -227,9 +227,7 @@ export default async function DropshipStorePage() {
               {(listings.data ?? []).map((l) => (
                 <tr key={l.id}>
                   <td>
-                    <Link href={`/dropship-catalogue/${l.product_id}`} className="font-semibold text-primary">
-                      {l.title}
-                    </Link>
+                    {l.product_id ? <Link href={`/dropshipping/${encodeURIComponent(l.product_id)}`} className="font-semibold text-primary">{l.title}</Link> : l.title}
                   </td>
                   <td>{l.sync_price ? "Follows your pricing rule" : "Fixed"}</td>
                   <td>{l.sync_stock ? "On" : "Off"}</td>

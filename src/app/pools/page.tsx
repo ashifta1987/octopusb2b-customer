@@ -22,7 +22,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
   const product = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(ref) ? ref : "";
   const head = (
     <>
-      <PageHead title="Group buying" actions={<ButtonLink href="/products">Choose a product</ButtonLink>} />
+      <PageHead title="Group buying" actions={<ButtonLink href="/sourcing">Choose a product</ButtonLink>} />
       <Intro>
         Buy under a factory minimum by sharing one production run with other buyers, at the pool price. If you need
         only a handful, the dropship catalogue starts at 1 pc.
@@ -98,7 +98,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
                 Open one from any product in the sourcing catalogue. We publish it to other buyers and chase the fill.
               </p>
               <div className="mt-2">
-                <ButtonLink href="/products">Browse products</ButtonLink>
+                <ButtonLink href="/sourcing">Browse products</ButtonLink>
               </div>
             </Card>
           </>
@@ -120,7 +120,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
               <EmptyState
                 title={tab === "joined" ? "You haven’t joined a group order yet." : "No group orders here yet."}
                 body="Open a pool from any product to share a run with other buyers."
-                action={{ label: "Browse products", href: "/products" }}
+                action={{ label: "Browse products", href: "/sourcing" }}
               />
             ) : (
               <div className="rounded-card border border-line bg-white">

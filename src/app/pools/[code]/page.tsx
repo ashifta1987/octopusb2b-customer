@@ -110,7 +110,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
               <ProductSummary compact title={product.data?.title ?? "Product"} image={product.data?.image_url}
-                description={product.data?.description} href={product.data ? `/products/${product.data.slug}` : undefined} />
+                description={product.data?.description} href={product.data ? `/sourcing/${encodeURIComponent(product.data.slug || product.data.id)}` : undefined} />
               <div className="text-[12px] text-[#6B7280]">{pool.code}</div>
               <div className="mt-3 h-2 w-full rounded-full bg-[#EEF0F4]">
                 <div className="h-2 rounded-full bg-primary" style={{ width: `${pct(pool.filled_qty, pool.target_qty)}%` }} />
