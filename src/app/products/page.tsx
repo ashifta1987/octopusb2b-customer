@@ -1,4 +1,4 @@
-import { cardTitle, minimumOrder } from '@/lib/catalogue-copy';
+import { cardTitle, orderQuantity } from '@/lib/catalogue-copy';
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
 import {Photo} from "@/components/catalogue/Photo";
@@ -283,42 +283,26 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           action={{ label: "Request a quote", href: "/rfq" }}
         />
       ) : (
-        <div className="mt-4 grid catalogue-grid gap-4">
+        <div className="cc-grid mt-4">
           {products.map((p,i) => (
-            <article key={p.id} className="flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white hover:border-primary">
-            <Link prefetch={false}
-              href={`/sourcing/${p.slug ?? p.id}`}
-              className="flex grow flex-col overflow-hidden"
-            >
-              <div className="aspect-square bg-[#F1F3F7]">
-                {p.image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <Photo src={p.image_url} alt={p.title ?? ""} className="h-full w-full object-cover" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" />
-                ) : null}
-              </div>
-              <div className="flex flex-1 flex-col gap-1.5 p-3">
-                <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-heading" title={p.title}>{cardTitle(p.title)}</div>
-                <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+            <article key={p.id} className="cc-card">
+              <Link prefetch={false} href={`/sourcing/${p.slug ?? p.id}`} className="cc-main">
+                <div className="cc-photo">
+                  {p.image_url ? <Photo src={p.image_url} alt="" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" /> : "Photo unavailable"}
+                </div>
+                <h2>{cardTitle(p.title)}</h2>
+                <dl className="cc-terms">
+                  <div><dt>Price from</dt><dd>{p.min_price_usd_cents != null && p.min_price_usd_cents>0 ? money(p.min_price_usd_cents, "USD") : "On request"}</dd></div>
+                  <div><dt>Minimum order</dt><dd>{p.moq ? orderQuantity(p.moq,p.unit) : "On request"}</dd></div>
+                </dl>
+                {(p.ready_to_ship || p.incoterm || !!p.lead_time_days) && <div className="cc-flags">
                   {p.ready_to_ship && <Chip tone="green">Ready to ship</Chip>}
-                  {p.moq ? (
-                    <Chip tone="grey">
-                      {minimumOrder(p.moq, p.unit)}
-                    </Chip>
-                  ) : null}
-                  {p.lead_time_days ? <Chip tone="blue">{p.lead_time_days} days</Chip> : null}
-                </div>
-                <div className="flex items-baseline justify-between pt-1">
-                  <span className="text-[13px] font-bold text-heading">
-                    {p.min_price_usd_cents != null
-                      ? `from ${money(p.min_price_usd_cents, p.currency)}`
-                      : "Price on request"}
-                  </span>
-                  <span className="text-[11px] text-[#6B7280]">{p.incoterm ?? "—"}</span>
-                </div>
-              </div>
-            </Link>
-            <Link prefetch={false} className="mx-3 mb-2 inline-flex min-h-12 items-center justify-center rounded-lg bg-navy text-sm font-semibold text-white" href={`/sourcing/${p.slug ?? p.id}`}>View bulk pricing</Link>
-                <ProductActions id={"w:"+p.id}/>
+                  {p.incoterm && <span>{p.incoterm}</span>}
+                  {!!p.lead_time_days && <span>{p.lead_time_days} days</span>}
+                </div>}
+                <strong className="cc-open">View bulk pricing <span aria-hidden>↗</span></strong>
+              </Link>
+              <ProductActions id={"w:"+p.id}/>
             </article>
           ))}
         </div>

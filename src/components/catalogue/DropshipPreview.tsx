@@ -1,3 +1,4 @@
+import { Availability, ParcelFacts, publicDetails, publicStock } from "./HqFacts";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { GuestSample, type SampleOffer } from "./GuestSample";
@@ -26,25 +27,29 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
   if (id) {
     const item = data[0];
     if (!item || item.product_id !== id) return <><h1>Product unavailable</h1>{back}</>;
+    const {stock,info}=await publicDetails(id);
     const names = new Intl.DisplayNames(["en"], {type:"region"});
     const countries = destinations.map((code): [string,string] => [code, names.of(code) || code])
       .sort((a,b) => a[1].localeCompare(b[1], "en"));
     const initial = cleanCountry(country) ?? DEFAULT_COUNTRY;
     return <>
       {back}
-      <article className="grid gap-6 rounded-xl border border-line bg-white p-4 md:grid-cols-2 md:p-6">
+      <article className="cc-project-hero">
         <div className="aspect-[4/3] self-start overflow-hidden rounded-lg bg-slate-50 md:sticky md:top-6 md:aspect-square">
           <Photo sizes="(min-width: 1600px) 750px, (min-width: 768px) 48vw, 96vw" src={item.photo ?? ""} alt={item.title} hero className="h-full w-full object-contain" />
         </div>
-        <div className="min-w-0 self-center">
+        <div className="cc-buy">
           <p className="text-sm font-semibold text-primary">{item.category || "Dropshipping"}</p>
           <h1 className="my-3 break-words text-2xl font-bold text-heading">{item.title}</h1>
+          <ParcelFacts info={info}/><Availability item={stock}/>
+          {info?.description && <p>{info.description}</p>}
           <GuestSample id={id} offer={item} countries={countries} country={destinations.includes(initial) ? initial : DEFAULT_COUNTRY} />
           <Link prefetch={false} href={path + "/" + id + "?access=trade"} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary">Sign in to import this product →</Link>
         </div>
       </article>
     </>;
   }
+  const stocks = await publicStock(q,page);
   return <section aria-label="Public dropshipping preview">
     <p className="my-3 text-sm text-slate-600">Compare unit prices and sample fees. Sign in with Google at checkout to review delivery options.</p>
     <form action={path} role="search" className="mb-5 flex flex-wrap gap-2">
@@ -53,18 +58,19 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
       {q && <Link href={path} className="inline-flex min-h-12 items-center px-3 text-primary">Clear</Link>}
     </form>
     {!data.length ? <EmptyState title={q ? "No matching products" : "No products on this page"} body="Try a different search or return to the catalogue." action={{label:"All products",href:path}} /> :
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {data.map((item,i)=><Link key={item.product_id} prefetch={false} href={path + "/" + item.product_id} className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white p-3 hover:border-primary">
-        <div className="aspect-square overflow-hidden rounded-lg bg-slate-50">
+    <div className="cc-drop-grid">
+      {data.map((item,i)=><Link key={item.product_id} prefetch={false} href={path + "/" + item.product_id} className="cc-drop">
+        <div className="cc-drop-photo">
           <Photo src={item.photo ?? ""} alt="" hero={i===0} className="h-full w-full object-contain" />
         </div>
-        <span className="mt-3 text-xs text-slate-600">{item.category || "Dropshipping"}</span>
+        <div className="cc-drop-body"><span className="cc-category">{item.category || "Dropshipping"}</span>
         <h2 className="mb-4 mt-1 break-words text-sm font-semibold text-heading">{item.title}</h2>
         <div className="mt-auto">
           {item.unit_cents && Number.isSafeInteger(item.unit_cents) && item.unit_cents > 0
             ? <p className="mb-1 text-base font-bold tabular-nums text-heading">From US${(item.unit_cents / 100).toFixed(2)} <span className="text-xs font-normal">/ unit</span></p>
             : <p className="mb-1 text-sm text-slate-600">Price on request</p>}
-          <span className="text-sm font-semibold text-primary group-hover:underline">{item.unit_cents ? "Choose a sample" : "View product"} →</span>
+          <Availability item={stocks.get(item.product_id)}/><span className="cc-start">{item.unit_cents ? "Choose a sample" : "View product"} →</span>
+        </div>
         </div>
       </Link>)}
     </div>}

@@ -218,10 +218,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           </div>
           <div className={styles.order}>
-            <h1 className={styles.title}>{cardTitle(product.title)}</h1>
-            {cardTitle(product.title) !== product.title && <details className="my-2 text-sm [overflow-wrap:anywhere]">
-              <summary className="cursor-pointer text-blue-700">Full product name</summary>{product.title}
-            </details>}
+            <header className={styles.heading}>
+              <span className="cc-category">{category.data?.name || "Product sourcing"}</span>
+              <h1 className={styles.title}>{cardTitle(product.title)}</h1>
+            </header>
+
             <Card title="Price by quantity" className={styles.pricing} aside={incoterm || "Factory terms"}>
               <PriceBox
                 guest={!viewer}

@@ -1,3 +1,4 @@
+import { Availability, publicStock, type Stock } from "@/components/catalogue/HqFacts";
 import { cardTitle } from '@/lib/catalogue-copy';
 import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
 import Form from "next/form";
@@ -110,8 +111,8 @@ function Header({guest}: {guest: boolean}) {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropshipping catalogue</h1>
-        {!guest && <><Chip tone="green">Minimum order: 1 unit</Chip>
-        <Chip tone="grey">Ships from Foshan</Chip>
+        {!guest && <>
+
         <Link className="inline-flex min-h-11 items-center rounded-lg border border-white bg-white px-3 text-sm font-semibold text-navy hover:underline sm:ml-auto" href="/shipments#shipping-calculator">Check shipping prices →</Link></>}
       </div>
     </>
@@ -180,6 +181,7 @@ async function Catalogue({
   const hrefFor = (p: number) => withParams(PATH, { country, q, category,stock,sort,page: p > 1 ? p : undefined });
 
   const marketLabel = countryName(country);
+  const stockMap = rows.length ? await publicStock(q,page) : new Map<string,Stock>();
 
 
   // Live carrier quotes: one parcel per card, priced in a single request
@@ -265,7 +267,7 @@ async function Catalogue({
       ) : (
         <Refine live={live} items={rows.map(p=>({id:p.product_id,price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
           {rows.map((p,index) => (
-            <DropshipCard key={p.product_id} p={p} country={country} estimate={null} priority={index===0} liveParcel={!!liveItems[index]?.parcel} />
+            <DropshipCard availability={p.only_for_you ? undefined : stockMap.get(p.product_id)} key={p.product_id} p={p} country={country} estimate={null} priority={index===0} liveParcel={!!liveItems[index]?.parcel} />
           ))}
         </Refine>
       )}
@@ -280,7 +282,8 @@ async function Catalogue({
   );
 }
 
-function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
+function DropshipCard({ p, availability, country, estimate, priority, liveParcel = false }: {
+  availability?: Stock;
   priority:boolean;
   p: BrowserProduct;
   country: string;
@@ -295,13 +298,13 @@ function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
   const goods = p.goods_cents ?? unitPriceCents(p);
   const stock = onHand(p);
   const img = imageUrl(p);
-  const meta = [stock != null ? `${stock.toLocaleString()} on hand` : null, p.min_order_qty > 1 ? `min ${p.min_order_qty.toLocaleString()} pc` : null]
+  const meta = [!availability && stock != null ? `${stock.toLocaleString()} on hand` : null, p.min_order_qty > 1 ? `min ${p.min_order_qty.toLocaleString()} pc` : null]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow hover:shadow-[0_6px_20px_#142c5514]">
-      <Link prefetch={false} href={href} aria-label={p.title} className="relative block aspect-square bg-[linear-gradient(180deg,#F8FAFD_0%,#EEF2F8_100%)] p-3 @min-[640px]/workspace:p-4">
+    <article className="cc-drop">
+      <Link prefetch={false} href={href} aria-label={p.title} className="cc-drop-photo">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
           <Photo src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
@@ -311,8 +314,9 @@ function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
         <span className="absolute left-2 top-2"><Chip tone={chip.tone}>{chip.label}</Chip></span>
       </Link>
 
-      <div className="flex grow flex-col p-3">
-        <h3 className="line-clamp-2 text-[13px] leading-[18px] font-[650]">
+      <div className="cc-drop-body">
+        <span className="cc-category">{p.category || "Dropshipping"}</span>
+        <h3>
           <Link prefetch={false} href={href} className="block min-h-9 text-heading hover:underline">
             {cardTitle(p.title)}
           </Link>
@@ -331,6 +335,7 @@ function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
         </div>
         {meta && <div className="mt-0.5 truncate text-[11px] text-[#6B7280]">{meta}</div>}
 
+        {!soldOut && <Availability item={availability}/>}
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           <Link
             prefetch={false} href={soldOut?`${href}#profit`:`${href}#store-import`}
