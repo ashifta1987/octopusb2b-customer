@@ -1,3 +1,4 @@
+import { CommerceSteps } from "@/components/CommerceSteps";
 import { CountryField } from "@/components/country";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
@@ -41,6 +42,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
     <Shell>
       <Breadcrumb items={crumbs} />
       <PageHead title="Business setup enquiry" actions={<ButtonLink href={presetTitle ? "/turnkey/" + encodeURIComponent(preset) : "/turnkey-projects"}>Back</ButtonLink>} />
+      <CommerceSteps journey="turnkey" current={0} />
       <TwoCol
         aside={
           <>
@@ -48,7 +50,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
               <ul className="list-disc space-y-1 pl-4 text-[12px] text-[#374151]">
                 <li>Survey and layout drawing</li>
                 <li>Equipment list and bill of quantities</li>
-                <li>One quote, one contract, one invoice</li>
+                <li>A quote with supplier terms and a deposit amount</li>
                 <li>A production and shipping plan with dates</li>
               </ul>
             </Card>
@@ -67,7 +69,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
       >
         <Card>
           <EnquiryForm>
-            <p className="mb-4 rounded-control bg-blue-50 p-3 text-[13px] text-heading">We’ll confirm the consultation fee before work begins. No payment is taken here.</p>
+            <p className="journey-note mb-4">We’ll confirm the consultation fee before work begins. No payment is taken here.</p>
             <h2 className="mb-2 text-[14px] font-[650] text-heading">Your project</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
@@ -76,15 +78,15 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                   }))} />
               </div>
               <Field label="City">
-                <input name="city" maxLength={120} required className={field} />
+                <input autoComplete="address-level2" name="city" maxLength={120} required className={field} />
               </Field>
               <Field label="Country">
                 <CountryField name="country" label="Country" codes={codes} required />
               </Field>
-              <Field label="Floor area (sqm)" help="If you know it">
+              <Field label="Floor area (m², optional)">
                 <input name="area" type="number" min="0" max="1000000" step="any" inputMode="decimal" className={field} />
               </Field>
-              <Field label="Target opening">
+              <Field label="Target opening date">
                 <input name="open_on" type="date" min={tomorrow()} required className={field} />
               </Field>
               <div className="sm:col-span-2">
@@ -94,22 +96,9 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
               </div>
             </div>
 
-            <h2 className="mb-2 mt-5 text-[14px] font-[650] text-heading">Your site</h2>
-            <p className="mb-2 text-[12px] text-[#6B7280]">
-              Your team will ask for floor plans and photos after you send your enquiry.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Power supply">
-                <input name="power" maxLength={180} placeholder="e.g. 380V 3-phase" className={field} />
-              </Field>
-              <Field label="Water and drainage">
-                <input name="water" maxLength={180} className={field} />
-              </Field>
-            </div>
-
             <h2 className="mb-2 mt-5 text-[14px] font-[650] text-heading">Budget</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Estimated budget (US$)" help="Tells us which grade of equipment to quote">
+              <Field label="Estimated budget (US$)" help="Your estimate helps us select suitable equipment.">
                 <input name="budget" type="number" min="0.01" step="0.01" inputMode="decimal" required className={field} />
               </Field>
               <Field label="Delivery terms">
@@ -122,7 +111,22 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                 </select>
               </Field>
             </div>
-          </EnquiryForm>
+            <details className="mt-4 rounded-lg border border-line p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-primary">Site utilities (optional)</summary>
+            <p className="mb-2 text-[12px] text-[#6B7280]">
+              Your team will ask for floor plans and photos after you send your enquiry.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Power supply">
+                <input name="power" maxLength={180} placeholder="e.g. 380V 3-phase" className={field} />
+              </Field>
+              <Field label="Water and drainage">
+                <input name="water" maxLength={180} className={field} />
+              </Field>
+            </div>
+
+            </details>
+        </EnquiryForm>
         </Card>
       </TwoCol>
     </Shell>

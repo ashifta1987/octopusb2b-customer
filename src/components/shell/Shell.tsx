@@ -69,7 +69,7 @@ export async function Shell({ children, signInHref, compactMobile }: { children:
     <div className="relative flex min-h-screen">
       <Sidebar key={user ? "member" : "guest"} signedIn={Boolean(user)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar compactMobile={compactMobile} uid={user?.id} badge={badge}
+        <TopBar compactMobile={compactMobile ?? true} uid={user?.id} badge={badge}
           role={membership?.data?.member_role?.replaceAll("_"," ") ?? (orgIds.length>1 ? "Multiple companies" : undefined)}
           signInHref={signInHref}
           email={user?.email}

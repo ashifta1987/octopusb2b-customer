@@ -1,3 +1,4 @@
+import { CommerceSteps } from "@/components/CommerceSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { requestPreview } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
@@ -35,11 +36,12 @@ export default async function SampleDonePage({ searchParams }: { searchParams: P
 
   return (
     <Shell>
-      <Breadcrumb items={[{ label: "Dropship catalogue", href: "/dropship-catalogue" }, { label: "Sample order" }]} />
+      <Breadcrumb items={[{ label: "Dropship catalogue", href: "/dropshipping" }, { label: "Sample order" }]} />
       <div className="customer-title flex flex-col !items-start gap-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample order</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-primary">Sample order</div>
         <h1 className="text-heading">{order ? order.order_number : "Order not found"}</h1>
       </div>
+      <CommerceSteps journey="dropshipping" current={2} />
       {item && <div className="mt-4"><ProductSummary title={item.title_snapshot} image={preview?.image}>
         <span>Qty {item.qty}</span><span>{item.variant_label}</span>
       </ProductSummary></div>}

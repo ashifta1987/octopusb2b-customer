@@ -1,5 +1,6 @@
 "use client";
 
+import { sampleSandboxOnly } from "@/lib/sample-mode";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
@@ -19,13 +20,14 @@ function usd(c: number) {
  * postcode from the bar above (URL). Every change re-quotes; the merchant picks
  * a service and sends the request with the quoted figures attached.
  */
-export function SampleQuote({ scope, productId, title, variants, country, countryLabel, postcode, postcodeNeeded, initialVariant, initialQty }: {
+export function SampleQuote({ scope, productId, title, variants, country, countryLabel, postcode, postcodeNeeded, initialVariant, initialService, initialQty }: {
   scope: string; productId: string; title: string; variants: Variant[]; country: string; countryLabel: string;
-  postcode: string; postcodeNeeded: boolean; initialVariant?: string; initialQty?: number;
+  postcode: string; postcodeNeeded: boolean; initialVariant?: string; initialService?: string; initialQty?: number;
 }) {
   const [variant, setVariant] = useState(initialVariant && variants.some((v) => v.id === initialVariant) ? initialVariant : variants[0]?.id ?? "");
   const [qty, setQty] = useState(initialQty && [1, 2, 3].includes(initialQty) ? initialQty : 1);
-  const [picked, setPicked] = useState<string>("");
+  const [picked, setPicked] = useState(initialService ?? "");
+  const [retry, setRetry] = useState(0);
   const [state, setState] = useState<{ phase: "idle" | "loading" | "ready" | "error"; quote?: Quote; received?: number; error?: string }>({ phase: "idle" });
 
   const blocked = postcodeNeeded && !postcode;
@@ -63,7 +65,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
       }
     })();
     return () => ctl.abort();
-  }, [body, variant, blocked]);
+  }, [body, variant, blocked, retry]);
 
   const q = state.quote?.country===country && state.quote.qty===qty && state.quote.variant.id===variant && (state.quote.postcode ?? "")===(postcode ?? "") ? state.quote : undefined;
   const amount=variants.find(v=>v.id===variant)?.unit;
@@ -77,7 +79,8 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
     : null;
 
   return (
-    <div className="space-y-4">
+    <div className="sample-pricing">
+      <div className="min-w-0 space-y-4">
       <div className="grid gap-3 rounded-card border border-line bg-white p-4 sm:grid-cols-2">
         <label className="block text-[12px] font-semibold text-heading">Variant
           <select className={`${field} mt-1 font-normal`} value={variant} onChange={e=>{const start=performance.now();setVariant(e.target.value);setPicked("");afterPaint("variant",start)}}>
@@ -99,14 +102,15 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
       <section className="rounded-card border border-line bg-white">
         <div className="border-b border-line px-4 py-3">
           <h2 className="text-[15px] font-bold text-heading">Delivery options · live prices</h2>
-          <p className="text-[12px] text-[#6B7280]">Pick a service. The delivered price is goods + pick & pack + the {q?.sampleFee ? usd(q.sampleFee) + " " : ""}sample fee + shipping{q?.options.some((o) => o.vat) ? " + VAT" : ""}, for the whole sample order.</p>
+          <p className="text-[12px] text-[#6B7280]">Choose a service to see the full cost breakdown.</p>
+          {chosen && checkoutHref && <a href="#sample-total" className="mt-2 flex items-center justify-between gap-2 text-sm font-semibold text-primary @min-[840px]/workspace:hidden">Review total <span>{usd(chosen.total)} ↓</span></a>}
         </div>
         <div className="p-4">
           {blocked && <p className="text-[13px] text-[#B45309]">Enter a postcode above — carriers price {countryLabel} by postcode.</p>}
           {state.phase === "loading" && (
             <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}<p className="text-[12px] text-[#6B7280]">Checking live carrier prices…</p></div>
           )}
-          {state.phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{state.error}</p>}
+          {state.phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{state.error} <button type="button" onClick={() => setRetry(n => n + 1)} className="font-semibold text-primary underline">Retry pricing</button></p>}
           {state.phase === "ready" && q && q.options.length === 0 && <p className="text-[13px] text-[#6B7280]">No carrier service currently prices this parcel to {countryLabel}. <Link className="font-semibold text-primary" href={`/support/new?sample=${productId}`}>Ask us to quote it</Link>.</p>}
           {state.phase === "ready" && q && q.options.length > 0 && (
             <div role="radiogroup" aria-label="Delivery service" className="grid gap-2">
@@ -139,24 +143,26 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
         </div>
       </section>
 
+      </div>
       {q && chosen && (
-        <section className="rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-4">
+        <aside id="sample-total" tabIndex={-1} className="scroll-mt-4 rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-4">
           <h2 className="text-[15px] font-bold text-heading">
             {q.qty} × {q.variant.label} to {countryLabel} · {chosen.serviceName}
           </h2>
-          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-5">
+          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] ">
             <div><dt className="text-[#6B7280]">Goods</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.goods)}</dd></div>
             <div><dt className="text-[#6B7280]">Pick & pack</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.processing)}</dd></div>
             <div><dt className="text-[#6B7280]">Sample fee</dt><dd className="font-semibold tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
             <div><dt className="text-[#6B7280]">Shipping</dt><dd className="font-semibold tabular-nums text-heading">{usd(chosen.shipping)}</dd></div>
-            <div><dt className="text-[#6B7280]">{chosen.vat ? "Total incl. VAT" : "Total"}</dt><dd className="text-[17px] font-bold tabular-nums text-heading">{usd(chosen.total)}</dd></div>
+            {!!chosen.vat && <div><dt className="text-slate-600">VAT</dt><dd className="font-semibold">{usd(chosen.vat)}</dd></div>}
+            <div className="col-span-2 mt-2 flex flex-wrap justify-between gap-2 border-t border-blue-200 pt-2" aria-live="polite"><dt className="text-heading">{chosen.vat ? "Total incl. VAT" : "Total"}</dt><dd className="text-[17px] font-bold tabular-nums text-heading">{usd(chosen.total)}</dd></div>
           </dl>
           <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} We check the price again before payment.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {checkoutHref && <Link prefetch={false} href={checkoutHref} onClick={() => {try{sessionStorage.setItem("octo.checkout.start",String(Date.now()))}catch{} carryPrice({ scope, productId, service: chosen.serviceCode }, q, state.received ?? 0)}} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
-            <span className="text-[12px] text-[#6B7280]">Review shipping and your total before the Airwallex test payment. No charge or shipment.</span>
+            {checkoutHref && <Link prefetch={false} href={checkoutHref} onClick={() => {try{sessionStorage.setItem("octo.checkout.start",String(Date.now()))}catch{} carryPrice({ scope, productId, service: chosen.serviceCode }, q, state.received ?? 0)}} className="inline-flex min-h-12 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
+            <span className="text-[12px] text-[#6B7280]">{sampleSandboxOnly ? "Airwallex test only. No charge or shipment." : "Check your address and total before paying."}</span>
           </div>
-        </section>
+        </aside>
       )}
     </div>
   );
