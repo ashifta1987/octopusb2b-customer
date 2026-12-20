@@ -28,8 +28,11 @@ test("Shopify setup offers search while the listing is unavailable and includes 
   const page = readFileSync(new URL("../src/app/integrations/page.tsx", import.meta.url), "utf8");
   assert.match(page, /https:\/\/apps\.shopify\.com\/search\?q=Octopus%20Dropship/);
   assert.doesNotMatch(page, /woocommerce|ds_channel_waitlist|ebay/i);
+  const player = readFileSync(new URL("../src/app/integrations/SetupGuide.tsx", import.meta.url), "utf8");
+  assert.match(page, /<SetupGuide/);
+  assert.match(player, /Play Shopify setup guide/);
   for (const file of ["shopify-guide.mp4","shopify-guide.webp"]) {
-    assert.ok(page.includes('/'+file));
+    assert.ok(player.includes('/'+file));
     assert.ok(readFileSync(new URL("../public/"+file,import.meta.url)).length > 10000);
   }
 });

@@ -1,3 +1,4 @@
+import { SetupGuide } from "./SetupGuide";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import {snapshot} from "@/lib/channel-snapshot";
 import { Shell, preloadShell } from "@/components/shell/Shell";
@@ -78,11 +79,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           <p className="text-sm leading-5 text-slate-600">The public listing isn’t available yet. If you already have the app, open it from Shopify Admin.</p>
         </div>
         <div className="min-w-0">
-          <video controls playsInline preload="none" width="960" height="540" poster="/shopify-guide.webp"
-            className="aspect-video w-full rounded-xl bg-[#081839]" aria-label="Shopify setup in five steps, silent video with on-screen instructions">
-            <source src="/shopify-guide.mp4" type="video/mp4" />
-            Read the setup steps below.
-          </video>
+          <SetupGuide />
           <details className="mt-2 text-sm">
             <summary className="cursor-pointer font-semibold text-blue-800">Read the five setup steps</summary>
             <ol className="mt-2 list-decimal space-y-2 pl-5 leading-5">
