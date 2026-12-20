@@ -23,7 +23,7 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
     return (
       <Shell>
         <h1 className="text-[19px] leading-7 font-bold text-heading">Request a quote</h1>
-        {!user ? <SignInState what="the RFQ form" /> : <NoCompanyState what="RFQs" />}
+        {!user ? <SignInState what="the quote request form" /> : <NoCompanyState what="Quote requests" />}
       </Shell>
     );
   }

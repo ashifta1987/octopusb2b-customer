@@ -94,7 +94,7 @@ async function List({
       <div className="mt-4">
         {rows.length === 0 ? (
           <EmptyState
-            title={group ? "No shipments in this state." : "No shipments yet."}
+            title={group ? "No shipments match this filter." : "No shipments yet."}
             body="A shipment appears here as soon as an order is booked with a carrier."
             action={group ? { label: "Show all shipments", href: "/shipments" } : { label: "Browse the catalogue", href: "/products" }}
           />

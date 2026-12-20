@@ -1,3 +1,4 @@
+import { cardTitle, minimumOrder } from '@/lib/catalogue-copy';
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
 import {Photo} from "@/components/catalogue/Photo";
@@ -131,7 +132,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
     <Shell>
       {sp.timings==="1" && <CatalogueTiming/>}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[19px] leading-7 font-bold text-heading">Sourcing catalogue</h1>
+        <h1 className="text-[19px] leading-7 font-bold text-heading">Product sourcing</h1>
         <div className="grow" />
         <ButtonLink href="/cart">Quote list</ButtonLink>
         <ButtonLink href="/rfq" primary>
@@ -247,7 +248,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           )}
           {moqMax && (
             <FilterChip
-              label={`MOQ up to ${moqMax.toLocaleString()}`}
+              label={`Minimum order up to ${moqMax.toLocaleString()}`}
               href={withParams(PATH, { ready, category, q, sort: keep.sort, lead: leadMax })}
             />
           )}
@@ -279,7 +280,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
         <EmptyState
           title={q ? `No product matches “${q}”.` : anyFilter ? "Nothing matches these filters." : "No products in this category yet."}
           body="Tell us what you are looking for and we will quote it against up to three factories."
-          action={{ label: "Send an RFQ", href: "/rfq" }}
+          action={{ label: "Request a quote", href: "/rfq" }}
         />
       ) : (
         <div className="mt-4 grid catalogue-grid gap-4">
@@ -296,12 +297,12 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
                 ) : null}
               </div>
               <div className="flex flex-1 flex-col gap-1.5 p-3">
-                <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-heading">{p.title}</div>
+                <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-heading" title={p.title}>{cardTitle(p.title)}</div>
                 <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
                   {p.ready_to_ship && <Chip tone="green">Ready to ship</Chip>}
                   {p.moq ? (
                     <Chip tone="grey">
-                      MOQ {p.moq.toLocaleString()} {p.unit ?? "pcs"}
+                      {minimumOrder(p.moq, p.unit)}
                     </Chip>
                   ) : null}
                   {p.lead_time_days ? <Chip tone="blue">{p.lead_time_days} days</Chip> : null}

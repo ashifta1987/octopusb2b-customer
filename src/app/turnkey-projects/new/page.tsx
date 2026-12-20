@@ -18,7 +18,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const preset = firstParam(sp.project_id) ?? "";
   const { supabase, user, orgIds } = await getViewer();
-  const crumbs = [{ label: "My turnkey projects", href: "/turnkey-projects" }, { label: "Start an enquiry" }];
+  const crumbs = [{ label: "My setup projects", href: "/turnkey-projects" }, { label: "Start an enquiry" }];
   const gate = gateState(user, orgIds, "the turnkey enquiry form", "Turnkey enquiries");
   if (gate)
     return (

@@ -153,7 +153,7 @@ export default async function Dashboard({
         <section className={panel}>
           <h1 className="text-xl font-bold">My dashboard</h1>
           <p className="mt-2">
-            Sign in above to see your RFQs, wallet, orders and deliveries.
+            Sign in above to see your quote requests, wallet, orders and deliveries.
           </p>
         </section>
       </Shell>
@@ -222,7 +222,7 @@ export default async function Dashboard({
   const pct = (n: number | null, d?: number) =>
     n != null && d ? Math.round((100 * n) / d) + "%" : "—";
   const stats = [
-    ["RFQs created", "/requests", rfqs],
+    ["Quote requests sent", "/requests", rfqs],
     ["Quotes created", "/quotes", quotes],
     [
       "Orders placed",
@@ -237,7 +237,7 @@ export default async function Dashboard({
     {count:waiting?.length,label:"Quotes to review",href:"/quotes"},
   ].filter(x=>x.count);
   const issues = [
-    ["RFQs", rfqs],
+    ["Quote requests", rfqs],
     ["quotes", quotes],
     ["orders", orders],
     ["shipments", shipments],
@@ -285,7 +285,7 @@ export default async function Dashboard({
             href="/rfq"
             className="rounded-lg bg-navy px-4 py-2.5 font-semibold text-white hover:bg-[#143665]"
           >
-            + New RFQ
+            + Request a quote
           </Link>
         </div>
         {(issues.length > 0 || w?.partial) && (
@@ -533,7 +533,7 @@ export default async function Dashboard({
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Lines
-            title="RFQ progress"
+            title="Quote request progress"
             href="/requests"
             items={[
               [
@@ -543,7 +543,7 @@ export default async function Dashboard({
                       .length
                   : null,
               ],
-              ["Non-draft, non-cancelled RFQs", requests?.length],
+              ["Requests excluding drafts and cancellations", requests?.length],
               ["With at least one quote", matched, "/quotes"],
               ["Quote coverage", pct(matched, requests?.length)],
               [
@@ -591,7 +591,7 @@ export default async function Dashboard({
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Recent
-            title="Recent RFQs"
+            title="Recent quote requests"
             href="/requests"
             rows={rfqs?.slice(0, 5).map((r) => ({
               key: r.id,

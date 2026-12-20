@@ -12,13 +12,13 @@ import Link from "next/link";
 const FAQ: { id: string; q: string; a: React.ReactNode }[] = [
   {
     id: "prices",
-    q: "Why is the price a starting price?",
-    a: "Catalogue prices are a starting tier, never a checkout price. Nothing is bought at a listed price: every path is a request, and the binding price is the one in your written quote.",
+    q: "How do I confirm the price?",
+    a: "For bulk orders, catalogue prices are starting estimates. Your written quote confirms the price. For samples, review the total at checkout.",
   },
   {
     id: "moq",
-    q: "What if I need fewer than the MOQ?",
-    a: "Each factory sets its own minimum. Below it, join or request an MOQ pool and share a run with other buyers, or use dropshipping, where the minimum is 1 pc because Octopus holds the stock in Foshan.",
+    q: "Can I order less than the factory minimum?",
+    a: "The minimum order quantity (MOQ) is the smallest order a factory accepts. Share an order with other buyers or choose an eligible dropshipping product to buy one unit at a time.",
   },
   {
     id: "incoterm",
@@ -53,12 +53,12 @@ const FAQ: { id: string; q: string; a: React.ReactNode }[] = [
   {
     id: "company",
     q: "Do I need a company?",
-    a: "No. Signing in with Google, or with an email link, is enough to use everything — browsing, RFQs, quotes, the wallet, dropship, the warehouse and the rest. Your account is simply named after you until you give it a company name. The registered name, country and tax number are asked for before your first order, because they go on the invoice and the customs paperwork; you can fill them in at any time under Settings.",
+    a: "You can browse without a company. Some actions require business verification. Add your registered name, country and tax number in Settings before your first order. We use them for invoices and customs paperwork.",
   },
   {
     id: "lead",
-    q: "Are lead times guaranteed?",
-    a: "No. A lead time is an estimate — “about 55 days” — not a promise, and on turnkey projects it varies by supplier.",
+    q: "Are production times guaranteed?",
+    a: "No. Production times are estimates and can vary by supplier, even within one project.",
   },
 ];
 
@@ -74,9 +74,9 @@ export default function HelpPage() {
               <ul className="space-y-1.5 text-[13px]">
                 {[
                   ["Terms and conditions", "/terms"],
-                  ["MOQ pools", "/pools"],
-                  ["Make My Brand", "/brand"],
-                  ["My stock (3PL)", "/warehouse"],
+                  ["Group buying", "/pools"],
+                  ["Build your brand", "/brand"],
+                  ["Warehouse stock", "/warehouse"],
                   ["Dropshipping from Foshan", "/dropship-catalogue"],
                   ["Turnkey projects", "/turnkey"],
                   ["Visit China", "/visit-china"],

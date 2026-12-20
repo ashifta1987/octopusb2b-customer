@@ -45,7 +45,7 @@ function context(sp: Search) {
   const topic = firstParam(sp.topic);
   const service = new Map([
     ["qc","Pre-shipment inspection"],["factory-audit","Factory audit"],
-    ["certification","Product certification review"],["pool","MOQ pool request"],
+    ["certification","Product certification review"],["pool","Group order request"],
   ]).get(topic ?? "");
   if (service) {
     const product=(firstParam(sp.product)??"").slice(0,60);

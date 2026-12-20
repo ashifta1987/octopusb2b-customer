@@ -190,8 +190,8 @@ export default async function SettingsPage() {
                     ["sourcing", "Sourcing (made to order)"],
                     ["dropship", "Dropship"],
                     ["3pl", "Warehouse (3PL)"],
-                    ["pools", "MOQ pools"],
-                    ["brand", "Make My Brand"],
+                    ["pools", "Group buying"],
+                    ["brand", "Build your brand"],
                     ["turnkey", "Turnkey projects"],
                   ].map(([v, l]) => (
                     <label key={v} className="flex items-center gap-2">

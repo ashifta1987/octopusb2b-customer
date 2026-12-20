@@ -22,8 +22,8 @@ export default async function PlanPage() {
     <Shell>
       <PageHead title="Plan" actions={<ButtonLink href="/invoices">Invoices</ButtonLink>} />
       <Intro>
-        A plan covers the dropship and warehouse services you use month to month. Sourcing, RFQs, MOQ pools, samples,
-        Make My Brand and Visit China are never on a plan — those are quoted per job.
+        A plan covers the dropship and warehouse services you use month to month. Sourcing, quote requests, group buying, samples,
+        branding and visits to China are never on a plan — those are quoted per job.
       </Intro>
       {!user ? (
         <SignInState what="your plan" />
@@ -99,7 +99,7 @@ async function Body({ supabase }: { supabase: Awaited<ReturnType<typeof getViewe
       >
         {!live ? (
           <p className="text-[13px] text-[#6B7280]">
-            No plan is attached to your company. You can browse the catalogues, send requests, run MOQ pools and use
+            No plan is attached to your company. You can browse the catalogues, send requests, join group orders and use
             your wallet without one — a plan only applies to the dropship and warehouse services.
           </p>
         ) : (

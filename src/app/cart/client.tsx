@@ -117,7 +117,7 @@ export function SubmitForm({ countries, idem }: { countries: string[]; idem: str
         disabled={pending}
         className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
       >
-        {pending ? "Sending…" : "Send as one RFQ"}
+        {pending ? "Sending…" : "Request one quote"}
       </button>
       {state && !state.ok && (
         <p role="status" className="text-[12px] text-[#854D0E]">

@@ -22,7 +22,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
   const product = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(ref) ? ref : "";
   const head = (
     <>
-      <PageHead title="MOQ pools" actions={<ButtonLink href="/products">Open a pool from a product</ButtonLink>} />
+      <PageHead title="Group buying" actions={<ButtonLink href="/products">Choose a product</ButtonLink>} />
       <Intro>
         Buy under a factory minimum by sharing one production run with other buyers, at the pool price. If you need
         only a handful, the dropship catalogue starts at 1 pc.
@@ -35,7 +35,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
     return (
       <Shell>
         {head}
-        <SignInState what="open MOQ pools" />
+        <SignInState what="open group orders" />
       </Shell>
     );
   }
@@ -73,14 +73,14 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
       {product && (
         <div className="my-4 rounded-card border border-line bg-white p-4">
           {titles.has(product) && <div className="mb-3"><ProductSummary compact title={titles.get(product)!.title} image={titles.get(product)?.image_url} /></div>}
-          <p className="mb-3 text-sm">Looking for a smaller production run? Ask the sourcing team to review this product for an MOQ pool. No funds are reserved.</p>
+          <p className="mb-3 text-sm">Need fewer units? Ask us if this product qualifies for a group order. No funds are reserved.</p>
           <ButtonLink href={"/support/new?topic=pool&product="+product} primary>Request a pool for this product</ButtonLink>
         </div>
       )}
       <TwoCol
         aside={
           <>
-            <Card title="Your commitments">
+            <Card title="Your reserved quantities">
               <KV
                 rows={[
                   ["Pools joined", String(pledges.length)],
@@ -93,7 +93,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
                 </Link>
               </div>
             </Card>
-            <Card title="Can’t find a pool?">
+            <Card title="Can’t find a group order?">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 Open one from any product in the sourcing catalogue. We publish it to other buyers and chase the fill.
               </p>
@@ -115,10 +115,10 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
           />
           <div className="mt-3">
             {pools.error ? (
-              <LoadFailed what="MOQ pools" />
+              <LoadFailed what="Group buying" />
             ) : rows.length === 0 ? (
               <EmptyState
-                title={tab === "joined" ? "You have not joined a pool yet." : "No pools in this list right now."}
+                title={tab === "joined" ? "You haven’t joined a group order yet." : "No group orders here yet."}
                 body="Open a pool from any product to share a run with other buyers."
                 action={{ label: "Browse products", href: "/products" }}
               />
@@ -164,7 +164,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
           </div>
         </section>
 
-        <Card title="How a pool works">
+        <Card title="How group buying works">
           <ol className="grid grid-cols-4 gap-3 text-[12px]">
             {[
               ["Commit your quantity", "Wallet credit covering the deposit is held, not charged."],

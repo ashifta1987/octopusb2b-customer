@@ -21,14 +21,14 @@ export default async function WarehousePage() {
   const head = (
     <>
       <PageHead
-        title="My stock (3PL)"
+        title="Warehouse stock"
         chips={<Chip tone="grey">Foshan</Chip>}
         actions={
-          <><ButtonLink href="/warehouse/inbound">Book an inbound</ButtonLink>
+          <><ButtonLink href="/warehouse/inbound">Send stock to warehouse</ButtonLink>
           <ButtonLink href="/warehouse/shipment" primary>Request shipment</ButtonLink></>
         }
       />
-      <Intro>Book incoming goods, check available stock and request an outbound shipment. Approve the route and charges before dispatch.</Intro>
+      <Intro>Send stock to the warehouse, check what’s available and request shipping. You approve the route and charges before dispatch.</Intro>
     </>
   );
   const gate = gateState(user, orgIds, "your stock", "Warehouse accounts");
@@ -61,7 +61,7 @@ export default async function WarehousePage() {
       <TwoCol
         aside={
           <>
-            <Card title="Outbound shipments">
+            <Card title="Shipments from storage">
               <p className="mb-3 text-sm">Send a request for review, then check the quote and reply in your request. Track dispatched orders separately.</p>
               <div className="flex flex-wrap gap-2">
                 <ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>
@@ -98,9 +98,9 @@ export default async function WarehousePage() {
             <LoadFailed what="Your stock" />
           ) : stock.length === 0 ? (
             <EmptyState
-              title="No stock held for you yet."
-              body="Book an inbound and your goods appear here once they are received and put away."
-              action={{ label: "Book an inbound", href: "/warehouse/inbound" }}
+              title="No stock in storage yet."
+              body="Your stock will appear here once the warehouse receives and stores it."
+              action={{ label: "Send stock to warehouse", href: "/warehouse/inbound" }}
             />
           ) : (
             <Table
@@ -137,11 +137,11 @@ export default async function WarehousePage() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-[14px] font-[650] text-heading">Inbounds</h2>
+          <h2 className="mb-2 text-[14px] font-[650] text-heading">Incoming deliveries</h2>
           {(asns.data ?? []).length === 0 ? (
-            <EmptyState title="No inbounds booked yet." action={{ label: "Book an inbound", href: "/warehouse/inbound" }} />
+            <EmptyState title="No incoming deliveries scheduled." action={{ label: "Send stock to warehouse", href: "/warehouse/inbound" }} />
           ) : (
-            <Table caption="Inbound bookings" head={[{ label: "ASN" }, { label: "Expected" }, { label: "Pallets", align: "right" }, { label: "Cartons", align: "right" }, { label: "Status" }]}>
+            <Table caption="Inbound bookings" head={[{ label: "Delivery reference (ASN)" }, { label: "Expected" }, { label: "Pallets", align: "right" }, { label: "Cartons", align: "right" }, { label: "Status" }]}>
               {(asns.data ?? []).map((a) => (
                 <tr key={a.id}>
                   <td className="font-mono text-[12px] font-semibold text-heading">{a.code}</td>

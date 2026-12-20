@@ -34,7 +34,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         <div className="grow" />
         <ButtonLink href="/orders/approvals">Purchase approvals</ButtonLink>
         <ButtonLink href="/rfq" primary>
-          New RFQ
+          Request a quote
         </ButtonLink>
       </div>
       {!user ? (
@@ -122,7 +122,7 @@ async function List({
           <EmptyState
             title={rfqCode ? `No quotes in this list for ${rfqCode} yet.` : "Nothing in this list."}
             body="Octopus quotes up to three factories against your target. Quotes land here as they come in."
-            action={{ label: "Send an RFQ", href: "/rfq" }}
+            action={{ label: "Request a quote", href: "/rfq" }}
           />
         ) : (
           <Table

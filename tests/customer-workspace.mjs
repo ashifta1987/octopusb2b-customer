@@ -7,18 +7,19 @@ import { amount, issued, period, statementCSV, statementLines } from "../src/lib
 import { invoiceState } from "../src/lib/status.ts";
 
 test("all workspace sections lead to real pages, nested links highlight the right module",()=>{
-  assert.deepEqual(NAV.map(x=>x.group),["Home","Sourcing","Commerce","Manufacturing","Logistics","Finance","Account","Support"]);
+  assert.deepEqual(NAV.map(x=>x.group),["Home","Catalogues","Sourcing","Commerce","Manufacturing","Logistics","Finance","Account","Support"]);
   const links=NAV.flatMap(x=>x.items.map(i=>i.href));
   assert.equal(links[0],"/octo");
   assert.equal(new Set(links).size,links.length);
   for(const href of links){
-    assert.ok(existsSync("src/app"+href+"/page.tsx"),href);
+    const page = ({"/sourcing":"/products","/dropshipping":"/dropship-catalogue"})[href] ?? href;
+    assert.ok(existsSync("src/app"+page+"/page.tsx"),href);
     assert.equal(sectionFor(href).href,href);
   }
   assert.equal(sectionFor("/documents/abc").label,"Documents");
   assert.equal(sectionFor("/settings/team").label,"Team");
   assert.equal(sectionFor("/account/invitations").label,"Team");
-  assert.equal(sectionFor("/rfq").label,"RFQs");
+  assert.equal(sectionFor("/rfq").label,"Quote requests");
   for(const [path,target] of [["/account/shipments/SHP-1","/shipments/SHP-1"],["/account/orders/approvals","/orders/approvals"],["/account/payments","/pay"],["/account/documents/abc","/documents/abc"]]){
     assert.equal(portalHref(path),target);
   }

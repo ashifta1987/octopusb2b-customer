@@ -113,7 +113,7 @@ export function PriceBox({
               {qty < moq && (
                 <p>
                   Below the factory minimum.{" "}
-                  <Link href={`/pools?product=${productId}`}>Explore MOQ pools →</Link>
+                  <Link href={`/pools?product=${productId}`}>Explore group orders →</Link>
                 </p>
               )}
               <p>

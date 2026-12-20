@@ -8,7 +8,7 @@ export function SignInState({ what }: { what: string }) {
   return (
     <EmptyState
       title={`Sign in to see ${what}.`}
-      body="A personal email is enough — you do not need a company to sign up."
+      body="You can sign up with a personal email address."
       action={{ label: "Sign in", href: "/sign-in" }}
     />
   );
@@ -26,9 +26,7 @@ export function NoCompanyState({ what }: { what: string }) {
     <div className="mt-4 rounded-card border border-line bg-white p-4">
       <p className="text-[13px] font-semibold text-heading">Open your account to see {what}.</p>
       <p className="mt-1 max-w-[560px] text-[13px] leading-5 text-[#6B7280]">
-        No company needed — signing in is enough. You can add a registered company name and tax
-        number later in Settings; they are only needed before your first order, because they go on
-        the invoice and the customs paperwork.
+        You can add your company name and tax number in Settings. We use them for invoices and customs paperwork.
       </p>
       <Link className="mt-3 inline-block text-sm font-semibold text-primary" href="/account/invitations">
         Review team invitations

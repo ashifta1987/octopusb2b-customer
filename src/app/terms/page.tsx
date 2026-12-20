@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 type Terms = Pick<Database["public"]["Tables"]["terms_versions"]["Row"], "id" | "kind" | "version" | "status" | "published_at" | "sections">;
 type Search = { [key: string]: string | string[] | undefined };
 
-const KIND_LABEL: Record<string, string> = { general: "Terms and conditions", group_buy: "MOQ pool terms" };
+const KIND_LABEL: Record<string, string> = { general: "Terms and conditions", group_buy: "Group order terms" };
 
 /**
  * Terms are rendered ONLY from terms_versions (public read; RLS shows

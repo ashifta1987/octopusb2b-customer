@@ -42,7 +42,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead
-      title="My turnkey projects"
+      title="My setup projects"
       actions={
         <>
           <ButtonLink href="/turnkey">Browse projects</ButtonLink>
@@ -53,7 +53,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
       }
     />
   );
-  const gate = gateState(user, orgIds, "your turnkey projects", "Turnkey projects");
+  const gate = gateState(user, orgIds, "your setup projects", "Business setup");
   if (gate) return <Shell>{head}{gate}</Shell>;
 
   // tk_client_projects is read directly (RLS-scoped; no list function exists).
@@ -97,7 +97,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
     }
   }
 
-  if (projects.error) return <Shell>{head}<LoadFailed what="Your turnkey projects" /></Shell>;
+  if (projects.error) return <Shell>{head}<LoadFailed what="Your setup projects" /></Shell>;
   if (!current && sp.project) return <Shell>{head}<EmptyState title="Project unavailable" body="Check the link or select another project." action={{label:"All my projects", href:"/turnkey-projects"}} /></Shell>;
   if (!current)
     return (

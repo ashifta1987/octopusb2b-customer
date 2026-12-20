@@ -117,7 +117,7 @@ export default async function CartPage() {
                       <div className="text-right">
                         <div className="text-[11px] text-[#6B7280]">At tier price</div>
                         <div className="text-[13px] font-semibold text-heading tabular-nums">
-                          {unit != null ? money(unit * l.quantity, "USD") : "On RFQ"}
+                          {unit != null ? money(unit * l.quantity, "USD") : "Price on request"}
                         </div>
                       </div>
                     </div>
@@ -170,16 +170,16 @@ export default async function CartPage() {
                 </div>
               </div>
               <p className="mt-2 text-[12px] text-[#6B7280]">
-                At the published tier prices. The RFQ sets the real figure, and we negotiate against your target on each
+                At the published tier prices. Your quote confirms the final price, and we negotiate against your target on each
                 line.
               </p>
               <div className="mt-3">
                 <ButtonLink href="#send-rfq" primary>
-                  Send as one RFQ
+                  Request one quote
                 </ButtonLink>
               </div>
             </Card>
-            <Card title="Why one RFQ">
+            <Card title="Why request one quote?">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 A single request keeps one thread, one quote and one order number, and lets us push harder on price with
                 a factory that is getting several lines instead of one.

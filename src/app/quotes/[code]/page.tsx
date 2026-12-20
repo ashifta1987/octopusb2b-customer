@@ -216,7 +216,7 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
           {awaiting && (
             <Card title="Decline this quote">
               <p className="mb-3 text-[12px] text-[#6B7280]">
-                The RFQ closes and the factory is released. Re-opening means re-pricing, and the price can move.
+                This closes your request and releases the factory. If you reopen it, the factory will quote again and the price may change.
               </p>
               <DeclineForm quoteId={quote.id} code={quote.code} />
             </Card>

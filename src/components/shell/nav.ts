@@ -7,16 +7,16 @@ export const NAV: NavGroup[] = [
     { href: "/dashboard", label: "Dashboard" },
   ] },
   { group: "Catalogues", items: [
-    { href: "/sourcing", label: "Sourcing" },
+    { href: "/sourcing", label: "Product sourcing" },
     { href: "/dropshipping", label: "Dropshipping" },
-    { href: "/turnkey", label: "Turnkey solutions" },
+    { href: "/turnkey", label: "Business setup" },
   ] },
   { group: "Sourcing", items: [
     { href: "/cart", label: "Quote cart" },
-    { href: "/requests", label: "RFQs" },
+    { href: "/requests", label: "Quote requests" },
     { href: "/quotes", label: "Quotes" },
     { href: "/sample", label: "Samples" },
-    { href: "/pools", label: "MOQ pools" },
+    { href: "/pools", label: "Group buying" },
   ] },
   { group: "Commerce", items: [
     { href: "/orders", label: "Orders" },
@@ -25,9 +25,9 @@ export const NAV: NavGroup[] = [
     { href: "/integrations", label: "Sales channels" },
   ] },
   { group: "Manufacturing", items: [
-    { href: "/brand/new", label: "Private label" },
+    { href: "/brand/new", label: "Build your brand" },
     { href: "/brand", label: "Brand projects" },
-    { href: "/turnkey-projects", label: "Turnkey projects" },
+    { href: "/turnkey-projects", label: "My setup projects" },
     { href: "/visit-china", label: "Visit China" },
   ] },
   { group: "Logistics", items: [
@@ -44,13 +44,13 @@ export const NAV: NavGroup[] = [
   ] },
   { group: "Account", items: [
     { href: "/settings", label: "Settings" },
-    { href: "/verification", label: "KYC" },
+    { href: "/verification", label: "Account verification" },
     { href: "/settings/team", label: "Team" },
     { href: "/settings/security", label: "Security" },
     { href: "/plan", label: "Subscription" },
   ] },
   { group: "Support", items: [
-    { href: "/support", label: "Tickets" },
+    { href: "/support", label: "Support requests" },
     { href: "/documents", label: "Documents" },
     { href: "/notifications", label: "Notifications" },
     { href: "/performance", label: "Performance" },

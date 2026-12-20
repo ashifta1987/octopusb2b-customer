@@ -31,7 +31,7 @@ export default async function ShipmentRequestPage({searchParams}:{searchParams:P
   const mode=q.mode==="air" || q.mode==="sea"?q.mode:"review";
   const estimate=mode==="air" && country && typeof q.estimate==="string" && q.estimate.length<=200 && !/[\r\n]/.test(q.estimate)?q.estimate:"";
   return <Shell>
-    <Breadcrumb items={[{label:"My stock (3PL)",href:"/warehouse"},{label:"Request shipment"}]} />
+    <Breadcrumb items={[{label:"Warehouse stock",href:"/warehouse"},{label:"Request shipment"}]} />
     <PageHead title="Request a shipment" actions={<ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>} />
     <Intro>Tell our warehouse what to send and where. We’ll check the route and costs for your approval before booking.</Intro>
     <ShipmentForm action={requestShipment.bind(null,randomUUID())} stock={stock}
