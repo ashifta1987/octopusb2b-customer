@@ -97,6 +97,15 @@ export function PriceBox({
             </div>
           </div>
         </div>
+        {lowest != null && (
+          <p
+            role="note"
+            className="mt-3 rounded-control border border-[#F5D9A0] bg-[#FFF8E6] px-3 py-2 text-[12px] leading-[1.45] text-[#7A4B00]"
+          >
+            <strong className="font-semibold">Price is indicative.</strong> The unit price shown is approximate and
+            varies with order quantity. Submit a Request for Quote (RFQ) to receive a confirmed, fair price for your order.
+          </p>
+        )}
         <p className="mt-2 text-[12px] text-[#6B7280]">
           {qty >= moq
             ? `At or above the factory minimum (${moq.toLocaleString()} ${unit}). Submit an RFQ to agree binding bulk pricing.`
