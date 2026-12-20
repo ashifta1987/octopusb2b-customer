@@ -244,7 +244,7 @@
     min-height:48px!important;min-width:48px!important;
     touch-action:manipulation;
   }
-  body :is(a[href],summary):not(.hidden):not(.sr-only):not(.flex):not(.grid):not(.block):not(.inline-flex){display:inline-flex;align-items:center}
+  body :is(a[href],summary):not(.hidden):not(.sr-only):not(.flex):not(.grid):not(.block):not(.inline-flex):not(:where(.cc-main,.cc-drop,.cc-drop-photo)){display:inline-flex;align-items:center}
   body label:has(input:is([type=checkbox],[type=radio])){min-height:48px;min-width:48px;align-items:center}
   body input:is([type=checkbox],[type=radio]):not(.sr-only):not(.hidden){appearance:none;width:48px;height:48px;flex:none;display:grid;place-items:center;margin:0;cursor:pointer}
   body input:is([type=checkbox],[type=radio])::before{content:"";width:20px;height:20px;border-radius:5px;border:2px solid #64748b;display:grid;place-content:center;background:white}
