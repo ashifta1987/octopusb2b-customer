@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { checkoutReturn } from "@/lib/sample-route";
 import { sampleSandboxOnly } from "@/lib/sample-mode";
 import { needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import { SampleDemoCard } from "./SampleDemoCard";
@@ -35,10 +36,10 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
  */
 type PayMode = "wallet" | "online" | "sandbox";
 
-export function SampleCheckout({ scope, productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, sandbox = false, remembered }: {
+export function SampleCheckout({ scope, productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, verified, sandbox = false, remembered }: {
   scope: string; productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
   wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
-  email: string | null; onlinePayments: boolean; sandbox?: boolean; remembered: RememberedDelivery | null;
+  email: string | null; onlinePayments: boolean; verified: boolean; sandbox?: boolean; remembered: RememberedDelivery | null;
 }) {
   const [q, setQ] = useState<Quote | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
@@ -157,6 +158,11 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const backToSample = "/dropship-catalogue/"+productId+"/sample/checkout?"+new URLSearchParams({
     country,variant,qty:String(qty),postcode:quotedPostal,service:chosen?.serviceCode ?? service,
   });
+  const resume = checkoutReturn("/dropshipping/"+productId+"/sample/checkout", new URLSearchParams({
+    country, variant, qty:String(qty), service:chosen?.serviceCode ?? service,
+  }));
+  const verifyHref = "/verification?"+new URLSearchParams({returnTo:resume});
+  const needsVerification = !sampleSandboxOnly && (!verified || verification);
   const topUpUrl = "/wallet/top-up?"+new URLSearchParams({
     amount:(Math.max(100,payErr?.shortfall ?? short)/100).toFixed(2),returnTo:backToSample,
   });
@@ -229,7 +235,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
           <div className="p-4">
             {phase === "loading" && <div className="space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}</div>}
             {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} {verification
-              ? <Link href="/verification" className="font-semibold underline">Verify company</Link>
+              ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Verify company</Link>
               : validPostcode(country, quotedPostal) && <button type="button" onClick={()=>setRefresh(n=>n+1)} className="underline">Retry</button>}{" "}
               <Link href={productHref + "/sample?" + new URLSearchParams({country,variant,qty:String(qty)})} className="font-semibold text-primary">Edit sample</Link></p>}
             {phase === "ready" && q && q.options.length===0 && <p>No live service for this address. Try another destination.</p>}
@@ -314,7 +320,12 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
           </dl>
         ) : <p className="mt-2 text-[13px] text-[#6B7280]">{phase === "loading" ? "Checking price…" : "A delivery quote is required to confirm the total."}</p>}
-        {!sampleSandboxOnly && <fieldset disabled={testing || paying} className="mt-3">
+        {!sampleSandboxOnly && <section className="mt-4 rounded-lg border border-line bg-white p-3 text-sm">
+          <h3 className="font-semibold text-heading">Business verification (KYC)</h3>
+          {needsVerification ? <p className="mt-1">Complete verification before payment. Return here to confirm the delivery price.</p>
+            : <p className="mt-1">Company verified</p>}
+        </section>}
+        {!sampleSandboxOnly && !needsVerification && <fieldset disabled={testing || paying} className="mt-3">
           <legend className="text-[12px] font-semibold uppercase tracking-wide text-[#6B7280]">Pay with</legend>
           <div className="mt-1.5 space-y-1.5">
             <label className={`flex cursor-pointer items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${mode === "wallet" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
@@ -349,6 +360,10 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
                 className="mt-4 min-h-12 w-full rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white hover:bg-primary disabled:opacity-50">
                 Continue to Airwallex sandbox →
               </button>
+        ) : needsVerification ? (
+          <Link href={verifyHref} prefetch={false} className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-button bg-primary px-4 text-sm font-semibold text-white">
+            Continue to business verification →
+          </Link>
         ) : mode === "wallet" && short > 0 ? (
           <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet by {usd(Math.max(100,payErr?.shortfall ?? short))} →</Link>
         ) : (
@@ -356,7 +371,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             {paying ? (mode === "online" ? "Opening payment page…" : "Placing order…") : chosen ? (mode === "online" ? `Pay ${usd(chosen.total)} online` : `Pay ${usd(chosen.total)} from wallet`) : "Pay"}
           </button>
         )}
-        {mode !== "sandbox" && <p className="mt-2 text-[11px] text-[#6B7280]">{mode === "online" ? "You will be taken to the payment page and brought back after paying. Once confirmed, we" : "Paid on order; we"} book the carrier and ship from Foshan. Goods are not returnable as samples.</p>}
+        {mode !== "sandbox" && !needsVerification && <p className="mt-2 text-[11px] text-[#6B7280]">{mode === "online" ? "You will be taken to the payment page and brought back after paying. Once confirmed, we" : "Paid on order; we"} book the carrier and ship from Foshan. Goods are not returnable as samples.</p>}
       </aside>
     </div>
   );

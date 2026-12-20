@@ -1,5 +1,5 @@
 import { customerProducts } from "@/lib/customer-products";
-import { Shell, preloadShell } from "@/components/shell/Shell";
+import { Shell, preloadShell, loadShell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { SampleCheckout, type RememberedDelivery, type SavedAddress } from "@/components/catalogue/SampleCheckout";
 import { getViewer } from "@/lib/viewer";
@@ -90,6 +90,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
       .eq("kind", "sample").is("cancelled_at", null).order("created_at", { ascending: false }).limit(12)
       .returns<{ order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[]>(),
   ]);
+  const verified = (await loadShell()).status === "verified";
   const sandbox = access?.data === true && !access.error;
   const onlinePayments = !sandbox && optRes?.data?.enabled === true && providerReady;
   const remembered = rememberDelivery(lastRes?.data ?? [], country);
@@ -126,6 +127,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
           </p>
         ) : (
           <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[id,variant,qty,service,country,postcode].join(":")}
+            verified={verified}
             sandbox={sandbox}
             productId={id}
             country={country}

@@ -1,5 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { guestWebsite } from "@/lib/guest-website";
+import { destination } from "@/lib/account-security";
 import { checkoutReturn, isSampleCheckout } from "@/lib/sample-route";
 import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
 
@@ -53,6 +55,27 @@ export async function proxy(request: NextRequest) {
   // Touching the user is what triggers the refresh and the Set-Cookie above.
   const {data:{user}}=await supabase.auth.getUser();
   const path=request.nextUrl.pathname;
+  const query = request.nextUrl.searchParams;
+  const guest = !user && guestWebsite(path, query, request.method);
+  if (guest) {
+    const redirect = NextResponse.redirect(guest, 307);
+    redirect.headers.set("Cache-Control", "private, no-store");
+    redirect.headers.set("Referrer-Policy", "no-referrer");
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
+  }
+  // Website sign-in works for returning customers too. The destination route
+  // still enforces Google/MFA as appropriate for its own workflow.
+  if (user && path === "/sign-in" && query.get("from") === "website" && !query.has("error") &&
+      ["GET","HEAD"].includes(request.method)) {
+    const target = new URL(destination(query.get("next")), request.url);
+    if (target.origin === new URL(request.url).origin && !/^\/(sign-in|auth|api)(\/|$)/.test(target.pathname)) {
+      const redirect = NextResponse.redirect(target, 303);
+      redirect.headers.set("Cache-Control", "private, no-store");
+      for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+      return redirect;
+    }
+  }
   // Keep a buyer on the requested workflow after authentication. Never forward auth or tracking parameters.
   {
     const fields = new Map<string,string[]>([

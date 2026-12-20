@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { guestHome } from "@/lib/guest-website";
 
 /**
  * Sign out.
@@ -15,5 +16,5 @@ import { redirect } from "next/navigation";
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/octo");
+  redirect(guestHome);
 }
