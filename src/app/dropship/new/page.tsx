@@ -41,7 +41,7 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
-      <PageHead title="Request dropshipping" actions={<ButtonLink href="/dropship">Back</ButtonLink>} />
+      <PageHead title="Request dropshipping" actions={<ButtonLink href="/dropship">My stores</ButtonLink>} />
       <TwoCol
         aside={
           <>

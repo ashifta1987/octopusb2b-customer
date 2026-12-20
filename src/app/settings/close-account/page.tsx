@@ -38,7 +38,7 @@ export default async function CloseAccountPage() {
       title: "Wallet balance refunded",
       ok: balance == null ? null : balance <= 0,
       detail: balance == null ? "Could not be checked" : `Balance ${money(balance, w.currency)}`,
-      href: "/support/new?topic=refund",
+      href: "/refund",
       cta: "Ask for a refund",
     },
     {

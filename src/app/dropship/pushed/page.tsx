@@ -70,7 +70,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     {imports&&<section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4 text-sm">
       <div className="min-w-0 grow basis-56"><h2 className="font-bold">Prepare your store listing</h2>
         <p>Review variants and pricing, then confirm publication in Shopify. Choose Draft to keep a new product hidden.</p></div>
-      <Link href="/dropship-catalogue" className="underline">Find products</Link>
+      <Link href="/dropshipping" className="underline">Find products</Link>
       {shopUrl&&(!store||store===shops[0].shop)?<a href={shopUrl} rel="noopener noreferrer" target="_blank" className="rounded-lg bg-navy px-4 py-3 text-white">Review in Shopify ↗</a>:<Link href="/integrations" className="underline">Check store connection</Link>}
     </section>}
     {result && <p role="status" className="mb-3 rounded border bg-white p-3">{result==="submitted"?"Retry request submitted. Check the linked product before assuming it is published.":"Retry unavailable. Review the product, connection and pricing rules."}</p>}
@@ -85,7 +85,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
       {Array.isArray(j.problems) && <p className="text-sm">{j.problems.map(p=>isObj(p)?str(p.message)||str(p.code):str(p)).filter(Boolean).join(" · ")}</p>}
       {j.error_code==="METAFIELD_MISMATCH" && <p className="my-2 rounded bg-amber-50 p-3 text-sm text-amber-950">Shopify rejected the listing identifier on the last attempt. Check the product and the retry status below.</p>}
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-primary">
-        {str(j.product_id) && <Link href={"/dropship-catalogue/"+encodeURIComponent(str(j.product_id))}>Review product</Link>}
+        {str(j.product_id) && <Link href={"/dropshipping/"+encodeURIComponent(str(j.product_id))}>Review product</Link>}
         {tab==="issues" && <Link href={"/support/new?push="+encodeURIComponent(str(j.id))}>Get help</Link>}
       </div>
       {tab==="issues" && j.retryable===true && <RetryReview issue={j}/>}

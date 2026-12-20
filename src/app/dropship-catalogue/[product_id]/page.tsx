@@ -106,7 +106,7 @@ export default async function DropshipProductPage({
 
   const { error, markets, country, postcode, parcelData, p } = d;
   // Back to the list on the same market, so the merchant does not lose their place.
-  const crumbs = [{ label: "Dropship catalogue", href: country ? `/dropship-catalogue?country=${country}` : "/dropship-catalogue" }];
+  const crumbs = [{ label: "Dropship catalogue", href: country ? `/dropshipping?country=${country}` : "/dropshipping" }];
 
   if (error || !country || !p) {
     return (

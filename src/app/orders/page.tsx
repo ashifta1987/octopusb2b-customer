@@ -39,7 +39,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <div className="grow" />
         <ButtonLink href="/orders/approvals">Purchase approvals</ButtonLink>
         <ButtonLink href="/rfq" primary>
-          New request
+          Request a quote
         </ButtonLink>
       </div>
       {!user ? (
@@ -48,11 +48,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <NoCompanyState what="Orders" />
       ) : (
         <>
-          <div className="my-4 flex flex-wrap gap-3 text-sm font-semibold text-indigo-800">
+          <div className="portal-shortcuts my-4">
             <Link href={wholesale?"/orders":"/orders?view=wholesale"}>{wholesale?"All orders":"Wholesale payment details"} →</Link>
-            <Link href="/brand">Brand projects →</Link>
-            <Link href="/shipments">Track shipments →</Link>
-            <Link href="/requests?path=sample">Sample history →</Link>
+            <Link href="/brand">Brand projects</Link>
+            <Link href="/shipments">Track shipments</Link>
+            <Link href="/requests?path=sample">Sample history</Link>
           </div>
           <Suspense key={JSON.stringify(sp)} fallback={<p role="status">Loading orders…</p>}>
             {wholesale?<><h2 className="mt-5 text-lg font-bold">Wholesale orders</h2>

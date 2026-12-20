@@ -69,7 +69,7 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
         <p className="mt-1 text-[13px] text-heading">{usd(totalCents)} paid. We pick, pack and ship from Foshan; tracking appears in your orders once it leaves.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href="/orders" className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">View orders</Link>
-          <Link href="/dropship-catalogue" className="inline-flex h-10 items-center rounded-button border border-[#CBD2DC] bg-white px-4 text-[13px] font-semibold text-heading">Back to catalogue</Link>
+          <Link href="/dropshipping" className="inline-flex h-10 items-center rounded-button border border-[#CBD2DC] bg-white px-4 text-[13px] font-semibold text-heading">Back to catalogue</Link>
         </div>
       </section>
     );
@@ -79,7 +79,7 @@ export function SampleDone({ id, orderNumber, paymentState, totalCents, cancelle
       <section className="rounded-card border border-line bg-white p-5">
         <h2 className="text-[18px] font-bold text-heading">Order cancelled · {orderNumber}</h2>
         <p className="mt-1 text-[13px] text-[#6B7280]">This sample order was cancelled before payment. Nothing was charged.</p>
-        <Link href="/dropship-catalogue" className="mt-3 inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Back to catalogue</Link>
+        <Link href="/dropshipping" className="mt-3 inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Back to catalogue</Link>
       </section>
     );
   }

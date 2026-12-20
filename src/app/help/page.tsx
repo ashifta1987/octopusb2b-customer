@@ -77,7 +77,7 @@ export default function HelpPage() {
                   ["Group buying", "/pools"],
                   ["Build your brand", "/brand"],
                   ["Warehouse stock", "/warehouse"],
-                  ["Dropshipping from Foshan", "/dropship-catalogue"],
+                  ["Dropshipping from Foshan", "/dropshipping"],
                   ["Turnkey projects", "/turnkey"],
                   ["Visit China", "/visit-china"],
                 ].map(([l, h]) => (

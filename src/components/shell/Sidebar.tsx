@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV, sectionFor } from "./nav";
+import { NAV, sectionFor, matchesPage } from "./nav";
 import { Icon } from "./Icon";
 
 export function Sidebar({signedIn}: {signedIn: boolean}) {
@@ -14,6 +14,11 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
     group && !["Home", "Catalogues", "Commerce", "Sourcing"].includes(group) &&
     !items.some(item => item.href === selected) ? [group] : []
   ));
+  const [filter, setFilter] = useState("");
+  const filtering = Boolean(filter.trim());
+  const visible = filtering ? NAV.map(group => ({
+    ...group, items: group.items.filter(item => matchesPage(item,group.group,filter)),
+  })).filter(group => group.items.length) : NAV;
   const [compact,setCompact] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -28,6 +33,7 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
   },[router]);
   useEffect(()=>{
     drawer.current?.close();
+    setFilter("");
     // Keep signed-out customers on their intended task across authentication.
     function resume(e:MouseEvent) {
       const link=e.target instanceof Element ? e.target.closest('a[href="/sign-in"]') : null;
@@ -59,22 +65,37 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
         </Link>
       </div>
 
+      <div className="px-3 pb-2">
+        <input type="search" value={filter} onChange={e=>setFilter(e.target.value)}
+          onKeyDown={e=>{
+            if (e.key === "Escape" && filter) { e.preventDefault(); setFilter(""); }
+            if (e.key === "Enter" && filtering && visible.length === 1 && visible[0].items.length === 1) {
+              router.push(visible[0].items[0].href);
+              drawer.current?.close();
+              setFilter("");
+            }
+          }}
+          aria-label="Find a page" placeholder="Find a page" autoComplete="off"
+          className="min-h-10 w-full rounded-lg border border-white/25 bg-white/10 px-3 text-base text-white placeholder:text-blue-100 lg:text-sm" />
+        {filtering && <p role="status" className="mt-2 px-1 text-xs text-blue-100">{visible.length ? `${visible.flatMap(g=>g.items).length} matching pages` : "No matching pages"}</p>}
+      </div>
       <nav aria-label="Customer workspace" className="px-2.5 pb-3 min-h-0 flex-1 overflow-y-auto" ref={node=>{ if(node){const item=node.querySelector('[aria-current="page"]');if(item && item instanceof HTMLElement && item.offsetTop>node.scrollTop+node.clientHeight) node.scrollTop=item.offsetTop-100;} }}>
-        {NAV.map((g, gi) => (
+        {visible.map((g, gi) => (
           <div key={gi} className="mb-1">
-            {g.group && (
+            {filtering && g.group && <p className="px-3 pt-3 text-xs font-semibold text-blue-200">{g.group}</p>}
+            {!filtering && g.group && (
               <button type="button" aria-expanded={!closed.includes(g.group)} onClick={()=>setClosed(old=>old.includes(g.group!)?old.filter(x=>x!==g.group):[...old,g.group!])}
                 className="flex w-full items-center justify-between px-3 pt-3 pb-1.5 text-[11px] uppercase font-bold tracking-[.1em] text-side-group hover:text-white">
                 {g.group}<span aria-hidden>{closed.includes(g.group)?"+":"−"}</span>
               </button>
             )}
-            {(!g.group || !closed.includes(g.group)) && g.items.map((it) => {
+            {(filtering || !g.group || !closed.includes(g.group)) && g.items.map((it) => {
               const on =
                 selected === it.href;
               return (
                 <Link
                   key={it.href}
-                  href={it.href} prefetch={false}
+                  href={it.href} prefetch={false} onClick={()=>setFilter("")}
                   aria-current={on ? "page" : undefined}
                   className={[
                     // The 3px accent bar is on every item, transparent when
@@ -113,7 +134,7 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
       </aside>}
       <button type="button" aria-haspopup="dialog" aria-label="Open navigation"
         className={`absolute top-2 left-2 z-30 size-12 rounded-lg bg-navy text-white ${signedIn ? "lg:hidden" : ""}`} onClick={()=>{drawer.current?.showModal();drawer.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});}}>☰</button>
-      <dialog aria-label="Customer menu" ref={drawer} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[290px] max-w-[90vw] bg-navy p-0 backdrop:bg-blue-950/50" onClick={e=>{if(e.target===drawer.current || (e.target as Element).closest("a"))drawer.current?.close()}}>
+      <dialog aria-label="Customer menu" onClose={()=>setFilter("")} ref={drawer} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[290px] max-w-[90vw] bg-navy p-0 backdrop:bg-blue-950/50" onClick={e=>{if(e.target===drawer.current || (e.target as Element).closest("a"))drawer.current?.close()}}>
         <button className="w-full p-3 text-right text-white" onClick={()=>drawer.current?.close()}>Close menu ×</button>
         <div className="h-[calc(100dvh-48px)]">{content}</div>
       </dialog>

@@ -86,15 +86,14 @@ export default async function CartPage() {
         </span>
       </div>
       <p className="mt-1 text-[13px] text-[#6B7280]">
-        Several products, one request. We quote them together, and where they share a factory you save on freight by
-        consolidating into one shipment.
+        Request one quote for all items. Save any item changes before sending your request.
       </p>
 
       {lines.length === 0 ? (
         <EmptyState
           title="Your quote cart is empty."
           body="Add products from the sourcing catalogue to ask for one quote across all of them."
-          action={{ label: "Browse the sourcing catalogue", href: "/products" }}
+          action={{ label: "Browse the sourcing catalogue", href: "/sourcing" }}
         />
       ) : (
         <div className="mt-4 grid workspace-split gap-4">
@@ -109,7 +108,7 @@ export default async function CartPage() {
                     <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <ProductSummary compact title={p?.title ?? "Product no longer listed"} image={p?.image_url}
-                          href={p ? `/products/${p.slug}` : undefined} description={p?.description}>
+                          href={p ? `/sourcing/${encodeURIComponent(p.slug || l.product_id)}` : undefined} description={p?.description}>
                           {p && <span>MOQ {p.moq.toLocaleString()} {p.unit} · {p.incoterm ?? "Incoterm —"}</span>}
                           {below && <span className="text-[#854D0E]">Below the factory minimum</span>}
                         </ProductSummary>
@@ -134,7 +133,7 @@ export default async function CartPage() {
                 );
               })}
               <div className="flex gap-3 border-t border-line px-4 py-3 text-[12px]">
-                <Link href="/products" className="font-semibold text-primary">
+                <Link href="/sourcing" className="font-semibold text-primary">
                   Add another product
                 </Link>
                 <span className="text-[#CBD2DC]">|</span>
@@ -144,13 +143,13 @@ export default async function CartPage() {
               </div>
             </section>
 
-            <Card title="One request, applied to every line">
+            <Card title="Delivery for all items">
               <SubmitForm countries={countries} idem={randomUUID()} />
             </Card>
           </div>
 
           <div className="flex flex-col gap-4">
-            <Card title="Indicative">
+            <Card title="Estimated cost">
               <div className="space-y-1.5 text-[13px]">
                 <div className="flex justify-between">
                   <span className="text-[#6B7280]">
@@ -160,7 +159,7 @@ export default async function CartPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#6B7280]">Freight</span>
-                  <span className="text-heading">quoted</span>
+                  <span className="text-heading">To be quoted</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#6B7280]">Deposit</span>
@@ -175,15 +174,9 @@ export default async function CartPage() {
               </p>
               <div className="mt-3">
                 <ButtonLink href="#send-rfq" primary>
-                  Request one quote
+                  Review delivery details
                 </ButtonLink>
               </div>
-            </Card>
-            <Card title="Why request one quote?">
-              <p className="text-[12px] leading-5 text-[#6B7280]">
-                A single request keeps one thread, one quote and one order number, and lets us push harder on price with
-                a factory that is getting several lines instead of one.
-              </p>
             </Card>
           </div>
         </div>

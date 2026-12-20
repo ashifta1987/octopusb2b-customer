@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 const topics = [
-  ["Find a product", "Start with the product name, material and quantity. For example, try “stainless steel bottles” in Products, then compare minimum quantities and lead times.", "Explore products", "/products"],
+  ["Find a product", "Start with the product name, material and quantity. For example, try “stainless steel bottles” in Products, then compare minimum quantities and lead times.", "Explore products", "/sourcing"],
   ["Get a quote", "Tell me what you need, how many units and where they should go. For example, “500 insulated bottles with my logo, delivered to Kochi.” Include your target date if you have one.", "Request a quote", "/rfq"],
-  ["Start dropshipping", "First, choose a product and check stock and pricing. Then connect your store and review your selling price before publishing.", "See dropship stock", "/dropship-catalogue"],
+  ["Start dropshipping", "First, choose a product and check stock and pricing. Then connect your store and review your selling price before publishing.", "See dropship stock", "/dropshipping"],
   ["Track my order", "Open Orders to check progress. If your order has shipped, open Shipments for the latest carrier update. Keep your order number handy if you need help.", "View shipments", "/shipments"],
   ["Plan a factory", "What would you like to manufacture? Start with your target output per day, available space and budget. Browse turnkey projects to see which production lines fit.", "Explore turnkey projects", "/turnkey"],
 ];
