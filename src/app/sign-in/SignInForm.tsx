@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { priceCheckerReturn } from "@/lib/price-checker-return";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -60,7 +61,7 @@ export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boole
     } else if (e) {
       setError("Sign-in failed. Please try again or contact support if the problem continues.");
     }
-    const next = p.get("next");
+    const next = priceCheckerReturn(p.get("next"), window.location.hash);
     setRedirectTo(
       `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
     );
