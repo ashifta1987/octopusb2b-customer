@@ -5,9 +5,16 @@ import {SamplePitch} from "./SamplePitch";
 import {RatesContext} from "./LiveRates";
 
 export function Filters({categories,category,stock,sort}:{categories:string[];category:string;stock:string;sort:string}){
+ const [expanded,setExpanded]=useState(false);
+ const applied=[category,stock,sort].filter(Boolean).length;
  const control="min-h-11 min-w-0 max-w-full flex-auto rounded-lg border border-line bg-white px-3 text-sm";
  const apply=(event:React.ChangeEvent<HTMLSelectElement>)=>event.currentTarget.form?.requestSubmit();
- return <div className="flex w-full flex-wrap items-center gap-2">
+ return <>
+   <button type="button" className="filter-toggle rounded-lg border border-line bg-white px-3 text-sm font-semibold text-primary"
+     aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>
+     {expanded ? "Hide filters" : "Filters & sort"}{applied ? " ("+applied+")" : ""}
+   </button>
+   <div data-expanded={expanded} className="catalogue-filters flex w-full flex-wrap items-center gap-2">
    <select aria-label="Product category" name="category" defaultValue={category} onChange={apply} className={control}>
      <option value="">All categories</option>
      {[...new Set([...categories,...(category?[category]:[])])].map(name=><option key={name} value={name}>{name}</option>)}
@@ -19,6 +26,7 @@ export function Filters({categories,category,stock,sort}:{categories:string[];ca
      <option value="">Recommended</option><option value="landed">Lowest live landed cost</option><option value="goods">Lowest goods price</option><option value="name">Name A–Z</option>
    </select>
  </div>
+ </>
 }
 
 type Item={id:string;sample?:boolean;price:number|null;processing:number|null};
