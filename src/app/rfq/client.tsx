@@ -165,7 +165,7 @@ export function RfqForm({
         <span className="rounded-full bg-[#F1F3F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#3F3F46]">{dirty ? "Editing" : version ? "Draft saved" : "Draft"}</span>
       </div>
       <p className="mt-2 text-[13px] leading-5 text-[#4B5563]">
-        We’ll compare up to three factories and send you a quote to review. No payment is due now.
+        We’ll compare up to three factories and send you a quote to review. Sending this request does not place an order.
       </p>
       <SourcingSteps current="Request" />
       <div className="mt-4 grid workspace-split gap-4">
@@ -467,7 +467,7 @@ export function RfqForm({
               className="mt-4 min-h-11 w-full rounded-button bg-white text-[14px] font-bold text-navy hover:bg-[#eaf1fc] disabled:opacity-60">
               {pending ? "Sending…" : "Send quote request"}
             </button>
-            <p className="mt-2.5 text-xs leading-5 text-white/80">No payment now. These estimates cover goods only. Review the final amount and payment terms in your quote.</p>
+            <p className="mt-2.5 text-xs leading-5 text-white/80">Goods estimate only. Your plan’s RFQ credits or fees may apply. Review the final order amount and payment terms in your quote.</p>
           </section>
 
           <section className={card}>
