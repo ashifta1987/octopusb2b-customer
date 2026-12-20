@@ -1,8 +1,8 @@
 "use client";
 
-import { CountryField } from "@/components/country";
+import { CountryField, PortField } from "@/components/country";
 import {measureCart} from "@/lib/quality";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { submitList, updateLine, type ActionState } from "./actions";
 
 const input = "h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
@@ -65,6 +65,7 @@ export function LineForm({
 
 export function SubmitForm({ countries, idem }: { countries: string[]; idem: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(submitList, null);
+  const [country, setCountry] = useState("");
   return (
     <form data-kyc="rfq" action={action} id="send-rfq" className="space-y-3">
       <input type="hidden" name="idem" value={idem} />
@@ -74,14 +75,14 @@ export function SubmitForm({ countries, idem }: { countries: string[]; idem: str
             Destination country
           </label>
           <div className="mt-1">
-            <CountryField id="country" name="country" label="Destination country" required preferred={countries} />
+            <CountryField id="country" name="country" label="Destination country" required preferred={countries} value={country} onChange={setCountry} />
           </div>
         </div>
         <div>
           <label htmlFor="city" className="block text-[11px] text-[#6B7280]">
             Port or city
           </label>
-          <input id="city" name="city" placeholder="e.g. Jebel Ali" className={`${input} mt-1 w-full`} />
+          <div className="mt-1"><PortField id="city" name="city" country={country} className={`${input} w-full`} onPick={(p) => setCountry(p.country)} /></div>
         </div>
         <div>
           <label htmlFor="terms" className="block text-[11px] text-[#6B7280]">
