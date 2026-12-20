@@ -57,12 +57,14 @@ export async function proxy(request: NextRequest) {
     const fields = new Map<string,string[]>([
       ["/rfq", ["product","title","qty","targetUsd","country","city","term","category","notes"]],
       ["/brand/new", ["product"]], ["/pools", ["product","tab"]], ["/dropship/new", ["product","private"]],
-      ["/documents", ["type"]], ["/dropshipping", []], ["/dropship-catalogue", []],
+      ["/documents", ["type"]], ["/dropshipping", ["q"]], ["/dropship-catalogue", []],
+      ["/turnkey-projects/new", ["project_id"]],
       ["/warehouse", []], ["/sample", ["product"]], ["/wallet", []],
     ]);
     if (path === "/support/new" && ["qc","certification","factory-audit","pool"].includes(request.nextUrl.searchParams.get("topic") ?? "")) {
       fields.set(path, ["topic","product"]);
     }
+    if (/^\/dropshipping\/[\w-]{1,128}$/.test(path)) fields.set(path, ["country"]);
     const allowed = fields.get(path);
     if (allowed) {
       const args = new URLSearchParams();

@@ -30,10 +30,21 @@ export function portalHref(href: string | null | undefined): string | null {
   if (clean === "/account/invitations") return href;
   if (clean !== "/account" && !clean.startsWith("/account/")) {
     if (clean === "/login" || clean === "/signup") return "/sign-in";
+    if (clean === "/shop/products") return "/sourcing";
+    const product = /^\/shop\/products\/([a-zA-Z0-9_-][\w.-]*)$/.exec(clean);
+    if (product) return "/sourcing/" + product[1];
+    if (clean === "/shop/pools") return "/pools";
+    if (clean === "/shop/turnkey") return "/turnkey";
+    if (clean === "/shop/quote-list") return "/cart";
     if (clean === "/shop" || clean.startsWith("/shop/")) return "/dashboard";
     return href;
   }
   const key = clean.slice("/account/".length);
+  if (key === "turnkey/new") {
+    const params = new URLSearchParams(query);
+    const project = params.get("project_id") || params.get("project") || "";
+    return "/turnkey-projects/new" + (/^[\w-]{1,128}$/.test(project) ? "?project_id=" + project : "");
+  }
   if (key === "brand") {
     const project = new URLSearchParams(query).get("project");
     return project ? "/brand?project=" + encodeURIComponent(project) : "/brand";
@@ -67,7 +78,7 @@ export function legacyRedirect(method: string, path: string, search: string): st
 // API requests and server actions on the origin where they started.
 export function customerBookmark(method: string, host: string, path: string, search: string) {
   if (host !== "app.hostoctopus.com" || (method !== "GET" && method !== "HEAD")) return null;
-  if (path !== "/" && !/^\/(octo|dashboard|products|dropship-catalogue|dropship|orders|quotes|requests|warehouse|shipping|wallet|invoices|notifications|support|settings|pools|brand|documents|shipments|account|shop|login|signup|sign-in)(\/|$)/.test(path)) return null;
+  if (path !== "/" && !/^\/(octo|dashboard|sourcing|turnkey|turnkey-projects|dropshipping|products|dropship-catalogue|dropship|orders|quotes|requests|warehouse|shipping|wallet|invoices|notifications|support|settings|pools|brand|documents|shipments|account|shop|login|signup|sign-in)(\/|$)/.test(path)) return null;
   const destination = new URL("https://app.octopusb2b.com");
   destination.pathname = path === "/" ? "/octo" : path;
   destination.search = search;
