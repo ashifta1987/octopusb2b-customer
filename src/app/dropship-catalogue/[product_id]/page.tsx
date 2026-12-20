@@ -4,7 +4,7 @@ import { destinations, productParcel } from "@/lib/shipping-parcel";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { LoadFailed, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, PlainText, Table, usdCents } from "@/components/detail";
-import { SignInState } from "@/components/states";
+import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
 import { getViewer } from "@/lib/viewer";
 import { customerProducts } from "@/lib/customer-products";
 import { readDropshipProduct } from "@/lib/dropship";
@@ -97,8 +97,7 @@ export default async function DropshipProductPage({
     return (
       <Shell>
         <Breadcrumb items={[{ label: "Dropship catalogue", href: "/dropship-catalogue" }, { label: "Product" }]} />
-        <h1 className="text-[19px] leading-7 font-bold text-heading">Dropship product</h1>
-        <SignInState what="dropship stock, routes and landed prices" />
+        <DropshipPreview id={id} />
       </Shell>
     );
   }

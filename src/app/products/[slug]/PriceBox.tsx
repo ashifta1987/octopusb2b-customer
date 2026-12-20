@@ -19,12 +19,14 @@ function priceFor(tiers: Tier[], qty: number): number | null {
 }
 
 export function PriceBox({
+  guest,
   productId,
   tiers,
   moq,
   unit,
   fromCents,
 }: {
+  guest?: boolean;
   productId: string;
   tiers: Tier[];
   moq: number;
@@ -72,7 +74,7 @@ export function PriceBox({
         </div>
       )}
 
-      <form action={action} className="mt-3">
+      <form onSubmit={guest ? e=>e.preventDefault() : undefined} action={action} className="mt-3">
         <input type="hidden" name="product_id" value={productId} />
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -109,13 +111,13 @@ export function PriceBox({
           >
             Apply for RFQ
           </Link>
-          <button
+          {!guest && <button
             type="submit"
             disabled={pending}
             className="inline-flex h-9 items-center rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-[#374151] hover:bg-[#F8F9FB] disabled:opacity-60"
           >
             {pending ? "Adding…" : "Add to multi-product quote list"}
-          </button>
+          </button>}
           {qty < moq && (
             <Link href="/pools" className="text-[12px] font-semibold text-primary">
               See open MOQ pools →

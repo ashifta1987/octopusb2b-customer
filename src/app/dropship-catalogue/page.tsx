@@ -1,3 +1,4 @@
+import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
 import {Photo} from "@/components/catalogue/Photo";
@@ -66,16 +67,12 @@ export default async function DropshipCatalogue({
   const products=user?loadProducts(filters):null;
   return (
     <Shell>
-      <Header />
+      <Header guest={!user} />
       <div className="my-3"><CatalogueSwitcher active="dropship" /></div>
       {sp.timings==="1" && <CatalogueTiming shipping/>}
 
       {!user ? (
-        <EmptyState
-          title="Sign in to see dropship stock and prices."
-          body="Dropship is open to every account — no company needed. A personal email is enough to sign up."
-          action={{ label: "Sign in", href: "/sign-in?next=%2Fdropshipping" }}
-        />
+        <DropshipPreview q={q} page={page} />
 
       ) : (
         <Suspense fallback={<p role="status" className="mt-4 rounded-xl bg-white p-5">Loading products and stock…</p>}>
@@ -86,14 +83,14 @@ export default async function DropshipCatalogue({
   );
 }
 
-function Header() {
+function Header({guest}: {guest: boolean}) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropshipping catalogue</h1>
-        <Chip tone="green">Minimum order 1 pc</Chip>
+        {!guest && <><Chip tone="green">Minimum order 1 pc</Chip>
         <Chip tone="grey">Ships from Foshan</Chip>
-        <Link className="inline-flex min-h-11 items-center rounded-lg border border-white bg-white px-3 text-sm font-semibold text-navy hover:underline sm:ml-auto" href="/shipments#shipping-calculator">Check shipping prices →</Link>
+        <Link className="inline-flex min-h-11 items-center rounded-lg border border-white bg-white px-3 text-sm font-semibold text-navy hover:underline sm:ml-auto" href="/shipments#shipping-calculator">Check shipping prices →</Link></>}
       </div>
     </>
   );

@@ -23,14 +23,25 @@ const assert = require('node:assert/strict');
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];
       page.on('pageerror',error=>errors.push([error.name,error.message.slice(0,180)]));
-      for(const route of ['sign-in','octo','products','dropship-catalogue','sourcing','dropshipping','turnkey','search','cart','performance']){
+      const protectedRoutes = new Map([
+        ['dropshipping/example-1?access=trade&country=AE','/dropshipping/example-1?country=AE'],
+        ['rfq?qty=10&token=discard','/rfq?qty=10'],
+        ['account/turnkey/new?project=1-robotic-cafe','/turnkey-projects/new?project_id=1-robotic-cafe'],
+      ]);
+      for(const route of ['sign-in','octo','products','sourcing','dropship-catalogue','dropshipping','turnkey',...protectedRoutes.keys(),'search','cart','performance']){
         const res=await page.goto((process.env.BASE_URL||'https://app.octopusb2b.com')+'/'+route,{waitUntil:'load'});
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
         await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
         if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
         assert(await page.evaluate(()=>document.styleSheets.length>0&&!document.body.innerText.includes('This page could not be found')&&!document.body.innerText.includes('Application error')),route);
-        if(['products','dropship-catalogue','sourcing','dropshipping','turnkey'].includes(route)){
+        if(protectedRoutes.has(route)){
+          const login = new URL(page.url());
+          assert.equal(login.pathname,'/sign-in');
+          assert.deepEqual([...login.searchParams], [['provider','google'],['next',protectedRoutes.get(route)]]);
+          assert.equal(await page.locator('input[type=email]').count(),0);
+          assert(await page.getByRole('button',{name:'Continue with Google'}).isVisible());
+        }else if(['products','sourcing','turnkey','dropshipping','dropship-catalogue'].includes(route)){
           const active=({products:'sourcing','dropship-catalogue':'dropshipping'})[route]||route;
           assert.equal(new URL(page.url()).pathname,'/'+active);
           assert.equal(await page.locator('nav[aria-label="Catalogues"] a').count(),3);
@@ -43,7 +54,7 @@ const assert = require('node:assert/strict');
             return !el.matches(':disabled')&&r.width>0&&r.height>0&&(r.width<48||r.height<48)&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
           }).map(el=>[el.tagName,el.className.slice(0,32),el.offsetWidth,el.offsetHeight])}));
         console.log(engine,width,route,res.status(),layout,errors);
-        if(!res.ok()||layout.overflow||layout.mixed||errors.length||(width<768&&layout.small.length))failed=true;
+        if((!res.ok()&&res.status()!==304)||layout.overflow||layout.mixed||errors.length||(width<768&&layout.small.length))failed=true;
       }
       await page.close();
     }

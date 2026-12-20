@@ -30,7 +30,7 @@ const googleButton =
   "flex w-full items-center justify-center gap-2.5 min-h-12! rounded-lg border border-slate-300 bg-white px-4 py-[11px] text-[14px] font-semibold text-[#374151] " +
   "hover:bg-[#F8F9FB] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
-export function SignInForm() {
+export function SignInForm({googleOnly=false}: {googleOnly?: boolean}) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
@@ -126,7 +126,7 @@ export function SignInForm() {
         />
         <h1 id="sign-in-title" className="text-[28px] leading-9 font-bold tracking-tight text-navy">Sign in</h1>
         {!sentTo && (
-          <p className="mt-2 text-sm text-slate-600">New here? Signing in creates a free account.</p>
+          <p className="mt-2 text-sm text-slate-600">{googleOnly ? "Continue with Google to return to your selection. Nothing will be submitted automatically." : "New here? Signing in creates a free account."}</p>
         )}
       </div>
       <div className="space-y-5 wrap-anywhere">
@@ -174,7 +174,7 @@ export function SignInForm() {
               )}
             </button>
 
-            <div className="my-5 flex items-center gap-3 text-[12px] text-slate-600">
+            {!googleOnly && <><div className="my-5 flex items-center gap-3 text-[12px] text-slate-600">
               <span className="h-px flex-1 bg-line" />
               or use email
               <span className="h-px flex-1 bg-line" />
@@ -203,7 +203,7 @@ export function SignInForm() {
               >
                 {busy === "email" ? "Sending…" : "Email me a sign-in link"}
               </button>
-            </form>
+            </form></>}
           </>
         )}
 

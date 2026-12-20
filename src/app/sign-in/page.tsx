@@ -6,10 +6,11 @@ export const metadata: Metadata = {
   description: "Sign in to Octopus B2B, or create a free account with Google or an email link.",
 };
 
-export default function SignInPage() {
+export default async function SignInPage({searchParams}: {searchParams: Promise<{provider?:string}>}) {
+  const {provider} = await searchParams;
   return (
     <main className="flex min-h-dvh items-center justify-center bg-[#eff5fb] px-4 py-6 sm:p-8">
-      <SignInForm />
+      <SignInForm googleOnly={provider==="google"} />
     </main>
   );
 }
