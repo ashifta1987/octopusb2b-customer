@@ -1,6 +1,7 @@
 "use client";
 import { SourcingSteps } from "@/components/SourcingSteps";
 
+import { quantity, priceCents } from "./numbers";
 import { CountryField, CountryText, PortField } from "@/components/country";
 import { Photo } from "@/components/catalogue/Photo";
 import Link from "next/link";
@@ -81,7 +82,8 @@ export function RfqForm({
   const [incoterm, setIncoterm] = useState(draft.incoterm === "DDP" ? "DDP" : "");
   const [targetRaw, setTargetRaw] = useState(draft.target ?? "");
   const [qtyRaw, setQtyRaw] = useState(String(draft.qty ?? initialQty ?? product?.moq ?? ""));
-  const qty = Number.parseInt(qtyRaw.replace(/[^\d]/g, ""), 10) || 0;
+  const qty = quantity(qtyRaw);
+  const invalidQty = qtyRaw !== "" && !qty;
   const moq = product?.moq ?? 1;
   const below = product ? qty > 0 && qty < product.moq : false;
 
@@ -89,8 +91,8 @@ export function RfqForm({
   for (const t of product?.tiers ?? []) if (qty >= t.min_qty) unitCents = t.cents;
   const fromCents = product?.tiers[0]?.cents ?? product?.min_price_usd_cents ?? null;
   const goods = unitCents != null ? unitCents * qty : null;
-  const target = Number.parseFloat(targetRaw.replace(/[^\d.]/g, ""));
-  const hasTarget = Number.isFinite(target) && target > 0;
+  const targetCents = priceCents(targetRaw);
+  const invalidTarget = Boolean(targetRaw.trim()) && !targetCents;
   const perCarton = cartonCount(product?.qty_per_carton ?? null);
   const cartons = perCarton && qty ? Math.ceil(qty / perCarton) : null;
   const features = featureLines(product?.description ?? null);
@@ -108,6 +110,10 @@ export function RfqForm({
         // Keep selected files and uncontrolled fields intact after a validation error.
         event.preventDefault();
         if (pending || saving) return;
+        if (invalidQty || invalidTarget) {
+          event.currentTarget.querySelector<HTMLInputElement>(invalidQty ? "#qty" : "#target")?.focus();
+          return;
+        }
         const payload = new FormData(event.currentTarget);
         startTransition(() => action(payload));
       }}
@@ -130,7 +136,7 @@ export function RfqForm({
 
       {dirty && (
         // Save bar (BRIEF §5): navy strip at the top of a dirty form.
-        <div role="status" className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center lg:-mx-6 gap-3 bg-navy px-6 py-2.5 text-[13px] text-white">
+        <div role="status" className="sticky top-0 z-10 mb-4 flex flex-wrap items-center rounded-card gap-1 bg-navy px-2 py-2 sm:gap-3 sm:px-4 text-[13px] text-white">
           <span className="font-semibold">Unsaved changes</span>
           <div className="grow" />
           <button type="reset" className="rounded-button px-3 py-1.5 font-semibold text-white/80 hover:bg-white/10">
@@ -159,7 +165,7 @@ export function RfqForm({
         <span className="rounded-full bg-[#F1F3F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#3F3F46]">{dirty ? "Editing" : version ? "Draft saved" : "Draft"}</span>
       </div>
       <p className="mt-2 text-[13px] leading-5 text-[#4B5563]">
-        We’ll compare up to three factories and send you a quote to review. No payment is due now.
+        We’ll compare up to three factories and send you a quote to review. Sending this request does not place an order.
       </p>
       <SourcingSteps current="Request" />
       <div className="mt-4 grid workspace-split gap-4">
@@ -254,13 +260,13 @@ export function RfqForm({
                     required
                     value={qtyRaw}
                     onChange={(e) => setQtyRaw(e.target.value)}
-                    aria-describedby="qtyhelp"
+                    aria-invalid={invalidQty} aria-describedby="qtyhelp"
                     className="h-11 w-full min-w-0 border-0 bg-white text-center text-[16px] font-bold text-heading tabular-nums focus:outline-none"
                   />
                   <button type="button" aria-label="Increase quantity" onClick={() => setQty(qty + 1)} className="w-11 shrink-0 bg-[#F1F3F7] text-lg text-[#1F2A44] hover:bg-[#e6e9f0]">+</button>
                 </div>
-                <div id="qtyhelp" className={`mt-1 ${below ? "text-[12px] text-[#B91C1C]" : help}`}>
-                  {below ? (
+                <div id="qtyhelp" className={`mt-1 ${invalidQty || below ? "text-[12px] text-[#B91C1C]" : help}`}>
+                  {invalidQty ? "Enter a whole number of at least 1." : below ? (
                     <>Raise this to {product!.moq.toLocaleString()} {product!.unit}, or <Link href="/pools" className="font-semibold text-primary">join a group order</Link> instead.</>
                   ) : (
                     <>{product ? `Minimum order ${product.moq.toLocaleString()} ${product.unit}` : "Any quantity"}{cartons ? ` · ${cartons.toLocaleString()} carton${cartons === 1 ? "" : "s"} of ${perCarton}` : ""}</>
@@ -281,13 +287,13 @@ export function RfqForm({
                 <label htmlFor="target" className={label}>Target price per {unit} (optional)</label>
                 <div className="relative mt-1">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[#6B7280]">US$</span>
-                  <input id="target" name="target" value={targetRaw} onChange={(e) => setTargetRaw(e.target.value)} inputMode="decimal"
+                  <input id="target" aria-invalid={invalidTarget} aria-describedby="target-help" name="target" value={targetRaw} onChange={(e) => setTargetRaw(e.target.value)} inputMode="decimal"
                     placeholder={fromCents != null ? (fromCents / 100 * 0.9).toFixed(2) : "optional"} className={`${input} pl-11 tabular-nums`} />
                 </div>
-                <div className={`mt-1 ${help}`}>
-                  {hasTarget && unitCents != null
-                    ? target * 100 < unitCents
-                      ? `${(100 - (target * 100) / unitCents).toFixed(1)}% below the published tier — we negotiate against this.`
+                <div id="target-help" className={`mt-1 ${invalidTarget ? "text-xs text-red-700" : help}`}>
+                  {invalidTarget ? "Enter a positive price with at most two decimal places, e.g. 15.25." : targetCents > 0 && unitCents != null && unitCents > 0
+                    ? targetCents < unitCents
+                      ? `${(100 * (unitCents - targetCents) / unitCents).toFixed(1)}% below the published tier — we negotiate against this.`
                       : "At or above the published tier. You can leave this blank for the best factory price."
                     : "Leave blank for the best available factory price."}
                 </div>
@@ -439,7 +445,7 @@ export function RfqForm({
             <h2 className="mb-3 text-base font-bold">Request summary</h2>
             <div className="space-y-2 text-[13px]">
               <Row k={`Goods${qty ? ` · ${qty.toLocaleString()} ${product?.unit ?? "units"}${unitCents != null ? ` × ${usd(unitCents)}` : ""}` : ""}`} v={goods != null ? usd(goods) : "on quote"} strong />
-              {hasTarget && qty > 0 && <Row k="At your target" v={usd(Math.round(target * 100 * qty))} accent />}
+              {targetCents > 0 && qty > 0 && <Row k="At your target" v={usd(targetCents * qty)} accent />}
               <Row k="Freight" v="To be quoted" muted />
               <Row k="Duty" v={incoterm === "DDP" ? "on DDP quote" : "not included"} muted />
               <div className="my-1 border-t border-white/20" />
@@ -454,11 +460,14 @@ export function RfqForm({
           {state.message}
         </p>
       )}
-            <button type="submit" disabled={pending || saving}
+            {(invalidQty || invalidTarget) && <p role="alert" className="mt-3 text-sm text-amber-100">
+              Check the <a className="underline" href={invalidQty ? "#qty" : "#target"}>{invalidQty ? "quantity" : "target price"}</a> before sending.
+            </p>}
+            <button type="submit" disabled={pending || saving || invalidQty || invalidTarget}
               className="mt-4 min-h-11 w-full rounded-button bg-white text-[14px] font-bold text-navy hover:bg-[#eaf1fc] disabled:opacity-60">
               {pending ? "Sending…" : "Send quote request"}
             </button>
-            <p className="mt-2.5 text-xs leading-5 text-white/80">No payment now. These estimates cover goods only. Review the final amount and payment terms in your quote.</p>
+            <p className="mt-2.5 text-xs leading-5 text-white/80">Goods estimate only. Your plan’s RFQ credits or fees may apply. Review the final order amount and payment terms in your quote.</p>
           </section>
 
           <section className={card}>
