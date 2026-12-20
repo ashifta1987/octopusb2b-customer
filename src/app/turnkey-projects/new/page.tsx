@@ -19,12 +19,12 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
   const preset = firstParam(sp.project_id) ?? "";
   const { supabase, user, orgIds } = await getViewer();
   const crumbs = [{ label: "My setup projects", href: "/turnkey-projects" }, { label: "Start an enquiry" }];
-  const gate = gateState(user, orgIds, "the turnkey enquiry form", "Turnkey enquiries");
+  const gate = gateState(user, orgIds, "the business setup form", "Business setup enquiries");
   if (gate)
     return (
       <Shell>
         <Breadcrumb items={crumbs} />
-        <PageHead title="Start a turnkey enquiry" />
+        <PageHead title="Business setup enquiry" />
         {gate}
       </Shell>
     );
@@ -40,11 +40,11 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
-      <PageHead title="Start a turnkey enquiry" actions={<ButtonLink href={presetTitle ? "/turnkey/" + encodeURIComponent(preset) : "/turnkey-projects"}>Back</ButtonLink>} />
+      <PageHead title="Business setup enquiry" actions={<ButtonLink href={presetTitle ? "/turnkey/" + encodeURIComponent(preset) : "/turnkey-projects"}>Back</ButtonLink>} />
       <TwoCol
         aside={
           <>
-            <Card title="What you get back">
+            <Card title="What you’ll receive">
               <ul className="list-disc space-y-1 pl-4 text-[12px] text-[#374151]">
                 <li>Survey and layout drawing</li>
                 <li>Equipment list and bill of quantities</li>
@@ -52,14 +52,14 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                 <li>A production and shipping plan with dates</li>
               </ul>
             </Card>
-            <Card title="How it is paid">
+            <Card title="Payment terms">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 Review the deposit, balance and delivery schedule in your supplier quote before accepting.
               </p>
             </Card>
             <Card title="Your projects">
               <Link href="/turnkey-projects" className="text-[12px] font-semibold text-primary">
-                See turnkey projects
+                View my projects
               </Link>
             </Card>
           </>
@@ -68,17 +68,12 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
         <Card>
           <EnquiryForm>
             <p className="mb-4 rounded-control bg-blue-50 p-3 text-[13px] text-heading">We’ll confirm the consultation fee before work begins. No payment is taken here.</p>
-            <h2 className="mb-2 text-[14px] font-[650] text-heading">The project</h2>
+            <h2 className="mb-2 text-[14px] font-[650] text-heading">Your project</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
                 <ProjectPicker preset={preset} className={field} projects={(catalogue ?? []).map(({hero_image_path, ...rest}) => ({
                     ...rest, image: publicMediaUrl(hero_image_path),
                   }))} />
-              </div>
-              <div className="sm:col-span-2">
-                <Field label="Project name" help="What and where, e.g. “Laundry, 18 machines, Dubai”">
-                  <input name="title" maxLength={160} required defaultValue={presetTitle} className={field} />
-                </Field>
               </div>
               <Field label="City">
                 <input name="city" maxLength={120} required className={field} />
@@ -101,7 +96,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
 
             <h2 className="mb-2 mt-5 text-[14px] font-[650] text-heading">Your site</h2>
             <p className="mb-2 text-[12px] text-[#6B7280]">
-              Floor plans and photos are collected by your project team after the enquiry; there is no upload here yet.
+              Your team will ask for floor plans and photos after you send your enquiry.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Power supply">
@@ -114,7 +109,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
 
             <h2 className="mb-2 mt-5 text-[14px] font-[650] text-heading">Budget</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Indicative budget (US$)" help="Tells us which grade of equipment to quote">
+              <Field label="Estimated budget (US$)" help="Tells us which grade of equipment to quote">
                 <input name="budget" type="number" min="0.01" step="0.01" inputMode="decimal" required className={field} />
               </Field>
               <Field label="Delivery terms">

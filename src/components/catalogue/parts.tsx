@@ -3,9 +3,9 @@ import Link from "next/link";
 /** Shared pieces of the three catalogue pages (sourcing, dropship, turnkey). */
 
 const CATALOGUES = [
-  { key: "sourcing", label: "Sourcing", href: "/sourcing", note: "Wholesale prices and factory quotes" },
+  { key: "sourcing", label: "Product sourcing", href: "/sourcing", note: "Wholesale prices and factory quotes" },
   { key: "dropship", label: "Dropshipping", href: "/dropshipping", note: "Live freight and store imports" },
-  { key: "turnkey", label: "Turnkey", href: "/turnkey", note: "Equipment and complete projects" },
+  { key: "turnkey", label: "Business setup", href: "/turnkey", note: "Equipment and complete projects" },
 ] as const;
 
 export type CatalogueKey = (typeof CATALOGUES)[number]["key"];

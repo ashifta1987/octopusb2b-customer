@@ -17,3 +17,15 @@ test('customer labels match the website services and distinguish requests from q
     '/quotes': 'Quotes', '/verification': 'Account verification',
   })) assert.equal(sectionFor(href).label, name);
 });
+
+import { filterProjects, nextName } from '../src/app/turnkey-projects/new/projects.ts';
+test('gallery search respects category, accents, ranking and custom names', () => {
+  const projects = [{title:'Robotic café', category:'Food'}, {title:'Café kiosk', category:'Retail'}];
+  assert.deepEqual(filterProjects(projects, '', 'CAFE'), projects);
+  assert.deepEqual(filterProjects(projects, 'Food', 'cafe rob'), [projects[0]]);
+  assert.deepEqual(filterProjects(projects, 'Food', 'kiosk'), []);
+  assert.equal(nextName('Robotic café','Robotic café','Gym'), 'Gym');
+  assert.equal(nextName('Dubai café','Robotic café','Gym'), 'Dubai café');
+  assert.equal(nextName('Gym','Gym',''), '');
+  assert.equal(cardTitle('2-in-1 Cable OD3.8, C to C 100W plus Apple 27W, TPE, White'), '2-in-1 USB-C 100W and Apple 27W cable, white');
+});

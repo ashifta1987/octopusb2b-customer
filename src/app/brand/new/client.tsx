@@ -1,4 +1,5 @@
 "use client";
+import { cardTitle } from "@/lib/catalogue-copy";
 import { CountryField, Markets } from "@/components/country";
 import {useState,useEffect,useRef} from "react";
 import Link from "next/link";
@@ -124,7 +125,7 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  <fieldset disabled={!!busy} className="min-w-0 space-y-5 p-3 sm:p-5">
  {step===0&&<>{d.selected?<div className="flex flex-wrap items-center gap-3 rounded border border-blue-200 p-3 [&>button]:w-full sm:[&>button]:w-auto"><div className="min-w-0 flex-auto"><ProductSummary compact title={d.selected.title} image={d.selected.image_url} description={d.selected.description} /></div><button className={btn} onClick={()=>patch({selected:null})}>Change product</button></div>:<>
  <label className="block font-semibold">Search products<input className={field} type="search" placeholder="Search by product name" value={q} onChange={e=>query(e.target.value)}/></label>
- <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">{searching?"Searching…":searchError?"Catalogue unavailable. Enter a link below.":!items.length?"No matches. Try another name or use a link.":items.map(item=><button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" key={item.id} onClick={()=>patch({selected:item,link:""})}><Photo item={item}/><span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]">{item.title}</span><span className="text-primary">Select</span></button>)}</div>
+ <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">{searching?"Searching…":searchError?"Catalogue unavailable. Enter a link below.":!items.length?"No matches. Try another name or use a link.":items.map(item=><button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" key={item.id} onClick={()=>patch({selected:item,link:""})}><Photo item={item}/><span className="min-w-0 flex-1 [overflow-wrap:anywhere]" title={item.title}>{cardTitle(item.title)}</span><span className="text-primary">Select</span></button>)}</div>
  <label className="block font-semibold">Or paste a product link<input type="url" maxLength={500} className={field} value={d.link} placeholder="https://" onChange={e=>patch({link:e.target.value})}/></label></>}</>}
  {step===1&&<>
  <label className="block font-semibold">Brand name<input maxLength={120} className={field} value={d.brand} onChange={e=>patch({brand:e.target.value})}/></label>

@@ -110,7 +110,7 @@ function Header({guest}: {guest: boolean}) {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropshipping catalogue</h1>
-        {!guest && <><Chip tone="green">Minimum order 1 pc</Chip>
+        {!guest && <><Chip tone="green">Minimum order: 1 unit</Chip>
         <Chip tone="grey">Ships from Foshan</Chip>
         <Link className="inline-flex min-h-11 items-center rounded-lg border border-white bg-white px-3 text-sm font-semibold text-navy hover:underline sm:ml-auto" href="/shipments#shipping-calculator">Check shipping prices →</Link></>}
       </div>
