@@ -220,7 +220,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <div className={styles.order}>
             <header className={styles.heading}>
               <span className="cc-category">{category.data?.name || "Product sourcing"}</span>
-              <h1 className={styles.title}>{cardTitle(product.title)}</h1>
+              <h1 data-catalogue-title="sourcing" style={{ color: "var(--catalogue-title)" }} className={styles.title}>{cardTitle(product.title)}</h1>
             </header>
 
             <Card title="Price by quantity" className={styles.pricing} aside={incoterm || "Factory terms"}>
