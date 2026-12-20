@@ -69,6 +69,7 @@ export default async function DropshipCatalogue({
     <Shell>
       <Header guest={!user} />
       <div className="my-3"><CatalogueSwitcher active="dropship" /></div>
+      <TestingNotice />
       {sp.timings==="1" && <CatalogueTiming shipping/>}
 
       {!user ? (
@@ -80,6 +81,26 @@ export default async function DropshipCatalogue({
         </Suspense>
       )}
     </Shell>
+  );
+}
+
+function TestingNotice() {
+  return (
+    <div
+      role="note"
+      aria-label="Catalogue testing mode"
+      className="mb-4 flex items-start gap-3 rounded-card border border-[#C6DAF6] bg-[#EDF5FF] p-3 sm:items-center sm:px-4"
+    >
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy text-white">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+          <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4" />
+        </svg>
+      </span>
+      <div className="min-w-0 text-sm leading-5">
+        <strong className="block font-semibold text-navy">Testing mode</strong>
+        <p className="mt-0.5 text-[#354867]">We haven’t officially launched yet. More dropshipping products will be added soon.</p>
+      </div>
+    </div>
   );
 }
 

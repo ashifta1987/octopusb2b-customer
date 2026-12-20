@@ -35,6 +35,14 @@ const assert = require('node:assert/strict');
         await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
         if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
         assert(await page.evaluate(()=>document.styleSheets.length>0&&!document.body.innerText.includes('This page could not be found')&&!document.body.innerText.includes('Application error')),route);
+        const notice=page.getByRole('note',{name:'Catalogue testing mode'});
+        if(['dropshipping','dropship-catalogue'].includes(route)){
+          assert(await notice.isVisible());
+          assert.match(await notice.innerText(),/Testing mode\s+We haven’t officially launched yet\. More dropshipping products will be added soon\./);
+          assert(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth));
+        }else{
+          assert.equal(await notice.count(),0);
+        }
         if(protectedRoutes.has(route)){
           const login = new URL(page.url());
           assert.equal(login.pathname,'/sign-in');
