@@ -278,3 +278,23 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 @media(max-width:500px){.customer-content .catalogue-links{grid-template-columns:1fr 1.4fr 1fr}.catalogue-links a{overflow-wrap:normal!important}}
+
+/* Keep each product and its actions together on small screens. */
+@media (max-width: 767px) {
+  .customer-content :is(.request-history,.order-lines) :is(table, tbody) {display:block;width:100%}
+  .customer-content :is(.request-history,.order-lines) thead {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+  }
+  .customer-content :is(.request-history,.order-lines) tbody tr {
+    display:grid;align-items:center;gap:8px;padding:12px;grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .customer-content :is(.request-history,.order-lines) tbody td {
+    min-width:0;padding:0;white-space:normal;overflow-wrap:anywhere;
+  }
+  .customer-content .request-history td:nth-child(3),
+  .customer-content .order-lines td:first-child {grid-column:1/-1;grid-row:1}
+  .customer-content .request-history td:is(:nth-child(2),:nth-child(5)) {text-align:right}
+  .customer-content .request-history td:last-child a {display:inline-flex;align-items:center;min-height:44px}
+  .customer-content .order-lines tbody tr {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .customer-content .order-lines tbody td:nth-child(2) {text-align:left}
+}

@@ -173,6 +173,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
         </Card>
 
         <Card title="Items">
+          <div className="order-lines">
           <Table
             caption="Items on this order"
             head={[{ label: "Product" }, { label: "Qty", align: "right" }, { label: "Unit", align: "right" }, { label: "Line", align: "right" }]}
@@ -186,12 +187,13 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
                     {l.variant_label && ` · ${l.variant_label}`}
                   </div>
                 </td>
-                <td className="text-right tabular-nums">{l.qty}</td>
-                <td className="text-right tabular-nums">{money(l.unit_product_cents, "USD")}</td>
-                <td className="text-right tabular-nums">{money(l.line_product_cents, "USD")}</td>
+                <td className="text-right tabular-nums"><span className="block text-xs text-slate-600 md:hidden">Qty</span>{l.qty}</td>
+                <td className="text-right tabular-nums"><span className="block text-xs text-slate-600 md:hidden">Unit</span>{money(l.unit_product_cents, "USD")}</td>
+                <td className="text-right tabular-nums"><span className="block text-xs text-slate-600 md:hidden">Line</span>{money(l.line_product_cents, "USD")}</td>
               </tr>
             ))}
           </Table>
+          </div>
           <div className="mt-3">
             <KV
               rows={[
