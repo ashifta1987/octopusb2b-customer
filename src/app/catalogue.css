@@ -161,7 +161,7 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
 }
 
 /* Catalogue index headings only. Leave product and project details unchanged. */
-.customer-content .flex[data-catalogue-title] {
+.customer-content .flex[data-catalogue-title]:has(> h1.text-heading) {
   background: white;
   box-shadow: inset 0 0 0 1px #dbe4f2;
 }
