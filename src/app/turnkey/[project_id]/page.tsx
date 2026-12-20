@@ -125,7 +125,7 @@ export default async function TurnkeyProjectPage({
 
           <section className="cc-buy">
             <span className="cc-category">{project.category}</span>
-            <h1>{project.title}</h1>
+            <h1 data-catalogue-title="turnkey" style={{ color: "var(--catalogue-title)" }}>{project.title}</h1>
             {project.is_starter_pick && <Chip tone="green">Starter pick</Chip>}
             {mainItems.length > 0 ? <>
               <h2>Main equipment</h2>
