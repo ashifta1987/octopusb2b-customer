@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { verifiedSampleReturn } from "../src/lib/sample-route.ts";
 import { guestWebsite, guestHome } from "../src/lib/guest-website.ts";
 
 function guest(path,method="GET") {
@@ -23,4 +24,14 @@ test("explicit sign-in, auth retries, integrations, APIs and actions remain on t
   }
   assert.equal(guest("/orders","POST"),null);
   assert.equal(guest("/orders","HEAD"),guestHome);
+});
+
+test("verification resumes the selected sample without carrying delivery or pricing inputs",()=>{
+  const id="652ac5a5-272d-48ec-be57-e8c40b98fa54";
+  const safe="/dropshipping/"+id+"/sample/checkout?variant="+id+"&qty=2&country=AU";
+  assert.equal(verifiedSampleReturn(safe+"&price=5&postcode=secret&next=/wallet"),safe);
+  for(const path of ["https://example.com"+safe,"//example.com"+safe,"/verification?returnTo="+safe,
+    "/orders?country=GB",safe.replace("qty=2","qty=6"),safe+"#redirect",null,[safe]]) {
+    assert.equal(verifiedSampleReturn(path),null);
+  }
 });
