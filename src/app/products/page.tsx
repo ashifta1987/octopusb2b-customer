@@ -177,7 +177,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           name="q"
           type="search"
           defaultValue={q}
-          placeholder="Search by product name or keywords"
+          placeholder="Search products"
           className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
         <select name="category" aria-label="All categories" defaultValue={category} className="min-h-10 max-w-full rounded-lg border border-line bg-white px-2 text-sm">

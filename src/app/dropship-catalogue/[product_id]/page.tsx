@@ -1,3 +1,4 @@
+import { cardTitle } from "@/lib/catalogue-copy";
 import ImportProduct from "@/components/catalogue/ImportProduct";
 import {ProductLists,ProductActions} from "@/components/catalogue/Selection";
 import { destinations, productParcel } from "@/lib/shipping-parcel";
@@ -180,7 +181,10 @@ export default async function DropshipProductPage({
               {p.minOrder != null && <span>Min. {p.minOrder} pc</span>}
               {p.onlyForYou && <span>Exclusive to your company</span>}
             </div>
-            <h1 className={ui.title}>{title}</h1>
+            <h1 className={ui.title}>{cardTitle(title)}</h1>
+            {cardTitle(title) !== title && <details className="my-2 text-sm [overflow-wrap:anywhere]">
+              <summary className="cursor-pointer text-blue-700">Full product name</summary>{title}
+            </details>}
             <div className={ui.info}>
               {p.modelNo && <span>Model {p.modelNo}</span>}
               {(p.sku || p.variants.length === 1) && <Sku value={p.sku || p.variants[0]?.sku} />}

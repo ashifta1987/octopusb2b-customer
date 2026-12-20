@@ -317,3 +317,4 @@
 @media (max-width:349px) {
   .customer-header[data-compact] details summary {font-size:12px;padding-inline:2px}
 }
+@media(max-width:639px){.customer-content .catalogue-links a{white-space:normal;text-align:center}}

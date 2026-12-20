@@ -126,7 +126,7 @@ export default async function TurnkeyCatalogue({
           name="q"
           type="search"
           defaultValue={q}
-          placeholder="Search a business type or equipment"
+          placeholder="Search projects"
           className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
         <label htmlFor="ts" className="text-[12px] text-[#6B7280]">

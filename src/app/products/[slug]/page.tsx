@@ -1,3 +1,4 @@
+import { cardTitle } from "@/lib/catalogue-copy";
 import { getUser } from "@/lib/viewer";
 import { Photo } from "@/components/catalogue/Photo";
 import { ProductLists, ProductActions } from "@/components/catalogue/Selection";
@@ -217,7 +218,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           </div>
           <div className={styles.order}>
-            <h1 className={styles.title}>{product.title}</h1>
+            <h1 className={styles.title}>{cardTitle(product.title)}</h1>
+            {cardTitle(product.title) !== product.title && <details className="my-2 text-sm [overflow-wrap:anywhere]">
+              <summary className="cursor-pointer text-blue-700">Full product name</summary>{product.title}
+            </details>}
             <Card title="Price by quantity" className={styles.pricing} aside={incoterm || "Factory terms"}>
               <PriceBox
                 guest={!viewer}
