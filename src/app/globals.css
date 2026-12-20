@@ -377,3 +377,8 @@
   .customer-content .portal-task { overflow-wrap: anywhere; }
   .customer-content .portal-task strong { font-weight: 650; letter-spacing: -.01em; }
 }
+
+.portal-section > summary::-webkit-details-marker { display: none; }
+.portal-section > summary h2 > span::before { content: "+"; }
+.portal-section[open] > summary h2 > span::before { content: "−"; }
+.portal-section > summary:hover h2 > span { background: #eaf1fc; }

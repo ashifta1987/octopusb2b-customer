@@ -1,3 +1,4 @@
+import { ExpandableSection } from "@/components/ExpandableSection";
 import { Guide } from "./Guide";
 import {ProductLists} from "@/components/catalogue/Selection";
 import {Suspense} from "react";
@@ -15,14 +16,14 @@ export const metadata = { title: "Ask Octo" };
 
 const tasks = [
   [
-    "Track my shipment",
+    "Track shipments",
     "See the latest carrier update.",
     "/shipments",
   ],
-  ["Get a quotation", "Enter a product, quantity and destination.", "/rfq"],
-  ["Review my quotes", "Check offers before accepting.", "/quotes"],
-  ["View my invoices", "Find your billing documents.", "/invoices"],
-  ["Connect my store", "Manage Shopify and sales channels.", "/integrations"],
+  ["Request a quote", "Enter a product, quantity and destination.", "/rfq"],
+  ["Review quotes", "Check offers before accepting.", "/quotes"],
+  ["Invoices", "Find your billing documents.", "/invoices"],
+  ["Shopify", "View setup and store settings.", "/integrations"],
   ["Track samples", "Check payment and delivery status.", "/requests?path=sample"],
 ];
 
@@ -87,10 +88,7 @@ export default async function Octo() {
         {user&&<Guide scope={user.id+"."+orgIds.join(".")}/>}
         <ProductLists/>
         <Suspense fallback={null}><Summary /></Suspense>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-heading">Quick links</h2>
-          <Link href="/support/new" className="py-2 text-sm font-semibold text-primary hover:underline">Contact support →</Link>
-        </div>
+        <ExpandableSection title="Quick links">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {tasks.map(([title, description, href]) => (
             <Link
@@ -103,6 +101,8 @@ export default async function Octo() {
             </Link>
           ))}
         </div>
+        </ExpandableSection>
+        <Link href="/support/new" className="inline-flex py-2 text-sm font-semibold text-primary hover:underline">Contact support →</Link>
       </section>
     </Shell>
   );

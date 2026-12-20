@@ -2,8 +2,8 @@
 import {useState,useEffect} from "react";
 import Link from "next/link";
 const guides=[
- ["Wholesale","Browse factory products","/products","Request a quote","/rfq","Review supplier quotes","/quotes"],
- ["Dropshipping","Connect your store","/integrations","Choose products","/dropship-catalogue","Review your import list","/dropship/pushed?tab=import"],
+ ["Wholesale","Browse factory products","/sourcing","Request a quote","/rfq","Review supplier quotes","/quotes"],
+ ["Dropshipping","Check Shopify setup","/integrations","Choose products","/dropshipping","Review your import list","/dropship/pushed?tab=import"],
  ["Build your brand","Start a brand project","/brand/new","Review project updates","/brand","Contact support","/support/new"]
 ];
 export function Guide({scope}:{scope:string}){

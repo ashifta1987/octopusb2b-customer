@@ -1,3 +1,4 @@
+import { ExpandableSection } from "@/components/ExpandableSection";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink } from "@/components/catalogue/parts";
 import { Card, Intro, PageHead } from "@/components/detail";
@@ -45,11 +46,7 @@ export default async function ShippingGuide() {
   return (
     <Shell>
       <PageHead title="Shipping and duties" actions={<ButtonLink href="/shipments">My shipments</ButtonLink>} />
-      <Intro>
-        Which costs sit inside a price and which are still to come is decided by the Incoterm, and on Octopus the
-        Incoterm is set by the factory that quoted you — there is no platform-wide default. It is shown on every
-        product and on every quote.
-      </Intro>
+      <Intro>Check the Incoterm on each product or quote. The factory sets it, and it tells you which shipping costs are included.</Intro>
 
       <div className="mt-4 flex max-w-[900px] flex-col gap-4">
         <Card title="Ship from the warehouse">
@@ -60,11 +57,11 @@ export default async function ShippingGuide() {
             <ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>
           </div>
         </Card>
-        <Card title="What the catalogue uses today">
+        <ExpandableSection title="Shipping terms explained">
+        <Card title="Catalogue pricing">
           <p className="text-[13px] text-[#374151]">
-            Of the sourcing products live right now, <strong>{counts?.exw ?? "—"}</strong> are quoted EXW and{" "}
-            <strong>{counts?.fob ?? "—"}</strong> FOB. Two products from two factories can differ, so always read the
-            Incoterm on the product rather than assuming.
+            Current sourcing products include <strong>{counts?.exw ?? "—"}</strong> quoted EXW and{" "}
+            <strong>{counts?.fob ?? "—"}</strong> quoted FOB.
           </p>
         </Card>
 
@@ -73,6 +70,8 @@ export default async function ShippingGuide() {
             <p className="text-[13px] text-[#374151]">{t.body}</p>
           </Card>
         ))}
+
+        </ExpandableSection>
 
         <Card title="Duty and tax">
           <p className="text-[13px] text-[#374151]">
@@ -84,15 +83,15 @@ export default async function ShippingGuide() {
             The HS code is on the product page. For a landed-cost estimate to a specific country, ask on the quote
             and the team will work it out with the actual weights, volumes and route.
           </p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <ButtonLink href="/rfq" primary>
-              Ask on a quote
+              Request a quote
             </ButtonLink>
-            <ButtonLink href="/support/new">Ask the team</ButtonLink>
+            <ButtonLink href="/support/new">Contact support</ButtonLink>
           </div>
         </Card>
 
-        <Card title="Who you are buying from">
+        <Card title="Your seller">
           <p className="text-[13px] text-[#374151]">
             Octopus buys from the factory and sells to you, so the invoice, the payment and any claim run through
             Octopus rather than the factory. The full wording is in the{" "}
