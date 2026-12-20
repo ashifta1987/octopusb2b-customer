@@ -210,7 +210,7 @@ export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boole
 
         <p className="text-center text-[13px] leading-5 text-slate-600">
           By continuing, you agree to our{" "}
-          <Link href="/terms" className="font-semibold text-primary underline underline-offset-2">
+          <Link href="https://www.hostoctopus.com/legal/terms" className="font-semibold text-primary underline underline-offset-2">
             Terms
           </Link>
           .
