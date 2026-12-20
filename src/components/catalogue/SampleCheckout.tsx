@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkoutReturn } from "@/lib/sample-route";
 import { sampleSandboxOnly } from "@/lib/sample-mode";
-import { needsPostcode, validPostcode } from "@/lib/shipping-parcel";
+import { destinations, needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import { SampleDemoCard } from "./SampleDemoCard";
 import Link from "next/link";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
 import { goToHostedPayment, type OnlineCheckout } from "@/lib/pay-online";
-import { Flag } from "./DestinationPicker";
+import { CountryField, Flag } from "@/components/country";
+import { countryName } from "@/app/verification/countries";
 
 import {afterPaint,record} from "@/lib/quality";
 import { validBreakdown, takePrice, type SamplePrice as Quote } from "@/lib/sample-quote-handoff";
@@ -36,7 +37,7 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
  */
 type PayMode = "wallet" | "online" | "sandbox";
 
-export function SampleCheckout({ scope, productId, country, countryLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, verified, sandbox = false, remembered }: {
+export function SampleCheckout({ scope, productId, country: initialCountry, countryLabel: initialLabel, postcode, variant, qty, service, wallet, addresses, companyName, productHref, email, onlinePayments, verified, sandbox = false, remembered }: {
   scope: string; productId: string; country: string; countryLabel: string; postcode: string; variant: string; qty: number; service: string;
   wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
   email: string | null; onlinePayments: boolean; verified: boolean; sandbox?: boolean; remembered: RememberedDelivery | null;
@@ -47,15 +48,17 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const [verification, setVerification] = useState(false);
   const [reviewed, setReviewed] = useState("");
   const [picked, setPicked] = useState(service);
-  const preset = addresses.find((a) => a.country === country && a.is_default) ?? addresses.find((a) => a.country === country) ?? null;
+  const preset = addresses.find((a) => a.country === initialCountry && a.is_default) ?? addresses.find((a) => a.country === initialCountry) ?? null;
   // Memory: the last sample order's recipient (and, for the same country, its
   // address) is filled in and shown as a card; the merchant can edit anything.
   const mem = remembered?.address ? remembered : null;
   const [addr, setAddr] = useState({
     name: remembered?.name || companyName, phone: remembered?.phone || "",
     line1: mem?.address?.line1 ?? preset?.line1 ?? "", line2: mem?.address?.line2 ?? preset?.line2 ?? "", city: mem?.address?.city ?? preset?.city ?? "",
-    region: mem?.address?.region ?? preset?.region ?? "", postalCode: postcode || mem?.address?.postalCode || preset?.postal_code || "", country,
+    region: mem?.address?.region ?? preset?.region ?? "", postalCode: postcode || mem?.address?.postalCode || preset?.postal_code || "", country: initialCountry,
   });
+  const country = addr.country;
+  const countryLabel = country === initialCountry ? initialLabel : countryName(country);
   const [editing, setEditing] = useState(!mem);
   const addressForm = useRef<HTMLElement>(null);
   const editAddress = () => {
@@ -76,8 +79,22 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const locked=useRef(false);
   const postal=addr.postalCode.trim();
   const [quotedPostal,setQuotedPostal]=useState(postal);
+  function changeCountry(next: string) {
+    // A service and postcode belong to the old delivery lane. Never offer them on the new one.
+    setReviewed("");
+    setPicked("");
+    setQ(null);
+    setPhase("loading");
+    setQuotedPostal("");
+    setAddr({ ...addr, country:next, city:"", region:"", postalCode:"" });
+    const url = new URL(window.location.href);
+    url.searchParams.set("country", next);
+    url.searchParams.delete("postcode");
+    url.searchParams.delete("service");
+    window.history.replaceState(null, "", url);
+  }
   // Do not show the previous destination's prices while a postcode edit settles.
-  const q = postal === quotedPostal && (quote?.postcode ?? "") === postal ? quote : null;
+  const q = quote?.country === country && postal === quotedPostal && (quote.postcode ?? "") === postal ? quote : null;
   const phase = postal === quotedPostal ? quotePhase : "loading";
   useEffect(()=>{
     if (postal===quotedPostal) return;
@@ -288,9 +305,11 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
                     }} />
                 </label>
               ))}
-              <div className="min-w-0 text-[13px] font-semibold text-heading">Country
-                <div className={`${field} flex items-center gap-2 bg-slate-50`}><Flag code={country} /> {countryLabel}</div>
-              </div>
+              <label className="min-w-0 text-[13px] font-semibold text-heading">Country
+                <span className="mt-1 block">
+                  <CountryField label="Country" codes={destinations} value={country} onChange={changeCountry} required/>
+                </span>
+              </label>
               {mem && (
                 <div className="sm:col-span-2 flex justify-end">
                   <button type="button" onClick={() => setEditing(false)} disabled={!addressOk} className="inline-flex h-8 items-center rounded-button bg-primary px-3 text-[12px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">Done</button>

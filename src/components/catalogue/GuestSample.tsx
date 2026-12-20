@@ -1,5 +1,6 @@
 "use client";
 
+import { CountryPicker } from "@/components/country";
 import { useState } from "react";
 import { sampleId } from "@/lib/sample-route";
 import { sampleSandboxOnly } from "@/lib/sample-mode";
@@ -51,9 +52,9 @@ export function GuestSample({id, offer, countries, country}: {
           </select>
         </label>
         <label className="min-w-0">Ship to
-          <select name="country" defaultValue={country} className={field}>
-            {countries.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
+          <span className="mt-1 block">
+            <CountryPicker name="country" label="Ship to" defaultValue={country} countries={countries} required/>
+          </span>
         </label>
       </div>
       <dl className="space-y-2 rounded-xl bg-slate-50 p-4 font-normal tabular-nums text-slate-700" aria-live="polite">

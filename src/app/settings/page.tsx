@@ -1,3 +1,4 @@
+import { CountryField, CountryText } from "@/components/country";
 import { redirect } from "next/navigation";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip } from "@/components/catalogue/parts";
@@ -139,7 +140,7 @@ export default async function SettingsPage() {
                   </Field>
                 </div>
                 <Field label="Country of registration" help="Needed before your first order">
-                  <input name="country" defaultValue={org?.country ?? ""} placeholder="e.g. United Arab Emirates" className={field} />
+                  <CountryField name="country" label="Country of registration" defaultValue={org?.country ?? ""} />
                 </Field>
                 <Field label="City">
                   <input name="city" defaultValue={org?.city ?? ""} className={field} />
@@ -244,7 +245,8 @@ export default async function SettingsPage() {
                       {a.label ?? "Address"} {a.is_default && <Chip tone="blue">Default</Chip>}
                     </div>
                     <div className="text-[#374151]">
-                      {[a.line1, a.line2, [a.city, a.region, a.postal_code].filter(Boolean).join(", "), a.country].filter(Boolean).join(" · ")}
+                      {[a.line1, a.line2, [a.city, a.region, a.postal_code].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+                      {a.country && <> · <CountryText value={a.country}/></>}
                     </div>
                   </li>
                 ))}

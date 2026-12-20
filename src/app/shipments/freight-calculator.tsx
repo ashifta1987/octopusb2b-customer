@@ -1,11 +1,12 @@
 "use client";
+import { CountryPicker } from "@/components/country";
 import { destinations, referenceWeight, needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import styles from "./price-checker.module.css";
 import { useRef, useState, type FormEvent } from "react";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
-const countries=destinations.map(code=>({code,name:names.of(code)??code}))
-  .sort((a,b)=>a.name.localeCompare(b.name,"en"));
+const countries=destinations.map(code=>[code,names.of(code)??code] as const)
+  .sort((a,b)=>a[1].localeCompare(b[1],"en"));
 type Rate={serviceName:string;serviceCode:string;currency:string;priceMinor:number;daysMin?:number|null;daysMax?:number|null;source:string;carrier?:string;cnyMinor?:number;fxDate?:string};
 const staff=false;
 const goods=["General","With battery","Cosmetics","Clothing","Special goods"];
@@ -14,6 +15,7 @@ const transit=(r:Rate)=>r.daysMin==null?"Transit time unavailable":r.daysMin+(r.
 const kg=(n:number)=>Number(n.toFixed(3)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3})+" kg";
 const S=styles;
 export function FreightCalculator(){
+  const shipmentForm = useRef<HTMLFormElement>(null);
   const active=useRef<AbortController|null>(null);
   const [rows,setRows]=useState<Rate[]>([]);
   const [message,setMessage]=useState("");
@@ -121,13 +123,18 @@ export function FreightCalculator(){
     <p>Foshan warehouse · One parcel · Live rates may be cached for 5 minutes.</p>
     <div className={S.layout}>
       {compact&&<div className={S.summary}><div><b>{where}</b><p>{kg(weight)} · {dims} · {goods[goodsType]}</p></div><button className={S.link} onClick={()=>collapse(false)}>Edit</button></div>}
-      <form className={[S.panel,S.form,compact?S.collapsed:""].join(" ")} onSubmit={check} onChange={clear}>
+      <form ref={shipmentForm} className={[S.panel,S.form,compact?S.collapsed:""].join(" ")} onSubmit={check} onChange={clear}>
         <h3>Shipment</h3>
-        <label>Destination<select required name="country" value={dest} onChange={e=>{
-          const form=e.currentTarget.form;setDest(e.target.value);
-          if(post && dest){setPost("");return}
-          if(form && form.matches(":valid") && !needsPostcode(e.target.value))setTimeout(()=>form.requestSubmit(),0);
-        }}><option value="">Select destination</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</select></label>
+        <label>Destination<CountryPicker label="Destination" name="country" countries={countries} value={dest} required
+          onChange={country=>{
+            clear();
+            setDest(country);
+            if (post && dest) { setPost(""); return; }
+            if (!needsPostcode(country)) requestAnimationFrame(() => {
+              const form=shipmentForm.current;
+              if (form?.matches(":valid")) form.requestSubmit();
+            });
+          }}/></label>
         <label>Postcode<input autoComplete="postal-code" required={needsPostcode(dest)} value={post} placeholder={needPost?"Enter postcode":"If applicable"} maxLength={20} onChange={e=>setPost(e.target.value)}/></label>
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
