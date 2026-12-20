@@ -23,12 +23,13 @@ const assert = require('node:assert/strict');
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];
       page.on('pageerror',error=>errors.push([error.name,error.message.slice(0,180)]));
+      const accountRoutes = ['integrations','support','shipments','visit-china','warehouse','wallet'];
       const protectedRoutes = new Map([
         ['dropshipping/example-1?access=trade&country=AE','/dropshipping/example-1?country=AE'],
         ['rfq?qty=10&token=discard','/rfq?qty=10'],
         ['account/turnkey/new?project=1-robotic-cafe','/turnkey-projects/new?project_id=1-robotic-cafe'],
       ]);
-      for(const route of ['sign-in','octo','products','sourcing','dropship-catalogue','dropshipping','turnkey',...protectedRoutes.keys(),'search','cart','performance']){
+      for(const route of ['sign-in','octo','products','sourcing','dropship-catalogue','dropshipping','turnkey',...protectedRoutes.keys(),...accountRoutes,'search','cart','performance']){
         const res=await page.goto((process.env.BASE_URL||'https://app.octopusb2b.com')+'/'+route,{waitUntil:'load'});
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
@@ -43,7 +44,12 @@ const assert = require('node:assert/strict');
         }else{
           assert.equal(await notice.count(),0);
         }
-        if(protectedRoutes.has(route)){
+        if(accountRoutes.includes(route)){
+          const login = new URL(page.url());
+          assert.equal(login.pathname,'/sign-in');
+          assert.deepEqual([...login.searchParams],[['next','/'+route]]);
+          assert(await page.getByRole('button',{name:'Continue with Google'}).isVisible());
+        }else if(protectedRoutes.has(route)){
           const login = new URL(page.url());
           assert.equal(login.pathname,'/sign-in');
           assert.deepEqual([...login.searchParams], [['provider','google'],['next',protectedRoutes.get(route)]]);
