@@ -1,4 +1,5 @@
 "use client";
+import { shipmentHref } from "@/lib/shipment-request";
 import { CountryPicker } from "@/components/country";
 import { destinations, referenceWeight, needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import styles from "./price-checker.module.css";
@@ -52,7 +53,7 @@ export function FreightCalculator(){
     if(!weights || !validPostcode(dest,post)){setMessage("Check the packed dimensions, weight and postcode.");return}
     const data=new FormData(e.currentTarget);
     const country=String(data.get("country"));
-    const body={country,weightG:Math.round(weight*1000),postcode:post.trim(),
+    const body={mode:"air",country,weightG:Math.round(weight*1000),postcode:post.trim(),
       lengthCm:Math.ceil(box[0]),widthCm:Math.ceil(box[1]),heightCm:Math.ceil(box[2]),
       battery:goodsType===1,liquid:goodsType===2,...(staff?{warehouse:"FS-01"}:{})};
     const ctl=new AbortController();active.current=ctl;setBusy(true);
@@ -84,7 +85,7 @@ export function FreightCalculator(){
   const price=(r:Rate)=>cny&&r.cnyMinor?money(r.cnyMinor,"CNY"):money(r.priceMinor,r.currency);
   const other=(r:Rate)=>r.cnyMinor?"≈ "+(cny?money(r.priceMinor,"USD"):money(r.cnyMinor,"CNY")):"";
   const speed=(r:Rate)=>shortest!==Infinity && (r.daysMax??r.daysMin)===shortest;
-  const request="/support/new?topic=shipping-check&parcel="+encodeURIComponent([names.of(dest||"CN"),kg(weight),dims,goods[goodsType],focus?.serviceName,focus?.serviceCode,focus?price(focus):""].filter(Boolean).join(" · "));
+  const request=shipmentHref(dest,focus?[kg(weight),dims,goods[goodsType],focus.serviceName,focus.serviceCode,price(focus)].join(" · "):"");
   const summary=<div className={S.dims}>{[["Actual",kg(weight)],["Volumetric*",kg(volume)],["Reference*",kg((weights?.referenceG ?? 0)/1000)]].map(([title,n])=><div key={title}><small>{title}</small><b>{n}</b></div>)}</div>;
   const note=<p>* Reference only, using {dims} ÷ 5,000 and rounding up to 100 g. The carrier receives actual grams and whole centimetres rounded up. Final weight can vary by service.</p>;
   if(focus){
@@ -119,8 +120,9 @@ export function FreightCalculator(){
     </section>
   }
   return <section id="shipping-calculator" className={S.pc}>
-    <h2>{staff?"Rate comparison — cost and margin":"Global Price Checker"}</h2>
-    <p>Foshan warehouse · One parcel · Live rates may be cached for 5 minutes.</p>
+    <h2>{staff?"Rate comparison — cost and margin":"Air parcel price checker"}</h2>
+    <p>Foshan warehouse · One air parcel · Prices may be cached for 5 minutes.</p>
+    <p className="mt-2">Shipping from 3PL or sending bulk goods? <a className={S.link} href="/warehouse/shipment">Request a shipment</a></p>
     <div className={S.layout}>
       {compact&&<div className={S.summary}><div><b>{where}</b><p>{kg(weight)} · {dims} · {goods[goodsType]}</p></div><button className={S.link} onClick={()=>collapse(false)}>Edit</button></div>}
       <form ref={shipmentForm} className={[S.panel,S.form,compact?S.collapsed:""].join(" ")} onSubmit={check} onChange={clear}>
@@ -150,9 +152,9 @@ export function FreightCalculator(){
       </form>
       <div className={S.stack} aria-live="polite">
         {rows.length===0?<div className={S.panel+" "+S.stack}>
-          <h3>{busy?"Checking prices…":message?"Rate unavailable":needPost?"Postcode needed":"Compare shipping services"}</h3>
+          <h3>{busy?"Checking prices…":message?"Rate unavailable":needPost?"Postcode needed":"Compare air parcel services"}</h3>
           <p>{message||(needPost?"Enter the delivery postcode to check available services.":"Enter the packed weight and dimensions to compare delivery times and prices from Foshan.")}</p>
-          {message&&!staff&&<a href={request}>Request a shipping review</a>}
+          {message&&!staff&&<a href={request}>Request a shipment for review</a>}
           {!message&&!busy&&volume>0&&<>{summary}{note}</>}
         </div>:<>
           <div className={S.banner}>{where} · Reference weight {kg(Math.max(weight,volume))} · {weight>=volume?"Actual":"Volumetric"}</div>

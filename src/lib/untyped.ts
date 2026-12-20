@@ -83,6 +83,7 @@ export function readDsDashboard(json: Json | null) {
  */
 export function readWhInventory(json: Json | null) {
   return list(obj(json ?? undefined).skus).map((r) => ({
+    id: str(r.id),
     sku: str(r.sku),
     name: str(r.name),
     onHand: num(r.on_hand),

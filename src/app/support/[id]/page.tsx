@@ -48,11 +48,13 @@ async function rate(id:string,_state:FormState,form:FormData):Promise<FormState>
   redirect("/support/"+id);
 }
 
-export default async function Conversation({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{failed?:string;sent?:string}>}){
+export default async function Conversation({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{failed?:string;sent?:string;shipment?:string}>}){
   const {id}=await params;
   const sp=await searchParams;
   const {ticket,supabase}=await thread(id);
   const {data,error}=await supabase.from("ticket_messages").select("id,body,is_staff,created_at,attachments").eq("ticket_id",ticket.id).eq("internal",false).order("created_at").returns<{id:string;body:string;attachments:Json;is_staff:boolean;created_at:string}[]>();
+  const context = ticket.category==="warehouse" ? (await rpc(supabase,"wh_ticket_context",{p_ticket:ticket.id})).data : null;
+  const shipment=isObj(context)&&context.kind==="shipment";
   const timing=await progress(supabase,[ticket.id]);
   const clock=timing?.[ticket.id];
   const links=new Map<string,string>();
@@ -65,10 +67,11 @@ export default async function Conversation({params,searchParams}:{params:Promise
   }
   const done=["resolved","closed"].includes(ticket.status);
   return <Shell><div className="mx-auto max-w-3xl space-y-4">
-    <Link href="/support" className="text-primary">← Support</Link>
+    {shipment?<Link href="/requests?path=shipment" className="text-primary">← Shipment requests</Link>:<Link href="/support" className="text-primary">← Support</Link>}
+    {shipment && sp.shipment==="received" && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">Shipment request received. Our warehouse team will review the route and quote. Sending a request does not book a shipment.</p>}
     <h1 className="break-words text-xl font-bold text-heading">{ticket.code} · {ticket.subject}</h1>
     <section className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-heading">
-      <strong>{humanise(ticket.status)}</strong> · {humanise(ticket.category)} · {humanise(ticket.priority)} priority
+      <strong>{shipment && ticket.status==="new"?"Requested":humanise(ticket.status)}</strong> · {humanise(ticket.category)} · {humanise(ticket.priority)} priority
       {timing===null?<p>Ticket timing is temporarily unavailable.</p>:<TicketTiming p={clock}/>}
       {ticket.status==="waiting_customer" && <p>Support needs your reply to continue.</p>}
       {ticket.csat != null && <p>Your team’s rating · {ticket.csat}/5</p>}

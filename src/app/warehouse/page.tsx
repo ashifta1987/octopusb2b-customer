@@ -24,12 +24,11 @@ export default async function WarehousePage() {
         title="My stock (3PL)"
         chips={<Chip tone="grey">Foshan</Chip>}
         actions={
-          <ButtonLink href="/warehouse/inbound" primary>
-            Book an inbound
-          </ButtonLink>
+          <><ButtonLink href="/warehouse/inbound">Book an inbound</ButtonLink>
+          <ButtonLink href="/warehouse/shipment" primary>Request shipment</ButtonLink></>
         }
       />
-      <Intro>Your own stock stored and handled in Foshan, kept separate from Octopus stock, and shipped on your instruction.</Intro>
+      <Intro>Book incoming goods, check available stock and request an outbound shipment. Approve the route and charges before dispatch.</Intro>
     </>
   );
   const gate = gateState(user, orgIds, "your stock", "Warehouse accounts");
@@ -62,6 +61,13 @@ export default async function WarehousePage() {
       <TwoCol
         aside={
           <>
+            <Card title="Outbound shipments">
+              <p className="mb-3 text-sm">Send a request for review, then check the quote and reply in your request. Track dispatched orders separately.</p>
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>
+                <ButtonLink href="/shipments">Track shipments</ButtonLink>
+              </div>
+            </Card>
             <Card title="Your stock stays yours">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 Goods you bought are held under your name and never mixed with Octopus-owned stock. You can pull them out,
@@ -107,6 +113,7 @@ export default async function WarehousePage() {
                 { label: "Incoming", align: "right" },
                 { label: "Days of cover", align: "right" },
                 { label: "Status" },
+                { label: "Outbound" },
               ]}
             >
               {stock.map((r, i) => (
@@ -121,6 +128,8 @@ export default async function WarehousePage() {
                   <td className="text-right tabular-nums">{r.incoming?.toLocaleString() ?? "—"}</td>
                   <td className={`text-right tabular-nums ${r.daysCover != null && r.daysCover < 10 ? "text-[#B91C1C]" : ""}`}>{r.daysCover ?? "—"}</td>
                   <td>{r.status ? <Chip tone={/active|good|ok/i.test(r.status) ? "green" : "amber"}>{humanise(r.status)}</Chip> : "—"}</td>
+                  <td>{r.id && r.status==="active" && (r.available??0)>0 ?
+                    <ButtonLink href={"/warehouse/shipment?sku="+encodeURIComponent(r.id)}>Request shipment</ButtonLink> : "—"}</td>
                 </tr>
               ))}
             </Table>

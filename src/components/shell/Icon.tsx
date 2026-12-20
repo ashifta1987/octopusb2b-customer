@@ -55,7 +55,7 @@ export function Icon({
   size?: number;
   color?: string;
 }) {
-  const aliases:Record<string,string> = {Products:"Sourcing",RFQs:"Requests",Samples:"Sourcing catalogue",Dropshipping:"Dropship","Sales channels":"My channels","Private label":"Make My Brand","Brand projects":"My projects","Turnkey projects":"My turnkey projects",Warehouse:"My stock",Shipping:"My shipments",Subscription:"Plan",Tickets:"Support",Documents:"Requests"};
+  const aliases:Record<string,string> = {Products:"Sourcing",RFQs:"Requests",Samples:"Sourcing catalogue",Dropshipping:"Dropship","Sales channels":"My channels","Private label":"Make My Brand","Brand projects":"My projects","Turnkey projects":"My turnkey projects",Warehouse:"My stock","Request shipment":"My shipments",Shipping:"My shipments",Subscription:"Plan",Tickets:"Support",Documents:"Requests"};
   name=aliases[name]??name;
   const d = P[name] ?? P.Dashboard;
   const c = CIRCLE[name];

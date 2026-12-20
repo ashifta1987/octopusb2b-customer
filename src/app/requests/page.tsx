@@ -5,6 +5,7 @@ import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, type Tone, firstP
 import { Table, formatDate } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
+import { isObj } from "@/lib/untyped";
 import { rpc } from "@/lib/rpc";
 import { humanise, pledgeStatus, rfqStatus } from "@/lib/status";
 import {
@@ -24,7 +25,7 @@ type Search = { [key: string]: string | string[] | undefined };
 type Item = {
   key: string;
   ref: string;
-  path: "rfq" | "pool" | "sample" | "dropship";
+  path: "rfq" | "pool" | "sample" | "dropship" | "shipment";
   product: string;
   image?: string;
   sent: string | null;
@@ -39,8 +40,9 @@ const PATHS = [
   { key: "pool", label: "MOQ pool" },
   { key: "sample", label: "Samples" },
   { key: "dropship", label: "Dropship" },
+  { key: "shipment", label: "Shipment requests" },
 ] as const;
-const PATH_LABEL: Record<Item["path"], string> = { rfq: "RFQ, bulk", pool: "MOQ pool", sample: "Sample", dropship: "Dropship" };
+const PATH_LABEL: Record<Item["path"], string> = { rfq: "RFQ, bulk", pool: "MOQ pool", sample: "Sample", dropship: "Dropship", shipment: "3PL shipment" };
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -53,7 +55,8 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Requests</h1>
         <div className="grow" />
-        <ButtonLink href="/rfq" primary>
+        <ButtonLink href="/warehouse/shipment" primary={path==="shipment"}>Request shipment</ButtonLink>
+        <ButtonLink href="/rfq" primary={path!=="shipment"}>
           New request
         </ButtonLink>
       </div>
@@ -79,16 +82,18 @@ async function List({
 }) {
   // rfqs and pool_pledges are org-scoped tables (RLS). Samples and dropship
   // requests come from their own list functions.
-  const [rfqs, pledges, samples, dsReqs] = await Promise.all([
+  const [rfqs, pledges, samples, dsReqs, shipments] = await Promise.all([
     supabase.from("rfqs").select(RFQ_COLUMNS).order("created_at", { ascending: false }).limit(200).returns<RfqRow[]>(),
     supabase.from("pool_pledges").select(PLEDGE_COLUMNS).order("joined_at", { ascending: false }).limit(100).returns<PledgeRow[]>(),
     rpc(supabase, "list_my_dropship_sample_orders", {}),
     rpc(supabase, "list_my_dropship_requests"),
+    rpc(supabase,"my_org_id").then(({data,error})=>data ? rpc(supabase,"wh_portal_support",{p_org:data}) : {data:null,error}),
   ]);
   for (const [n, r] of [["rfqs", rfqs], ["pool_pledges", pledges], ["list_my_dropship_sample_orders", samples], ["list_my_dropship_requests", dsReqs]] as const) {
     if (r.error) console.error(`[requests] ${n} failed:`, r.error.message);
   }
-  if (rfqs.error && pledges.error && samples.error && dsReqs.error) return <LoadFailed what="Your requests" />;
+  if (path==="shipment" && shipments.error) return <LoadFailed what="Shipment requests" />;
+  if (rfqs.error && pledges.error && samples.error && dsReqs.error && shipments.error) return <LoadFailed what="Your requests" />;
 
   // Pool titles: pools is public, products is public.
   const poolIds = [...new Set((pledges.data ?? []).map((p) => p.pool_id))];
@@ -158,6 +163,16 @@ async function List({
       href: `/dropship/orders/${encodeURIComponent(s.order_number)}`,
       cta: s.tracking_no ? "Track" : "Open",
     })),
+    ...(Array.isArray(shipments.data)?shipments.data:[]).flatMap((r):Item[]=>{
+      if(!isObj(r)||r.kind!=="shipment"||typeof r.id!=="string"||typeof r.code!=="string"||
+         typeof r.status!=="string"||typeof r.subject!=="string") return [];
+      const done=["closed","resolved"].includes(r.status);
+      return [{key:"ship-"+r.id,ref:r.code,path:"shipment",product:r.subject,
+        sent:typeof r.created_at==="string"?r.created_at:null,
+        status:{label:r.status==="new"?"Requested":humanise(r.status),tone:done?"grey":"blue"},
+        who:done?"—":r.status==="waiting_customer"?"You":"Warehouse",
+        href:"/support/"+encodeURIComponent(r.id),cta:"View request"}];
+    }),
     ...(dsReqs.data ?? []).map((d): Item => ({
       key: `drp-${d.rfq_id}`,
       ref: d.rfq_code,
@@ -181,6 +196,7 @@ async function List({
 
   return (
     <>
+      {shipments.error && <LoadFailed what="Shipment requests" />}
       <FilterTabs
         tabs={[
           { label: "All", href: withParams("/requests", { q: q || undefined }), count: items.length, on: !path },
@@ -216,8 +232,8 @@ async function List({
         {rows.length === 0 ? (
           <EmptyState
             title={q || path ? "No requests match." : "No requests yet."}
-            body="Ask for a quote on any catalogue product, or describe something we do not list."
-            action={{ label: "New request", href: "/rfq" }}
+            body={path==="shipment"?"Your shipment requests and warehouse replies will appear here.":"Ask for a quote on any catalogue product, or describe something we do not list."}
+            action={path==="shipment"?{label:"Request shipment",href:"/warehouse/shipment"}:{ label: "New request", href: "/rfq" }}
           />
         ) : (
           <div className="request-history">
