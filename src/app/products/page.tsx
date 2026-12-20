@@ -135,7 +135,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   return (
     <Shell>
       {sp.timings==="1" && <CatalogueTiming/>}
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-catalogue-title="sourcing" className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Product sourcing</h1>
         <div className="grow" />
         <ButtonLink href="/cart">Quote list</ButtonLink>
