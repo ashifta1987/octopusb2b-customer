@@ -35,6 +35,17 @@ const assert = require('node:assert/strict');
         await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
         if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
         assert(await page.evaluate(()=>document.styleSheets.length>0&&!document.body.innerText.includes('This page could not be found')&&!document.body.innerText.includes('Application error')),route);
+        if (['sourcing','dropshipping','turnkey'].includes(route)) {
+          const open=page.getByRole('button',{name:'Open navigation'});
+          const drawer=page.getByRole('dialog',{name:'Customer menu'});
+          assert(await open.isVisible());
+          assert(await page.locator("header img.guest-logo").isVisible());
+          assert(!await page.getByRole('navigation',{name:'Customer workspace'}).isVisible());
+          await open.click();
+          await drawer.waitFor({state:'visible'});
+          await drawer.getByRole('button',{name:/Close menu/}).click();
+          await drawer.waitFor({state:'hidden'});
+        }
         const notice=page.getByRole('note',{name:'Catalogue testing mode'});
         if(['dropshipping','dropship-catalogue'].includes(route)){
           assert(await notice.isVisible());

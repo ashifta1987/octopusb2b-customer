@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { NAV, sectionFor } from "./nav";
 import { Icon } from "./Icon";
 
-export function Sidebar() {
+export function Sidebar({signedIn}: {signedIn: boolean}) {
   const pathname = usePathname();
 
   const selected=sectionFor(pathname).href;
@@ -99,19 +99,20 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
-      <button type="button" aria-label="Collapse navigation" aria-expanded="true"
+      {signedIn && <button type="button" aria-label="Collapse navigation" aria-expanded="true"
         className="hidden shrink-0 border-t border-white/15 px-6 py-3 text-left text-sm text-white hover:bg-white/10 lg:block"
-        onClick={()=>setCompact(true)}>‹ Collapse menu</button>
+        onClick={()=>setCompact(true)}>‹ Collapse menu</button>}
     </div>
   );
   return (
     <>
-      <aside className={`sticky top-0 hidden h-dvh shrink-0 bg-navy lg:block ${compact ? "w-14" : "w-[232px]"}`}>
+      {signedIn && <aside className={`sticky top-0 hidden h-dvh shrink-0 bg-navy lg:block ${compact ? "w-14" : "w-[232px]"}`}>
         {compact ? <button type="button" aria-label="Expand navigation" title="Expand navigation"
           aria-expanded="false" className="size-14 text-xl text-white hover:bg-white/10"
           onClick={()=>setCompact(false)}>☰</button> : content}
-      </aside>
-      <button aria-label="Open navigation" className="absolute top-2 left-2 z-30 size-12 rounded-lg bg-navy text-white lg:hidden" onClick={()=>{drawer.current?.showModal();drawer.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});}}>☰</button>
+      </aside>}
+      <button type="button" aria-haspopup="dialog" aria-label="Open navigation"
+        className={`absolute top-2 left-2 z-30 size-12 rounded-lg bg-navy text-white ${signedIn ? "lg:hidden" : ""}`} onClick={()=>{drawer.current?.showModal();drawer.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});}}>☰</button>
       <dialog aria-label="Customer menu" ref={drawer} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[290px] max-w-[90vw] bg-navy p-0 backdrop:bg-blue-950/50" onClick={e=>{if(e.target===drawer.current || (e.target as Element).closest("a"))drawer.current?.close()}}>
         <button className="w-full p-3 text-right text-white" onClick={()=>drawer.current?.close()}>Close menu ×</button>
         <div className="h-[calc(100dvh-48px)]">{content}</div>

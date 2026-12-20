@@ -21,24 +21,33 @@ export function TopBar({
 }) {
   const initials = (name ?? email)?.slice(0, 2).toUpperCase() ?? "—";
   return (
-    <header className="customer-header flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5">
-      <div className="hidden xl:block whitespace-nowrap text-[13px] font-semibold text-heading">
+    <header className={uid
+      ? "customer-header flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5"
+      : "flex min-h-16 items-center gap-1 border-b border-line bg-white py-2 pl-16 pr-2 sm:gap-4 sm:pl-20 sm:pr-5"}>
+      {uid ? <div className="hidden xl:block whitespace-nowrap text-[13px] font-semibold text-heading">
         Customer portal
-      </div>
+      </div> : (
+        <Link href="/octo" aria-label="Octopus B2B home" className="flex min-h-12 w-36 min-w-0 items-center sm:w-40">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/octopus-b2b-logo.jpg" alt="Octopus B2B" className="guest-logo h-auto w-full" />
+        </Link>
+      )}
 
       <Link
         href="/search"
         aria-label="Search"
-        className="portal-search flex min-w-0 w-full order-last lg:order-none lg:flex-1 items-center gap-2 rounded-[9px] border border-line bg-[#F6F7F9] px-2.5 py-2"
+        className={uid
+          ? "portal-search flex min-w-0 w-full order-last lg:order-none lg:flex-1 items-center gap-2 rounded-[9px] border border-line bg-[#F6F7F9] px-2.5 py-2"
+          : "ml-auto flex size-12 shrink-0 items-center justify-center gap-2 rounded-lg sm:h-11 sm:w-auto sm:max-w-3xl sm:flex-1 sm:border sm:border-line sm:bg-slate-50 sm:px-3"}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA1AE" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
         </svg>
-        <span className="flex-1 truncate text-[13px] text-[#6B7280]">
+        <span className={`flex-1 truncate text-[13px] text-[#6B7280] ${uid ? "" : "hidden sm:block"}`}>
           Search…
         </span>
-        <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>
-        <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd>
+        {uid && <><kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">Ctrl</kbd>
+        <kbd className="rounded-[5px] border border-[#D7D9E0] px-1.5 text-[11px] text-[#6B7280]">K</kbd></>}
       </Link>
       {uid && badge && (
         <span className="portal-badge inline-flex max-w-full items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
@@ -47,23 +56,23 @@ export function TopBar({
         </span>
       )}
 
-      <details className="relative">
+      <details className={uid ? "relative" : "relative hidden md:block"}>
         <summary className="cursor-pointer list-none whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
         <div className="absolute right-0 top-full z-40 mt-1 w-52 rounded-md border border-blue-200 bg-white p-1 shadow-md">
           {[["/rfq","Request a quote"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
         </div>
       </details>
 
-      <Link href="/cart" aria-label="Quote cart" className="text-[#6B7280]">
+      <Link href="/cart" aria-label="Quote cart" className={uid ? "text-[#6B7280]" : "hidden size-12 place-items-center text-navy sm:grid"}>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.7a2 2 0 002-1.6L21 7H6" />
           <circle cx="10" cy="20" r="1" /><circle cx="17" cy="20" r="1" />
         </svg>
       </Link>
 
-      <LiveBell key={uid} uid={uid} />
+      {uid && <LiveBell key={uid} uid={uid} />}
 
-      <div className="portal-identity ml-auto flex items-center gap-2 whitespace-nowrap">
+      <div className="portal-identity ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
         {email ? (
           <>
             {avatar ? (
@@ -101,7 +110,7 @@ export function TopBar({
         ) : (
           <Link
             href={signInHref}
-            className="rounded-button inline-flex min-h-11 min-w-32 items-center justify-center bg-primary px-6 text-sm font-semibold text-white hover:bg-primary-hover"
+            className="rounded-button inline-flex min-h-12 items-center justify-center bg-primary px-3 sm:min-w-28 sm:px-6 text-sm font-semibold text-white hover:bg-primary-hover"
           >
             Sign in
           </Link>

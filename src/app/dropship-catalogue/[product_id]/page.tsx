@@ -96,8 +96,7 @@ export default async function DropshipProductPage({
   if (!d.ready) {
     return (
       <Shell>
-        <Breadcrumb items={[{ label: "Dropship catalogue", href: "/dropship-catalogue" }, { label: "Product" }]} />
-        <DropshipPreview id={id} />
+        <DropshipPreview id={id} country={firstParam(sp.country)} />
       </Shell>
     );
   }

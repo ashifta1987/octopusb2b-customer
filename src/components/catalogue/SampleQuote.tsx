@@ -71,7 +71,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
   const field = "h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
 
   const checkoutHref = q?.quoteId && chosen
-    ? `/dropship-catalogue/${encodeURIComponent(productId)}/sample/checkout?` + new URLSearchParams({
+    ? `/dropshipping/${encodeURIComponent(productId)}/sample/checkout?` + new URLSearchParams({
         country, variant: q.variant.id, qty: String(q.qty), service: chosen.serviceCode, ...(q.postcode ? { postcode: q.postcode } : {}),
       }).toString()
     : null;
@@ -154,7 +154,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
           <p className="mt-2 text-[12px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long} We check the price again before payment.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {checkoutHref && <Link prefetch={false} href={checkoutHref} onClick={() => {try{sessionStorage.setItem("octo.checkout.start",String(Date.now()))}catch{} carryPrice({ scope, productId, service: chosen.serviceCode }, q, state.received ?? 0)}} className="inline-flex h-10 items-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Continue to checkout</Link>}
-            <span className="text-[12px] text-[#6B7280]">Review delivery details and payment options next.</span>
+            <span className="text-[12px] text-[#6B7280]">Review shipping and your total before the Airwallex test payment. No charge or shipment.</span>
           </div>
         </section>
       )}

@@ -67,7 +67,7 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
               Browse all →
             </Link>
             {guest && index === 1 && (
-              <p className="text-sm text-slate-600">Sign in to see dropship stock and prices.</p>
+              <p className="text-sm text-slate-600">Explore dropshipping prices. Sign in at checkout.</p>
             )}
           </form>
         </details>

@@ -11,13 +11,12 @@ import { readDropshipProduct } from "@/lib/dropship";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
 import { destinations, needsPostcode } from "@/lib/shipping-parcel";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
 import Link from "next/link";
 import type { Metadata } from "next";
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 const countryName = (c: string) => { try { return regionNames?.of(c) ?? c; } catch { return c; } };
-const url = (id: string) => "/dropship-catalogue/" + encodeURIComponent(id) + "/sample";
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export const metadata: Metadata = { title: "Request a sample · Dropship · Octopus B2B" };
@@ -32,7 +31,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
   const { product_id: id } = await params;
   const sp = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
-  if (!user) redirect("/sign-in?next=" + encodeURIComponent(url(id)));
+  if (!user) return <Shell><DropshipPreview id={id} country={first(sp.country)} /></Shell>;
 
   const jar = await cookies();
   const [products, history] = await Promise.all([
@@ -64,7 +63,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
         { label: "Sample" },
       ]} />
       <div className="customer-title flex flex-col !items-start gap-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Dropship sample · ships from Foshan</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Dropship sample · Airwallex test mode</div>
         <h1 className="text-heading">Request a sample · {title}</h1>
       </div>
 

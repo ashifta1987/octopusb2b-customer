@@ -1,3 +1,4 @@
+import { sampleSandboxOnly } from "@/lib/sample-mode";
 import { getViewer } from "@/lib/viewer";
 import { appOrigin } from "@/lib/hosts";
 import { samplePaymentReady, startSampleOnlineCheckout } from "@/lib/sample-pay.server";
@@ -26,6 +27,10 @@ const noStore = { "Cache-Control": "private, no-store" };
 export async function POST(request: Request) {
   const { user, orgIds, supabase } = await getViewer();
   if (!user) return Response.json({ ok: false, code: "SIGN_IN" }, { status: 401 });
+  if (sampleSandboxOnly) return Response.json(
+    { ok: false, code: "SANDBOX_ONLY", message: "Real sample orders and payments are disabled during testing." },
+    { status: 409, headers: { "Cache-Control": "private, no-store" } }
+  );
   if (orgIds.length !== 1) return Response.json({ ok: false, code: "COMPANY", message: "Samples are ordered from a single company account." }, { status: 403 });
 
   let b: Body;
