@@ -59,6 +59,7 @@ export async function proxy(request: NextRequest) {
       ["/rfq", ["product","title","qty","targetUsd","country","city","term","category","notes"]],
       ["/brand/new", ["product"]], ["/pools", ["product","tab"]], ["/dropship/new", ["product","private"]],
       ["/documents", ["type"]],
+      ["/integrations", []], ["/support", []], ["/shipments", []], ["/visit-china", []],
       ["/turnkey-projects/new", ["project_id"]],
       ["/warehouse", []], ["/sample", ["product"]], ["/wallet", []],
     ]);
@@ -71,7 +72,7 @@ export async function proxy(request: NextRequest) {
     if (trade) fields.set(path, ["country"]);
     if (sample) fields.set(path, []);
     const allowed = fields.get(path);
-    const googleRequired = allowed && !["/documents","/wallet","/warehouse"].includes(path);
+    const googleRequired = allowed && !["/documents","/wallet","/warehouse","/support","/integrations","/shipments","/visit-china"].includes(path);
     let verified = !!user;
     if (user && googleRequired) {
       const {data} = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
