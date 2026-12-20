@@ -17,6 +17,8 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
   const tab = firstParam(sp.tab) ?? "open";
   const { supabase, user, orgIds } = await getViewer();
 
+  const ref = firstParam(sp.product) ?? "";
+  const product = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(ref) ? ref : "";
   const head = (
     <>
       <PageHead title="MOQ pools" actions={<ButtonLink href="/products">Open a pool from a product</ButtonLink>} />
@@ -67,6 +69,12 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
   return (
     <Shell>
       {head}
+      {product && (
+        <div className="my-4 rounded-card border border-line bg-white p-4">
+          <p className="mb-3 text-sm">Looking for a smaller production run? Ask the sourcing team to review this product for an MOQ pool. No funds are reserved.</p>
+          <ButtonLink href={"/support/new?topic=pool&product="+product} primary>Request a pool for this product</ButtonLink>
+        </div>
+      )}
       <TwoCol
         aside={
           <>

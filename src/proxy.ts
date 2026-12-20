@@ -52,6 +52,35 @@ export async function proxy(request: NextRequest) {
   // Touching the user is what triggers the refresh and the Set-Cookie above.
   const {data:{user}}=await supabase.auth.getUser();
   const path=request.nextUrl.pathname;
+  // Keep a buyer on the requested workflow after authentication. Never forward auth or tracking parameters.
+  if (!user && (request.method === "GET" || request.method === "HEAD")) {
+    const fields = new Map<string,string[]>([
+      ["/rfq", ["product","title","qty","targetUsd","country","city","term","category","notes"]],
+      ["/brand/new", ["product"]], ["/pools", ["product","tab"]], ["/dropship/new", ["product","private"]],
+      ["/documents", ["type"]], ["/dropshipping", []], ["/dropship-catalogue", []],
+      ["/warehouse", []], ["/sample", ["product"]], ["/wallet", []],
+    ]);
+    if (path === "/support/new" && ["qc","certification","factory-audit","pool"].includes(request.nextUrl.searchParams.get("topic") ?? "")) {
+      fields.set(path, ["topic","product"]);
+    }
+    const allowed = fields.get(path);
+    if (allowed) {
+      const args = new URLSearchParams();
+      for (const key of allowed) {
+        const value = request.nextUrl.searchParams.get(key);
+        if (value && value.length <= 350) args.set(key,value);
+      }
+      const signIn = request.nextUrl.clone();
+      signIn.pathname = "/sign-in";
+      signIn.search = "";
+      signIn.searchParams.set("next", path + (args.size ? "?" + args.toString() : ""));
+      const gate = NextResponse.redirect(signIn,303);
+      gate.headers.set("Cache-Control","private, no-store");
+      gate.headers.set("Referrer-Policy","no-referrer");
+      for (const cookie of response.cookies.getAll()) gate.cookies.set(cookie);
+      return gate;
+    }
+  }
   // A receipt must be removed from the URL before the MFA redirect. The start handler only sets an HttpOnly cookie.
   if(user && path!=="/integrations/shopify/start" && path!=="/verify-account" && path!=="/auth/callback" && user.factors?.some(f=>f.status==="verified")){
     const {data}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();

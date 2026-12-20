@@ -1,3 +1,4 @@
+import { websiteBrief } from "./brief";
 import { randomUUID } from "node:crypto";
 import { Shell } from "@/components/shell/Shell";
 import { firstParam } from "@/components/catalogue/parts";
@@ -15,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function RfqPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const productParam = firstParam(sp.product) ?? "";
-  const qtyParam = Number.parseInt(firstParam(sp.qty) ?? "", 10);
+  const brief = websiteBrief(sp);
   const { supabase, user, orgIds } = await getViewer();
 
   if (!user || orgIds.length === 0) {
@@ -67,11 +68,14 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
 
   return (
     <Shell>
+      {draft && Object.keys(brief).length > 0 && (
+        <p className="mb-3 text-sm">You have a saved quote. Your existing draft takes priority over the website brief.</p>
+      )}
       <RfqForm
         product={product}
-        key={product?.id ?? "custom"}
-        draft={readFields(draft?.fields)} savedAt={draft?.saved_at ?? ""}
-        initialQty={Number.isFinite(qtyParam) && qtyParam > 0 ? qtyParam : null}
+        key={JSON.stringify([product?.id, brief])}
+        draft={draft ? readFields(draft.fields) : brief} savedAt={draft?.saved_at ?? ""}
+        initialQty={null}
         countries={countries}
         idem={randomUUID()}
       />
