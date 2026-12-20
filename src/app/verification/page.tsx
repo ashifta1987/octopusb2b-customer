@@ -21,14 +21,14 @@ export default async function Verification({searchParams}:{searchParams:Promise<
       {sample ? <Link className="inline-flex min-h-12 items-center font-semibold text-blue-700" href={sample} prefetch={false}>
         ← Return to sample checkout
       </Link> : <Link className="text-blue-700" href="/settings">← Settings</Link>}
-      <h1 className="text-2xl font-semibold text-[#171c49]">Business verification</h1>
-      <p>Explore Octopus while we review your business. An Octopus representative checks each submission.</p>
-      {companies && <nav className="flex flex-wrap gap-3" aria-label="Select company">
+      <h1 className="text-2xl font-semibold text-[#171c49]">Account verification</h1>
+      <p>Choose Personal or Business. Our team reviews each submission before approval.</p>
+      {companies && <nav className="flex flex-wrap gap-3" aria-label="Select account">
         {companies.map(c=><Link key={c.id} className="rounded border px-3 py-2 text-blue-800 aria-current:bg-blue-50" aria-current={org===c.id ? "page" : undefined} href={"/verification?"+new URLSearchParams({org:c.id,...(sample?{returnTo:sample}:{})})}>{c.name}</Link>)}
       </nav>}
       {org ? <Centre key={org} org={org} user={user.id} /> :
-        orgIds.length ? <p>{companies?.length ? "Choose a company to view its verification." : "Company list unavailable. Reload or contact support."}</p> :
-        <Link href="/settings" className="text-blue-700">Set up your company first</Link>}
+        orgIds.length ? <p>{companies?.length ? "Choose an account to view its verification." : "Account list unavailable. Reload or contact support."}</p> :
+        <Link href="/settings" className="text-blue-700">Set up your account first</Link>}
     </main>
   </Shell>;
 }

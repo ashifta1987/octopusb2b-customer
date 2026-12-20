@@ -11,7 +11,7 @@ export function verificationNotice(status: string, owner: boolean) {
   if (status === "suspended") return {title:"Verification suspended",body:"Business actions are paused. Review the status and contact support.",href:"/verification",link:"View status"};
   if (status === "expired" || status === "draft") return {
     title:status==="expired" ? "Verification expired" : "Verification draft",
-    body:owner ? "Complete your details and upload valid documents for our team to review." : "Your company owner can complete verification.",
+    body:owner ? "Complete your details for our team to review." : "Your account owner can complete verification.",
     href:"/verification",link:owner ? status==="expired" ? "Renew verification" : "Continue draft" : "View status",
   };
   const pending = status === "submitted" || status === "in_review";
@@ -22,11 +22,11 @@ export function verificationNotice(status: string, owner: boolean) {
   };
   const title = status === "rejected" ? "Verification declined" :
     correction ? "More information requested" :
-    pending ? "Verification pending" : "Verify your business";
-  const body = pending ? "Our team is reviewing your documents. You don’t need to send anything else." :
-    !owner ? "Ask your company owner to complete business verification." :
-    correction ? "Check the reviewer’s feedback and resubmit your details and documents." :
-    "Submit your company details and certificates for manual review.";
+    pending ? "Verification pending" : "Verify your account";
+  const body = pending ? "Our team is reviewing your submission. You don’t need to send anything else." :
+    !owner ? "Ask your account owner to complete verification." :
+    correction ? "Check the reviewer’s feedback and resubmit your details." :
+    "Submit your personal or business details for manual review.";
   const link = pending || !owner ? "View status" : correction ? "Review feedback" : "Start verification";
   return { title, body, link, href: "/verification" };
 }

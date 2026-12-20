@@ -38,7 +38,7 @@ export function VerificationContent({ status, owner, children }: {
       className="fixed inset-0 m-auto w-[min(92vw,440px)] rounded-lg border border-slate-200 bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50">
       <h2 id="verification-heading" className="text-lg font-semibold text-blue-950">{notice.title}</h2>
       <div id="verification-body" className="my-4 space-y-2 text-sm leading-6">
-        <p>Your business must be verified before you can continue. Nothing was submitted.</p>
+        <p>Your account must be verified before you can continue. Nothing was submitted.</p>
         <p>{notice.body}</p>
         <p>Save any unfinished work before leaving this page.</p>
       </div>
