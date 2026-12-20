@@ -16,4 +16,4 @@ jobs:
         with:
           node-version: 24
       - run: npm install --prefix "$RUNNER_TEMP/runner" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0 typescript@5.9.3 react@19.0.0 react-dom@19.0.0
-      - run: NODE_PATH="$RUNNER_TEMP/runner/node_modules" node check-actions.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/runner/node_modules" node live-catalogues.cjs
