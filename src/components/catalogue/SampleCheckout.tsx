@@ -41,8 +41,8 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   wallet: { available: number | null; reference: string | null }; addresses: SavedAddress[]; companyName: string; productHref: string;
   email: string | null; onlinePayments: boolean; verified: boolean; sandbox?: boolean; remembered: RememberedDelivery | null;
 }) {
-  const [q, setQ] = useState<Quote | null>(null);
-  const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
+  const [quote, setQ] = useState<Quote | null>(null);
+  const [quotePhase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [err, setErr] = useState<string>("");
   const [verification, setVerification] = useState(false);
   const [reviewed, setReviewed] = useState("");
@@ -57,6 +57,16 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
     region: mem?.address?.region ?? preset?.region ?? "", postalCode: postcode || mem?.address?.postalCode || preset?.postal_code || "", country,
   });
   const [editing, setEditing] = useState(!mem);
+  const addressForm = useRef<HTMLElement>(null);
+  const editAddress = () => {
+    setEditing(true);
+    requestAnimationFrame(() => {
+      const inputs = addressForm.current?.querySelectorAll("input");
+      if (!inputs) return;
+      const missing = Array.from(inputs).find(input => input.required && !input.value.trim());
+      (missing ?? addressForm.current?.querySelector<HTMLInputElement>("input[aria-invalid=true]") ?? inputs[0])?.focus();
+    });
+  };
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState<{ message: string; shortfall?: number; orderId?: string } | null>(null);
   const [done, setDone] = useState<{ orderNumber: string; total: number; balance: number | null } | null>(null);
@@ -66,6 +76,9 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const locked=useRef(false);
   const postal=addr.postalCode.trim();
   const [quotedPostal,setQuotedPostal]=useState(postal);
+  // Do not show the previous destination's prices while a postcode edit settles.
+  const q = postal === quotedPostal && (quote?.postcode ?? "") === postal ? quote : null;
+  const phase = postal === quotedPostal ? quotePhase : "loading";
   useEffect(()=>{
     if (postal===quotedPostal) return;
     const delay=setTimeout(()=>setQuotedPostal(postal),500);
@@ -80,7 +93,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
     const ctl = new AbortController();
     setPhase("loading"); setQ(null); setErr(""); setVerification(false); setReviewed("");
     if (!validPostcode(country, quotedPostal)) {
-      setErr(quotedPostal ? "Check the postcode for this destination." : "Enter a postcode below to see delivery options.");
+      setErr(quotedPostal ? "Check the postcode for this destination." : "Enter a postcode in your shipping address to see delivery options.");
       setPhase("error");
       return;
     }
@@ -137,8 +150,9 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const walletCovers = !!chosen && wallet.available != null && short === 0;
   // Default to the wallet when it covers the order, otherwise to paying online.
   const mode: PayMode = sampleSandboxOnly ? "sandbox" : payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
-  const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim());
-  const ready = phase==="ready" && !!q?.quoteId && !!chosen && ((sandbox && mode==="sandbox") || addressOk) &&
+  const postcodeOk = validPostcode(country, postal);
+  const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim()) && postcodeOk;
+  const ready = phase==="ready" && !!q?.quoteId && !!chosen && addressOk && (mode !== "sandbox" || sandbox) &&
     postal===quotedPostal && (q.postcode ?? "")===postal && !paying;
   const canPay = ready && (mode === "online" ? onlinePayments : mode==="wallet" && walletCovers);
   // Keep wallet retry keys unchanged. Never reuse another buyer's sandbox session.
@@ -209,7 +223,24 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
     finally { locked.current=false; setPaying(false); }
   };
 
-  const field = "mt-1 h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] font-normal";
+  const field = "mt-1 min-h-11 w-full min-w-0 rounded-control border border-[#CBD2DC] bg-white px-3 py-2 text-base font-normal focus:border-primary focus:outline-none focus:ring-2 focus:ring-blue-100 sm:text-sm";
+  const addressFields = [
+    ["name", "Recipient name", "name", 80, true],
+    ["phone", "Phone", "tel", 32, false],
+    ["line1", "Street address", "address-line1", 120, true],
+    ["line2", "Building, floor or unit", "address-line2", 120, false],
+    ["city", "City", "address-level2", 80, true],
+    ["region", "State / region", "address-level1", 80, false],
+    ["postalCode", "Postcode", "postal-code", 20, needsPostcode(country)],
+  ] as const;
+  const addressSummary = (
+    <address className="text-[13px] not-italic leading-5 text-heading [overflow-wrap:anywhere]">
+      <div className="font-semibold">{addr.name}{addr.phone && <span className="font-normal"> · {addr.phone}</span>}</div>
+      <div>{[addr.line1, addr.line2].filter(Boolean).join(", ")}</div>
+      <div>{[addr.city, addr.region, postal].filter(Boolean).join(", ")}</div>
+      <div className="flex items-center gap-1.5"><Flag code={country} /> {countryLabel}</div>
+    </address>
+  );
 
   if (done) {
     return (
@@ -227,6 +258,48 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   return (
     <div className="grid gap-4 @min-[880px]/workspace:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <fieldset disabled={testing || paying} className="flex min-w-0 flex-col gap-4">
+        <section ref={addressForm} aria-labelledby="shipping-heading" className="scroll-mt-16 rounded-card border border-line bg-white">
+          <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+            <div>
+              <h2 id="shipping-heading" className="text-[15px] font-bold text-heading">Shipping address</h2>
+              <p className="text-[12px] text-[#6B7280]">
+                {mode === "sandbox" ? "Use test details. Only the country and postcode are used to calculate delivery."
+                  : mem ? `Remembered from your last sample order (${mem.orderNumber}).` : preset ? "Prefilled from your saved company address — change anything you need." : "Where the sample should be delivered."}
+              </p>
+            </div>
+            {mem && !editing && (
+              <button type="button" onClick={editAddress} className="inline-flex h-8 shrink-0 items-center rounded-button border border-[#CBD2DC] bg-white px-3 text-[12px] font-semibold text-heading hover:bg-[#F5F7FA]">Edit</button>
+            )}
+          </div>
+          {mem && !editing ? (
+            <div className="px-4 py-3">{addressSummary}</div>
+          ) : (
+            <div className="grid gap-3 p-4 sm:grid-cols-2">
+              {addressFields.map(([key, label, autocomplete, max, required]) => (
+                <label key={key} className={`block min-w-0 text-[13px] font-semibold text-heading ${key === "line1" || key === "line2" ? "sm:col-span-2" : ""}`}>
+                  {label}{!required && <span className="font-normal text-slate-600"> (optional)</span>}
+                  <input className={`${field} scroll-mt-28`} type={key === "phone" ? "tel" : "text"}
+                    autoComplete={mode === "sandbox" ? "off" : `shipping ${autocomplete}`}
+                    required={required} maxLength={max} value={addr[key]}
+                    aria-invalid={key === "postalCode" && postal && !postcodeOk ? true : undefined}
+                    onChange={e => {
+                      setReviewed("");
+                      setAddr({ ...addr, [key]: e.target.value });
+                    }} />
+                </label>
+              ))}
+              <div className="min-w-0 text-[13px] font-semibold text-heading">Country
+                <div className={`${field} flex items-center gap-2 bg-slate-50`}><Flag code={country} /> {countryLabel}</div>
+              </div>
+              {mem && (
+                <div className="sm:col-span-2 flex justify-end">
+                  <button type="button" onClick={() => setEditing(false)} disabled={!addressOk} className="inline-flex h-8 items-center rounded-button bg-primary px-3 text-[12px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">Done</button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
         <section className="rounded-card border border-line bg-white">
           <div className="border-b border-line px-4 py-3">
             <h2 className="text-[15px] font-bold text-heading">Delivery service · live price</h2>
@@ -245,7 +318,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
                   const on = o.serviceCode === chosen?.serviceCode; const d = dutyLabel(o.dutyTerms);
                   return (
                     <label key={o.serviceCode} className={`flex cursor-pointer items-center gap-3 rounded-card border p-3 ${on ? "border-[#102e54] shadow-[0_0_0_3px_#E3ECF8]" : "border-line hover:border-[#9FB0CC]"}`}>
-                      <input type="radio" name="service" className="sr-only" checked={on} onChange={() => setPicked(o.serviceCode)} />
+                      <input type="radio" name="service" className="sr-only" checked={on} onChange={() => { setReviewed(""); setPicked(o.serviceCode); }} />
                       <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-[#102e54]" : "border-[#CBD2DC]"}`}>{on && <span className="h-2 w-2 rounded-full bg-[#102e54]" />}</span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-heading">{o.serviceName}<span title={d.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span></span>
@@ -259,53 +332,6 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             )}
           </div>
         </section>
-
-        {mode==="sandbox" ? (
-          <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-navy">
-            <h2 className="font-bold">Sandbox delivery estimate</h2>
-            <p className="mt-1">{countryLabel} · No delivery address is required for a test.</p>
-            <label className="mt-3 block max-w-xs font-semibold">Postcode {needsPostcode(country) ? "(required)" : "(optional)"}
-              <input className={field} maxLength={20} value={addr.postalCode} onChange={e=>setAddr({...addr,postalCode:e.target.value})} />
-            </label>
-          </section>
-        ) : (
-        <section className="rounded-card border border-line bg-white">
-          <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
-            <div>
-              <h2 className="text-[15px] font-bold text-heading">Deliver to</h2>
-              <p className="text-[12px] text-[#6B7280]">
-                {mem ? `Remembered from your last sample order (${mem.orderNumber}).` : preset ? "Prefilled from your saved company address — change anything you need." : "Where the sample should be delivered."}
-              </p>
-            </div>
-            {mem && !editing && (
-              <button type="button" onClick={() => setEditing(true)} className="inline-flex h-8 shrink-0 items-center rounded-button border border-[#CBD2DC] bg-white px-3 text-[12px] font-semibold text-heading hover:bg-[#F5F7FA]">Edit</button>
-            )}
-          </div>
-          {mem && !editing ? (
-            <address className="not-italic px-4 py-3 text-[13px] leading-5 text-heading">
-              <div className="font-semibold">{addr.name}{addr.phone ? <span className="font-normal text-[#6B7280]"> · {addr.phone}</span> : null}</div>
-              <div>{addr.line1}{addr.line2 ? `, ${addr.line2}` : ""}</div>
-              <div>{[addr.city, addr.region, addr.postalCode].filter(Boolean).join(", ")}</div>
-              <div className="flex items-center gap-1.5"><Flag code={country} /> {countryLabel}</div>
-            </address>
-          ) : (
-          <div className="grid gap-3 p-4 sm:grid-cols-2">
-            <label className="block text-[12px] font-semibold text-heading">Recipient name<input className={field} value={addr.name} onChange={(e) => setAddr({ ...addr, name: e.target.value })} autoComplete="name" required /></label>
-            <label className="block text-[12px] font-semibold text-heading">Phone<input className={field} value={addr.phone} onChange={(e) => setAddr({ ...addr, phone: e.target.value })} autoComplete="tel" placeholder="For the courier" /></label>
-            <label className="block text-[12px] font-semibold text-heading sm:col-span-2">Street address<input className={field} value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} autoComplete="address-line1" required /></label>
-            <label className="block text-[12px] font-semibold text-heading sm:col-span-2">Building, floor, unit<input className={field} value={addr.line2} onChange={(e) => setAddr({ ...addr, line2: e.target.value })} autoComplete="address-line2" /></label>
-            <label className="block text-[12px] font-semibold text-heading">City<input className={field} value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} autoComplete="address-level2" required /></label>
-            <label className="block text-[12px] font-semibold text-heading">State / region<input className={field} value={addr.region} onChange={(e) => setAddr({ ...addr, region: e.target.value })} autoComplete="address-level1" /></label>
-            <label className="block text-[12px] font-semibold text-heading">Postcode<input className={field} maxLength={20} value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value })} autoComplete="postal-code" /></label>
-            <div className="block text-[12px] font-semibold text-heading">Country<div className={`${field} flex items-center gap-2 bg-[#FAFBFD]`}><Flag code={country} /> {countryLabel}</div></div>
-            {mem && (
-              <div className="sm:col-span-2 flex justify-end">
-                <button type="button" onClick={() => setEditing(false)} disabled={!addressOk} className="inline-flex h-8 items-center rounded-button bg-primary px-3 text-[12px] font-semibold text-white hover:bg-primary-hover disabled:opacity-50">Done</button>
-              </div>
-            )}
-          </div>
-          )}
-        </section>)}
       </fieldset>
 
       <aside className="min-w-0 h-fit rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-3 sm:p-4 @min-[880px]/workspace:sticky @min-[880px]/workspace:top-4">
@@ -320,6 +346,20 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
           </dl>
         ) : <p className="mt-2 text-[13px] text-[#6B7280]">{phase === "loading" ? "Checking price…" : "A delivery quote is required to confirm the total."}</p>}
+        <section className="mt-3 border-t border-[#BFD3EE] pt-3">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h3 className="text-[13px] font-bold text-heading">Ship to</h3>
+            <button type="button" onClick={editAddress} disabled={testing || paying}
+              className="min-h-8 text-[13px] font-semibold text-primary underline underline-offset-2 disabled:opacity-50">
+              {addressOk ? "Edit address" : "Complete address"}
+            </button>
+          </div>
+          {addressOk ? addressSummary : (
+            <p className="text-[13px] text-slate-600">
+              {!postcodeOk ? "Enter a valid postcode for this destination." : "Enter the recipient name, street address and city to continue."}
+            </p>
+          )}
+        </section>
         {!sampleSandboxOnly && <section className="mt-4 rounded-lg border border-line bg-white p-3 text-sm">
           <h3 className="font-semibold text-heading">Business verification (KYC)</h3>
           {needsVerification ? <p className="mt-1">Complete verification before payment. Return here to confirm the delivery price.</p>

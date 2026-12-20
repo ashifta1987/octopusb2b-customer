@@ -1,0 +1,71 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {readFileSync} = require("node:fs");
+const ts = require("typescript");
+
+function load(file, imports = {}) {
+  const code = ts.transpileModule(readFileSync("src/" + file, "utf8"), {
+    fileName: file, compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
+  }).outputText;
+  const mod = {};
+  new Function("exports", "require", "fetch", code)(mod, key => imports[key], () => assert.fail("Unexpected network request"));
+  return mod;
+}
+
+test("sandbox checkout requires a shipping address before card review and keeps test details out of the payment basket", async () => {
+  // Mount with a valid carried quote, without a browser, payment SDK or network.
+  const quote = {quoteId:"fixture", country:"BR", postcode:null, variant:{id:"variant"}, qty:2,
+    goods:40, processing:40, sampleFee:200, options:[{serviceCode:"test", shipping:1701, subtotal:1981, vat:0, total:1981}]};
+  const state = [];
+  let cursor = 0;
+  const {SampleCheckout} = load("components/catalogue/SampleCheckout.tsx", {
+    react: {
+      useState(initial) {
+        const i = cursor++;
+        if (i === state.length) state.push(initial);
+        return [state[i], value => { state[i] = value; }];
+      },
+      useRef: current => ({current}), useMemo: factory => factory(),
+      useEffect(effect) { if (cursor++ === state.length) { state.push(null); effect(); } },
+    },
+    "react/jsx-runtime": require("react/jsx-runtime"),
+    "@/lib/sample-mode": {sampleSandboxOnly:true},
+    "@/lib/sample-route": {checkoutReturn: () => "/"},
+    "@/lib/shipping-parcel": load("lib/shipping-parcel.ts"),
+    "@/lib/sample-quote-handoff": {...load("lib/sample-quote-handoff.ts"), takePrice: () => quote},
+    "@/lib/duty-terms": {dutyLabel: () => ({}), DUTY_CHIP:{}},
+    "./DestinationPicker": {Flag:"flag"},
+    "./SampleDemoCard": {SampleDemoCard:"test-card"},
+  });
+  const walk = node => Array.isArray(node) ? node.flatMap(walk) : node?.props ? [node,...walk(node.props.children)] : [];
+  const render = () => {
+    cursor = 0;
+    return walk(SampleCheckout({sandbox:true, scope:"fixture", productId:"product", country:"BR", countryLabel:"Brazil",
+      postcode:"", variant:"variant", qty:2, service:"test", addresses:[], companyName:"", wallet:{available:null}}));
+  };
+  const next = () => render().find(n => n.type === "button" && String(n.props.children).includes("Continue to Airwallex"));
+  const enter = (name,value) => {
+    const label = render().find(n => n.type === "label" && n.props.children[0] === name);
+    assert.ok(label, name);
+    walk(label).find(n => n.type === "input").props.onChange({target:{value}});
+  };
+  render();
+  await Promise.resolve();
+  assert.ok(render().some(n => n.type === "input" && n.props.checked));
+  assert.equal(next().props.disabled, true);
+  enter("Recipient name","Test Recipient");
+  enter("Street address","Example Street");
+  enter("City","  ");
+  assert.equal(next().props.disabled, true);
+  enter("City","Test City");
+  assert.equal(next().props.disabled, false);
+  next().props.onClick();
+  const card = render().find(n => n.type === "test-card");
+  assert.deepEqual(Object.keys(card.props.basket).sort(), ["attempt","country","postcode","qty","quoteId","service","total","variant"]);
+  assert.doesNotMatch(JSON.stringify(card.props), /Test Recipient|Example Street|Test City/);
+  enter("Street address","Changed Street");
+  assert.equal(next().props.disabled, false);
+  enter("Postcode","04567-000");
+  assert.equal(next().props.disabled, true);
+  assert.ok(!render().some(n => n.type === "input" && n.props.checked));
+});
