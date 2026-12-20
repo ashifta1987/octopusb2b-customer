@@ -43,7 +43,6 @@ export default function Centre({ org, user, email }: { org: string; user: string
   const [fields, setFields] = useState<Details>({});
   const kind = accountTypeOf(fields.account_type);
   const personal = kind === "individual";
-  const finalStep = personal || step === 3;
   const groups = groupsFor(kind);
   const steps = stepsFor(kind);
   const required = requiredDocuments(kind);
@@ -51,6 +50,7 @@ export default function Centre({ org, user, email }: { org: string; user: string
   const today = new Date().toISOString().slice(0,10);
   const prefix = callingPrefix(fields.country ?? "");
   const [step, setStep] = useState(0);
+  const finalStep = personal || step === 3;
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
