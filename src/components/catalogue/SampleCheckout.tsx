@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { sampleSandboxOnly } from "@/lib/sample-mode";
+import { needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import { SampleDemoCard } from "./SampleDemoCard";
 import Link from "next/link";
 import { DUTY_CHIP, dutyLabel } from "@/lib/duty-terms";
@@ -41,6 +43,8 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const [q, setQ] = useState<Quote | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [err, setErr] = useState<string>("");
+  const [verification, setVerification] = useState(false);
+  const [reviewed, setReviewed] = useState("");
   const [picked, setPicked] = useState(service);
   const preset = addresses.find((a) => a.country === country && a.is_default) ?? addresses.find((a) => a.country === country) ?? null;
   // Memory: the last sample order's recipient (and, for the same country, its
@@ -73,7 +77,12 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   },[q?.expiresAt,testing,paying]);
   useEffect(() => {
     const ctl = new AbortController();
-    setPhase("loading"); setQ(null); setErr("");
+    setPhase("loading"); setQ(null); setErr(""); setVerification(false); setReviewed("");
+    if (!validPostcode(country, quotedPostal)) {
+      setErr(quotedPostal ? "Check the postcode for this destination." : "Enter a postcode below to see delivery options.");
+      setPhase("error");
+      return;
+    }
     (async () => {
       try {
         await Promise.resolve();
@@ -93,7 +102,8 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
         const j = (await r.json().catch(() => ({}))) as Quote & { error?: string };
         if (ctl.signal.aborted) return;
         if (!r.ok) {
-          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Live prices are shown once your company is verified.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
+          setVerification(j.error === "verification");
+          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Verify your company to calculate delivery and continue to payment.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
           setPhase("error"); return;
         }
         const valid=validBreakdown(j,variant,qty,country,quotedPostal);
@@ -125,7 +135,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
   const short = chosen && wallet.available != null ? Math.max(0, chosen.total - wallet.available) : 0;
   const walletCovers = !!chosen && wallet.available != null && short === 0;
   // Default to the wallet when it covers the order, otherwise to paying online.
-  const mode: PayMode = payMode ?? (sandbox ? "sandbox" : walletCovers || !onlinePayments ? "wallet" : "online");
+  const mode: PayMode = sampleSandboxOnly ? "sandbox" : payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
   const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim());
   const ready = phase==="ready" && !!q?.quoteId && !!chosen && ((sandbox && mode==="sandbox") || addressOk) &&
     postal===quotedPostal && (q.postcode ?? "")===postal && !paying;
@@ -151,7 +161,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
     amount:(Math.max(100,payErr?.shortfall ?? short)/100).toFixed(2),returnTo:backToSample,
   });
   const pay = async () => {
-    if (!addressOk || mode==="sandbox" || !canPay || !q?.quoteId || !chosen || locked.current) return;
+    if (sampleSandboxOnly || !addressOk || mode==="sandbox" || !canPay || !q?.quoteId || !chosen || locked.current) return;
     locked.current=true;
     setPaying(true); setPayErr(null);
     let leaving = false;
@@ -218,7 +228,10 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
           </div>
           <div className="p-4">
             {phase === "loading" && <div className="space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}</div>}
-            {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} <button type="button" onClick={()=>setRefresh(n=>n+1)} className="underline">Retry</button> <Link href={productHref + "/sample"} className="font-semibold text-primary">Back</Link></p>}
+            {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} {verification
+              ? <Link href="/verification" className="font-semibold underline">Verify company</Link>
+              : validPostcode(country, quotedPostal) && <button type="button" onClick={()=>setRefresh(n=>n+1)} className="underline">Retry</button>}{" "}
+              <Link href={productHref + "/sample?" + new URLSearchParams({country,variant,qty:String(qty)})} className="font-semibold text-primary">Edit sample</Link></p>}
             {phase === "ready" && q && q.options.length===0 && <p>No live service for this address. Try another destination.</p>}
             {phase === "ready" && q && (
               <div role="radiogroup" className="grid gap-2">
@@ -241,12 +254,12 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
           </div>
         </section>
 
-        {mode==="sandbox" && sandbox ? (
+        {mode==="sandbox" ? (
           <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-navy">
             <h2 className="font-bold">Sandbox delivery estimate</h2>
             <p className="mt-1">{countryLabel} · No delivery address is required for a test.</p>
-            <label className="mt-3 block max-w-xs font-semibold">Postcode
-              <input className={field} value={addr.postalCode} onChange={e=>setAddr({...addr,postalCode:e.target.value})} />
+            <label className="mt-3 block max-w-xs font-semibold">Postcode {needsPostcode(country) ? "(required)" : "(optional)"}
+              <input className={field} maxLength={20} value={addr.postalCode} onChange={e=>setAddr({...addr,postalCode:e.target.value})} />
             </label>
           </section>
         ) : (
@@ -277,7 +290,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             <label className="block text-[12px] font-semibold text-heading sm:col-span-2">Building, floor, unit<input className={field} value={addr.line2} onChange={(e) => setAddr({ ...addr, line2: e.target.value })} autoComplete="address-line2" /></label>
             <label className="block text-[12px] font-semibold text-heading">City<input className={field} value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} autoComplete="address-level2" required /></label>
             <label className="block text-[12px] font-semibold text-heading">State / region<input className={field} value={addr.region} onChange={(e) => setAddr({ ...addr, region: e.target.value })} autoComplete="address-level1" /></label>
-            <label className="block text-[12px] font-semibold text-heading">Postcode<input className={field} value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value })} autoComplete="postal-code" /></label>
+            <label className="block text-[12px] font-semibold text-heading">Postcode<input className={field} maxLength={20} value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value })} autoComplete="postal-code" /></label>
             <div className="block text-[12px] font-semibold text-heading">Country<div className={`${field} flex items-center gap-2 bg-[#FAFBFD]`}><Flag code={country} /> {countryLabel}</div></div>
             {mem && (
               <div className="sm:col-span-2 flex justify-end">
@@ -300,8 +313,8 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             {chosen && chosen.vat > 0 && <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">VAT</dt><dd className="tabular-nums text-heading">{usd(chosen.vat)}</dd></div>}
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
           </dl>
-        ) : <p className="mt-2 text-[13px] text-[#6B7280]">Checking price…</p>}
-        <fieldset disabled={testing || paying} className="mt-3">
+        ) : <p className="mt-2 text-[13px] text-[#6B7280]">{phase === "loading" ? "Checking price…" : "A delivery quote is required to confirm the total."}</p>}
+        {!sampleSandboxOnly && <fieldset disabled={testing || paying} className="mt-3">
           <legend className="text-[12px] font-semibold uppercase tracking-wide text-[#6B7280]">Pay with</legend>
           <div className="mt-1.5 space-y-1.5">
             <label className={`flex cursor-pointer items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${mode === "wallet" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
@@ -311,16 +324,6 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
                 <span className="block text-[11px] text-[#6B7280]">{short > 0 ? <span className="text-[#B45309]">Short by {usd(short)} · <Link href={topUpUrl} className="underline">top up</Link></span> : wallet.available == null ? "Balance unavailable. Check your wallet before paying." : "Your order starts when you pay from your balance."}</span>
               </span>
             </label>
-            {sandbox && (
-              <label className={`flex cursor-pointer items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${mode === "sandbox" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
-                <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "sandbox"} onChange={() => { setPayMode("sandbox"); setPayErr(null); }} />
-                <span>
-                  <span className="block text-[13px] font-semibold text-heading">Airwallex · Sandbox</span>
-                  <span className="block text-[12px] text-[#425573]">Use a test card only. No live order, charge or shipment.</span>
-                </span>
-              </label>
-            )}
-            {(!sandbox || onlinePayments) && (
             <label className={`flex items-start gap-2.5 rounded-control border bg-white px-3 py-2.5 ${!onlinePayments ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${mode === "online" ? "border-primary ring-1 ring-primary" : "border-line"}`}>
               <input type="radio" name="pay-mode" className="mt-0.5 accent-primary" checked={mode === "online"} disabled={!onlinePayments} onChange={() => { setPayMode("online"); setPayErr(null); }} />
               <span className="min-w-0 flex-1">
@@ -328,9 +331,8 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
                 <span className="block text-[11px] text-[#6B7280]">{onlinePayments ? "Card or local bank transfer on a secure payment page. Order starts once the payment is confirmed." : "Online payment is unavailable for this checkout. Use your wallet or contact Support."}</span>
               </span>
             </label>
-            )}
           </div>
-        </fieldset>
+        </fieldset>}
         {chosen && <p className="mt-2 text-[11px] text-[#6B7280]">{dutyLabel(chosen.dutyTerms).long}</p>}
         {payErr && (
           <p role="alert" className="mt-2 text-[12px] text-[#B91C1C]">
@@ -338,10 +340,15 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
             {payErr.orderId && <> <Link href={`/dropship-catalogue/sample/done?order=${payErr.orderId}`} className="font-semibold underline">Pay for the order</Link>.</>}
           </p>
         )}
-        {mode === "sandbox" && sandbox ? (
-          ready && q?.quoteId && chosen ? <SampleDemoCard key={storageKey} storageKey={storageKey} onBusy={setTesting}
-            basket={{attempt:idem,quoteId:q.quoteId,variant,qty,country,postcode:postal,service:chosen.serviceCode,total:chosen.total}} />
-            : <p className="mt-3 text-sm">Choose a delivery service and confirm the postcode to load the secure test card form.</p>
+        {mode === "sandbox" ? (
+          !sandbox ? <p className="mt-3 text-sm font-semibold text-navy">Payment testing is unavailable for this account.</p>
+          : ready && q?.quoteId && chosen && reviewed === storageKey
+            ? <SampleDemoCard key={storageKey} storageKey={storageKey} onBusy={setTesting}
+                basket={{attempt:idem,quoteId:q.quoteId,variant,qty,country,postcode:postal,service:chosen.serviceCode,total:chosen.total}} />
+            : <button type="button" disabled={!ready} onClick={() => setReviewed(storageKey)}
+                className="mt-4 min-h-12 w-full rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white hover:bg-primary disabled:opacity-50">
+                Continue to Airwallex sandbox →
+              </button>
         ) : mode === "wallet" && short > 0 ? (
           <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet by {usd(Math.max(100,payErr?.shortfall ?? short))} →</Link>
         ) : (

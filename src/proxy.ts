@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { checkoutReturn, isSampleCheckout } from "@/lib/sample-route";
 import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
 
 /** Refreshes the Supabase session on every request.
@@ -66,8 +67,9 @@ export async function proxy(request: NextRequest) {
     }
     if (path === "/support/new" && request.nextUrl.searchParams.has("sample")) fields.set(path, ["sample","item"]);
     const trade = /^\/dropshipping\/[\w-]{1,128}$/.test(path) && request.nextUrl.searchParams.get("access")==="trade";
-    const sample = /^\/(?:dropshipping|dropship-catalogue)\/[\w-]{1,128}\/sample$/.test(path);
-    if (trade || sample) fields.set(path, ["country"]);
+    const sample = isSampleCheckout(path);
+    if (trade) fields.set(path, ["country"]);
+    if (sample) fields.set(path, []);
     const allowed = fields.get(path);
     const googleRequired = allowed && !["/documents","/wallet","/warehouse"].includes(path);
     let verified = !!user;
@@ -87,7 +89,7 @@ export async function proxy(request: NextRequest) {
       signIn.pathname = "/sign-in";
       signIn.search = "";
       if (googleRequired) signIn.searchParams.set("provider","google");
-      signIn.searchParams.set("next", path + (args.size ? "?" + args.toString() : ""));
+      signIn.searchParams.set("next", sample ? checkoutReturn(path, request.nextUrl.searchParams) : path + (args.size ? "?" + args.toString() : ""));
       const gate = NextResponse.redirect(signIn,303);
       gate.headers.set("Cache-Control","private, no-store");
       gate.headers.set("Referrer-Policy","no-referrer");

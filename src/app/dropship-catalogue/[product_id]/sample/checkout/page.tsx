@@ -3,6 +3,8 @@ import { Shell, preloadShell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
 import { SampleCheckout, type RememberedDelivery, type SavedAddress } from "@/components/catalogue/SampleCheckout";
 import { getViewer } from "@/lib/viewer";
+import { checkoutReturn, sampleId } from "@/lib/sample-route";
+import { sampleSandboxOnly } from "@/lib/sample-mode";
 import { samplePaymentReady } from "@/lib/sample-pay.server";
 import { rpc } from "@/lib/rpc";
 import { isObj } from "@/lib/untyped";
@@ -16,11 +18,11 @@ import type { Metadata } from "next";
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 const countryName = (c: string) => { try { return regionNames?.of(c) ?? c; } catch { return c; } };
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const uuid = (v: string | undefined) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+const uuid = (v: string | undefined) => (v && sampleId.test(v) ? v : null);
 
 export const metadata: Metadata = { title: "Sample checkout · Dropship · Octopus B2B" };
 
-/** Pay for a sample from the wallet at the live price chosen on the sample page. */
+/** Delivery memory is only used for real orders. */
 const txt = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 function rememberDelivery(rows: { order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[], country: string): RememberedDelivery | null {
   const latest = rows[0];
@@ -40,50 +42,62 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   preloadShell();
   const { product_id: id } = await params;
   const sp = await searchParams;
-  const productHref = `/dropship-catalogue/${encodeURIComponent(id)}`;
+  if (!sampleId.test(id)) redirect("/dropshipping");
+  const productHref = `/dropshipping/${encodeURIComponent(id)}`;
   const { supabase, user, orgIds } = await getViewer();
-  if (!user) redirect("/sign-in?next=" + encodeURIComponent(`${productHref}/sample`));
+  if (!user) {
+    const query = new URLSearchParams();
+    for (const key of ["country", "variant", "qty", "service"]) query.set(key, first(sp[key]) ?? "");
+    const next = checkoutReturn(productHref + "/sample/checkout", query);
+    redirect("/sign-in?" + new URLSearchParams({provider:"google", next}));
+  }
 
   const country = cleanCountry(first(sp.country));
   const variant = uuid(first(sp.variant));
   const qty = Number(first(sp.qty));
   const service = (first(sp.service) ?? "").toUpperCase();
   const postcode = cleanPostcode(first(sp.postcode));
-  if (!country || !destinations.includes(country) || !variant || ![1, 2, 3].includes(qty) || !/^OCT-[A-Z0-9]{2,6}$/.test(service)) {
+  if (!country || !destinations.includes(country) || !variant || ![1, 2, 3].includes(qty) || (service && !/^OCT-[A-Z0-9]{2,6}$/.test(service))) {
     redirect(`${productHref}/sample${country ? `?country=${country}` : ""}`);
   }
   const countryLabel = countryName(country);
-  if (orgIds.length !== 1) redirect(productHref + "/sample?country=" + country);
+  if (orgIds.length !== 1) return (
+    <Shell>
+      <h1 className="text-xl font-bold text-heading">Sample checkout</h1>
+      <p className="my-4">Sample checkout requires a single company account. No payment has been taken.</p>
+      <Link href={"/support/new?sample=" + id} className="font-semibold text-primary">Get help with your account</Link>
+    </Shell>
+  );
 
   // This only enables the eligibility lookup. The database checks the owner,
   // single-use session and current quote again before authorising a demo intent.
-  const testBasket = process.env.VERCEL_ENV === "production";
+  const testBasket = sampleSandboxOnly && process.env.VERCEL_ENV === "production";
   const [products, walletRes, addrRes, orgRes, optRes, providerReady, access, lastRes] = await Promise.all([
     customerProducts(supabase, { p_id: id }),
-    rpc(supabase, "my_wallet_summary"),
-    supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
-    supabase.from("organizations").select("name").eq("id",orgIds[0]).limit(1).maybeSingle<{ name: string }>(),
+    sampleSandboxOnly ? null : rpc(supabase, "my_wallet_summary"),
+    sampleSandboxOnly ? null : supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
+    sampleSandboxOnly ? null : supabase.from("organizations").select("name").eq("id",orgIds[0]).limit(1).maybeSingle<{ name: string }>(),
     // "Pay for this order" is offered only when HQ has pay-now switched on for
     // dropship and an online provider enabled; otherwise wallet only.
-    supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
-    samplePaymentReady(),
+    sampleSandboxOnly ? null : supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
+    sampleSandboxOnly ? false : samplePaymentReady(),
     testBasket ? (supabase as unknown as {
       rpc(name: string, args: { p_ref: null }): Promise<{data: unknown; error: unknown}>;
     }).rpc("sample_sandbox_access", { p_ref: null }) : null,
     // Memory: the most recent sample orders (cancelled ones excluded) — the
     // latest gives the recipient; the latest to this country gives the address.
-    supabase.from("store_orders").select("order_number, buyer_name, buyer_phone, shipping_address, destination_country")
+    sampleSandboxOnly ? null : supabase.from("store_orders").select("order_number, buyer_name, buyer_phone, shipping_address, destination_country")
       .eq("kind", "sample").is("cancelled_at", null).order("created_at", { ascending: false }).limit(12)
       .returns<{ order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[]>(),
   ]);
   const sandbox = access?.data === true && !access.error;
-  const onlinePayments = !sandbox && optRes.data?.enabled === true && providerReady;
-  const remembered = rememberDelivery(lastRes.data ?? [], country);
+  const onlinePayments = !sandbox && optRes?.data?.enabled === true && providerReady;
+  const remembered = rememberDelivery(lastRes?.data ?? [], country);
   const data = products.data?.[0];
   const p = isObj(data) && data.product_id === id ? readDropshipProduct(data) : null;
   const title = p?.title ?? "Dropship product";
   const v = p?.variants.find((x) => x.id === variant && x.stockStatus !== "out" && (x.stock == null || x.stock >= qty));
-  const w = isObj(walletRes.data) ? walletRes.data : null;
+  const w = isObj(walletRes?.data) ? walletRes?.data : null;
   const available = w && typeof w.available_cents === "number" ? w.available_cents : null;
 
   return (
@@ -95,14 +109,20 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
         { label: "Checkout" },
       ]} />
       <div className="customer-title flex flex-col !items-start gap-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample checkout · delivery and payment</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#A8C8EB]">Sample checkout · {sampleSandboxOnly ? "Airwallex test mode" : "Delivery and payment"}</div>
         <h1 className="text-heading">{qty} × {v ? [v.sku, v.options].filter(Boolean).join(" ") : "sample"} · {title}</h1>
       </div>
 
+      {sampleSandboxOnly && (
+        <p role="status" className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-navy">
+          <strong>Test checkout only.</strong> No money will be taken from your card or wallet. No order will be shipped.
+          {!sandbox && " Only approved testers can open the Airwallex sandbox."}
+        </p>
+      )}
       <div className="mt-4">
         {orgIds.length !== 1 || !p || !v ? (
           <p className="rounded-card border border-line bg-white p-4 text-[13px] text-[#6B7280]">
-            This sample cannot be ordered from this account. <Link href={`${productHref}/sample`} className="font-semibold text-primary">Back to the sample page</Link>
+            This sample or quantity is unavailable for your account. Try another option. <Link href={`${productHref}/sample`} className="font-semibold text-primary">Back to the sample page</Link>
           </p>
         ) : (
           <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[id,variant,qty,service,country,postcode].join(":")}
@@ -115,10 +135,10 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             qty={qty}
             service={service}
             wallet={{ available, reference: w && typeof w.reference === "string" ? w.reference : null }}
-            addresses={addrRes.data ?? []}
-            companyName={orgRes.data?.name ?? ""}
+            addresses={addrRes?.data ?? []}
+            companyName={orgRes?.data?.name ?? ""}
             productHref={productHref}
-            email={user.email ?? null}
+            email={sampleSandboxOnly ? null : user.email ?? null}
             onlinePayments={onlinePayments}
             remembered={remembered}
           />

@@ -115,7 +115,7 @@
 }
 
 @media(max-width:420px) {
-  header img, header kbd {display:none}
+  header img:not(.guest-logo), header kbd {display:none}
   header a[aria-label="Search"] { min-height:40px }
 }
 

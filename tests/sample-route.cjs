@@ -59,6 +59,7 @@ test("unavailable sample checkout creates no order, and wallet stays independent
   const { POST } =load("app/api/dropship-sample/order/route",{
     "@/lib/viewer":{getViewer:async()=>({user:{},orgIds:["single"],supabase})},
     "@/lib/hosts":{},
+    "@/lib/sample-mode":{sampleSandboxOnly:false},
     "@/lib/sample-pay.server":{samplePaymentReady:async()=>{checks++;return available}},
   });
   const id="fbdd00a2-3f23-48c5-9e59-beed2eb3ee41";
@@ -129,3 +130,37 @@ test("unpaid sample list uses the customer-readable columns and excludes cancell
   assert.match(list,/\.is\("cancelled_at",null\)/)
   assert.doesNotMatch(list,/is_test/)
 })
+
+test("Google sign-in returns to checkout with only the validated sample selection", () => {
+  const {checkoutReturn, isSampleCheckout} = load("lib/sample-route", {});
+  const id = "fbdd00a2-3f23-48c5-9e59-beed2eb3ee41";
+  const variant = "1078e32b-acce-4f92-b619-16c6ac654b92";
+  const base = "/dropshipping/" + id + "/sample";
+  const path = base + "/checkout";
+  assert.equal(isSampleCheckout(base), false);
+  assert.equal(isSampleCheckout(path), true);
+  const query = new URLSearchParams({variant, qty:"2", country:"au", postcode:"1234", total:"1", next:"//example.com", token:"fixture"});
+  const result = path + "?variant=" + variant + "&qty=2&country=AU";
+  assert.equal(checkoutReturn(path, query), result);
+  query.set("service", "OCT-STD");
+  assert.equal(checkoutReturn(path.replace("dropshipping","dropship-catalogue"), query),result + "&service=OCT-STD");
+  query.set("qty", "0");
+  assert.equal(checkoutReturn(path,query),base);
+  assert.equal(checkoutReturn("//example.com",query),"/dropshipping");
+});
+
+test("sandbox rollout blocks live orders, wallet payments and payment retries before any mutation", async () => {
+  const mode = load("lib/sample-mode", {});
+  assert.equal(mode.sampleSandboxOnly,true);
+  for (const action of ["order","pay"]) {
+    const {POST} = load("app/api/dropship-sample/" + action + "/route",{
+      "@/lib/viewer":{getViewer:async()=>({user:{},orgIds:["single"],supabase:{}})},
+      "@/lib/hosts":{}, "@/lib/sample-pay.server":{}, "@/lib/sample-mode":mode,
+    },{SAMPLE_HOSTED_PAYMENTS_ENABLED:"true"});
+    for (const payMode of ["online","wallet"]) {
+      const res = await POST(new Request("https://example.invalid/"+action,{method:"POST",body:JSON.stringify({payMode})}));
+      assert.equal(res.status,409);
+      assert.equal((await res.json()).code,"SANDBOX_ONLY");
+    }
+  }
+});

@@ -30,7 +30,7 @@ const googleButton =
   "flex w-full items-center justify-center gap-2.5 min-h-12! rounded-lg border border-slate-300 bg-white px-4 py-[11px] text-[14px] font-semibold text-[#374151] " +
   "hover:bg-[#F8F9FB] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
-export function SignInForm({googleOnly=false}: {googleOnly?: boolean}) {
+export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boolean; sample?: boolean}) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
@@ -126,7 +126,7 @@ export function SignInForm({googleOnly=false}: {googleOnly?: boolean}) {
         />
         <h1 id="sign-in-title" className="text-[28px] leading-9 font-bold tracking-tight text-navy">Sign in</h1>
         {!sentTo && (
-          <p className="mt-2 text-sm text-slate-600">{googleOnly ? "Continue with Google to return to your selection. Nothing will be submitted automatically." : "New here? Signing in creates a free account."}</p>
+          <p className="mt-2 text-sm text-slate-600">{sample ? "Continue with Google to review your sample, shipping and total. You’ll choose whether to proceed to payment." : googleOnly ? "Continue with Google to return to your selection. Nothing will be submitted automatically." : "New here? Signing in creates a free account."}</p>
         )}
       </div>
       <div className="space-y-5 wrap-anywhere">
