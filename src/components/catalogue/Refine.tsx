@@ -1,5 +1,6 @@
 "use client";
 import {Children,useContext,useState,type ReactNode} from "react";
+import {SamplePitch} from "./SamplePitch";
 import {RatesContext} from "./LiveRates";
 
 export function Filters({categories,category,stock,sort}:{categories:string[];category:string;stock:string;sort:string}){
@@ -19,7 +20,7 @@ export function Filters({categories,category,stock,sort}:{categories:string[];ca
  </div>
 }
 
-type Item={id:string;price:number|null;processing:number|null};
+type Item={id:string;sample?:boolean;price:number|null;processing:number|null};
 export function rank(items:Item[],prices:Map<string,{cheapest:{priceMinor:number}|null}>){
  const cost=(item:Item)=>{
    const rate=prices.get(item.id)?.cheapest;
@@ -33,13 +34,17 @@ export function Refine({items,children,live}:{items:Item[];children:ReactNode;li
  const [count,setCount]=useState(24);
  const nodes=Children.toArray(children);
  const sorted=live&&phase==="ready"?rank(items,results):null;
+ const indices=sorted ? sorted.map(r=>r.index) : nodes.map((_,i)=>i);
+ const visible=indices.slice(0,count);
+ const sample=visible.map(i=>items[i]).find(item=>item?.sample);
  return <>
    {live&&<p role="status" className="my-3 text-sm text-slate-600">
      {sorted?sorted.some(i=>Number.isFinite(i.total))?"Sorted across all matches. Products without a live rate appear last.":"No live rates available. Showing recommended order.":
       phase==="loading"?"Comparing live shipping across all matches…":"Live comparison unavailable. Showing recommended order."}
    </p>}
+   {sample && <SamplePitch href={"#sample-"+sample.id}/>}
    <div className="cc-drop-grid mt-3">
-     {sorted?sorted.slice(0,count).map(r=>nodes[r.index]):nodes.slice(0,count)}
+     {visible.map(i=>nodes[i])}
    </div>
    {live&&count<nodes.length&&<button type="button" onClick={()=>setCount(c=>c+24)} className="my-4 min-h-11 rounded-lg bg-navy px-5 text-sm font-semibold text-white">Show more products ({count} of {nodes.length})</button>}
  </>;

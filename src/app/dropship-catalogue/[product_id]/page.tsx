@@ -1,3 +1,4 @@
+import { SamplePitch } from "@/components/catalogue/SamplePitch";
 import { Availability, ParcelFacts, publicDetails } from "@/components/catalogue/HqFacts";
 import { cardTitle } from "@/lib/catalogue-copy";
 import ImportProduct from "@/components/catalogue/ImportProduct";
@@ -123,6 +124,7 @@ export default async function DropshipProductPage({
   const held = published?.stock?.qc_passed === false;
   const soldOut = p.stockStatus === "out" || p.stockStatus === "out_of_stock";
   const sampleAllowed = !soldOut && !held && published?.stock?.samples_available !== false;
+  const confirmedSample = sampleAllowed && published?.stock?.samples_available === true;
   const unitCents = parcelData?.goods_cents ?? null;
   const processingCents = parcelData?.processing_cents ?? null;
   const countryLabel = countryName(country) ?? country;
@@ -193,7 +195,7 @@ export default async function DropshipProductPage({
               {p.variants.length > 1 && <a href="#specifications">{p.variants.length} variants</a>}
             </div>
             <ParcelFacts info={published?.info}/>
-            {(!soldOut || held) && <Availability item={published?.stock}/>}
+            {!soldOut && <Availability item={published?.stock}/>}
             <DestinationPicker current={country} postcode={postcode} options={pickerOptions} />
             <div className={ui.quote}>
               <div><small>Goods per piece</small><strong>{unitCents != null ? usdCents(unitCents) : "—"}</strong><small>Ex-works</small></div>
@@ -208,9 +210,10 @@ export default async function DropshipProductPage({
                 <span className="block text-xs text-slate-600">Photos may show a different colour. Check the option before ordering.</span>
               </p>
             )}
+            {confirmedSample && <SamplePitch detail href="#buy-sample"/>}
             {sampleAllowed && <p className="my-2 text-sm text-slate-600">Samples include an extra fee. Review the full price before checkout.</p>}
             <div className={ui.actions}>
-              {sampleAllowed && <a className={ui.primary} href={sampleHref}>Order a sample</a>}
+              {sampleAllowed && <a id="buy-sample" className={confirmedSample ? "cc-sample-buy" : ui.primary} href={sampleHref}>{confirmedSample ? "Buy a Sample" : "Check samples"}</a>}
               <a href="/dropship#listing-guide">Store setup <span aria-hidden>→</span></a>
             </div>
             {!soldOut && !held && <div id="store-import" className="scroll-mt-32"><ImportProduct id={id}/></div>}
@@ -316,7 +319,7 @@ export default async function DropshipProductPage({
           <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
           <div><LiveHeadline published={null} /></div>
         </div>
-        <a className={ui.mobile} href={!sampleAllowed ? "#profit" : sampleHref}>{!sampleAllowed ? "Check margin" : "Order a sample"}</a>
+        <a className={confirmedSample ? ui.mobile+" cc-sample-buy" : ui.mobile} href={!sampleAllowed ? "#profit" : sampleHref}>{!sampleAllowed ? "Check margin" : confirmedSample ? "Buy a Sample" : "Check samples"}</a>
       </div>
       </div>
       </ProductLiveRates>

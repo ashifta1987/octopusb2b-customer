@@ -75,3 +75,35 @@
   .cc-terms dd {font-size:15px}
   .cc-drop-photo {height:185px}
 }
+
+.cc-sample-pitch {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:12px 20px; margin:16px 0; padding:16px; background:#f1f6ff; color:#102451;
+  border:1px solid #c6d9f6; border-radius:6px; font-size:14px; line-height:1.45;
+}
+.cc-sample-pitch div {flex:1 1 270px;min-width:0}
+.cc-sample-pitch strong {font-size:18px;letter-spacing:-.02em}
+.cc-sample-pitch small {display:block;margin-top:4px;font-size:12px;color:#475b78}
+.cc-sample-pitch a,.cc-sample-buy {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:46px;padding:10px 16px;border-radius:5px;font-size:14px;font-weight:700;
+  color:white;text-align:center;background:#1055c4;text-decoration:none;cursor:pointer
+}
+.cc-sample-pitch a:hover {background:#093c92}
+.cc-stock li[data-ready=true] {
+  background:#e5f7ed;color:#07583d;padding:5px 8px;border-radius:4px;
+  font-weight:750;width:fit-content
+}
+.cc-drop-body>.mt-auto>.cc-sample-buy {width:100%;margin-top:12px}
+body .cc-sample-buy:is(a,button,span) {background:#c62828;border-color:#c62828;color:white}
+body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {background:#a51d1d}
+.cc-drop[id],#sample-options,#buy-sample {scroll-margin-top:130px}
+.cc-drop:target,#sample-options:target,#buy-sample:target {outline:3px solid #1055c4;outline-offset:3px}
+@container workspace (max-width:500px) {
+  .cc-sample-pitch a {width:100%}
+}
+.cc-main .cc-open {
+  width:100%; min-height:46px; padding:10px 14px; gap:8px; border:0;
+  border-radius:5px; color:#fff; background:#1055c4; font-weight:700;
+}
+.cc-main:is(:hover,:focus-visible) .cc-open {background:#093c92}

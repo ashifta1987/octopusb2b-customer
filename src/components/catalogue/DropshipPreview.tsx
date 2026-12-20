@@ -1,3 +1,5 @@
+import { SamplePitch } from "./SamplePitch";
+import { pricedSample } from "./sample-offer";
 import { Availability, ParcelFacts, publicDetails, publicStock } from "./HqFacts";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -42,14 +44,20 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
           <p className="text-sm font-semibold text-primary">{item.category || "Dropshipping"}</p>
           <h1 className="my-3 break-words text-2xl font-bold text-heading">{item.title}</h1>
           <ParcelFacts info={info}/><Availability item={stock}/>
+          {stock?.samples_available && stock.qc_passed !== false && pricedSample(item) && <SamplePitch detail href="#sample-options"/>}
           {info?.description && <p>{info.description}</p>}
-          {stock?.qc_passed !== false && <GuestSample id={id} offer={item} countries={countries} country={destinations.includes(initial) ? initial : DEFAULT_COUNTRY} />}
+          {stock?.qc_passed !== false && stock?.samples_available === true && <GuestSample id={id} offer={item} countries={countries} country={destinations.includes(initial) ? initial : DEFAULT_COUNTRY} />}
           <Link prefetch={false} href={path + "/" + id + "?access=trade"} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary">Sign in to import this product →</Link>
         </div>
       </article>
     </>;
   }
   const stocks = await publicStock(q,page);
+  const eligible = (item:Card) => {
+    const stock = stocks.get(item.product_id);
+    return stock?.samples_available === true && stock.qc_passed !== false && pricedSample(item);
+  };
+  const firstSample = data.find(eligible);
   return <section aria-label="Public dropshipping preview">
     <p className="my-3 text-sm text-slate-600">Compare unit prices and sample fees. Sign in with Google at checkout to review delivery options.</p>
     <form action={path} role="search" className="mb-5 flex flex-wrap gap-2">
@@ -57,9 +65,10 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
       <button type="submit" className={primary}>Search</button>
       {q && <Link href={path} className="inline-flex min-h-12 items-center px-3 text-primary">Clear</Link>}
     </form>
+    {firstSample && <SamplePitch href={"#sample-"+firstSample.product_id}/>}
     {!data.length ? <EmptyState title={q ? "No matching products" : "No products on this page"} body="Try a different search or return to the catalogue." action={{label:"All products",href:path}} /> :
     <div className="cc-drop-grid">
-      {data.map((item,i)=><Link key={item.product_id} prefetch={false} href={path + "/" + item.product_id} className="cc-drop">
+      {data.map((item,i)=><Link id={"sample-"+item.product_id} key={item.product_id} prefetch={false} href={path + "/" + item.product_id} className="cc-drop">
         <div className="cc-drop-photo">
           <Photo src={item.photo ?? ""} alt="" hero={i===0} className="h-full w-full object-contain" />
         </div>
@@ -69,7 +78,7 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
           {item.unit_cents && Number.isSafeInteger(item.unit_cents) && item.unit_cents > 0
             ? <p className="mb-1 text-base font-bold tabular-nums text-heading">From US${(item.unit_cents / 100).toFixed(2)} <span className="text-xs font-normal">/ unit</span></p>
             : <p className="mb-1 text-sm text-slate-600">Price on request</p>}
-          <Availability item={stocks.get(item.product_id)}/><span className="cc-start">{item.unit_cents && stocks.get(item.product_id)?.samples_available ? "Choose a sample" : "View product"} →</span>
+          <Availability item={stocks.get(item.product_id)}/>{eligible(item) ? <span className="cc-sample-buy">Buy a Sample →</span> : <span className="cc-start">View product →</span>}
         </div>
         </div>
       </Link>)}

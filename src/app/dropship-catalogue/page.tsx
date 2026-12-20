@@ -265,7 +265,11 @@ async function Catalogue({
           body="Try another search or check back later."
         />
       ) : (
-        <Refine live={live} items={rows.map(p=>({id:p.product_id,price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
+        <Refine live={live} items={rows.map(p=>({
+          id:p.product_id,
+          sample:!p.only_for_you && p.stock_status!=="out" && p.stock_status!=="out_of_stock" &&
+            stockMap.get(p.product_id)?.samples_available===true && stockMap.get(p.product_id)?.qc_passed!==false,
+          price:p.goods_cents??unitPriceCents(p),processing:p.processing_cents}))}>
           {rows.map((p,index) => (
             <DropshipCard availability={p.only_for_you ? undefined : stockMap.get(p.product_id)} key={p.product_id} p={p} country={country} estimate={null} priority={index===0} liveParcel={!!liveItems[index]?.parcel} />
           ))}
@@ -304,7 +308,7 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
     .join(" · ");
 
   return (
-    <article className="cc-drop">
+    <article id={"sample-"+p.product_id} className="cc-drop">
       <Link prefetch={false} href={href} aria-label={p.title} className="cc-drop-photo">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -336,7 +340,7 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
         </div>
         {meta && <div className="mt-0.5 truncate text-[11px] text-[#6B7280]">{meta}</div>}
 
-        {(!soldOut || held) && <Availability item={availability}/>}
+        {!soldOut && <Availability item={availability}/>}
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           <Link
             prefetch={false} href={(soldOut || held)?`${href}#profit`:`${href}#store-import`}
@@ -346,9 +350,9 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
           </Link>
           {!soldOut && !held && availability?.samples_available !== false && <Link
             prefetch={false} href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[12px] font-semibold text-heading hover:border-navy"
+            className={availability?.samples_available ? "cc-sample-buy grow" : "inline-flex min-h-11 items-center justify-center rounded-control border px-3 text-sm"}
           >
-            Sample + fee
+            {availability?.samples_available ? "Buy a Sample" : "Check samples"}
           </Link>}
         </div>
       </div>
