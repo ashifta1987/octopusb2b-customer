@@ -139,7 +139,7 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
               </div>
             </div>
             <label className="mt-3 flex items-center gap-2 text-[13px] text-[#374151]">
-              <input type="checkbox" name="brand" value="yes" /> I want my own brand on it (Make My Brand)
+              <input type="checkbox" name="brand" value="yes" /> Add my own branding
             </label>
           </ActionForm>
         </Card>

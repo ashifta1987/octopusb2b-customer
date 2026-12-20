@@ -36,13 +36,13 @@ type Item = {
 };
 
 const PATHS = [
-  { key: "rfq", label: "RFQ" },
-  { key: "pool", label: "MOQ pool" },
+  { key: "rfq", label: "Quote request" },
+  { key: "pool", label: "Group order" },
   { key: "sample", label: "Samples" },
   { key: "dropship", label: "Dropship" },
   { key: "shipment", label: "Shipment requests" },
 ] as const;
-const PATH_LABEL: Record<Item["path"], string> = { rfq: "RFQ, bulk", pool: "MOQ pool", sample: "Sample", dropship: "Dropship", shipment: "3PL shipment" };
+const PATH_LABEL: Record<Item["path"], string> = { rfq: "Bulk quote", pool: "Group order", sample: "Sample", dropship: "Dropship", shipment: "Warehouse shipment" };
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -278,7 +278,7 @@ async function List({
         )}
         <p className="mt-3 text-[12px] text-[#6B7280]">
           {attachments.error && <span role="status" className="block">File links could not load. Refresh to try again.</span>}
-          Showing {rows.length} of {items.length}. Make My Brand requests appear under Make My Brand.
+          Showing {rows.length} of {items.length}. Find branding requests under Brand projects.
         </p>
       </div>
     </>

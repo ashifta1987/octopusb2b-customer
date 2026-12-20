@@ -53,7 +53,7 @@ export default async function ShippingGuide() {
 
       <div className="mt-4 flex max-w-[900px] flex-col gap-4">
         <Card title="Ship from the warehouse">
-          <p className="text-sm">Request a 3PL shipment for warehouse stock or planned goods. We check the destination, route and fees with you before booking. The live calculator covers individual air parcels only.</p>
+          <p className="text-sm">Request shipping for goods already in storage or arriving soon. We check the destination, route and fees with you before booking. The live calculator covers individual air parcels only.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <ButtonLink href="/warehouse/shipment" primary>Request shipment</ButtonLink>
             <ButtonLink href="/shipments#shipping-calculator">Check air parcel rates</ButtonLink>

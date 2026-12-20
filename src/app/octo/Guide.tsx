@@ -4,7 +4,7 @@ import Link from "next/link";
 const guides=[
  ["Wholesale","Browse factory products","/products","Request a quote","/rfq","Review supplier quotes","/quotes"],
  ["Dropshipping","Connect your store","/integrations","Choose products","/dropship-catalogue","Review your import list","/dropship/pushed?tab=import"],
- ["Private label","Start a brand project","/brand/new","Review project updates","/brand","Contact support","/support/new"]
+ ["Build your brand","Start a brand project","/brand/new","Review project updates","/brand","Contact support","/support/new"]
 ];
 export function Guide({scope}:{scope:string}){
  const key="octopus.guide."+scope;

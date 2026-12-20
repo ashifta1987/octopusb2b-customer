@@ -148,7 +148,7 @@ export default async function DropshipStorePage() {
               </p>
               <div className="mt-2">
                 <Link href="/warehouse" className="text-[12px] font-semibold text-primary">
-                  My stock (3PL)
+                  Warehouse stock
                 </Link>
               </div>
             </Card>

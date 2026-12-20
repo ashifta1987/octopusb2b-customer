@@ -19,8 +19,8 @@ export default async function BrandNewPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   let productParam = firstParam(sp.product) ?? "";
   const { supabase, user, orgIds } = await getViewer();
-  const crumbs = [{ label: "Make My Brand", href: "/brand" }, { label: "New project" }];
-  const gate = gateState(user, orgIds, "the brand job form", "Brand jobs");
+  const crumbs = [{ label: "Brand projects", href: "/brand" }, { label: "New project" }];
+  const gate = gateState(user, orgIds, "the brand request form", "Brand projects");
   if (gate)
     return (
       <Shell>

@@ -18,7 +18,7 @@ const empty={selected:null as Product|null,link:"",brand:"",route:"" as ArtworkR
 export function DraftLink({orgId,userId}:{orgId:string;userId:string}){
  const [has,set]=useState(false);
  useEffect(()=>{try{set(!!localStorage.getItem(draftKey(orgId,userId)))}catch{}},[orgId,userId]);
- return has?<Link className={btn+" inline-block"} href="/brand/new?draft=1">Resume saved draft on this device →</Link>:null;
+ return has?<Link className={btn+" inline-block"} href="/brand/new?draft=1">Continue draft on this device →</Link>:null;
 }
 function choices(options:Record<string,string>,selected:string[],choose:(id:string)=>void){
  return <div className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries(options).map(([id,label])=>{
@@ -59,7 +59,7 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
   try{
    if(!resume && !saved.current && hasDraft && !confirm("Replace the existing draft on this device?"))return;
    localStorage.setItem(key,JSON.stringify({...d,files:d.files.map(({path,name})=>({path,name}))}));
-   saved.current=true;mark(false);found(true);say(brief?"Draft saved. Open Repeat order on "+brief.source+" to resume.":"Draft saved on this browser. Resume it from Make My Brand.")
+   saved.current=true;mark(false);found(true);say(brief?"Draft saved. Open Repeat order on "+brief.source+" to resume.":"Draft saved in this browser. Continue from Brand projects.")
   }catch{say("Draft could not be saved. Check your browser storage.")}
  }
  function issue(i:number){
@@ -109,51 +109,51 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  }
  const saved=useRef(false);
  const review=[["Product",d.selected?.title||d.link],["Brand",d.brand],["Artwork",routes[d.route]],["Files",d.files.map(x=>x.name).join(", ")||"Provide later"],["Brand placement",d.carriers.join(", ")],["Method",methods[d.method]],["Packaging",packs[d.packaging]],["Colours",d.colours],["Quantity",d.quantity],["Target per unit",d.target?"US$ "+d.target:""],["Markets",d.markets.map(countryName).join(", ")],["Delivery",d.destination==="bulk"?countryName(d.country):d.destination?"Octopus warehouse":""],["Requested date",d.date],["Notes",d.notes]];
- if(done)return <p role="status" className="rounded border bg-white p-5">Project received. <Link href="/brand">View projects →</Link></p>;
+ if(done)return <p role="status" className="rounded border bg-white p-5">We received your brand request. <Link href="/brand">View projects →</Link></p>;
  return <div ref={top} className="scroll-mt-20 space-y-3 text-sm [overflow-wrap:anywhere] sm:space-y-4">
  {brief&&<section className="rounded-md border border-blue-200 bg-blue-50 p-4 text-blue-950">
   <h2 className="font-semibold">New draft from {brief.source}</h2>
-  <p className="mt-1">Review the copied brief. Pricing, dates and approvals start fresh.</p>
+  <p className="mt-1">Check the copied details. This order needs a new price, timeline and approval.</p>
   {hasDraft&&!dirty&&!resume&&<Link className="mt-2 inline-block font-semibold underline" href={"/brand/new?repeat="+encodeURIComponent(brief.source)+"&draft=1"}>Resume saved repeat draft</Link>}
  </section>}
  <nav className="grid grid-cols-5 gap-1 md:gap-2" aria-label="Brand project steps">{steps.map((t,i)=><button key={t} aria-label={String(i+1)+" · "+t} type="button" aria-current={i===step?"step":undefined} disabled={i>step||!!busy} className={"min-h-11 rounded-md border p-1 text-center md:p-3 md:text-left font-semibold "+(i===step?"border-blue-900 bg-blue-900 text-white":i<step?"border-blue-300 bg-blue-50 text-blue-800":"border-slate-200 bg-white text-slate-500")} onClick={()=>navigate(i)}>{i<step?"✓":i+1}<span className="hidden md:inline"> · {t}</span></button>)}</nav>
- {hasDraft&&!brief&&!resume&&!dirty&&<Link className="block font-semibold text-primary" href="/brand/new?draft=1">Resume saved draft →</Link>}
+ {hasDraft&&!brief&&!resume&&!dirty&&<Link className="block font-semibold text-primary" href="/brand/new?draft=1">Continue draft →</Link>}
  <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_290px]">
  <section className="min-w-0 rounded-lg border border-blue-200 bg-white">
  <h2 className="rounded-t-lg border-b border-blue-200 bg-blue-50 px-5 py-4 text-base font-bold text-blue-950">Step {step+1} of 5 · {steps[step]}</h2>
  <fieldset disabled={!!busy} className="min-w-0 space-y-5 p-3 sm:p-5">
  {step===0&&<>{d.selected?<div className="flex flex-wrap items-center gap-3 rounded border border-blue-200 p-3 [&>button]:w-full sm:[&>button]:w-auto"><div className="min-w-0 flex-auto"><ProductSummary compact title={d.selected.title} image={d.selected.image_url} description={d.selected.description} /></div><button className={btn} onClick={()=>patch({selected:null})}>Change product</button></div>:<>
- <label className="block font-semibold">Find a sourcing product<input className={field} type="search" placeholder="Search by product name" value={q} onChange={e=>query(e.target.value)}/></label>
+ <label className="block font-semibold">Search products<input className={field} type="search" placeholder="Search by product name" value={q} onChange={e=>query(e.target.value)}/></label>
  <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">{searching?"Searching…":searchError?"Catalogue unavailable. Enter a link below.":!items.length?"No matches. Try another name or use a link.":items.map(item=><button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" key={item.id} onClick={()=>patch({selected:item,link:""})}><Photo item={item}/><span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]">{item.title}</span><span className="text-primary">Select</span></button>)}</div>
  <label className="block font-semibold">Or paste a product link<input type="url" maxLength={500} className={field} value={d.link} placeholder="https://" onChange={e=>patch({link:e.target.value})}/></label></>}</>}
  {step===1&&<>
  <label className="block font-semibold">Brand name<input maxLength={120} className={field} value={d.brand} onChange={e=>patch({brand:e.target.value})}/></label>
- <div><b>Artwork preference</b>{choices(routes,[d.route],route=>patch({route:route as ArtworkRoute}))}<p className="mt-2 text-slate-600">{d.route==="design_for_me"?"Share references or describe your design in the notes.":"For print-ready files, outline fonts and include 3 mm bleed."}</p></div>
+ <div><b>Logo and design</b>{choices(routes,[d.route],route=>patch({route:route as ArtworkRoute}))}<p className="mt-2 text-slate-600">{d.route==="design_for_me"?"Share references or describe your design in the notes.":"For print-ready files, outline fonts and include 3 mm bleed."}</p></div>
  <label className="block rounded-md border-2 border-dashed border-blue-200 bg-blue-50 p-5" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void upload(e.dataTransfer.files)}}><b>Drop artwork here or choose files</b><p>Optional · AI, PDF, SVG or PNG · 20 MB each · up to 8 files</p><input className="mt-3 max-w-full" type="file" multiple accept=".ai,.pdf,.svg,.png" onChange={e=>{void upload(e.target.files);e.target.value=""}}/></label>
  {d.files.map(l=><div key={l.path} className="flex items-center gap-2">{l.preview&&<Image src={l.preview} unoptimized width={50} height={50} alt="Logo preview"/>}<span className="flex-1 break-all">{l.name}</span><button className="text-red-700" onClick={()=>patch({files:d.files.filter(x=>x.path!==l.path)})}>Detach</button></div>)}
- <p className="text-xs text-slate-600">Uploads are stored privately for your company. Detaching removes the file from this brief only.</p></>}
+ <p className="text-xs text-slate-600">Files are stored privately for your company. Removing a file here only removes it from this request.</p></>}
  {step===2&&<>
  <div><b>Where should your brand appear?</b>{choices(Object.fromEntries(surfaces.map(x=>[x,x])),d.carriers,x=>patch({carriers:d.carriers.includes(x)?d.carriers.filter(y=>y!==x):[...d.carriers,x]}))}</div>
- <div><b>Preferred method</b><p className="text-slate-600">The factory will confirm suitability for this product.</p>{choices(methods,[d.method],method=>patch({method}))}</div>
+ <div><b>How should we add your logo?</b><p className="text-slate-600">The factory will confirm which methods work for this product.</p>{choices(methods,[d.method],method=>patch({method}))}</div>
  <div><b>Packaging</b>{choices(packs,[d.packaging],packaging=>patch({packaging}))}</div>
  <label className="block font-semibold">Colours or Pantone codes (optional)<input className={field} maxLength={300} value={d.colours} onChange={e=>patch({colours:e.target.value})}/></label></>}
  {step===3&&<>
- <div className="grid gap-4 sm:grid-cols-2"><label>Run quantity (units)<input className={field} type="number" min="1" value={d.quantity} onChange={e=>patch({quantity:e.target.value})}/></label><label>Target USD per unit (optional)<input className={field} type="number" min="0" step=".01" value={d.target} onChange={e=>patch({target:e.target.value})}/></label></div>
- <Markets label="Selling markets" codes={countries} value={d.markets} onChange={markets=>patch({markets})}/>
- <div><b>Stock destination</b>{choices({warehouse:"Octopus warehouse",bulk:"Bulk shipment"},[d.destination],destination=>patch({destination}))}</div>
+ <div className="grid gap-4 sm:grid-cols-2"><label>Order quantity (units)<input className={field} type="number" min="1" value={d.quantity} onChange={e=>patch({quantity:e.target.value})}/></label><label>Target USD per unit (optional)<input className={field} type="number" min="0" step=".01" value={d.target} onChange={e=>patch({target:e.target.value})}/></label></div>
+ <Markets label="Where will you sell?" codes={countries} value={d.markets} onChange={markets=>patch({markets})}/>
+ <div><b>Where should we send your products?</b>{choices({warehouse:"Octopus warehouse",bulk:"Bulk shipment"},[d.destination],destination=>patch({destination}))}</div>
  {d.destination==="bulk"&&<label className="block">Delivery country<CountryField label="Delivery country" required codes={countries} value={d.country} onChange={country=>patch({country})}/></label>}
  <label className="block">Requested delivery date (optional)<input className={field} type="date" min={today} value={d.date} onChange={e=>patch({date:e.target.value})}/></label>
  <label className="block">Project instructions (optional)<textarea rows={4} className={field} maxLength={1800} value={d.notes} onChange={e=>patch({notes:e.target.value})}/></label></>}
- {step===4&&<><p>Check your brief. Your team will confirm feasibility, pricing and timing before production.</p>{d.selected && <ProductSummary title={d.selected.title} image={d.selected.image_url} description={d.selected.description} />}<dl>{review.filter(([k])=>!d.selected||k!=="Product").map(([k,v])=><div key={k} className="grid gap-1 border-b border-slate-100 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words font-semibold">{v||"Not specified"}</dd></div>)}</dl></>}
+ {step===4&&<><p>Check your details. We’ll confirm what’s possible, the price and the timeline before production.</p>{d.selected && <ProductSummary title={d.selected.title} image={d.selected.image_url} description={d.selected.description} />}<dl>{review.filter(([k])=>!d.selected||k!=="Product").map(([k,v])=><div key={k} className="grid gap-1 border-b border-slate-100 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words font-semibold">{v||"Not specified"}</dd></div>)}</dl></>}
  </fieldset>
  {(msg||busy)&&<p role="status" className="mx-5 mb-3 rounded bg-amber-50 p-3 text-amber-950">{busy||msg}</p>}
  <div className="grid grid-cols-2 items-center gap-2 border-t border-slate-200 p-3 sm:flex sm:flex-wrap sm:gap-3 sm:p-4">
  {step>0&&<button className={btn} disabled={!!busy} onClick={()=>navigate(step-1)}>Previous</button>}
  <button className="min-h-11 font-semibold text-primary" disabled={!!busy} onClick={save}>Save draft</button>
- <button data-kyc={step === 4 ? "brand" : undefined} className={primary+(step>0?" col-span-2":"")+" sm:ml-auto"} disabled={!!busy} onClick={()=>{const problem=issue(step);if(problem)say(problem);else if(step===4)void send();else navigate(step+1)}}>{step===4?"Submit for quotation":"Continue →"}</button>
+ <button data-kyc={step === 4 ? "brand" : undefined} className={primary+(step>0?" col-span-2":"")+" sm:ml-auto"} disabled={!!busy} onClick={()=>{const problem=issue(step);if(problem)say(problem);else if(step===4)void send();else navigate(step+1)}}>{step===4?"Request a quote":"Continue →"}</button>
  </div></section>
  <aside className="min-w-0 rounded-lg border border-blue-100 bg-white xl:sticky xl:top-4"><h2 className="rounded-t-lg bg-blue-950 p-4 font-bold text-white">Project summary</h2>
  <div className="space-y-3 p-4">{d.selected&&<ProductSummary compact title={d.selected.title} image={d.selected.image_url} description={d.selected.description}/>} {review.filter(([k,v])=>(!d.selected||k!=="Product")&&v&&["Product","Brand","Quantity","Markets","Delivery","Artwork"].includes(k)).map(([k,v])=><div key={k}><p className="text-xs text-slate-500">{k}</p><p className="break-words font-semibold">{v}</p></div>)}
- <p className="rounded bg-blue-50 p-3 text-blue-950">No payment now. Your project team will review the brief and arrange a proof and quotation.</p><p className="text-xs text-slate-600">Drafts stay in this browser for this account and company.</p></div></aside>
+ <p className="rounded bg-blue-50 p-3 text-blue-950">No payment is due now. We’ll review your request and prepare a design preview and quote.</p><p className="text-xs text-slate-600">Drafts stay in this browser for this account and company.</p></div></aside>
  </div></div>
 }

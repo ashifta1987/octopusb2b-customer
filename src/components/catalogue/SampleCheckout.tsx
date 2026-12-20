@@ -235,7 +235,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
       leaving = true;
       await goToHostedPayment(j.checkout, { successUrl: done.toString(), cancelUrl: back.toString(), country: addr.country, email });
     } catch {
-      setPayErr({ message: leaving ? "The payment page could not be opened. Open your orders to pay for this order." : "Could not reach the server. If you were charged, the order appears in your history; otherwise try again." });
+      setPayErr({ message: leaving ? "We couldn’t open the payment page. Go to Orders to pay for this order." : "Could not reach the server. If you were charged, the order appears in your history; otherwise try again." });
     }
     finally { locked.current=false; setPaying(false); }
   };
@@ -364,7 +364,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
             {chosen && chosen.vat > 0 && <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">VAT</dt><dd className="tabular-nums text-heading">{usd(chosen.vat)}</dd></div>}
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
           </dl>
-        ) : <p className="mt-2 text-[13px] text-[#6B7280]">{phase === "loading" ? "Checking price…" : "A delivery quote is required to confirm the total."}</p>}
+        ) : <p className="mt-2 text-[13px] text-[#6B7280]">{phase === "loading" ? "Checking price…" : "Get a delivery quote to confirm your total."}</p>}
         <section className="mt-3 border-t border-[#BFD3EE] pt-3">
           <div className="mb-1 flex items-center justify-between gap-2">
             <h3 className="text-[13px] font-bold text-heading">Ship to</h3>
@@ -381,7 +381,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
         </section>
         {!sampleSandboxOnly && <section className="mt-4 rounded-lg border border-line bg-white p-3 text-sm">
           <h3 className="font-semibold text-heading">Business verification (KYC)</h3>
-          {needsVerification ? <p className="mt-1">Complete verification before payment. Return here to confirm the delivery price.</p>
+          {needsVerification ? <p className="mt-1">Verify your business before paying. Then return here to confirm the delivery cost.</p>
             : <p className="mt-1">Company verified</p>}
         </section>}
         {!sampleSandboxOnly && !needsVerification && <fieldset disabled={testing || paying} className="mt-3">

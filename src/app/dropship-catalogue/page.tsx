@@ -1,3 +1,4 @@
+import { cardTitle } from '@/lib/catalogue-copy';
 import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
@@ -98,7 +99,7 @@ function TestingNotice() {
       </span>
       <div className="min-w-0 text-sm leading-5">
         <strong className="block font-semibold text-navy">Testing mode</strong>
-        <p className="mt-0.5 text-[#354867]">We haven’t officially launched yet. More dropshipping products will be added soon.</p>
+        <p className="mt-0.5 text-[#354867]">Explore the catalogue. More products are coming soon.</p>
       </div>
     </div>
   );
@@ -313,7 +314,7 @@ function DropshipCard({ p, country, estimate, priority, liveParcel = false }: {
       <div className="flex grow flex-col p-3">
         <h3 className="line-clamp-2 text-[13px] leading-[18px] font-[650]">
           <Link prefetch={false} href={href} className="block min-h-9 text-heading hover:underline">
-            {p.title}
+            {cardTitle(p.title)}
           </Link>
         </h3>
         <div className="mt-1 font-mono text-[11px] text-[#6B7280]">{sku(p)}</div>

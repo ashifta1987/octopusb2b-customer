@@ -54,7 +54,7 @@ export function ShipmentForm({action,stock,initialSku,initialCountry,initialMode
     </Card>
     <Card title="Sending goods to us?">
       <p className="text-sm">Use an inbound booking for goods arriving at the warehouse.</p>
-      <Link className="mt-3 block text-sm font-semibold text-primary" href="/warehouse/inbound">Book an inbound →</Link>
+      <Link className="mt-3 block text-sm font-semibold text-primary" href="/warehouse/inbound">Send stock to warehouse →</Link>
     </Card>
   </>}>
     <ActionForm action={action} requireVerification submit="Send shipment request" className="grid min-w-0 gap-4">

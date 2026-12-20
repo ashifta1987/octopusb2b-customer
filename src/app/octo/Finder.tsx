@@ -8,13 +8,13 @@ const journeys = [
   ["Wholesale", "Browse products", "/products", "M3 10l2-6h14l2 6M4 13v7h16v-7M9 20v-6h6v6M3 10q2 5 6 0 3 5 6 0 4 5 6 0"],
   ["Dropshipping", "Shop from 1 piece", "/dropship-catalogue", "M2 6h12v11H8M4 17H2V6m12 4h5l3 4v3h-2m-4 0h-2M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"],
   ["Custom sourcing", "Request a quote", "/rfq", "M5 3h10l4 4v14H5zM9 9h3m-3 4h6m-6 4h4"],
-  ["Private label", "Build your brand", "/brand/new", "M3 3h9l9 9-9 9-9-9zM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"],
+  ["Build your brand", "Start a brand project", "/brand/new", "M3 3h9l9 9-9 9-9-9zM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"],
 ];
 
 const modes = [
   ["Products", "/products", "Search wholesale products"],
   ["Dropshipping", "/dropship-catalogue", "Search stocked products"],
-  ["Turnkey", "/turnkey", "Search turnkey projects"],
+  ["Business setup", "/turnkey", "Search setup projects"],
 ];
 
 export default function Finder({ children, guest }: { children: ReactNode; guest: boolean }) {

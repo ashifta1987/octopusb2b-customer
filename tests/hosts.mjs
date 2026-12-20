@@ -28,7 +28,7 @@ assert.equal(portalHref("/account/kyc"), "/verification");
 assert.equal(portalHref("/account/dropship/join"), "/account/invitations");
 assert.equal(portalHref("/account/nothing-known"), "/dashboard");
 assert.equal(portalHref("/login"), "/sign-in");
-assert.equal(portalHref("/shop/products"), "/dashboard");
+assert.equal(portalHref("/shop/products"), "/sourcing");
 assert.equal(portalHref("/orders/ABC"), "/orders/ABC");
 assert.equal(portalHref("//evil.example"), null);
 assert.equal(portalHref("https://evil.example"), null);

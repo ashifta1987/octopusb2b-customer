@@ -262,12 +262,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <div>
                 {[
                   {
-                    title: "Join an MOQ pool",
+                    title: "Join a group order",
                     href: `/pools?product=${product.id}`,
                     sub: "Share the factory minimum with other buyers.",
                   },
                   {
-                    title: "Make My Brand",
+                    title: "Build your brand",
                     href: `/brand/new?product=${product.id}`,
                     sub: "Add your logo, box and instructions.",
                   },

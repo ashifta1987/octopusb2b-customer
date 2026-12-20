@@ -112,7 +112,7 @@ export function RfqForm({
           disabled={pending || saving}
           className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
         >
-          {pending ? "Sending…" : "Send RFQ"}
+          {pending ? "Sending…" : "Request a quote"}
         </button>
       </div>
       {state && !state.ok && (
@@ -143,7 +143,7 @@ export function RfqForm({
                   <label htmlFor="qty" className={label}>
                     Quantity
                   </label>
-                  {product && <div className={help}>MOQ is {product.moq.toLocaleString()} {product.unit}</div>}
+                  {product && <div className={help}>Minimum order: {product.moq.toLocaleString()} {product.unit}</div>}
                   <input
                     id="qty"
                     name="qty"
@@ -158,7 +158,7 @@ export function RfqForm({
                     <div id="qtyhelp" className="mt-1 text-[12px] text-[#B91C1C]">
                       Raise this to {product!.moq.toLocaleString()} {product!.unit}, or{" "}
                       <Link href="/pools" className="font-semibold text-primary">
-                        join an MOQ pool
+                        join a group order
                       </Link>{" "}
                       instead.
                     </div>
@@ -202,7 +202,7 @@ export function RfqForm({
                     setFileNote(problem || selected.map(f=>f.name).join(" · "));
                   }} />
                 </div>
-                <p className={help} id="file-help">Up to 4 files · PDF, JPG or PNG · 2 MB combined. Files are sent with the RFQ and excluded from saved drafts.</p>
+                <p className={help} id="file-help">Up to 4 files · PDF, JPG or PNG · 2 MB combined. Files are sent with the request and excluded from saved drafts.</p>
                 <p id="file-note" role="status" className="break-words text-xs font-medium">{fileNote}</p>
                 {fileNote && <button type="button" className="min-h-10 text-sm underline" onClick={()=>{
                   const input=formRef.current?.elements.namedItem("files");
@@ -299,7 +299,7 @@ export function RfqForm({
                 <span className="font-semibold text-heading tabular-nums">{goods != null ? usd(Math.round(goods * 0.3)) : "—"}</span>
               </div>
             </div>
-            <p className="mt-2 text-[12px] text-[#6B7280]">Goods only, at the published tier price. The RFQ sets the real figure.</p>
+            <p className="mt-2 text-[12px] text-[#6B7280]">Goods only, at the published tier price. Your quote confirms the final price.</p>
           </section>
         </div>
       </div>

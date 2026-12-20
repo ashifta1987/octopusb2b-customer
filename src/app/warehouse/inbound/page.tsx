@@ -11,13 +11,13 @@ export const dynamic = "force-dynamic";
 
 export default async function InboundPage() {
   const { supabase, user, orgIds } = await getViewer();
-  const crumbs = [{ label: "My stock (3PL)", href: "/warehouse" }, { label: "Book an inbound" }];
-  const gate = gateState(user, orgIds, "the inbound form", "Warehouse accounts");
+  const crumbs = [{ label: "Warehouse stock", href: "/warehouse" }, { label: "Send stock to warehouse" }];
+  const gate = gateState(user, orgIds, "the stock delivery form", "Warehouse accounts");
   if (gate)
     return (
       <Shell>
         <Breadcrumb items={crumbs} />
-        <PageHead title="Book an inbound" />
+        <PageHead title="Send stock to warehouse" />
         {gate}
       </Shell>
     );
@@ -36,14 +36,14 @@ export default async function InboundPage() {
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
-      <PageHead title="Book an inbound" actions={<ButtonLink href="/warehouse">Back</ButtonLink>} />
+      <PageHead title="Send stock to warehouse" actions={<ButtonLink href="/warehouse">Back</ButtonLink>} />
       <TwoCol
         aside={
           <>
             <Card title="Before you send">
               <ul className="list-disc space-y-1 pl-4 text-[12px] text-[#374151]">
                 <li>Every carton marked with the SKU and quantity</li>
-                <li>The ASN number on the paperwork</li>
+                <li>The delivery reference (ASN) on the paperwork</li>
                 <li>Pallets shrink-wrapped</li>
                 <li>Battery, liquid, magnet or powder declared</li>
               </ul>
@@ -68,11 +68,11 @@ export default async function InboundPage() {
         <Card>
           {items.length === 0 ? (
             <Muted>
-              Inbounds are booked against active products in your warehouse account. None were found — ask Support to set
+              Choose an active product in your warehouse account. None were found — ask Support to set
               up a SKU first.
             </Muted>
           ) : (
-            <ActionForm requireVerification action={bookInbound} submit="Book the inbound">
+            <ActionForm requireVerification action={bookInbound} submit="Schedule delivery">
               <h2 className="mb-2 text-[14px] font-[650] text-heading">What is arriving</h2>
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">

@@ -31,7 +31,7 @@ export default async function CancelPlanPage() {
               team will agree a date with you before anything changes.
             </p>
             <p className="mt-2 text-[13px] text-[#6B7280]">
-              Neither happens the moment you send this. Sourcing, RFQs, MOQ pools, samples, Make My Brand and Visit
+              Neither happens the moment you send this. Sourcing, quote requests, group buying, samples, Build your brand and Visit
               China are never on a plan and are not affected either way.
             </p>
           </Card>

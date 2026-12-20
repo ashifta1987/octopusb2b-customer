@@ -69,12 +69,12 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const ids=rows.filter(n=>!n.read_at).map(n=>n.item);
   const choices=prefs.data??defaults;
   return <Shell>{head}
-    {sp.failed && <p role="alert">Could not update your notifications. Please retry.</p>}
+    {sp.failed && <p role="alert">We couldn’t update your notifications. Try again.</p>}
     <FilterTabs tabs={tabs.map(t=>({...t,href:withParams("/notifications",{tab:t.key}),on:active.key===t.key}))}/>
     <div className="mt-4 max-w-[900px] space-y-4">
       {result.error||all.error||unread.error||support.error?<LoadFailed what="Your notifications"/>:!rows.length?
         <EmptyState title={active.key==="all"?"No notifications yet.":active.key==="support"?"No unread support replies.":"You are all caught up."}/>:<>
-        {ids.length>0 && <form action={markRead.bind(null,ids,null)}><button className="rounded border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-primary">Mark this page read ({ids.length})</button></form>}
+        {ids.length>0 && <form action={markRead.bind(null,ids,null)}><button className="rounded border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-primary">Mark this page as read ({ids.length})</button></form>}
         <ul className="rounded-card border border-line bg-white">
           {rows.map(n=>{
             const href=portalHref(n.link);
@@ -92,12 +92,12 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <Pager page={page} pages={pages} hrefFor={p=>withParams("/notifications",{tab:active.key,page:p})}/>
       </>}
       <section id="preferences" className="rounded-card border border-line bg-white p-4">
-        <h2 className="font-semibold text-heading">In-app alert preferences</h2>
-        <p className="my-2 text-[13px] text-slate-600">Choose which new items show a pop-up while you’re here. All items still appear in your inbox and unread count.</p>
+        <h2 className="font-semibold text-heading">Pop-up alerts</h2>
+        <p className="my-2 text-[13px] text-slate-600">Choose which updates show a pop-up. All updates still appear in your inbox and unread count.</p>
         {prefs.error?<LoadFailed what="Your preferences"/>:<form action={save}>
           {(["personal","company","support"] as const).map((k,i)=><label className="flex items-center gap-2 py-2 text-sm" key={k}><input type="checkbox" name={k} defaultChecked={choices[k]}/>{["Personal notifications","Company notices","Support replies"][i]}</label>)}
           <fieldset className="mt-4 border-t pt-3"><legend className="font-semibold text-heading">Email reminders</legend>
-          <p className="mb-2 text-xs text-slate-600">Sent to your verified sign-in email when your company role requires action. Uncheck a category and save to stop those emails.</p>
+          <p className="mb-2 text-xs text-slate-600">We email your verified address when you need to act for your company. Clear a category and save to stop those reminders.</p>
           {(["deadline_email","review_email","escalation_email"] as const).map((k,i)=><label className="flex items-start gap-2 py-2 text-sm" key={k}><input type="checkbox" className="mt-1" name={k} defaultChecked={choices[k]}/>{["Owners · Quotes expiring within 48 hours, production due within three days or overdue","Reviewers · Purchase requests waiting 24 hours","Owners · Escalate purchases still pending after 48 hours"][i]}</label>)}
           </fieldset>
           <button className="mt-2 rounded bg-primary px-3 py-2 text-sm font-semibold text-white">Save preferences</button>

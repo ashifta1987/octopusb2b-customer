@@ -33,7 +33,7 @@ export default async function BrandPage({searchParams}:{searchParams:Promise<{pr
  const sp=await searchParams;
  const {user,orgIds,supabase}=await getViewer();
  const gate=gateState(user,orgIds,"your brand projects","Brand projects");
- const head=<PageHead title="Make My Brand" actions={<ButtonLink href="/brand/new" primary>+ New brand project</ButtonLink>}/>;
+ const head=<PageHead title="Brand projects" actions={<ButtonLink href="/brand/new" primary>+ New brand project</ButtonLink>}/>;
  if(gate||!user)return <Shell>{head}{gate}</Shell>;
  const {data,error}=await supabase.from("brand_projects").select("id,org_id,ref,status,brand_name,product_id,product_link,quantity,method,packaging,markets,needed_by,created_at,status_changed_at,colours,brand_carriers,note,artwork_route,logo_paths,stock_destination,bulk_country").in("org_id",orgIds).order("created_at",{ascending:false}).returns<Job[]>();
  if(error)return <Shell>{head}<LoadFailed what="Your brand projects"/></Shell>;

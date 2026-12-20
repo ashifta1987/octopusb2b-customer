@@ -96,7 +96,7 @@ export default async function TurnkeyProjectPage({
     <Shell>
       <Breadcrumb
         items={[
-          { label: "Turnkey catalogue", href: "/turnkey" },
+          { label: "Business setup", href: "/turnkey" },
           { label: project.category, href: withParams("/turnkey", { category: project.category }) },
           { label: project.title },
         ]}

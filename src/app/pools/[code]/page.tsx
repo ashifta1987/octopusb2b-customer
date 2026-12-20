@@ -27,13 +27,13 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
   const { code } = await params;
   const poolCode = code;
   const { supabase, user, orgIds } = await getViewer();
-  const crumbs = [{ label: "MOQ pools", href: "/pools" }, { label: poolCode }];
+  const crumbs = [{ label: "Group buying", href: "/pools" }, { label: poolCode }];
 
   if (!user) {
     return (
       <Shell>
         <Breadcrumb items={crumbs} />
-        <PageHead title="MOQ pool" />
+        <PageHead title="Group order" />
         <SignInState what="this pool" />
       </Shell>
     );
@@ -74,7 +74,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
     <Shell>
       <Breadcrumb items={crumbs} />
       <PageHead
-        title="MOQ pool"
+        title="Group order"
         chips={
           <>
             <Chip tone={st.tone}>{st.label}</Chip>
