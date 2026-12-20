@@ -107,3 +107,55 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
   border-radius:5px; color:#fff; background:#1055c4; font-weight:700;
 }
 .cc-main:is(:hover,:focus-visible) .cc-open {background:#093c92}
+
+/* Base counts use the space available after the customer navigation rail. */
+.cc-sourcing-grid,.cc-drop-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+@container workspace (min-width:510px) {
+  .cc-sourcing-grid,.cc-drop-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+}
+@container workspace (min-width:665px) {
+  .cc-sourcing-grid,.cc-drop-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container workspace (min-width:820px) {
+  .cc-turnkey-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cc-sourcing-grid,.cc-drop-grid {grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,1cqi,16px)}
+}
+.cc-sourcing-grid .cc-card {container-type:inline-size}
+.cc-sourcing-grid .cc-main {display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:0 10px 10px}
+.cc-sourcing-grid .cc-photo {
+  width:auto;aspect-ratio:1;margin:0 -10px;flex:none;border-radius:0;border-bottom:1px solid #dfe7f2;
+}
+.cc-drop-grid .cc-drop {display:flex;flex-direction:column}
+.cc-drop-grid .cc-drop-photo {width:100%;height:auto;aspect-ratio:1;flex:none;border:0;border-bottom:1px solid #dfe7f2}
+.cc-drop-grid .cc-drop-body {padding:10px}
+:is(.cc-sourcing-grid,.cc-drop-grid) img {padding:8px}
+.customer-content :is(.cc-sourcing-grid,.cc-drop-grid) :is(h2,h3) {
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:clamp(14px,8cqi,17px);line-height:1.35;min-height:4.05em;margin:0;
+}
+.cc-sourcing-grid .cc-terms {grid-template-columns:minmax(0,1fr);gap:8px;padding:9px 0}
+.cc-sourcing-grid .cc-terms div+div {padding:0;border:0}
+.cc-sourcing-grid .cc-terms dt,.cc-sourcing-grid .cc-flags {font-size:12px}
+.cc-sourcing-grid .cc-terms dd {font-size:14px;margin-top:1px}
+.cc-sourcing-grid .cc-terms div:first-child dd {font-size:17px}
+.cc-sourcing-grid .cc-flags {gap:4px 7px;min-height:24px}
+.cc-drop-grid .cc-prices {display:flex;align-items:stretch;flex-direction:column;gap:6px}
+.cc-drop-grid .cc-prices>div:last-child {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.cc-drop-grid .cc-stock {grid-template-columns:minmax(0,1fr);gap:6px}
+.cc-drop-grid .cc-stock li {font-size:12px;gap:4px}
+.cc-drop-grid .cc-stock li[data-ready=true] {padding:4px}
+.cc-drop-grid .cc-order-actions {display:grid;grid-template-columns:minmax(0,1fr)}
+.cc-drop-grid .cc-order-actions a,.cc-sourcing-grid .cc-open,.cc-drop-grid .cc-start,.cc-drop-grid .cc-sample-buy {
+  font-size:13px;padding:8px 6px;min-height:44px;gap:4px;text-align:center;
+}
+.cc-drop-grid .cc-drop-body .cc-start {margin:10px 0 0}
+:is(.cc-sourcing-grid .cc-card,.cc-drop-grid .cc-drop)>div:last-child:not(.cc-drop-body) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0 8px 10px;
+}
+:is(.cc-sourcing-grid,.cc-drop-grid) button {padding:6px 2px;font-size:12px;min-height:40px}
+@container (max-width:166px) {
+  :is(.cc-sourcing-grid .cc-card,.cc-drop-grid .cc-drop)>div:last-child:not(.cc-drop-body) {grid-template-columns:minmax(0,1fr)}
+  .cc-drop-grid .cc-order-actions a,.cc-sourcing-grid .cc-open {font-size:12px}
+}

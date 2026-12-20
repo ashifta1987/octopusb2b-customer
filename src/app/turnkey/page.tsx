@@ -1,3 +1,4 @@
+import { PROJECT_PAGE as PAGE_SIZE } from "@/lib/catalogue-page";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import {
   ButtonLink,
@@ -21,7 +22,7 @@ import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 24;
+
 const PATH = "/turnkey";
 
 const SORTS = {
@@ -168,7 +169,7 @@ export default async function TurnkeyCatalogue({
           action={{ label: "Start a project", href: "/turnkey-projects/new" }}
         />
       ) : (
-        <div className="cc-grid mt-4">
+        <div className="cc-grid cc-turnkey-grid mt-4">
           {projects.map((p) => (
             <TurnkeyCardView key={p.project_id} p={p} />
           ))}

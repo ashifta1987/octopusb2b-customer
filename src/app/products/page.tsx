@@ -1,3 +1,4 @@
+import { PRODUCT_PAGE as PAGE_SIZE, HQ_BATCH, productPage } from "@/lib/catalogue-page";
 import { cardTitle, orderQuantity } from '@/lib/catalogue-copy';
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
@@ -26,7 +27,7 @@ import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 24;
+
 const PATH = "/sourcing";
 
 const SORTS = {
@@ -86,18 +87,18 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
 
   const supabase = await createClient();
 
-  // One RLS-filtered scan produces both the exact total and the requested page.
+  // Use the caller’s RLS-filtered offsets for every batch.
   const client=supabase as unknown as {
     rpc(name:"customer_sourcing_page_v1",args:Record<string,unknown>):PromiseLike<{
       data:{total:number;rows:ProductCard[]}|null;error:{message:string}|null
     }>;
   };
   const [res, facets] = await Promise.all([
-    client.rpc("customer_sourcing_page_v1",{
+    productPage<ProductCard>(page, batch=>client.rpc("customer_sourcing_page_v1",{
       p_words:q.split(" ").filter(Boolean).slice(0,10), p_category:category||null,
       p_ready:!!ready, p_moq:moqMax??null, p_lead:leadMax??null,
-      p_sort:sort, p_offset:Math.min((page-1)*PAGE_SIZE,2147483647)
-    }),
+      p_sort:sort, p_offset:(batch-1)*HQ_BATCH
+    }), item=>item.id),
     getCatalogueFacets(),
   ]);
 
@@ -283,14 +284,14 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           action={{ label: "Request a quote", href: "/rfq" }}
         />
       ) : (
-        <div className="cc-grid mt-4">
+        <div className="cc-grid cc-sourcing-grid mt-4">
           {products.map((p,i) => (
             <article key={p.id} className="cc-card">
               <Link prefetch={false} href={`/sourcing/${p.slug ?? p.id}`} className="cc-main">
                 <div className="cc-photo">
-                  {p.image_url ? <Photo src={p.image_url} alt="" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" /> : "Photo unavailable"}
+                  {p.image_url ? <Photo sizes="(max-width: 600px) 46vw, (max-width: 1024px) 25vw, 16vw" src={p.image_url} alt="" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" /> : "Photo unavailable"}
                 </div>
-                <h2>{cardTitle(p.title)}</h2>
+                <h2 title={p.title}>{cardTitle(p.title)}</h2>
                 <dl className="cc-terms">
                   <div><dt>Price from</dt><dd>{p.min_price_usd_cents != null && p.min_price_usd_cents>0 ? money(p.min_price_usd_cents, "USD") : "On request"}</dd></div>
                   <div><dt>Minimum order</dt><dd>{p.moq ? orderQuantity(p.moq,p.unit) : "On request"}</dd></div>

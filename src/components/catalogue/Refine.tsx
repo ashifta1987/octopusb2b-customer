@@ -1,4 +1,5 @@
 "use client";
+import {PRODUCT_PAGE} from "@/lib/catalogue-page";
 import {Children,useContext,useState,type ReactNode} from "react";
 import {SamplePitch} from "./SamplePitch";
 import {RatesContext} from "./LiveRates";
@@ -31,7 +32,7 @@ export function rank(items:Item[],prices:Map<string,{cheapest:{priceMinor:number
 
 export function Refine({items,children,live}:{items:Item[];children:ReactNode;live:boolean}){
  const {phase,results}=useContext(RatesContext);
- const [count,setCount]=useState(24);
+ const [count,setCount]=useState<number>(PRODUCT_PAGE);
  const nodes=Children.toArray(children);
  const sorted=live&&phase==="ready"?rank(items,results):null;
  const indices=sorted ? sorted.map(r=>r.index) : nodes.map((_,i)=>i);
@@ -46,6 +47,6 @@ export function Refine({items,children,live}:{items:Item[];children:ReactNode;li
    <div className="cc-drop-grid mt-3">
      {visible.map(i=>nodes[i])}
    </div>
-   {live&&count<nodes.length&&<button type="button" onClick={()=>setCount(c=>c+24)} className="my-4 min-h-11 rounded-lg bg-navy px-5 text-sm font-semibold text-white">Show more products ({count} of {nodes.length})</button>}
+   {live&&count<nodes.length&&<button type="button" onClick={()=>setCount(c=>c+PRODUCT_PAGE)} className="my-4 min-h-11 rounded-lg bg-navy px-5 text-sm font-semibold text-white">Show more products ({count} of {nodes.length})</button>}
  </>;
 }

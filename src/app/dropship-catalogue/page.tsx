@@ -1,3 +1,4 @@
+import { PRODUCT_PAGE as PAGE_SIZE, HQ_BATCH, productPage } from "@/lib/catalogue-page";
 import { Availability, productStock, type Stock } from "@/components/catalogue/HqFacts";
 import { cardTitle } from '@/lib/catalogue-copy';
 import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
@@ -44,8 +45,7 @@ function countryName(code: string) {
 
 export const dynamic = "force-dynamic";
 
-/** Matches the design ("24 of 212", "Page 1 of 9"). The RPC pages server-side. */
-const PAGE_SIZE = 24;
+
 const PATH = "/dropshipping";
 
 type Search = { [key: string]: string | string[] | undefined };
@@ -123,9 +123,14 @@ type FiltersInput={q:string;requested:number;category:string;stock:string;sort:s
 async function loadProducts({q,requested,category,stock,sort}:FiltersInput){
   const supabase=await createClient();
   type Result={rows:BrowserProduct[];categories:string[];total:number;page:number};
-  return (supabase as unknown as {
+  const client = (supabase as unknown as {
     rpc(name:string,args:object):Promise<{data:Result|null;error:{message:string}|null}>
-  }).rpc("customer_catalogue_v1",{p_search:q,p_category:category,p_stock:stock,p_sort:sort,p_page:Math.min(requested,2147483647)});
+  });
+  const read = (batch:number) => client.rpc("customer_catalogue_v1",{
+    p_search:q, p_category:category, p_stock:stock, p_sort:sort, p_page:batch,
+  });
+  // The landed-price sort returns all matches for client-side ranking.
+  return sort==="landed" ? read(1) : productPage<BrowserProduct>(requested,read,p=>p.product_id);
 
 }
 
@@ -163,12 +168,12 @@ async function Catalogue({
   // Cheapest rate-card shipping per product: the fallback when live is down.
   const estimates = (async()=>{
     const fallback = new Map<string, number>();
-  if (data.length && data.length<=24) {
+  for (let i=0; i<Math.min(data.length,PAGE_SIZE); i+=HQ_BATCH) {
     const client = supabase as unknown as {
       rpc(name: "customer_browser_freight", args: { p_country: string; p_products: string[] }):
         Promise<{ data: { product_id: string; shipping_cents: number | null }[] | null; error: { message: string } | null }>;
     };
-    const res = await client.rpc("customer_browser_freight", { p_country: country, p_products: data.map((r) => r.product_id) });
+    const res = await client.rpc("customer_browser_freight", { p_country: country, p_products: data.slice(i,i+HQ_BATCH).map((r) => r.product_id) });
     if (res.error) console.error("[dropship-catalogue] customer_browser_freight failed:", res.error.message);
     for (const e of res.data ?? []) if (e.shipping_cents != null) fallback.set(e.product_id, e.shipping_cents);
   }
@@ -312,7 +317,7 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
       <Link prefetch={false} href={href} aria-label={p.title} className="cc-drop-photo">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <Photo src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
+          <Photo sizes="(max-width: 600px) 46vw, (max-width: 1024px) 25vw, 16vw" src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">{p.category ?? "Product photo"}</span>
         )}
@@ -322,14 +327,14 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
       <div className="cc-drop-body">
         <span className="cc-category">{p.category || "Dropshipping"}</span>
         <h3>
-          <Link prefetch={false} href={href} className="block min-h-9 text-heading hover:underline">
+          <Link prefetch={false} href={href} title={p.title} className="block min-h-9 text-heading hover:underline">
             {cardTitle(p.title)}
           </Link>
         </h3>
         <div className="mt-1 font-mono text-[11px] text-[#6B7280]">{sku(p)}</div>
         <div className="grow" />
 
-        <div className="mt-3 flex items-end justify-between gap-2 border-t border-line pt-2.5">
+        <div className="cc-prices mt-3 flex items-end justify-between gap-2 border-t border-line pt-2.5">
           <div className="min-w-0">
             <LiveLanded id={p.product_id} country={country} goodsCents={goods} processingCents={p.processing_cents} estimateCents={estimate ?? null} hasParcel={liveParcel} />
           </div>
@@ -341,7 +346,7 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
         {meta && <div className="mt-0.5 truncate text-[11px] text-[#6B7280]">{meta}</div>}
 
         {!soldOut && <Availability item={availability}/>}
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="cc-order-actions mt-2.5 flex flex-wrap gap-1.5">
           <Link
             prefetch={false} href={(soldOut || held)?`${href}#profit`:`${href}#store-import`}
             className="inline-flex min-h-11 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
