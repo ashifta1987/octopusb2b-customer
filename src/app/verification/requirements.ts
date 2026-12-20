@@ -4,15 +4,9 @@ export const statusLabels: Record<string,string> = {
   expired: "Expired", suspended: "Suspended",
 };
 
-export function documentsFor(country: string): Record<string,string> {
-  const certificates: Record<string,[string,string]> = {
-    IN: ["Business registration or incorporation certificate", "Tax registration certificate (GST registration, if applicable)"],
-    AE: ["Trade licence or registration certificate", "Tax registration certificate (VAT certificate with TRN, if applicable)"],
-    GB: ["Company registration or incorporation certificate", "Tax registration certificate or VAT registration"],
-    US: ["Business registration or formation certificate", "Tax registration or EIN confirmation"],
-  };
-  const [business_registration, tax_registration] = certificates[country] ??
-    ["Business registration certificate", "Tax registration certificate"];
+export function documentsFor(country: string, taxType?: string): Record<string,string> {
+  const business_registration = country === "AE" ? "Trade licence or registration certificate" : "Business registration or incorporation certificate";
+  const tax_registration = (taxType || (country === "IN" ? "GST" : country === "AE" ? "VAT" : "GST or VAT")) + " registration certificate";
   return { business_registration, tax_registration, authorised_id: "Representative ID (optional unless requested)" };
 }
 

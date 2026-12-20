@@ -10,16 +10,16 @@ import { createClient } from "@/lib/supabase/client";
 
 type Details = Record<string, string>;
 type Snapshot = {
-  status: string; owner: boolean; editable: boolean; submitted?: string;
+  locked_kind?: string; status: string; owner: boolean; editable: boolean; submitted?: string;
   message?: string; valid_until?: string;
   history?: {type:string; date:string; expires:string|null; permanent:boolean; version:number}[];
   revision: string | null; details: Details | null;
 };
-const groups = [
-  { company: "Registered business name", registration: "Registration number", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
+const businessGroups = [
+  { company: "Registered business name", registration: "Business registration number", country: "Country", tax_type: "Tax registration", tax_number: "GST or VAT registration number", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
   { contact: "Authorised representative", phone: "Phone number", email: "Email" },
 ] as const;
-const steps = ["Business", "Representative", "Documents", "Review"];
+
 const primary = "rounded-md bg-blue-700 px-4 py-2 font-medium text-white disabled:opacity-50";
 const secondary = "rounded-md border border-slate-300 bg-white px-3 py-2 text-blue-800 disabled:opacity-50";
 
@@ -36,7 +36,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
   const [client] = useState(() => createClient());
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [fields, setFields] = useState<Details>({});
-  const documents = documentsFor(fields.country);
+  const personal = fields.kind === "personal";
+  const groups = personal ? [{ full_name: "Full name", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" }] : businessGroups;
+  const steps = personal ? ["Personal", "Review"] : ["Business", "Representative", "Documents", "Review"];
+  const documents = documentsFor(fields.country, fields.tax_type);
   const today = new Date().toISOString().slice(0,10);
   const prefix = callingPrefix(fields.country ?? "");
   const [step, setStep] = useState(0);
@@ -58,6 +61,8 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       p_org: org, p_action: action, p_revision: revision.current,
       p_details: details ?? null, p_declare: action === "submit" && consent,
     });
+    if (error?.message === "INVALID_TAX") throw new Error("Check the GST or VAT number and registration country.");
+    if (error?.message === "INCOMPLETE") throw new Error("Complete all required fields before submitting.");
     if (error?.message === "DOCUMENT_EXPIRED") throw new Error("Replace expired files and check the expiry dates.");
     if (error?.message === "INVALID_DOCUMENT") throw new Error("Upload a valid PDF, JPEG or PNG for each document.");
     if (error?.message === "LOCKED") throw new Error("Verification changed. Reload to see its current status.");
@@ -74,6 +79,15 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       revision.current = data.revision;
       current.current = Object.fromEntries(Object.entries(data.details ?? {}).filter(([,v]) => typeof v === "string"));
       current.current.country = countryCode(current.current.country);
+      const kind = data.locked_kind || current.current.kind || (data.revision ? "business" : "");
+      if (kind === "business" && !current.current.tax_type) {
+        current.current.tax_type = current.current.country === "IN" ? "GST" : current.current.country === "AE" ? "VAT" : "";
+      }
+      if (kind === "personal") {
+        delete current.current.company;
+        delete current.current.registration;
+      }
+      current.current.kind = kind;
       setFields(current.current);
       setSnapshot(data);
       if (data.revision) setSaved("Saved draft restored");
@@ -107,8 +121,8 @@ export default function Centre({ org, user }: { org: string; user: string }) {
   function change(key: string, value: string) {
     update({ [key]: value });
   }
-  function update(changes: Details) {
-    current.current = { ...current.current, ...changes };
+  function update(changes: Details, replace = false) {
+    current.current = replace ? changes : { ...current.current, ...changes };
     setFields(current.current);
     setConsent(false);
     dirty.current = true;
@@ -146,10 +160,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       {snapshot.message && <p className="mt-2 whitespace-pre-wrap">{snapshot.message}</p>}
       {snapshot.valid_until && <p>Document validity through {snapshot.valid_until} (UTC)</p>}
       {snapshot.status === "suspended" && <p>Business actions are paused. Contact support for a review.</p>}
-      {snapshot.status === "verified" && !snapshot.editable && <p>This approval applies to every linked channel for this company. Your role and service permissions still apply.</p>}
+      {snapshot.status === "verified" && !snapshot.editable && <p>This approval applies to every linked channel for this account. Your role and service permissions still apply.</p>}
       {snapshot.editable && snapshot.status === "verified" && <p className="mt-2 font-medium">Renewal is open. Saving a draft keeps current access. Submitting a renewal pauses business actions until approval.</p>}
-      {!snapshot.owner && <p>Your company owner manages verification.</p>}
-      {snapshot.editable && snapshot.submitted && <p>Submit a complete new set of details and documents for review.</p>}
+      {!snapshot.owner && <p>Your account owner manages verification.</p>}
+      {snapshot.editable && snapshot.submitted && <p>Review your details and submit again.</p>}
     </section>
     {snapshot.owner && !!snapshot.history?.length && <details className="rounded-lg border border-slate-200 bg-white p-4">
       <summary className="cursor-pointer font-semibold">Submitted document history</summary>
@@ -163,6 +177,8 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       e.preventDefault();
       if (busy) return;
       void run(async () => {
+        if (!fields.kind) throw new Error("Choose Personal or Business.");
+        if (!personal && step === 0 && !/^(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 ./-]{0,62}[A-Za-z0-9]$/.test(fields.tax_number?.trim() || "")) throw new Error("Enter a valid GST or VAT registration number.");
         if (step === 1) {
           const phone = internationalPhone(fields.country, fields.phone ?? "");
           if (!phone) throw new Error(prefix
@@ -170,30 +186,55 @@ export default function Centre({ org, user }: { org: string; user: string }) {
             : "Enter a complete international phone number starting with +.");
           if (phone !== fields.phone) change("phone", phone);
         }
+        if (step === 0 && !revision.current && !dirty.current) update({});
         await flush();
-        if (step >= 2) {
+        if (!personal && step >= 2) {
           const issue = expiryError(current.current, today);
           if (issue) throw new Error(issue);
         }
-        if (step < 3) { setStep(step + 1); return; }
+        if (step < 3) { setStep(personal ? 3 : step + 1); return; }
         if (!consent) throw new Error("Please confirm the declaration.");
         await request("submit");
         window.location.reload();
       });
     }}>
-      <ol className="grid grid-cols-2 gap-1 border-b border-slate-200 p-3 sm:grid-cols-4">
-        {steps.map((name,i) => <li key={name} aria-current={i === step ? "step" : undefined}
-          className={"rounded px-3 py-2 font-medium " + (i === step ? "bg-blue-700 text-white" : "text-slate-600")}>{i+1}. {name}</li>)}
-      </ol>
+      {step === 0 && !snapshot.locked_kind && <fieldset disabled={busy} className="p-5 pb-2">
+        <legend className="float-left mb-3 w-full font-semibold text-[#171c49]">Who are you verifying?</legend>
+        <div className="clear-both grid gap-3 sm:grid-cols-2">
+          {["personal","business"].map(kind => <label key={kind} className={"flex cursor-pointer items-start gap-3 rounded-lg border p-4 " + (fields.kind === kind ? "border-blue-700 bg-blue-50" : "border-slate-300")}>
+            <input className="mt-1 accent-blue-700" type="radio" name="kind" required checked={fields.kind === kind}
+              onChange={() => {
+                if (fields.kind && !window.confirm("Switch verification type? This replaces your draft and removes its file links.")) return;
+                const {country="",state="",postal="",city="",address=""} = fields;
+                update({kind,country,state,postal,city,address,...(kind === "business" ? {
+                  company: fields.company || "", registration: fields.registration || "", tax_type: country === "IN" ? "GST" : country === "AE" ? "VAT" : ""
+                } : {})}, true);
+              }} />
+            <span><strong className="block text-[#171c49]">{kind === "personal" ? "Personal" : "Business"}</strong>
+              <span className="text-sm text-slate-600">{kind === "personal" ? "Full name and home address only" : "Business details and GST or VAT registration"}</span></span>
+          </label>)}
+        </div>
+      </fieldset>}
+      {fields.kind && <ol className={"grid grid-cols-2 gap-1 border-b border-slate-200 p-3 " + (personal ? "" : "sm:grid-cols-4")}>
+        {steps.map((name,i) => <li key={name} aria-current={i === (personal && step === 3 ? 1 : step) ? "step" : undefined}
+          className={"rounded px-3 py-2 font-medium " + (i === (personal && step === 3 ? 1 : step) ? "bg-blue-700 text-white" : "text-slate-600")}>{i+1}. {name}</li>)}
+      </ol>}
       <fieldset disabled={busy} className="space-y-4 p-5">
-        {step < 2 && Object.entries(groups[step]).map(([key,label]) =>
+        {fields.kind && step < 2 && Object.entries(groups[step]).map(([key,label]) =>
           key === "state" ? <PostalAddress key={fields.country || "region"} fields={fields} update={update} /> :
           key === "city" || key === "postal" ? null : <label key={key} className="block font-medium">{label}
           {key === "country" ? (
             <span className="mt-1 block">
               <CountryPicker required label={label} countries={countries} value={fields.country ?? ""}
-                onChange={country => update({country, state:"", postal:"", city:"", phone:""})}/>
+                onChange={country => update({country, state:"", postal:"", city:"", ...(!personal ? { phone:"", tax_type:country === "IN" ? "GST" : country === "AE" ? "VAT" : "", tax_number:"", tax_registration:"", tax_registration_expiry:"" } : {})})}/>
             </span>
+          ) : key === "tax_type" ? (
+            <select required className="mt-1 block w-full rounded-md border border-slate-300 bg-white p-3" value={fields.tax_type || ""}
+              onChange={e=>update({tax_type:e.target.value,tax_number:"",tax_registration:"",tax_registration_expiry:""})}>
+              <option value="">Select tax registration</option>
+              {fields.country !== "AE" && <option value="GST">GST</option>}
+              {fields.country !== "IN" && <option value="VAT">VAT</option>}
+            </select>
           ) : key === "phone" ? (
             <>
               <span className="mt-1 flex overflow-hidden rounded-md border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-600">
@@ -218,10 +259,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
             value={fields[key] ?? ""} onChange={e => change(key, e.target.value)} />
           )}
         </label>)}
-        {step === 2 && <p>Upload the documents for {countryName(fields.country)} as PDF, JPEG or PNG up to 2 MB each. Contact support if a certificate does not apply.</p>}
+        {step === 2 && <p>Upload the documents for {countryName(fields.country)} as PDF, JPEG or PNG up to 2 MB each.</p>}
         {step === 3 && <dl className="space-y-2">{groups.flatMap(group => Object.entries(group).map(([key,label]) =>
           <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : fields[key] || "—"}</dd></div>))}</dl>}
-        {step >= 2 && Object.entries(documents).map(([key,label]) => (
+        {!personal && step >= 2 && Object.entries(documents).map(([key,label]) => (
           <div key={key} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <div className="min-w-0">
               <p className="font-medium text-slate-900">{label}</p>
@@ -263,15 +304,15 @@ export default function Centre({ org, user }: { org: string; user: string }) {
         ))}
         {step === 3 && <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
           <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
-          I am authorised to represent this business and confirm that these details and documents are accurate.
+          {personal ? "I confirm that my name and address are accurate." : "I am authorised to represent this business and confirm that these details and documents are accurate."}
         </label>}
       </fieldset>
       {error && <p role="alert" className="px-5 pb-3 text-red-700">{error}</p>}
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 p-4">
         <span role="status" className="mr-auto text-slate-600">{busy ? "Working…" : saved}</span>
-        {step > 0 && <button type="button" className={secondary} disabled={busy} onClick={() => { setStep(step-1); setConsent(false); }}>Back</button>}
-        <button type="button" className={secondary} disabled={busy} onClick={() => void run(flush)}>Save draft</button>
-        <button className={primary} disabled={busy || (step === 3 && !consent)}>{step === 3 ? "Submit for manual review" : "Continue"}</button>
+        {step > 0 && <button type="button" className={secondary} disabled={busy} onClick={() => { setStep(personal ? 0 : step-1); setConsent(false); }}>Back</button>}
+        <button type="button" className={secondary} disabled={!fields.kind || busy} onClick={() => void run(flush)}>Save draft</button>
+        <button className={primary} disabled={!fields.kind || busy || (step === 3 && !consent)}>{step === 3 ? "Submit for manual review" : "Continue"}</button>
       </div>
     </form>}
     {preview && <dialog open aria-label="Document preview" className="fixed inset-0 z-50 m-auto w-11/12 max-w-3xl rounded-lg border bg-white p-4 shadow-xl">
