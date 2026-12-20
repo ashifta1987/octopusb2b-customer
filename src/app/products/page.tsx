@@ -81,7 +81,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   const q = cleanSearch(firstParam(sp.q) ?? "");
   const ready=firstParam(sp.ready)==="1"?"1":undefined;
   const sortParam = firstParam(sp.sort) ?? (q ? "best" : "shuffle");
-  const sort: SortKey = Object.hasOwn(SORTS,sortParam) ? (sortParam as SortKey) : "best";
+  const sort: SortKey = q && sortParam === "shuffle" ? "best" : Object.hasOwn(SORTS,sortParam) ? (sortParam as SortKey) : "best";
   const page = pageParam(sp.page);
   const moqMax = numParam(firstParam(sp.moq), MOQ_STEPS);
   const leadMax = numParam(firstParam(sp.lead), LEAD_STEPS);
@@ -198,7 +198,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           defaultValue={sort}
           className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         >
-          {(Object.keys(SORTS) as SortKey[]).map((k) => (
+          {(Object.keys(SORTS) as SortKey[]).filter(k=>!q || k!=="shuffle").map((k) => (
             <option key={k} value={k}>
               {SORTS[k].label}
             </option>
