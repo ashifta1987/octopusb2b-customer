@@ -1,6 +1,7 @@
 "use client";
 import {useState,useEffect,useRef} from "react";
 import Link from "next/link";
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import Image from "next/image";
 import {useRouter} from "next/navigation";
 import {createClient} from "@/lib/supabase/client";
@@ -121,7 +122,7 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  <section className="min-w-0 rounded-lg border border-blue-200 bg-white">
  <h2 className="rounded-t-lg border-b border-blue-200 bg-blue-50 px-5 py-4 text-base font-bold text-blue-950">Step {step+1} of 5 · {steps[step]}</h2>
  <fieldset disabled={!!busy} className="min-w-0 space-y-5 p-3 sm:p-5">
- {step===0&&<>{d.selected?<div className="flex flex-wrap items-center gap-3 rounded border border-blue-200 p-3 [&>button]:w-full sm:[&>button]:w-auto"><Photo item={d.selected}/><strong className="min-w-0 flex-1">{d.selected.title}</strong><button className={btn} onClick={()=>patch({selected:null})}>Change product</button></div>:<>
+ {step===0&&<>{d.selected?<div className="flex flex-wrap items-center gap-3 rounded border border-blue-200 p-3 [&>button]:w-full sm:[&>button]:w-auto"><div className="min-w-0 flex-auto"><ProductSummary compact title={d.selected.title} image={d.selected.image_url} /></div><button className={btn} onClick={()=>patch({selected:null})}>Change product</button></div>:<>
  <label className="block font-semibold">Find a sourcing product<input className={field} type="search" placeholder="Search by product name" value={q} onChange={e=>query(e.target.value)}/></label>
  <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">{searching?"Searching…":searchError?"Catalogue unavailable. Enter a link below.":!items.length?"No matches. Try another name or use a link.":items.map(item=><button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" key={item.id} onClick={()=>patch({selected:item,link:""})}><Photo item={item}/><span className="flex-1">{item.title}</span><span className="text-primary">Select</span></button>)}</div>
  <label className="block font-semibold">Or paste a product link<input type="url" maxLength={500} className={field} value={d.link} placeholder="https://" onChange={e=>patch({link:e.target.value})}/></label></>}</>}
@@ -144,7 +145,7 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  {d.destination==="bulk"&&<label className="block">Delivery country<select className={field} value={d.country} onChange={e=>patch({country:e.target.value})}><option value="">Choose country</option>{countryList.map(([c,name])=><option key={c} value={c}>{name}</option>)}</select></label>}
  <label className="block">Requested delivery date (optional)<input className={field} type="date" min={today} value={d.date} onChange={e=>patch({date:e.target.value})}/></label>
  <label className="block">Project instructions (optional)<textarea rows={4} className={field} maxLength={1800} value={d.notes} onChange={e=>patch({notes:e.target.value})}/></label></>}
- {step===4&&<><p>Check your brief. Your team will confirm feasibility, pricing and timing before production.</p><dl>{review.map(([k,v])=><div key={k} className="grid gap-1 border-b border-slate-100 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words font-semibold">{v||"Not specified"}</dd></div>)}</dl></>}
+ {step===4&&<><p>Check your brief. Your team will confirm feasibility, pricing and timing before production.</p>{d.selected && <ProductSummary title={d.selected.title} image={d.selected.image_url} />}<dl>{review.filter(([k])=>!d.selected||k!=="Product").map(([k,v])=><div key={k} className="grid gap-1 border-b border-slate-100 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words font-semibold">{v||"Not specified"}</dd></div>)}</dl></>}
  </fieldset>
  {(msg||busy)&&<p role="status" className="mx-5 mb-3 rounded bg-amber-50 p-3 text-amber-950">{busy||msg}</p>}
  <div className="grid grid-cols-2 items-center gap-2 border-t border-slate-200 p-3 sm:flex sm:flex-wrap sm:gap-3 sm:p-4">
@@ -153,7 +154,7 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  <button data-kyc={step === 4 ? "brand" : undefined} className={primary+(step>0?" col-span-2":"")+" sm:ml-auto"} disabled={!!busy} onClick={()=>{const problem=issue(step);if(problem)say(problem);else if(step===4)void send();else navigate(step+1)}}>{step===4?"Submit for quotation":"Continue →"}</button>
  </div></section>
  <aside className="min-w-0 rounded-lg border border-blue-100 bg-white xl:sticky xl:top-4"><h2 className="rounded-t-lg bg-blue-950 p-4 font-bold text-white">Project summary</h2>
- <div className="space-y-3 p-4">{d.selected&&<Photo item={d.selected}/>} {review.filter(([k,v])=>v&&["Product","Brand","Quantity","Markets","Delivery","Artwork"].includes(k)).map(([k,v])=><div key={k}><p className="text-xs text-slate-500">{k}</p><p className="break-words font-semibold">{v}</p></div>)}
+ <div className="space-y-3 p-4">{d.selected&&<ProductSummary compact title={d.selected.title} image={d.selected.image_url}/>} {review.filter(([k,v])=>(!d.selected||k!=="Product")&&v&&["Product","Brand","Quantity","Markets","Delivery","Artwork"].includes(k)).map(([k,v])=><div key={k}><p className="text-xs text-slate-500">{k}</p><p className="break-words font-semibold">{v}</p></div>)}
  <p className="rounded bg-blue-50 p-3 text-blue-950">No payment now. Your project team will review the brief and arrange a proof and quotation.</p><p className="text-xs text-slate-600">Drafts stay in this browser for this account and company.</p></div></aside>
  </div></div>
 }

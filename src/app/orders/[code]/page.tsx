@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { orderPreview } from "@/lib/product-previews";
 import {documentRows} from "@/lib/issued-documents";
 import { Shell } from "@/components/shell/Shell";
 import { Chip, ButtonLink, LoadFailed } from "@/components/catalogue/parts";
@@ -70,6 +72,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   if (shipments.error) console.error("[order] shipments failed:", shipments.error.message);
 
   const st = orderStatus(order.status);
+  const itemPreview = await orderPreview(supabase, order.id);
   const owed = Math.max(0, order.total_cents - order.paid_cents);
 
   return (
@@ -128,7 +131,8 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
           </>
         }
       >
-        <Card title={order.title}>
+        <Card>
+          <div className="mb-3"><ProductSummary compact title={order.title} image={itemPreview?.image} description={itemPreview?.description} /></div>
           <Facts
             cols={4}
             rows={[

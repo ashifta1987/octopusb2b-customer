@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { historyPhotos } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
 import { Table, formatDate } from "@/components/detail";
@@ -66,6 +68,7 @@ async function List({
     return <LoadFailed what="Your quotes" />;
   }
 
+  const photos = await historyPhotos(supabase, (rfqs.data ?? []).map(r => r.product_id));
   const rfqById = new Map((rfqs.data ?? []).map((r) => [r.id, r]));
   const rfqFilter = rfqCode ? (rfqs.data ?? []).find((r) => r.code === rfqCode) : undefined;
   const all = (quotes.data ?? []).filter((q) => !rfqCode || q.rfq_id === rfqFilter?.id);
@@ -152,7 +155,7 @@ async function List({
                       {q.code}
                     </Link>
                   </td>
-                  <td className="max-w-[260px] truncate">{rfq?.title ?? "—"}</td>
+                  <td className="max-w-[260px]"><div className="min-w-44"><ProductSummary compact title={rfq?.title ?? "—"} image={photos.get(rfq?.product_id ?? "")} /></div></td>
                   <td className="text-right tabular-nums">
                     {q.quantity.toLocaleString()} {rfq?.unit ?? ""}
                   </td>

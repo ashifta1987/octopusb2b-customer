@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { historyPhotos } from "@/lib/product-previews";
 import {PurchaseGate} from "@/components/PurchaseControls";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, LoadFailed } from "@/components/catalogue/parts";
@@ -94,6 +96,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
   const st = storeOrderStatus(o.merchant_status);
   const timeline = readDsOrderEvents(events.data);
   const lines = items.data ?? [];
+  const photos = await historyPhotos(supabase, lines.map(l => l.product_id), true);
   const buyerPaid = lines.every((l) => l.buyer_unit_price_cents != null)
     ? lines.reduce((s, l) => s + (l.buyer_unit_price_cents ?? 0) * l.qty, 0)
     : null;
@@ -177,9 +180,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
             {lines.map((l) => (
               <tr key={l.id}>
                 <td>
-                  <Link href={`/dropship-catalogue/${l.product_id}`} className="font-semibold text-primary">
-                    {l.title_snapshot}
-                  </Link>
+                  <div className="min-w-44"><ProductSummary compact title={l.title_snapshot} image={photos.get(l.product_id ?? "")} href={`/dropship-catalogue/${l.product_id}`} /></div>
                   <div className="text-[11px] text-[#6B7280]">
                     {l.model_no}
                     {l.variant_label && ` · ${l.variant_label}`}

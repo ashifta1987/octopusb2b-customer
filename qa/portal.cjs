@@ -59,6 +59,7 @@ const assert = require('node:assert/strict');
         console.log(engine,width,route,res.status(),layout,errors);
         if((!res.ok()&&res.status()!==304)||layout.overflow||layout.mixed||errors.length||(width<768&&layout.small.length))failed=true;
       }
+      if(process.env.BASE_URL) await require('./product-summary.cjs')(page, width);
       await page.close();
     }
   }finally{await browser.close()}

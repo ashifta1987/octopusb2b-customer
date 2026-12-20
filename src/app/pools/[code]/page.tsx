@@ -1,3 +1,4 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, KV, Muted, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
@@ -48,8 +49,8 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
   if (!pool) notFound();
 
   const [product, members, events, mine] = await Promise.all([
-    supabase.from("products").select("id, slug, title, moq, unit, incoterm").eq("id", pool.product_id).maybeSingle()
-      .returns<{ id: string; slug: string; title: string; moq: number; unit: string; incoterm: string | null } | null>(),
+    supabase.from("products").select("id, slug, title, image_url, description, moq, unit, incoterm").eq("id", pool.product_id).maybeSingle()
+      .returns<{ id: string; slug: string; title: string; image_url: string | null; description: string | null; moq: number; unit: string; incoterm: string | null } | null>(),
     // pool_public_view shows buyers by code and country only — never a name.
     supabase.from("pool_public_view").select("buyer_code, country, is_mine, joined_at, qty, status").eq("pool_id", pool.id)
       .order("joined_at", { ascending: true }).returns<PoolMember[]>(),
@@ -73,7 +74,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
     <Shell>
       <Breadcrumb items={crumbs} />
       <PageHead
-        title={`${product.data?.title ?? "Product"} pool`}
+        title="MOQ pool"
         chips={
           <>
             <Chip tone={st.tone}>{st.label}</Chip>
@@ -108,9 +109,8 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
         <Card>
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
-              <Link href={product.data ? `/products/${product.data.slug}` : "#"} className="text-[14px] font-semibold text-heading hover:text-primary">
-                {product.data?.title ?? "Product"}
-              </Link>
+              <ProductSummary compact title={product.data?.title ?? "Product"} image={product.data?.image_url}
+                description={product.data?.description} href={product.data ? `/products/${product.data.slug}` : undefined} />
               <div className="text-[12px] text-[#6B7280]">{pool.code}</div>
               <div className="mt-3 h-2 w-full rounded-full bg-[#EEF0F4]">
                 <div className="h-2 rounded-full bg-primary" style={{ width: `${pct(pool.filled_qty, pool.target_qty)}%` }} />

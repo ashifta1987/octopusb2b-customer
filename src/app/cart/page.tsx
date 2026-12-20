@@ -1,4 +1,4 @@
-import {Photo} from "@/components/catalogue/Photo";
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { randomUUID } from "node:crypto";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, EmptyState, LoadFailed } from "@/components/catalogue/parts";
@@ -106,26 +106,13 @@ export default async function CartPage() {
                 const below = p ? l.quantity < p.moq : false;
                 return (
                   <div key={l.id} className="border-b border-[#EEF0F4] p-4 last:border-0">
-                    <div className="mb-3 flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 gap-3">
-                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-control border border-line bg-[#F1F3F7]">
-                          {p?.image_url && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <Photo src={p.image_url} alt="" className="h-full w-full object-cover" loading="lazy" />
-                          )}
-                        </div>
-                      <div className="min-w-0">
-                        <Link
-                          href={p ? `/products/${p.slug}` : "#"}
-                          className="line-clamp-1 text-[13px] font-semibold text-heading hover:text-primary"
-                        >
-                          {p?.title ?? "Product no longer listed"}
-                        </Link>
-                        <div className="text-[12px] text-[#6B7280]">
-                          {p ? `MOQ ${p.moq.toLocaleString()} ${p.unit} · ${p.incoterm ?? "Incoterm —"}` : "—"}
-                          {below && <span className="ml-2 text-[#854D0E]">Below the factory minimum</span>}
-                        </div>
-                      </div>
+                    <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <ProductSummary compact title={p?.title ?? "Product no longer listed"} image={p?.image_url}
+                          href={p ? `/products/${p.slug}` : undefined} description={p?.description}>
+                          {p && <span>MOQ {p.moq.toLocaleString()} {p.unit} · {p.incoterm ?? "Incoterm —"}</span>}
+                          {below && <span className="text-[#854D0E]">Below the factory minimum</span>}
+                        </ProductSummary>
                       </div>
                       <div className="text-right">
                         <div className="text-[11px] text-[#6B7280]">At tier price</div>

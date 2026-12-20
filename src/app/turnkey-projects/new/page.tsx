@@ -5,7 +5,8 @@ import { Field, area, field } from "@/components/forms";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import Link from "next/link";
-import { EnquiryForm } from "./EnquiryForm";
+import { publicMediaUrl } from "@/lib/media";
+import { EnquiryForm, ProjectPicker } from "./EnquiryForm";
 import { codes, tomorrow } from "./options";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +28,12 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
       </Shell>
     );
 
-  // Public read, PK project_id. Titles only — never a budget.
+  // Public read, PK project_id. Project previews only — never a budget.
   const { data: catalogue } = await supabase
     .from("turnkey_projects")
-    .select("project_id, title, category")
+    .select("project_id, title, category, hero_image_path, short_reason")
     .order("sort_rank", { ascending: true })
-    .returns<{ project_id: string; title: string; category: string }[]>();
+    .returns<{ project_id: string; title: string; category: string; hero_image_path: string | null; short_reason: string | null }[]>();
   const regions = new Intl.DisplayNames(["en"], { type: "region" });
   const countries = codes.map(code => ({ code, name: regions.of(code) ?? code })).sort((a,b) => a.name.localeCompare(b.name));
   const presetTitle = catalogue?.find((c) => c.project_id === preset)?.title ?? "";
@@ -71,16 +72,9 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
             <h2 className="mb-2 text-[14px] font-[650] text-heading">The project</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <Field label="Business type">
-                  <select name="catalogue_project" defaultValue={preset} className={field}>
-                    <option value="">Something else</option>
-                    {(catalogue ?? []).map((c) => (
-                      <option key={c.project_id} value={c.project_id}>
-                        {c.title} — {c.category}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                <ProjectPicker preset={preset} className={field} projects={(catalogue ?? []).map(({hero_image_path, ...rest}) => ({
+                    ...rest, image: publicMediaUrl(hero_image_path),
+                  }))} />
               </div>
               <div className="sm:col-span-2">
                 <Field label="Project name" help="What and where, e.g. “Laundry, 18 machines, Dubai”">

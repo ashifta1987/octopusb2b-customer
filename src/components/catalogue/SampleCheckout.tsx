@@ -312,7 +312,7 @@ export function SampleCheckout({ scope, productId, country, countryLabel, postco
         <h2 className="text-[15px] font-bold text-heading">Order summary</h2>
         {q ? (
           <dl className="mt-2 space-y-1 text-[13px] [&_dd]:shrink-0 [&_dd]:whitespace-nowrap [&_dt]:min-w-0 [&_dt]:break-words">
-            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">{q.qty} × {q.variant.label}</dt><dd className="tabular-nums text-heading">{usd(q.goods)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Goods · Qty {q.qty}</dt><dd className="tabular-nums text-heading">{usd(q.goods)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Pick & pack</dt><dd className="tabular-nums text-heading">{usd(q.processing)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Sample processing fee</dt><dd className="tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Shipping · {chosen?.serviceName ?? "—"}</dt><dd className="tabular-nums text-heading">{chosen ? usd(chosen.shipping) : "—"}</dd></div>

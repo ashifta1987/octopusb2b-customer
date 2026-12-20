@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, startTransition } from "react";
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { useState, useActionState, startTransition } from "react";
 import { submitEnquiry } from "./actions";
 
 export function EnquiryForm({children}: {children: React.ReactNode}) {
@@ -16,4 +17,19 @@ export function EnquiryForm({children}: {children: React.ReactNode}) {
       {pending ? "Sending…" : "Send enquiry"}
     </button>
   </form>;
+}
+
+type Project = { project_id: string; title: string; category: string; image: string | null; short_reason: string | null };
+
+export function ProjectPicker({ projects, preset, className }: { projects: Project[]; preset: string; className: string }) {
+  const [id, select] = useState(preset);
+  const project = projects.find(p => p.project_id === id);
+  return <>
+    <label className="block text-xs font-semibold">Business type
+    <select name="catalogue_project" value={id} className={className} onChange={event => select(event.target.value)}>
+      <option value="">Something else</option>
+      {projects.map(p => <option key={p.project_id} value={p.project_id}>{p.title} — {p.category}</option>)}
+    </select></label>
+    {project && <div className="mt-2"><ProductSummary key={id} title={project.title} image={project.image} description={project.short_reason} /></div>}
+  </>;
 }

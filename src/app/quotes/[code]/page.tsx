@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { requestPreview } from "@/lib/product-previews";
 import {PurchaseGate} from "@/components/PurchaseControls";
 import {purchase} from "@/lib/purchase";
 import { redirect } from "next/navigation";
@@ -127,7 +129,8 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
   const st = quoteStatus(quote.status, quote.valid_until);
   const awaiting = st.group === "awaiting";
   const goods = quote.unit_price_cents * quote.quantity;
-  const [preview,placed]=await Promise.all([
+  const [productPreview,preview,placed]=await Promise.all([
+    requestPreview(supabase, rfq.data?.product_id ?? undefined),
     awaiting ? review(quote.id) : null,
     supabase.from("orders").select("code,status,created_at").eq("quote_id",quote.id).order("created_at",{ascending:false}).returns<{code:string;status:string;created_at:string}[]>()
   ]);
@@ -194,7 +197,7 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
               head={[{ label: "Item" }, { label: "Qty", align: "right" }, { label: "Unit", align: "right" }, { label: "Amount", align: "right" }]}
             >
               <tr>
-                <td className="font-semibold text-heading">{rfq.data?.title ?? "Goods"}</td>
+                <td className="font-semibold text-heading"><div className="min-w-44"><ProductSummary compact title={rfq.data?.title ?? "Goods"} image={productPreview?.image} description={productPreview?.description} /></div></td>
                 <td className="text-right tabular-nums">
                   {quote.quantity.toLocaleString()} {unit}
                 </td>

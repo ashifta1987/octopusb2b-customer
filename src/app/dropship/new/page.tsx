@@ -1,3 +1,4 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { randomUUID } from "node:crypto";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
@@ -30,10 +31,10 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
     );
   }
 
-  let title = "";
+  let product: { title: string; image_url: string | null; description: string | null } | null = null;
   if (UUID.test(productId)) {
-    const { data } = await supabase.from("products").select("title").eq("id", productId).maybeSingle().returns<{ title: string } | null>();
-    title = data?.title ?? "";
+    const { data } = await supabase.from("products").select("title, image_url, description").eq("id", productId).maybeSingle().returns<{ title: string; image_url: string | null; description: string | null } | null>();
+    product = data;
   }
 
   return (
@@ -93,8 +94,9 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
             <h2 className="mb-2 mt-5 text-[14px] font-[650] text-heading">Product</h2>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
+                {product && <div className="mb-2"><ProductSummary title={product.title} image={product.image_url} description={product.description} /></div>}
                 <Field label="Which product">
-                  <input name="title" required defaultValue={title} placeholder="Product name or SKU" className={field} />
+                  <input name="title" required defaultValue={product?.title ?? ""} placeholder="Product name or SKU" className={field} />
                 </Field>
               </div>
               <Field label="Link (optional)" help="A product page or a listing you like">

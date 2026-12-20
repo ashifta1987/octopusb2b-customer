@@ -1,3 +1,5 @@
+import { ProductSummary } from "@/components/catalogue/ProductSummary";
+import { requestPreview } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, PageHead, TwoCol } from "@/components/detail";
@@ -58,7 +60,7 @@ function context(sp: Search) {
 
 export default async function NewTicketPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const { user, orgIds } = await getViewer();
+  const { user, orgIds, supabase } = await getViewer();
   const crumbs = [{ label: "Support", href: "/support" }, { label: "New ticket" }];
   const gate = gateState(user, orgIds, "the support form", "Support tickets");
   if (gate)
@@ -70,6 +72,7 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
       </Shell>
     );
   const pre = context(sp);
+  const product = await requestPreview(supabase, firstParam(sp.sample) || firstParam(sp.product));
 
   return (
     <Shell>
@@ -90,6 +93,7 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
         }
       >
         <Card>
+          {product && <div className="mb-3"><ProductSummary {...product} /></div>}
           {firstParam(sp.sample) && <p className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">Request sample pricing and delivery. No order is placed or charged here.</p>}
               <SupportForm action={openTicket} submit={firstParam(sp.sample) ? "Send sample request" : "Open ticket"}>
             <div className="grid max-w-[760px] grid-cols-1 sm:grid-cols-2 gap-3">
