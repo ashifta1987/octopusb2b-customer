@@ -1,3 +1,4 @@
+import { CountryField } from "@/components/country";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, firstParam } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, KV, PageHead, TwoCol } from "@/components/detail";
@@ -34,8 +35,6 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
     .select("project_id, title, category, hero_image_path, short_reason")
     .order("sort_rank", { ascending: true })
     .returns<{ project_id: string; title: string; category: string; hero_image_path: string | null; short_reason: string | null }[]>();
-  const regions = new Intl.DisplayNames(["en"], { type: "region" });
-  const countries = codes.map(code => ({ code, name: regions.of(code) ?? code })).sort((a,b) => a.name.localeCompare(b.name));
   const presetTitle = catalogue?.find((c) => c.project_id === preset)?.title ?? "";
 
   return (
@@ -85,10 +84,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                 <input name="city" maxLength={120} required className={field} />
               </Field>
               <Field label="Country">
-                <select name="country" required defaultValue="" className={field}>
-                  <option value="">Choose a country</option>
-                  {countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
-                </select>
+                <CountryField name="country" label="Country" codes={codes} required />
               </Field>
               <Field label="Floor area (sqm)" help="If you know it">
                 <input name="area" type="number" min="0" max="1000000" step="any" inputMode="decimal" className={field} />

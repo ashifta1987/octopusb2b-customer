@@ -1,3 +1,4 @@
+import { CountryText } from "@/components/country";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { historyPhotos } from "@/lib/product-previews";
 import {PurchaseGate} from "@/components/PurchaseControls";
@@ -216,7 +217,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
                   {l}
                 </div>
               ))}
-              <div className="text-[#374151]">{o.destination_country || addr.country || "—"}</div>
+              <div className="text-[#374151]"><CountryText value={o.destination_country || addr.country || "—"}/></div>
               {addr.phone && <div className="text-[#374151]">{addr.phone}</div>}
             </div>
             <div>

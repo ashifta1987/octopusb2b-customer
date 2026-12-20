@@ -1,5 +1,6 @@
 "use client";
 
+import { CountryPicker } from "@/components/country";
 import { useEffect, useRef, useState } from "react";
 import { documentsFor, expiryError, statusLabels } from "./requirements";
 import { callingPrefix, internationalPhone, localInput } from "./phone";
@@ -189,12 +190,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
           key === "state" ? <PostalAddress key={fields.country || "region"} fields={fields} update={update} /> :
           key === "city" || key === "postal" ? null : <label key={key} className="block font-medium">{label}
           {key === "country" ? (
-            <select required autoComplete="country" value={fields.country ?? ""}
-              onChange={e => update({country:e.target.value, state:"", postal:"", city:"", phone:""})}
-              className="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 font-normal">
-              <option value="">Select a country</option>
-              {countries.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select>
+            <span className="mt-1 block">
+              <CountryPicker required label={label} countries={countries} value={fields.country ?? ""}
+                onChange={country => update({country, state:"", postal:"", city:"", phone:""})}/>
+            </span>
           ) : key === "phone" ? (
             <>
               <span className="mt-1 flex overflow-hidden rounded-md border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-600">

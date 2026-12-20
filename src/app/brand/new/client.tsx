@@ -1,4 +1,5 @@
 "use client";
+import { CountryField, Markets } from "@/components/country";
 import {useState,useEffect,useRef} from "react";
 import Link from "next/link";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
@@ -12,7 +13,6 @@ const field="mt-1 block w-full min-w-0 rounded-md border border-slate-300 bg-whi
 const btn="min-h-11 rounded-md border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50";
 const primary="min-h-11 rounded-md bg-blue-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-50";
 const draftKey=(o:string,u:string)=>"octopus.brand.1."+o+"."+u;
-const countryList=countries.map(c=>[c,countryName(c)]).sort((a,b)=>a[1].localeCompare(b[1],"en"));
 type Logo={name:string;path:string;preview?:string};
 const empty={selected:null as Product|null,link:"",brand:"",route:"" as ArtworkRoute|"",files:[] as Logo[],colours:"",carriers:[] as string[],method:"unsure",packaging:"unsure",markets:[] as string[],quantity:"",target:"",country:"",destination:"",date:"",notes:""};
 export function DraftLink({orgId,userId}:{orgId:string;userId:string}){
@@ -139,10 +139,9 @@ export function BrandForm({orgId,userId,product,resume,brief}:{brief?:RepeatBrie
  <label className="block font-semibold">Colours or Pantone codes (optional)<input className={field} maxLength={300} value={d.colours} onChange={e=>patch({colours:e.target.value})}/></label></>}
  {step===3&&<>
  <div className="grid gap-4 sm:grid-cols-2"><label>Run quantity (units)<input className={field} type="number" min="1" value={d.quantity} onChange={e=>patch({quantity:e.target.value})}/></label><label>Target USD per unit (optional)<input className={field} type="number" min="0" step=".01" value={d.target} onChange={e=>patch({target:e.target.value})}/></label></div>
- <label className="block">Selling markets<select className={field} value="" onChange={e=>{if(e.target.value)patch({markets:[...new Set([...d.markets,e.target.value])]})}}><option value="">Add a country</option>{countryList.map(([c,name])=><option key={c} value={c}>{name}</option>)}</select></label>
- <div className="flex flex-wrap gap-2">{d.markets.map(c=><button key={c} className={btn} onClick={()=>patch({markets:d.markets.filter(m=>m!==c)})}>{countryName(c)} ×</button>)}</div>
+ <Markets label="Selling markets" codes={countries} value={d.markets} onChange={markets=>patch({markets})}/>
  <div><b>Stock destination</b>{choices({warehouse:"Octopus warehouse",bulk:"Bulk shipment"},[d.destination],destination=>patch({destination}))}</div>
- {d.destination==="bulk"&&<label className="block">Delivery country<select className={field} value={d.country} onChange={e=>patch({country:e.target.value})}><option value="">Choose country</option>{countryList.map(([c,name])=><option key={c} value={c}>{name}</option>)}</select></label>}
+ {d.destination==="bulk"&&<label className="block">Delivery country<CountryField label="Delivery country" required codes={countries} value={d.country} onChange={country=>patch({country})}/></label>}
  <label className="block">Requested delivery date (optional)<input className={field} type="date" min={today} value={d.date} onChange={e=>patch({date:e.target.value})}/></label>
  <label className="block">Project instructions (optional)<textarea rows={4} className={field} maxLength={1800} value={d.notes} onChange={e=>patch({notes:e.target.value})}/></label></>}
  {step===4&&<><p>Check your brief. Your team will confirm feasibility, pricing and timing before production.</p>{d.selected && <ProductSummary title={d.selected.title} image={d.selected.image_url} description={d.selected.description} />}<dl>{review.filter(([k])=>!d.selected||k!=="Product").map(([k,v])=><div key={k} className="grid gap-1 border-b border-slate-100 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-slate-500">{k}</dt><dd className="whitespace-pre-wrap break-words font-semibold">{v||"Not specified"}</dd></div>)}</dl></>}

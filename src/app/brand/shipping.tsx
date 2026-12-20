@@ -1,3 +1,4 @@
+import { CountryField, CountryText } from "@/components/country";
 import {getViewer} from "@/lib/viewer";
 async function client(){return (await getViewer()).supabase}
 import {ReviewForm} from "./review-form";
@@ -52,7 +53,7 @@ export async function Shipping({project}:{project:string}){
  return <div className="grid min-w-0 gap-4 text-sm text-slate-800 [overflow-wrap:anywhere]">
   <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
    <h3 className="font-bold text-blue-950">{s.received?"Receipt confirmed":s.delivered?"Carrier delivery recorded":s.code?"Warehouse order "+s.code:s.issue||w?.routing!=="active"?"Booking pending":"Ready to book"}</h3>
-   {s.code?<p className="mt-1 capitalize">{label(s.status)} · {s.country} · {s.units} units</p>:<p>{s.issue}</p>}
+   {s.code?<p className="mt-1 capitalize">{label(s.status)} · <CountryText value={s.country}/> · {s.units} units</p>:<p>{s.issue}</p>}
    {s.sku&&<p>{s.sku} · {s.name}</p>}
    {s.received&&<p>Customer confirmed receipt on {date(s.received)}</p>}
   </section>
@@ -81,7 +82,7 @@ export async function Shipping({project}:{project:string}){
        <p>We use your verified work email. Warehouse staff will review your documents, goods and service terms.</p>
        <label>Contact name<input name="contact" className={field} maxLength={120} required/></label>
        <label>Phone with country code<input name="phone" className={field} type="tel" required maxLength={40}/></label>
-       <label>Company country code<input name="country" className={field} required pattern="[A-Za-z]{2}"/></label>
+       <label>Company country<CountryField label="Company country" name="country" required/></label>
        <label>Products to store<textarea name="product" className={field} maxLength={500} required/></label>
        <label>Monthly orders<select name="band" required className={field} defaultValue=""><option value="" disabled>Choose volume</option><option value="under_100">Under 100</option><option value="100_500">100–500</option><option value="500_2000">500–2,000</option><option value="over_2000">Over 2,000</option></select></label>
        {goods}
@@ -106,8 +107,9 @@ export async function Shipping({project}:{project:string}){
    <ReviewForm submit={submit.bind(null,"book")} label="Submit warehouse booking">
     <h3 className="font-bold">Ship all {s.units} units to one address</h3>
     <div className="grid gap-3 sm:grid-cols-2">
-     {Object.entries({name:"Recipient",phone:"Phone with country code",line1:"Street address",line2:"Apartment or suite (optional)",city:"City",region:"State or region (optional)",postcode:"Postal code (if applicable)",country:"Country code (two letters)"}).map(([key,name])=>
-      <label key={key}>{name}<input className={field} name={key} required={!["line2","region","postcode"].includes(key)} maxLength={key==="country"?2:200} pattern={key==="country"?"[A-Za-z]{2}":undefined}/></label>)}
+     {Object.entries({name:"Recipient",phone:"Phone with country code",line1:"Street address",line2:"Apartment or suite (optional)",city:"City",region:"State or region (optional)",postcode:"Postal code (if applicable)"}).map(([key,name])=>
+      <label key={key}>{name}<input className={field} name={key} required={!["line2","region","postcode"].includes(key)} maxLength={200}/></label>)}
+     <label>Country<CountryField name="country" label="Country" required/></label>
     </div>
     <p>The warehouse checks stock, packing and customs before assigning a carrier. No payment is taken here.</p>
     <label><input type="checkbox" name="confirm" value="yes" required/> I confirm the address and authorize fulfilment of all {s.units} units.</label>

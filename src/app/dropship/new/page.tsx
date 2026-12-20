@@ -1,3 +1,4 @@
+import { Markets } from "@/components/country";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { randomUUID } from "node:crypto";
 import { Shell } from "@/components/shell/Shell";
@@ -111,9 +112,7 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
                   <option value="300+">More than 300 orders</option>
                 </select>
               </Field>
-              <Field label="Markets you ship to" help="Countries, separated by commas">
-                <input name="countries" required placeholder="AE, SA, IN" className={field} />
-              </Field>
+              <Markets label="Markets you ship to" name="countries" limit={30} />
               <Field label="Target landed price (US$, optional)" help="Per piece, at your buyer's door">
                 <input name="target" inputMode="decimal" className={field} />
               </Field>

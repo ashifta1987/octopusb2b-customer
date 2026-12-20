@@ -1,0 +1,211 @@
+.ob-country-anchor {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.ob-country-anchor button.ob-country-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  line-height: 1.3;
+  padding: 8px 11px;
+  margin: 0;
+  border: 1px solid #becfe3;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #090e36;
+  background: #fff;
+  cursor: pointer;
+}
+.ob-country-trigger > span:not(.ob-country-flag) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ob-country-trigger svg,
+.ob-country-menu svg {
+  flex-shrink: 0;
+}
+.ob-country-trigger svg:last-child {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.ob-country-anchor .ob-country-trigger:hover {
+  border-color: #6e94c4;
+}
+.ob-country-anchor .ob-country-trigger:focus-visible {
+  outline: 2px solid #2866cb;
+  outline-offset: 2px;
+}
+.ob-country-anchor .ob-country-trigger[aria-expanded="true"] {
+  border-color: #2866cb;
+  box-shadow: 0 0 0 3px #e0edff;
+}
+.ob-country-trigger[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.ob-country-trigger:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.ob-country-anchor .ob-country-trigger[aria-invalid="true"] {
+  border-color: #b91c1c;
+}
+.ob-country-error {
+  display: block;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.ob-country-required {
+  position: absolute !important;
+  inset: 50% auto auto 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  clip-path: inset(100%);
+  pointer-events: none;
+}
+.ob-country-flag {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 16px;
+  background: url("./flags.webp") no-repeat;
+  background-size: 2600% 2600%;
+  box-shadow: 0 0 0 1px #09173520;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.ob-country-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  z-index: 10000;
+  box-sizing: border-box;
+  border: 1px solid #c4d4e9;
+  border-radius: 12px;
+  background: white;
+  color: #090e36;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+  box-shadow:
+    0 12px 32px #0c264b21,
+    0 2px 6px #0c264b0a;
+  overflow: hidden;
+  letter-spacing: normal;
+}
+.ob-country-menu * {
+  box-sizing: border-box;
+}
+.ob-country-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  min-height: 50px;
+  color: #3561a4;
+  border-bottom: 1px solid #dae3f1;
+}
+.ob-country-menu .ob-country-search input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 44px;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  outline: none;
+  box-shadow: none;
+  margin: 0;
+  background: white;
+  color: #090e36;
+  font-size: 16px;
+  font-weight: 400;
+}
+.ob-country-search input::placeholder {
+  color: #566882;
+  font-size: 15px;
+}
+.ob-country-search:focus-within {
+  border-color: #6e97ce;
+  box-shadow: inset 0 -1px #6e97ce;
+}
+.ob-country-menu ul {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a8bdd7 transparent;
+  list-style: none;
+  padding: 4px;
+  margin: 0;
+  min-height: 0;
+}
+.ob-country-menu ul li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  line-height: 1.25;
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: 7px;
+  margin: 0;
+}
+.ob-country-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.ob-country-menu li[aria-selected="true"] {
+  font-weight: 650;
+  color: #134fa9;
+}
+.ob-country-menu li[data-active="true"] {
+  background: #eaf3ff;
+}
+.ob-country-code {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #516684;
+  text-align: right;
+}
+.ob-country-menu li small,
+.ob-country-trigger small {
+  font-size: 11px;
+  color: #465775;
+}
+.ob-country-menu [role="status"] {
+  padding: 10px 16px 16px;
+  font-size: 14px;
+  color: #465775;
+}
+@media (hover: hover) {
+  .ob-country-menu li:hover {
+    background: #eaf3ff;
+  }
+  .ob-country-menu ul:has(li:hover) li:not(:hover) {
+    background: transparent;
+  }
+}
+@media (max-width: 460px) {
+  .ob-country-anchor button.ob-country-trigger {
+    padding: 7px 8px;
+    gap: 7px;
+    font-size: 15px;
+  }
+}

@@ -3,12 +3,12 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const ts = require("typescript");
 
-function load(file, imports = {}) {
+function load(file, imports = {}, browser) {
   const code = ts.transpileModule(readFileSync("src/" + file, "utf8"), {
     fileName: file, compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
   }).outputText;
   const mod = {};
-  new Function("exports", "require", "fetch", code)(mod, key => imports[key], () => assert.fail("Unexpected network request"));
+  new Function("exports", "require", "fetch", "window", code)(mod, key => imports[key], () => assert.fail("Unexpected network request"), browser);
   return mod;
 }
 
@@ -18,6 +18,7 @@ test("sandbox checkout requires a shipping address before card review and keeps 
     goods:40, processing:40, sampleFee:200, options:[{serviceCode:"test", shipping:1701, subtotal:1981, vat:0, total:1981}]};
   const state = [];
   let cursor = 0;
+  let updated;
   const {SampleCheckout} = load("components/catalogue/SampleCheckout.tsx", {
     react: {
       useState(initial) {
@@ -34,8 +35,12 @@ test("sandbox checkout requires a shipping address before card review and keeps 
     "@/lib/shipping-parcel": load("lib/shipping-parcel.ts"),
     "@/lib/sample-quote-handoff": {...load("lib/sample-quote-handoff.ts"), takePrice: () => quote},
     "@/lib/duty-terms": {dutyLabel: () => ({}), DUTY_CHIP:{}},
-    "./DestinationPicker": {Flag:"flag"},
+    "@/components/country": {Flag:"flag", CountryField:"country-field"},
+    "@/app/verification/countries": load("app/verification/countries.ts"),
     "./SampleDemoCard": {SampleDemoCard:"test-card"},
+  }, {
+    location: {href:"https://example.invalid/checkout?qty=2&variant=variant&country=BR&postcode=12345&service=TEST"},
+    history: {replaceState: (_state, _title, url) => { updated = url; }},
   });
   const walk = node => Array.isArray(node) ? node.flatMap(walk) : node?.props ? [node,...walk(node.props.children)] : [];
   const render = () => {
@@ -66,6 +71,15 @@ test("sandbox checkout requires a shipping address before card review and keeps 
   enter("Street address","Changed Street");
   assert.equal(next().props.disabled, false);
   enter("Postcode","04567-000");
+  assert.equal(next().props.disabled, true);
+  assert.ok(!render().some(n => n.type === "input" && n.props.checked));
+  const field = name => walk(render().find(n => n.type === "label" && n.props.children[0] === name)).find(n => n.type === "input").props;
+  render().find(n => n.type === "country-field").props.onChange("AU");
+  assert.equal(updated.search, "?qty=2&variant=variant&country=AU");
+  assert.equal(field("City").value, "");
+  assert.equal(field("Postcode").value, "");
+  assert.equal(field("Postcode").required, true);
+  assert.equal(field("Recipient name").value, "Test Recipient");
   assert.equal(next().props.disabled, true);
   assert.ok(!render().some(n => n.type === "input" && n.props.checked));
 });

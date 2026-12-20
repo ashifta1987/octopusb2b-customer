@@ -1,5 +1,6 @@
 "use client";
 
+import { CountryField } from "@/components/country";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
@@ -233,12 +234,11 @@ export function RfqForm({
                 <label htmlFor="country" className={label}>
                   Country
                 </label>
-                <input id="country" name="country" defaultValue={draft.country} list="rfq-countries" required placeholder="e.g. AE" className={`${input} mt-1`} />
-                <datalist id="rfq-countries">
-                  {countries.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
+                <div className="mt-1">
+                  <CountryField id="country" name="country" label="Country" required
+                    defaultValue={draft.country} preferred={countries}
+                    onChange={() => { setDirty(true); setNotice(""); }} />
+                </div>
               </div>
               <div>
                 <label htmlFor="needed_by" className={label}>

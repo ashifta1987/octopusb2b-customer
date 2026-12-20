@@ -1,5 +1,6 @@
 "use client";
 
+import { CountryField } from "@/components/country";
 import {measureCart} from "@/lib/quality";
 import { useActionState } from "react";
 import { submitList, updateLine, type ActionState } from "./actions";
@@ -72,12 +73,9 @@ export function SubmitForm({ countries, idem }: { countries: string[]; idem: str
           <label htmlFor="country" className="block text-[11px] text-[#6B7280]">
             Destination country
           </label>
-          <input id="country" name="country" list="countries" required placeholder="e.g. AE" className={`${input} mt-1 w-full`} />
-          <datalist id="countries">
-            {countries.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
+          <div className="mt-1">
+            <CountryField id="country" name="country" label="Destination country" required preferred={countries} />
+          </div>
         </div>
         <div>
           <label htmlFor="city" className="block text-[11px] text-[#6B7280]">

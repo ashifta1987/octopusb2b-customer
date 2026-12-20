@@ -1,4 +1,5 @@
 "use client";
+import { CountryField } from "@/components/country";
 import {useState,useActionState} from "react";
 import {isObj,type Obj} from "@/lib/untyped";
 import {savePricing} from "./save";
@@ -26,7 +27,7 @@ export default function Pricing({data,rules:r}:{data:Obj;rules:Obj}){
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label>Store currency<select className={input} disabled={!!data.currency_from_store} value={currency} onChange={e=>setCurrency(e.target.value)}>{[...new Set([currency,...currencies])].map(x=><option key={x}>{x}</option>)}</select></label>
       <input type="hidden" name="currency" value={currency}/>
-      <label>Main market<select className={input} name="market" defaultValue={String(r.main_market??data.market??"")}><option value="">Account default</option>{markets.map(x=><option key={x}>{x}</option>)}</select></label>
+      <label>Main market<CountryField label="Main market" name="market" codes={markets} defaultValue={String(r.main_market??data.market??"")} placeholder="Account default" clearable/></label>
       <label>Minimum margin (%)<input className={input} name="margin" min="0" max="90" required type="number" step=".01" defaultValue={Number(r.min_profit_bp)/100}/></label>
       <label>Rounding<select className={input} name="rounding" defaultValue={String(r.rounding)}><option value="end_99">End in .99</option><option value="end_95">End in .95</option><option value="whole">Whole number</option><option value="none">No rounding</option></select></label>
       <label>Compare-at price<select className={input} name="compare" defaultValue={String(r.compare_at_bp??"")}><option value="">Do not set</option><option value="2500">25% above price</option><option value="5000">50% above price</option></select></label>

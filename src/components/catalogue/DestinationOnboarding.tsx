@@ -1,6 +1,7 @@
 "use client";
 
 import { COUNTRY_COOKIE, DEFAULT_COUNTRY } from "@/lib/destination-memory";
+import { countryMatches } from "@/components/country";
 import { Flag, setDestinationCookie, type DestinationOption } from "./DestinationPicker";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
@@ -41,12 +42,10 @@ export function DestinationOnboarding({
   const fallback = byCode.get(defaultCountry) ?? options[0];
 
   const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const matched = needle
-      ? options.filter((o) => o.label.toLowerCase().includes(needle) || o.country.toLowerCase().startsWith(needle))
-      : options;
-    return [...matched].sort((a, b) => Number(b.hasRoutes) - Number(a.hasRoutes));
-  }, [options, query]);
+    const ordered = [...options].sort((a,b) => Number(b.hasRoutes) - Number(a.hasRoutes));
+    return countryMatches(ordered.map(o => [o.country,o.label] as const), query)
+      .map(([code]) => byCode.get(code)!);
+  }, [options, query, byCode]);
 
   useEffect(() => setActive(0), [query]);
 
