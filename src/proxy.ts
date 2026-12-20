@@ -53,20 +53,31 @@ export async function proxy(request: NextRequest) {
   const {data:{user}}=await supabase.auth.getUser();
   const path=request.nextUrl.pathname;
   // Keep a buyer on the requested workflow after authentication. Never forward auth or tracking parameters.
-  if (!user && (request.method === "GET" || request.method === "HEAD")) {
+  {
     const fields = new Map<string,string[]>([
       ["/rfq", ["product","title","qty","targetUsd","country","city","term","category","notes"]],
       ["/brand/new", ["product"]], ["/pools", ["product","tab"]], ["/dropship/new", ["product","private"]],
-      ["/documents", ["type"]], ["/dropshipping", ["q"]], ["/dropship-catalogue", []],
+      ["/documents", ["type"]],
       ["/turnkey-projects/new", ["project_id"]],
       ["/warehouse", []], ["/sample", ["product"]], ["/wallet", []],
     ]);
     if (path === "/support/new" && ["qc","certification","factory-audit","pool"].includes(request.nextUrl.searchParams.get("topic") ?? "")) {
       fields.set(path, ["topic","product"]);
     }
-    if (/^\/dropshipping\/[\w-]{1,128}$/.test(path)) fields.set(path, ["country"]);
+    if (path === "/support/new" && request.nextUrl.searchParams.has("sample")) fields.set(path, ["sample","item"]);
+    const trade = /^\/dropshipping\/[\w-]{1,128}$/.test(path) && request.nextUrl.searchParams.get("access")==="trade";
+    const sample = /^\/(?:dropshipping|dropship-catalogue)\/[\w-]{1,128}\/sample$/.test(path);
+    if (trade || sample) fields.set(path, ["country"]);
     const allowed = fields.get(path);
-    if (allowed) {
+    const googleRequired = allowed && !["/documents","/wallet","/warehouse"].includes(path);
+    let verified = !!user;
+    if (user && googleRequired) {
+      const {data} = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      verified = !!user.identities?.some(identity=>identity.provider==="google") &&
+        !!data?.currentAuthenticationMethods?.some(method=>typeof method==="string" ? method==="oauth" : method.method==="oauth");
+    }
+    if (allowed && !verified) {
+      if (!["GET","HEAD"].includes(request.method)) return new NextResponse(null,{status:403});
       const args = new URLSearchParams();
       for (const key of allowed) {
         const value = request.nextUrl.searchParams.get(key);
@@ -75,6 +86,7 @@ export async function proxy(request: NextRequest) {
       const signIn = request.nextUrl.clone();
       signIn.pathname = "/sign-in";
       signIn.search = "";
+      if (googleRequired) signIn.searchParams.set("provider","google");
       signIn.searchParams.set("next", path + (args.size ? "?" + args.toString() : ""));
       const gate = NextResponse.redirect(signIn,303);
       gate.headers.set("Cache-Control","private, no-store");
