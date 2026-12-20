@@ -18,14 +18,13 @@ type Snapshot = {
 /** Field labels per step; a personal account has no registration number and the "representative" is the person. */
 function groupsFor(kind: "company" | "individual") {
   return kind === "individual" ? [
-    { company: "Full legal name (as on your ID)", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
-    { contact: "Your name for contact", phone: "Phone number", email: "Email" },
+    { company: "Full name", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address", phone: "Phone number" },
   ] as const : [
     { company: "Registered business name", registration: "Registration number", country: "Country", state: "State / Region", postal: "ZIP / Postal code", city: "City / Locality", address: "Street address" },
     { contact: "Authorised representative", phone: "Phone number", email: "Email" },
   ] as const;
 }
-const stepsFor = (kind: "company" | "individual") => kind === "individual" ? ["About you", "Contact", "Documents", "Review"] : ["Business", "Representative", "Documents", "Review"];
+const stepsFor = (kind: "company" | "individual") => kind === "individual" ? ["Personal details"] : ["Business", "Representative", "Documents", "Review"];
 const primary = "rounded-md bg-blue-700 px-4 py-2 font-medium text-white disabled:opacity-50";
 const secondary = "rounded-md border border-slate-300 bg-white px-3 py-2 text-blue-800 disabled:opacity-50";
 
@@ -38,11 +37,13 @@ async function format(file: Blob) {
   throw new Error("Choose a valid PDF, JPEG or PNG.");
 }
 
-export default function Centre({ org, user }: { org: string; user: string }) {
+export default function Centre({ org, user, email }: { org: string; user: string; email: string }) {
   const [client] = useState(() => createClient());
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [fields, setFields] = useState<Details>({});
   const kind = accountTypeOf(fields.account_type);
+  const personal = kind === "individual";
+  const finalStep = personal || step === 3;
   const groups = groupsFor(kind);
   const steps = stepsFor(kind);
   const required = requiredDocuments(kind);
@@ -68,6 +69,8 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       p_org: org, p_action: action, p_revision: revision.current,
       p_details: details ?? null, p_declare: action === "submit" && consent,
     });
+    if (error?.message === "EMAIL_CONFIRMATION_REQUIRED") throw new Error("Confirm your account email before submitting.");
+    if (error?.message === "INCOMPLETE_ADDRESS") throw new Error("Check your full name, street address, region and postal code.");
     if (error?.message === "DOCUMENT_EXPIRED") throw new Error("Replace expired files and check the expiry dates.");
     if (error?.message === "INVALID_DOCUMENT") throw new Error("Upload a valid PDF, JPEG or PNG for each document.");
     if (error?.message === "LOCKED") throw new Error("Verification changed. Reload to see its current status.");
@@ -84,6 +87,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       revision.current = data.revision;
       current.current = Object.fromEntries(Object.entries(data.details ?? {}).filter(([,v]) => typeof v === "string"));
       current.current.country = countryCode(current.current.country);
+      if (!data.revision && current.current.company === email.split("@")[0] && data.status === "not_started") current.current.company = "";
       setFields(current.current);
       setSnapshot(data);
       if (data.revision) setSaved("Saved draft restored");
@@ -95,7 +99,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
     return () => { live = false; window.removeEventListener("beforeunload", warn); };
     // Read once for the signed-in company. Writes use the current revision.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org, user, client]);
+  }, [org, user, client, email]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   function flush() {
@@ -156,10 +160,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       {snapshot.message && <p className="mt-2 whitespace-pre-wrap">{snapshot.message}</p>}
       {snapshot.valid_until && <p>Document validity through {snapshot.valid_until} (UTC)</p>}
       {snapshot.status === "suspended" && <p>Business actions are paused. Contact support for a review.</p>}
-      {snapshot.status === "verified" && !snapshot.editable && <p>This approval applies to every linked channel for this company. Your role and service permissions still apply.</p>}
+      {snapshot.status === "verified" && !snapshot.editable && <p>This approval applies to every linked channel for this account. Your role and service permissions still apply.</p>}
       {snapshot.editable && snapshot.status === "verified" && <p className="mt-2 font-medium">Renewal is open. Saving a draft keeps current access. Submitting a renewal pauses business actions until approval.</p>}
-      {!snapshot.owner && <p>Your company owner manages verification.</p>}
-      {snapshot.editable && snapshot.submitted && <p>Submit a complete new set of details and documents for review.</p>}
+      {!snapshot.owner && <p>Your account owner manages verification.</p>}
+      {snapshot.editable && snapshot.submitted && <p>Check your details and submit again for review.</p>}
     </section>
     {snapshot.owner && !!snapshot.history?.length && <details className="rounded-lg border border-slate-200 bg-white p-4">
       <summary className="cursor-pointer font-semibold">Submitted document history</summary>
@@ -173,44 +177,51 @@ export default function Centre({ org, user }: { org: string; user: string }) {
       e.preventDefault();
       if (busy) return;
       void run(async () => {
-        if (step === 1) {
+        if (personal || step === 1) {
           const phone = internationalPhone(fields.country, fields.phone ?? "");
           if (!phone) throw new Error(prefix
             ? "Enter a valid phone number for " + countryName(fields.country) + " (" + prefix + ")."
             : "Enter a complete international phone number starting with +.");
-          if (phone !== fields.phone) change("phone", phone);
+          if (personal) {
+            current.current = { ...current.current, phone, contact: fields.company.trim(), email };
+            dirty.current = true;
+          } else if (phone !== fields.phone) change("phone", phone);
         }
         await flush();
         if (step >= 2) {
           const issue = expiryError(current.current, today);
           if (issue) throw new Error(issue);
         }
-        if (step < 3) { setStep(step + 1); return; }
+        if (!finalStep) { setStep(step + 1); return; }
         if (!consent) throw new Error("Please confirm the declaration.");
         await request("submit");
         window.location.reload();
       });
     }}>
-      <ol className="grid grid-cols-2 gap-1 border-b border-slate-200 p-3 sm:grid-cols-4">
+      {!personal && <ol className="grid grid-cols-2 gap-1 border-b border-slate-200 p-3 sm:grid-cols-4">
         {steps.map((name,i) => <li key={name} aria-current={i === step ? "step" : undefined}
           className={"rounded px-3 py-2 font-medium " + (i === step ? "bg-blue-700 text-white" : "text-slate-600")}>{i+1}. {name}</li>)}
-      </ol>
-      <fieldset disabled={busy} className="space-y-4 p-5">
+      </ol>}
+      <fieldset disabled={busy} className="min-w-0 space-y-4 p-4 sm:p-5">
         {step === 0 && <fieldset>
           <legend className="font-medium">Who is buying?</legend>
           <div className="mt-1 grid gap-2 sm:grid-cols-2">
             {accountTypes.map(t => <label key={t.value} className={"flex cursor-pointer gap-3 rounded-md border p-3 " + (kind === t.value ? "border-blue-700 bg-blue-50" : "border-slate-300 bg-white")}>
               <input type="radio" name="account_type" className="mt-1" value={t.value} checked={kind === t.value}
                 onChange={() => update(t.value === "individual"
-                  ? { account_type: t.value, registration: "", business_registration: "", business_registration_expiry: "", tax_registration: "", tax_registration_expiry: "" }
+                  ? { account_type: t.value, authorised_id: "", authorised_id_expiry: "", registration: "", business_registration: "", business_registration_expiry: "", tax_registration: "", tax_registration_expiry: "" }
                   : { account_type: t.value })} />
               <span><span className="block font-medium">{t.label}</span><span className="block text-xs text-slate-600">{t.hint}</span></span>
             </label>)}
           </div>
         </fieldset>}
-        {step < 2 && Object.entries(groups[step]).map(([key,label]) =>
+        {personal && <div className="rounded-md bg-blue-50 p-3 text-sm text-blue-950">
+          <p className="font-semibold">Shipping details</p>
+          <p className="break-all">Account email · {email}</p>
+        </div>}
+        {step < 2 && <div className={personal ? "grid min-w-0 gap-4 sm:grid-cols-2 sm:[&>div]:col-span-2" : "space-y-4"}>{Object.entries(groups[step]).map(([key,label]) =>
           key === "state" ? <PostalAddress key={fields.country || "region"} fields={fields} update={update} /> :
-          key === "city" || key === "postal" ? null : <label key={key} className="block font-medium">{label}
+          key === "city" || key === "postal" ? null : <label key={key} className="block min-w-0 font-medium">{label}
           {key === "country" ? (
             <span className="mt-1 block">
               <CountryPicker required label={label} countries={countries} value={fields.country ?? ""}
@@ -233,16 +244,14 @@ export default function Centre({ org, user }: { org: string; user: string }) {
               </span>
             </>
           ) : (
-          <input required maxLength={500}
+          <input required minLength={personal ? 2 : undefined} autoComplete={key === "company" && personal ? "name" : key === "address" ? "street-address" : undefined} maxLength={500}
             type={key === "email" ? "email" : "text"}
             pattern={".*\\S.*"}
             className="mt-1 block w-full rounded-md border border-slate-300 p-2 font-normal"
             value={fields[key] ?? ""} onChange={e => change(key, e.target.value)} />
           )}
-        </label>)}
-        {step === 2 && <p>{kind === "individual"
-          ? "Upload a clear copy of your passport or national ID as PDF, JPEG or PNG up to 2 MB. The name must match the name you entered."
-          : "Upload the documents for " + countryName(fields.country) + " as PDF, JPEG or PNG up to 2 MB each. Contact support if a certificate does not apply."}</p>}
+        </label>)}</div>}
+        {step === 2 && <p>{"Upload the documents for " + countryName(fields.country) + " as PDF, JPEG or PNG up to 2 MB each. Contact support if a certificate does not apply."}</p>}
         {step === 3 && <dl className="space-y-2">{[{ account_type: "Account type" }, ...groups].flatMap(group => Object.entries(group).map(([key,label]) =>
           <div className="grid grid-cols-2 gap-2" key={key}><dt className="text-slate-500">{label}</dt><dd className="break-words">{key === "country" ? countryName(fields.country) : key === "account_type" ? (kind === "individual" ? "Personal" : "Company") : fields[key] || "—"}</dd></div>))}</dl>}
         {step >= 2 && Object.entries(documents).map(([key,label]) => (
@@ -285,10 +294,10 @@ export default function Centre({ org, user }: { org: string; user: string }) {
             </div>
           </div>
         ))}
-        {step === 3 && <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
+        {finalStep && <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
           <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
           {kind === "individual"
-            ? "I confirm that I am the person named above and that these details and documents are accurate."
+            ? "I confirm that my name, contact details and shipping address are accurate."
             : "I am authorised to represent this business and confirm that these details and documents are accurate."}
         </label>}
       </fieldset>
@@ -297,7 +306,7 @@ export default function Centre({ org, user }: { org: string; user: string }) {
         <span role="status" className="mr-auto text-slate-600">{busy ? "Working…" : saved}</span>
         {step > 0 && <button type="button" className={secondary} disabled={busy} onClick={() => { setStep(step-1); setConsent(false); }}>Back</button>}
         <button type="button" className={secondary} disabled={busy} onClick={() => void run(flush)}>Save draft</button>
-        <button className={primary} disabled={busy || (step === 3 && !consent)}>{step === 3 ? "Submit for manual review" : "Continue"}</button>
+        <button className={primary} disabled={busy || (finalStep && !consent)}>{finalStep ? "Submit for review" : "Continue"}</button>
       </div>
     </form>}
     {preview && <dialog open aria-label="Document preview" className="fixed inset-0 z-50 m-auto w-11/12 max-w-3xl rounded-lg border bg-white p-4 shadow-xl">
