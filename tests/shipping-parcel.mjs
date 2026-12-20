@@ -41,7 +41,8 @@ test("only valid customer parcels consume tickets and only live USD service pric
   let user=null,tickets=0,issued="valid",options=[],calls=0;
   const supabase={rpc:async name=>{assert.equal(name,"issue_shipping_trial");tickets++;return {data:issued}}};
   new Function("exports","require",code)(route,k=>({
-    "@/lib/shipping-parcel":shipping,"@/lib/viewer":{getViewer:async()=>({user,supabase})},
+    "@/lib/shipping-parcel":shipping,"@/lib/viewer":{getUser:async()=>user},
+    "@/lib/supabase/server":{createClient:async()=>supabase},
     "@/lib/hosts":{appUrl:()=> "https://hq.example/quote"}
   })[k]);
   t.mock.method(globalThis,"fetch",async(url,args)=>{
@@ -74,5 +75,15 @@ test("separator-only and truncated postcodes are never priced", () => {
       assert.equal(shipping.parseTrial(JSON.stringify({...parcel, country, postcode})), null);
     }
     assert.equal(shipping.validPostcode(country, "0200"), true);
+  }
+});
+
+test("reference weight rounds the larger of actual and volumetric grams up to 100 g", () => {
+  for (const [grams, box, volumeG, referenceG] of [
+    [1200, [30, 20, 10], 1200, 1200],
+    [1201, [30, 20, 10], 1200, 1300],
+    [350, [30, 20, 10.1], 1212, 1300],
+  ]) {
+    assert.deepEqual(shipping.referenceWeight(grams, box), {volumeG, referenceG});
   }
 });
