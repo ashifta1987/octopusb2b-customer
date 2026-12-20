@@ -27,13 +27,13 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
       <div className="p-3 sm:p-5">
         <div role="group" aria-label="Start a task" className="grid grid-cols-2 gap-2 @min-[760px]/workspace:grid-cols-5">
           {journeys.map(([label, hint, href, icon]) => (
-            <Link key={href} href={href} prefetch={false} data-catalogue-title={href === "/dropshipping" ? "dropshipping" : href === "/turnkey" ? "turnkey" : href === "/brand/new" ? undefined : "sourcing"} className="portal-task group rounded-xl border border-slate-200 bg-slate-50 p-3 text-navy hover:border-indigo-300 hover:bg-indigo-50">
+            <Link key={href} href={href} prefetch={false} data-catalogue-title={href === "/dropshipping" ? "dropshipping" : href === "/turnkey" ? "turnkey" : href === "/brand/new" ? undefined : "sourcing"} className="portal-task block min-w-0 group rounded-xl border border-slate-200 bg-slate-50 p-3 text-navy hover:border-indigo-300 hover:bg-indigo-50">
               <span className="mb-2 flex items-center justify-between text-indigo-700">
                 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>
                 <span aria-hidden="true">↗</span>
               </span>
-              <strong className="block text-sm">{label}</strong>
-              <span className="block text-xs text-slate-600">{hint}</span>
+              <strong className="block text-sm leading-5">{label}</strong>
+              <span className="mt-1 block text-xs text-slate-600">{hint}</span>
             </Link>
           ))}
         </div>

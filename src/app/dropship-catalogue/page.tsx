@@ -216,7 +216,7 @@ async function Catalogue({
       {askDestination && <DestinationOnboarding options={pickerOptions} />}
       <ProductLists/>
       <ResultMark count={total} failed={!!error} query={JSON.stringify([q,category,sort,stock,page])}/>
-      <Form data-search="" action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
+      <Form data-search="" data-sample-search="" action={PATH} role="search" className="mt-3.5 flex flex-wrap items-end gap-2">
         <label htmlFor="dq" className="sr-only">
           Search products
         </label>

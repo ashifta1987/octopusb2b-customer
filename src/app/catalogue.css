@@ -314,3 +314,20 @@ body .cc-sample-buy:is(a,button,span):hover,.cc-drop:hover .cc-sample-buy {backg
   .customer-content .catalogue-links a {white-space:normal;text-align:center}
   .customer-content .portal-task:last-child {grid-column:1/-1}
 }
+
+.customer-content .portal-task {overflow-wrap:normal}
+.customer-content .filter-toggle {display:none}
+@container workspace (max-width:639px) {
+  .customer-content .filter-toggle {display:block}
+  .customer-content .catalogue-filters[data-expanded="false"] {display:none}
+  .customer-content form[data-sample-search] > button {flex:1 1 40%;justify-content:center}
+  .customer-content .portal-task {padding:10px}
+  .customer-content .portal-task strong {font-size:13px}
+  .customer-content .portal-task:last-child {grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center}
+  .customer-content .portal-task:last-child > span:first-child {grid-row:span 2;margin:0}
+  .customer-content .portal-task:last-child > span:first-child span {display:none}
+}
+@container workspace (max-width:340px) {
+  .customer-content .portal-task {padding:8px}
+  .customer-content .portal-task strong {font-size:12px}
+}
