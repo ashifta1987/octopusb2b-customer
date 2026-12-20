@@ -6,8 +6,7 @@ import { Flag, setDestinationCookie, type DestinationOption } from "./Destinatio
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
-/** Markets most merchants sell to; shown as one-tap chips above the full list. */
-const POPULAR = ["GB", "US", "AE", "DE", "FR", "AU", "CA", "SA", "IN", "NL"];
+import { shippingMarkets } from "@/lib/shipping-markets";
 
 /**
  * First-visit destination prompt for the dropship catalogue.
@@ -38,14 +37,13 @@ export function DestinationOnboarding({
   const listId = useId();
 
   const byCode = useMemo(() => new Map(options.map((o) => [o.country, o])), [options]);
-  const popular = POPULAR.map((c) => byCode.get(c)).filter((o): o is DestinationOption => !!o);
+  const ordered = useMemo(() => shippingMarkets(options.map(o => [o.country, o.label] as const)), [options]);
   const fallback = byCode.get(defaultCountry) ?? options[0];
 
   const rows = useMemo(() => {
-    const ordered = [...options].sort((a,b) => Number(b.hasRoutes) - Number(a.hasRoutes));
-    return countryMatches(ordered.map(o => [o.country,o.label] as const), query)
+    return countryMatches(ordered.rows, query)
       .map(([code]) => byCode.get(code)!);
-  }, [options, query, byCode]);
+  }, [ordered, query, byCode]);
 
   useEffect(() => setActive(0), [query]);
 
@@ -141,36 +139,17 @@ export function DestinationOnboarding({
             spellCheck={false}
             className="h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-3 text-[15px] focus:border-[#102e54] focus:shadow-[0_0_0_3px_#E3ECF8] focus:outline-none"
           />
-          {!query && popular.length > 0 && (
-            <div className="mt-3">
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">Popular</div>
-              <div className="flex flex-wrap gap-1.5">
-                {popular.map((o) => (
-                  <button
-                    key={o.country}
-                    type="button"
-                    disabled={pending}
-                    onClick={() => choose(o.country)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#CBD2DC] bg-white pl-2 pr-2.5 text-[12px] font-semibold text-heading hover:border-[#102e54] hover:bg-[#F5F8FF] disabled:opacity-60"
-                  >
-                    <Flag code={o.country} /> {o.label}
-                    {o.hasRoutes && <span aria-label="published routes" className="h-1.5 w-1.5 rounded-full bg-[#059669]" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         <ul ref={listRef} id={listId} role="listbox" aria-label="All destinations" className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
           {rows.length === 0 && <li className="px-5 py-3 text-[13px] text-[#6B7280]">No country matches “{query}”.</li>}
           {rows.map((o, i) => {
-            const groupStart = !query && (i === 0 || rows[i - 1].hasRoutes !== o.hasRoutes) && rows.some((r) => r.hasRoutes) && rows.some((r) => !r.hasRoutes);
+            const groupStart = !query.trim() && ordered.count > 0 && (i === 0 || i === ordered.count);
             return (
               <Fragment key={o.country}>
                 {groupStart && (
                   <li role="presentation" className="px-5 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wide text-[#6B7280]">
-                    {o.hasRoutes ? "Published routes" : "All destinations · estimate only"}
+                    {i === 0 ? "Preferred destinations" : "Other destinations · A–Z"}
                   </li>
                 )}
                 <li

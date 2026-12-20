@@ -103,7 +103,7 @@ export function ShipmentForm({action,stock,initialSku,initialCountry,initialMode
           <Field label="Recipient"><input {...bind("recipient")} required autoComplete="shipping name" maxLength={120} className={field}/></Field>
           <Field label="Phone with country code"><input {...bind("phone")} type="tel" required autoComplete="shipping tel" maxLength={32} className={field}/></Field>
           <div className="grid min-w-0 gap-1 text-[13px] font-semibold">Country
-            <CountryField label="Country" codes={destinations} name="country" value={country} required onChange={code=>{setCountry(code);setValues(v=>({...v,postcode:"",region:""}));}}/>
+            <CountryField shipping label="Country" codes={destinations} name="country" value={country} required onChange={code=>{setCountry(code);setValues(v=>({...v,postcode:"",region:""}));}}/>
           </div>
           <Field label="City"><input {...bind("city")} required autoComplete="shipping address-level2" maxLength={100} className={field}/></Field>
           <div className="sm:col-span-2"><Field label="Street, unit and building"><input {...bind("street")} required autoComplete="shipping address-line1" maxLength={200} className={field}/></Field></div>

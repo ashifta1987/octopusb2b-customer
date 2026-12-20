@@ -53,7 +53,7 @@ export function GuestSample({id, offer, countries, country}: {
         </label>
         <label className="min-w-0">Ship to
           <span className="mt-1 block">
-            <CountryPicker name="country" label="Ship to" defaultValue={country} countries={countries} required/>
+            <CountryPicker shipping name="country" label="Ship to" defaultValue={country} countries={countries} required/>
           </span>
         </label>
       </div>

@@ -307,7 +307,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
               ))}
               <label className="min-w-0 text-[13px] font-semibold text-heading">Country
                 <span className="mt-1 block">
-                  <CountryField label="Country" codes={destinations} value={country} onChange={changeCountry} required/>
+                  <CountryField shipping label="Country" codes={destinations} value={country} onChange={changeCountry} required/>
                 </span>
               </label>
               {mem && (
