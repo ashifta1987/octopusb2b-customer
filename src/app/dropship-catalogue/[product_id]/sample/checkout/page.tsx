@@ -121,7 +121,6 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
       <CommerceSteps journey="dropshipping" current={1} />
       {p && <ProductSummary title={title} image={p.images.find(url => url.startsWith("https://"))} description={p.description}
         href={`${productHref}?country=${country}`}>
-        <Link href={editSample} className="font-semibold text-primary underline">Edit sample</Link>
         <span className="rounded bg-blue-50 px-2 font-semibold text-navy">Qty {qty}</span>
         {v?.options && <span>{v.options}</span>}
         {v?.sku && <span className="font-mono">{v.sku}</span>}

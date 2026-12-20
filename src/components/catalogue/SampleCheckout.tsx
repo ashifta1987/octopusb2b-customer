@@ -186,6 +186,10 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
     } catch { /* Retain the same key in memory while this checkout is mounted. */ }
     return key;
   },[storageKey,mode]);
+  const editSample = productHref + "/sample?" + new URLSearchParams({
+    country, variant, qty: String(qty), ...(postal ? { postcode: postal } : {}),
+    ...(chosen ? { service: chosen.serviceCode } : {}),
+  });
   const backToSample = "/dropship-catalogue/"+productId+"/sample/checkout?"+new URLSearchParams({
     country,variant,qty:String(qty),postcode:quotedPostal,service:chosen?.serviceCode ?? service,
   });
@@ -333,7 +337,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
             {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} {verification
               ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Verify account</Link>
               : validPostcode(country, quotedPostal) && <button type="button" onClick={()=>setRefresh(n=>n+1)} className="underline">Retry</button>}{" "}
-              <Link href={productHref + "/sample?" + new URLSearchParams({country,variant,qty:String(qty)})} className="font-semibold text-primary">Edit sample</Link></p>}
+              <Link href={editSample} className="font-semibold text-primary">Edit sample</Link></p>}
             {phase === "ready" && q && q.options.length===0 && <p>No live service for this address. Try another destination.</p>}
             {phase === "ready" && q && (
               <div role="radiogroup" aria-label="Delivery service" className="grid gap-2">
@@ -358,7 +362,10 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
       </fieldset>
 
       <aside id="checkout-summary" tabIndex={-1} className="scroll-mt-4 min-w-0 h-fit rounded-card border border-[#BFD3EE] bg-[#EEF4FC] p-3 sm:p-4 @min-[880px]/workspace:sticky @min-[880px]/workspace:top-4">
-        <h2 className="text-[15px] font-bold text-heading">Order summary</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[15px] font-bold text-heading">Order summary</h2>
+          {!paying && !testing && <Link href={editSample} className="text-sm font-semibold text-primary underline">Edit sample</Link>}
+        </div>
         {q ? (
           <dl className="mt-2 space-y-1 text-[13px] [&_dd]:shrink-0 [&_dd]:whitespace-nowrap [&_dt]:min-w-0 [&_dt]:break-words">
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Goods · Qty {q.qty}</dt><dd className="tabular-nums text-heading">{usd(q.goods)}</dd></div>
