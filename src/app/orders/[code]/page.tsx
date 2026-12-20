@@ -1,3 +1,4 @@
+import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { orderPreview } from "@/lib/product-previews";
 import {documentRows} from "@/lib/issued-documents";
@@ -79,7 +80,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
     <Shell>
       <Breadcrumb items={[{ label: "Orders", href: "/orders" }, { label: order.code }]} />
       <PageHead
-        title={order.code}
+        sourcing title={order.code}
         chips={<Chip tone={st.tone}>{st.label}</Chip>}
         actions={
           <>
@@ -93,15 +94,16 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
         }
       />
 
+      <SourcingSteps current="Order" />
       <TwoCol
         aside={
           <>
-            <Card title="Money">
+            <Card title="Payment summary">
               <KV
                 rows={[
                   ["Goods and shipping", money(order.total_cents, order.currency)],
                   ["Paid so far", money(order.paid_cents, order.currency)],
-                  ["Outstanding", owed === 0 ? "Nothing" : money(owed, order.currency)],
+                  ["Outstanding total", owed === 0 ? "Nothing" : money(owed, order.currency)],
                   ["Deposit", money(order.deposit_cents, order.currency)],
                   ["Balance due", formatDate(order.balance_due_at) ?? "—"],
                 ]}

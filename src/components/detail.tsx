@@ -140,15 +140,17 @@ export function formatDate(iso: string | null | undefined) {
 /** Page heading row: h1 (19/28, 700) with optional chips and actions on the right. */
 export function PageHead({
   title,
+  sourcing,
   chips,
   actions,
 }: {
   title: string;
+  sourcing?: boolean;
   chips?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="customer-title flex flex-wrap items-center gap-3">
+    <div data-catalogue-title={sourcing ? "sourcing" : undefined} className="customer-title flex flex-wrap items-center gap-3">
       <h1 className="text-[19px] leading-7 font-bold text-heading">{title}</h1>
       {chips}
       <div className="grow" />

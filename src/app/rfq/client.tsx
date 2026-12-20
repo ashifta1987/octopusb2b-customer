@@ -1,4 +1,5 @@
 "use client";
+import { SourcingSteps } from "@/components/SourcingSteps";
 
 import { CountryField, CountryText, PortField } from "@/components/country";
 import { Photo } from "@/components/catalogue/Photo";
@@ -93,14 +94,14 @@ export function RfqForm({
   const perCarton = cartonCount(product?.qty_per_carton ?? null);
   const cartons = perCarton && qty ? Math.ceil(qty / perCarton) : null;
   const features = featureLines(product?.description ?? null);
-  const step = Math.max(1, Math.round(moq / 6 / 100) * 100 || 100);
+  const unit = product?.unit === "pcs" ? "piece" : product?.unit ?? "unit";
   const presets = [...new Set([moq, moq * 2, moq * 3, moq * 5].map((n) => Math.round(n)))];
 
   const touch = () => { setDirty(true); setNotice(""); };
   const setQty = (n: number) => { setQtyRaw(String(Math.max(1, n))); touch(); };
 
   return (
-    <form data-kyc="rfq"
+    <form data-kyc="rfq" data-catalogue-title="sourcing" className="sourcing-rfq"
       ref={formRef}
       action={action}
       onSubmit={event => {
@@ -153,28 +154,14 @@ export function RfqForm({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3" data-catalogue-title="sourcing">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Request a quote</h1>
-        <span className="rounded-full bg-[#F1F3F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#3F3F46]">{version ? "Draft saved" : "Draft"}</span>
-        <div className="grow" />
-        <button
-          type="submit"
-          disabled={pending || saving}
-          className="inline-flex h-10 items-center gap-2 rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
-        >
-          {pending ? "Sending…" : "Send request"}
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6" /></svg>
-        </button>
+        <span className="rounded-full bg-[#F1F3F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#3F3F46]">{dirty ? "Editing" : version ? "Draft saved" : "Draft"}</span>
       </div>
       <p className="mt-2 text-[13px] leading-5 text-[#4B5563]">
-        Octopus quotes up to three verified factories against your target price. One quote comes back, QC is done before you pay the balance, and Octopus invoices you — never the factory.
+        We’ll compare up to three factories and send you a quote to review. No payment is due now.
       </p>
-      {state && !state.ok && (
-        <p role="alert" className="mt-2 rounded-control border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[13px] text-[#854D0E]">
-          {state.message}
-        </p>
-      )}
-
+      <SourcingSteps current="Request" />
       <div className="mt-4 grid workspace-split gap-4">
         <div className="flex min-w-0 flex-col gap-4">
 
@@ -182,15 +169,14 @@ export function RfqForm({
           <section className={`${card} p-0`}>
             {product ? (
               <>
-                <div className="flex flex-col gap-5 p-5 sm:flex-row">
-                  <div className="h-44 w-full shrink-0 overflow-hidden rounded-xl border border-line bg-slate-50 sm:h-52 sm:w-52">
+              <div className="flex items-start gap-3 p-4 @min-[600px]/workspace:gap-5">
+                <div className="size-20 shrink-0 overflow-hidden rounded-xl border border-line bg-slate-50 @min-[600px]/workspace:size-36">
                     {product.image_url
-                      ? <Photo key={product.image_url} src={product.image_url} alt={product.title} sizes="(min-width:640px) 208px, 90vw" className="h-full w-full bg-white object-contain" />
+                      ? <Photo key={product.image_url} src={product.image_url} alt={product.title} sizes="(min-width:640px) 144px, 80px" className="h-full w-full bg-white object-contain" />
                       : <span className="grid h-full place-items-center text-xs text-slate-500">No product photo</span>}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="mb-2 flex flex-wrap gap-1.5">
-                      {product.hs_code && <span className={`${chip} bg-[#F1F3F7] text-[#1F2A44]`}>HS {product.hs_code}</span>}
                       {product.origin_country && <span className={`${chip} bg-[#F1F3F7] text-[#1F2A44]`}>Origin · <CountryText value={product.origin_country} /></span>}
                       {product.incoterm && <span className={`${chip} bg-[#ecfdf3] text-[#15803d]`}>{product.incoterm} China</span>}
                       {product.ready_to_ship && <span className={`${chip} bg-[#eef3ff] text-[#1d4ed8]`}>Ready to ship</span>}
@@ -198,26 +184,25 @@ export function RfqForm({
                     <h2 className="text-[18px] font-bold leading-6 text-heading [overflow-wrap:anywhere]">{product.title}</h2>
                     <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
                       <span className="text-[13px] text-[#6B7280]">From</span>
-                      <span className="text-[28px] font-extrabold tracking-tight text-heading tabular-nums">{fromCents != null ? usd(fromCents).replace("US$ ", "US$") : "on quote"}</span>
-                      <span className="text-[13px] text-[#6B7280]">per {product.unit}{product.incoterm ? ` · ${product.incoterm} China` : ""}</span>
+                      <span className="text-[22px] @min-[600px]/workspace:text-[28px] font-extrabold tracking-tight text-heading tabular-nums">{fromCents != null ? usd(fromCents).replace("US$ ", "US$") : "on quote"}</span>
+                    {fromCents != null && <span className="text-[13px] text-slate-600">per {unit}</span>}
                     </div>
-                    <ul className="mt-3 grid grid-cols-1 gap-x-5 gap-y-1.5 text-[13px] text-[#1F2A44] sm:grid-cols-2">
+                    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-[#1F2A44]">
                       <li className="flex items-center gap-2"><Icon d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10" />MOQ {product.moq.toLocaleString()} {product.unit}</li>
-                      <li className="flex items-center gap-2"><Icon d="M3 7h11v8H3zM14 10h4l3 3v2h-7zM7 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM18 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" />Factory quotes {product.incoterm || "its own Incoterm"}</li>
                       <li className="flex items-center gap-2"><Icon d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2" className={product.lead_time_days ? "text-[#15803d]" : "text-[#b45309]"} />Lead time · {product.lead_time_days ? `${product.lead_time_days} days` : "on quote"}</li>
                       {perCarton && <li className="flex items-center gap-2"><Icon d="M4 8h16v12H4zM4 8l2-4h12l2 4M10 12h4" />{perCarton} {product.unit} per carton</li>}
-                      <li className="flex items-center gap-2"><Icon d="M4 12h16M12 4v16" className="text-[#6B7280]" />Samples available</li>
-                      <li className="flex items-center gap-2"><Icon d="M4 13l5 5L20 7" />Inspected before you pay the balance</li>
                     </ul>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
                       {product.slug && <Link href={`/sourcing/${product.slug}`} className="font-semibold text-primary underline-offset-2 hover:underline">View full product page</Link>}
-                      <Link href="/rfq" className="font-semibold text-primary underline-offset-2 hover:underline">Choose a different product</Link>
+                      <Link href="/sourcing" className="font-semibold text-primary underline-offset-2 hover:underline">Change product</Link>
                     </div>
                   </div>
                 </div>
 
                 {(product.specs.length > 0 || features.length > 0 || product.product_size_mm || product.carton_size_mm) && (
-                  <div className="grid grid-cols-1 border-t border-line sm:grid-cols-2">
+              <details className="border-t border-line">
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-heading">Specifications &amp; key features</summary>
+                <div className="grid grid-cols-1 @min-[640px]/workspace:grid-cols-2">
                     <div className="p-5 sm:border-r sm:border-line">
                       <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[.06em] text-[#6B7280]">Specifications</h3>
                       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
@@ -239,7 +224,8 @@ export function RfqForm({
                         </ul>
                       ) : <p className={help}>The factory’s full description is on the product page.</p>}
                     </div>
-                  </div>
+                </div>
+              </details>
                 )}
               </>
             ) : (
@@ -255,12 +241,12 @@ export function RfqForm({
           {/* ---------- Quantity & target ---------- */}
           <section className={card}>
             <h2 className="text-[15px] font-[650] text-heading">Quantity &amp; target price</h2>
-            <p className={`${help} mb-4`}>{product?.tiers.length ? "Published tier pricing is on the right. Enter a target and we negotiate against it." : "Tell us how many you need and the price you are aiming for."}</p>
+            <p className={`${help} mb-4`}>Choose a quantity. Add a target price if you want us to negotiate.</p>
             <div className="grid grid-cols-1 gap-4 @min-[460px]/workspace:grid-cols-2">
               <div>
                 <label htmlFor="qty" className={label}>Quantity ({product?.unit ?? "units"})</label>
                 <div className={`mt-1 flex overflow-hidden rounded-control border bg-white ${below ? "border-[#E0263C]" : "border-[#CBD2DC]"}`}>
-                  <button type="button" aria-label="Decrease quantity" onClick={() => setQty(qty - step)} className="w-11 shrink-0 bg-[#F1F3F7] text-lg text-[#1F2A44] hover:bg-[#e6e9f0]">−</button>
+                  <button type="button" aria-label="Decrease quantity" disabled={qty <= 1} onClick={() => setQty(qty - 1)} className="w-11 shrink-0 bg-[#F1F3F7] text-lg text-[#1F2A44] hover:bg-[#e6e9f0]">−</button>
                   <input
                     id="qty"
                     name="qty"
@@ -271,7 +257,7 @@ export function RfqForm({
                     aria-describedby="qtyhelp"
                     className="h-11 w-full min-w-0 border-0 bg-white text-center text-[16px] font-bold text-heading tabular-nums focus:outline-none"
                   />
-                  <button type="button" aria-label="Increase quantity" onClick={() => setQty(qty + step)} className="w-11 shrink-0 bg-[#F1F3F7] text-lg text-[#1F2A44] hover:bg-[#e6e9f0]">+</button>
+                  <button type="button" aria-label="Increase quantity" onClick={() => setQty(qty + 1)} className="w-11 shrink-0 bg-[#F1F3F7] text-lg text-[#1F2A44] hover:bg-[#e6e9f0]">+</button>
                 </div>
                 <div id="qtyhelp" className={`mt-1 ${below ? "text-[12px] text-[#B91C1C]" : help}`}>
                   {below ? (
@@ -283,8 +269,8 @@ export function RfqForm({
                 {product && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {presets.map((n) => (
-                      <button key={n} type="button" onClick={() => setQty(n)}
-                        className={`h-8 rounded-full border px-3 text-[12px] font-semibold ${qty === n ? "border-primary bg-[#eaf1fc] text-primary" : "border-[#CBD2DC] bg-white text-[#1F2A44] hover:bg-[#F1F3F7]"}`}>
+                      <button key={n} aria-pressed={qty === n} type="button" onClick={() => setQty(n)}
+                        className={`min-h-10 rounded-full border px-3 text-[12px] font-semibold ${qty === n ? "border-primary bg-[#eaf1fc] text-primary" : "border-[#CBD2DC] bg-white text-[#1F2A44] hover:bg-[#F1F3F7]"}`}>
                         {n.toLocaleString()}
                       </button>
                     ))}
@@ -292,7 +278,7 @@ export function RfqForm({
                 )}
               </div>
               <div>
-                <label htmlFor="target" className={label}>Your target price (US$ per {product?.unit ?? "unit"})</label>
+                <label htmlFor="target" className={label}>Target price per {unit} (optional)</label>
                 <div className="relative mt-1">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[#6B7280]">US$</span>
                   <input id="target" name="target" value={targetRaw} onChange={(e) => setTargetRaw(e.target.value)} inputMode="decimal"
@@ -303,16 +289,48 @@ export function RfqForm({
                     ? target * 100 < unitCents
                       ? `${(100 - (target * 100) / unitCents).toFixed(1)}% below the published tier — we negotiate against this.`
                       : "At or above the published tier. You can leave this blank for the best factory price."
-                    : "We negotiate against this. Leave blank to receive the best factory price."}
+                    : "Leave blank for the best available factory price."}
                 </div>
               </div>
             </div>
+            {goods != null && unitCents != null && (
+              <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-teal-50 p-3 text-sm text-teal-900">
+                <span>Goods estimate · {qty.toLocaleString()} × {usd(unitCents)}</span>
+                <strong className="tabular-nums">{usd(goods)}</strong>
+              </div>
+            )}
           </section>
 
-          {/* ---------- Customisation ---------- */}
+          {/* ---------- Tier prices ---------- */}
+          {product && product.tiers.length > 0 && (
+            <section className={`${card} p-0`}>
+              <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                <h2 className="text-[14px] font-[650] text-heading">Published price tiers</h2>
+                {product.incoterm && <span className={`${chip} bg-[#ecfdf3] text-[#15803d]`}>{product.incoterm} China</span>}
+              </div>
+              <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-[#6B7280]">
+                <span>Quantity</span><span>Unit</span><span className="text-right">Min. total</span>
+              </div>
+              {product.tiers.map((t, i) => {
+                const next = product.tiers[i + 1];
+                const on = qty >= t.min_qty && (!next || qty < next.min_qty);
+                return (
+                  <div key={t.min_qty} className={`grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 items-center border-t border-[#edf0f5] px-4 py-2.5 text-[13px] tabular-nums ${on ? "bg-teal-50" : ""}`}>
+                    <span className="font-semibold text-teal-900">{t.min_qty.toLocaleString()}{next ? ` – ${(next.min_qty - 1).toLocaleString()}` : "+"}</span>
+                    <span className="font-bold text-heading">{usd(t.cents)}</span>
+                    <span className="text-right text-slate-600">{usd(t.cents * t.min_qty)}</span>
+                  </div>
+                );
+              })}
+              <p className={`${help} border-t border-[#edf0f5] px-4 py-3`}>
+                Totals use the minimum quantity in each tier. Your estimate uses your selected quantity.
+              </p>
+            </section>
+          )}
+
           <section className={card}>
             <h2 className="text-[15px] font-[650] text-heading">Packaging &amp; customisation</h2>
-            <p className={`${help} mb-4`}>Logo, colours, retail box, inserts, units per carton. The more detail, the tighter the quote.</p>
+            <p className={`${help} mb-4`}>Include colours, logos, box design or units per carton if needed.</p>
             <div className="space-y-4">
               <div>
                 <label htmlFor="spec" className={label}>Requirements</label>
@@ -366,8 +384,8 @@ export function RfqForm({
 
           {/* ---------- Delivery ---------- */}
           <section className={card}>
-            <h2 className="text-[15px] font-[650] text-heading">Where it goes</h2>
-            <p className={`${help} mb-4`}>Pick a port and we fill the country. Each factory quotes its own Incoterm; DDP is your call — duty is paid by our shipping partner inside the shipping price, not charged by Octopus.</p>
+            <h2 className="text-[15px] font-[650] text-heading">Delivery details</h2>
+            <p className={`${help} mb-4`}>Select a port to fill in the country, or choose the destination country yourself.</p>
             <div className="grid grid-cols-1 gap-4 @min-[460px]/workspace:grid-cols-2">
               <div>
                 <label htmlFor="city" className={label}>Destination port or city</label>
@@ -397,7 +415,7 @@ export function RfqForm({
                 <label className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3.5 ${incoterm === "" ? "border-primary bg-[#eaf1fc]" : "border-[#CBD2DC] bg-white"}`}>
                   <input type="radio" name="incoterm" value="" checked={incoterm === ""} onChange={() => setIncoterm("")} className="mt-1" />
                   <span>
-                    <span className="block text-[14px] font-semibold text-heading">As the factory quotes</span>
+                    <span className="block text-[14px] font-semibold text-heading">Factory terms</span>
                     <span className="block text-[12px] leading-[18px] text-[#6B7280]">
                       {product?.incoterm ? `This factory lists ${product.incoterm}. ` : ""}You arrange freight, or add Octopus shipping later.
                     </span>
@@ -406,7 +424,7 @@ export function RfqForm({
                 <label className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3.5 ${incoterm === "DDP" ? "border-primary bg-[#eaf1fc]" : "border-[#CBD2DC] bg-white"}`}>
                   <input type="radio" name="incoterm" value="DDP" checked={incoterm === "DDP"} onChange={() => setIncoterm("DDP")} className="mt-1" />
                   <span>
-                    <span className="block text-[14px] font-semibold text-heading">DDP, delivered duty paid</span>
+                    <span className="block text-[14px] font-semibold text-heading">Delivered duty paid (DDP)</span>
                     <span className="block text-[12px] leading-[18px] text-[#6B7280]">We handle freight, duty and last mile. Landed price shown on the quote.</span>
                   </span>
                 </label>
@@ -416,62 +434,41 @@ export function RfqForm({
         </div>
 
         {/* ---------- Right rail ---------- */}
-        <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
-          {product && product.tiers.length > 0 && (
-            <section className={`${card} p-0`}>
-              <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h2 className="text-[14px] font-[650] text-heading">Published price tiers</h2>
-                {product.incoterm && <span className={`${chip} bg-[#ecfdf3] text-[#15803d]`}>{product.incoterm} China</span>}
-              </div>
-              <div className="grid grid-cols-[1.2fr_1fr_1fr] px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-[#6B7280]">
-                <span>Quantity</span><span>Unit</span><span className="text-right">Total</span>
-              </div>
-              {product.tiers.map((t, i) => {
-                const next = product.tiers[i + 1];
-                const on = qty >= t.min_qty && (!next || qty < next.min_qty);
-                return (
-                  <div key={t.min_qty} className={`grid grid-cols-[1.2fr_1fr_1fr] items-center border-t border-[#edf0f5] px-4 py-2.5 text-[13px] tabular-nums ${on ? "bg-[#eaf1fc]" : ""}`}>
-                    <span className="font-semibold text-heading">{t.min_qty.toLocaleString()}{next ? ` – ${(next.min_qty - 1).toLocaleString()}` : "+"}</span>
-                    <span className="font-bold text-heading">{usd(t.cents)}</span>
-                    <span className="text-right text-[#6B7280]">{usd(t.cents * t.min_qty)}</span>
-                  </div>
-                );
-              })}
-              <p className={`${help} border-t border-[#edf0f5] px-4 py-3`}>
-                {product.tiers.length === 1 ? "Only one tier is published. Larger quantities are quoted; set a target below the tier to negotiate." : "Larger quantities than the top tier are quoted individually."}
-              </p>
-            </section>
-          )}
-
+        <div className="flex min-w-0 flex-col gap-4 @min-[860px]/workspace:sticky @min-[860px]/workspace:top-20 @min-[860px]/workspace:self-start">
           <section className="rounded-card border border-navy bg-navy p-5 text-white">
-            <h2 className="mb-3 text-[14px] font-[650]">Indicative total</h2>
+            <h2 className="mb-3 text-base font-bold">Request summary</h2>
             <div className="space-y-2 text-[13px]">
               <Row k={`Goods${qty ? ` · ${qty.toLocaleString()} ${product?.unit ?? "units"}${unitCents != null ? ` × ${usd(unitCents)}` : ""}` : ""}`} v={goods != null ? usd(goods) : "on quote"} strong />
               {hasTarget && qty > 0 && <Row k="At your target" v={usd(Math.round(target * 100 * qty))} accent />}
-              <Row k="Freight" v="quoted" muted />
+              <Row k="Freight" v="To be quoted" muted />
               <Row k="Duty" v={incoterm === "DDP" ? "on DDP quote" : "not included"} muted />
               <div className="my-1 border-t border-white/20" />
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="font-semibold">30% to lock the order</span>
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <span className="font-semibold">Estimated deposit (30%)</span>
                 <span className="text-[20px] font-extrabold tabular-nums">{goods != null ? usd(Math.round(goods * 0.3)) : "—"}</span>
               </div>
-              <Row k="70% before shipment" v={goods != null ? usd(goods - Math.round(goods * 0.3)) : "—"} />
+              <Row k="Estimated balance (70%)" v={goods != null ? usd(goods - Math.round(goods * 0.3)) : "—"} />
             </div>
+      {state && !state.ok && (
+        <p role="alert" className="mt-2 rounded-control border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[13px] text-[#854D0E]">
+          {state.message}
+        </p>
+      )}
             <button type="submit" disabled={pending || saving}
-              className="mt-4 h-11 w-full rounded-button bg-white text-[14px] font-bold text-navy hover:bg-[#eaf1fc] disabled:opacity-60">
-              {pending ? "Sending…" : "Send request for quote"}
+              className="mt-4 min-h-11 w-full rounded-button bg-white text-[14px] font-bold text-navy hover:bg-[#eaf1fc] disabled:opacity-60">
+              {pending ? "Sending…" : "Send quote request"}
             </button>
-            <p className="mt-2.5 text-[12px] leading-[18px] text-white/75">Goods only, at the published tier price. Your quote confirms the final price. Nothing is charged until you accept a quote.</p>
+            <p className="mt-2.5 text-xs leading-5 text-white/80">No payment now. These estimates cover goods only. Review the final amount and payment terms in your quote.</p>
           </section>
 
           <section className={card}>
             <h2 className="mb-3 text-[14px] font-[650] text-heading">What happens next</h2>
             <ol className="space-y-3 text-[13px] leading-5 text-[#374151]">
               {[
-                <><strong>Within 48 hours</strong> Octopus quotes up to three verified factories against your target.</>,
-                <>You get <strong>one quote</strong> to accept or decline, with a validity date.</>,
-                <>On acceptance we issue a PI. <strong>30%</strong> from your wallet locks the order.</>,
-                <><strong>70%</strong> falls due after QC passes, before the bill of lading.</>,
+                <><strong>Within 48 hours</strong> we’ll check prices with up to three verified factories.</>,
+                <>Review the quote and its expiry date before accepting.</>,
+                <>Acceptance creates an order and a proforma invoice. Pay the deposit separately.</>,
+                <>Pay the balance after quality inspection, before shipment.</>,
               ].map((text, i) => (
                 <li key={i} className="flex gap-3">
                   <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-navy text-[12px] font-bold text-white">{i + 1}</span>
@@ -509,7 +506,7 @@ function SpecRow({ name, value }: { name: string; value: string }) {
 
 function Row({ k, v, strong, muted, accent }: { k: string; v: string; strong?: boolean; muted?: boolean; accent?: boolean }) {
   return (
-    <div className="flex justify-between gap-3">
+    <div className="flex flex-wrap justify-between gap-3">
       <span className="text-white/75">{k}</span>
       <span className={`tabular-nums ${strong ? "font-bold" : ""} ${muted ? "text-white/75" : ""} ${accent ? "font-bold text-[#86efac]" : ""}`}>{v}</span>
     </div>

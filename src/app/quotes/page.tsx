@@ -1,3 +1,4 @@
+import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { historyPhotos } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
@@ -29,7 +30,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   return (
     <Shell>
       {firstParam(sp.review)==="expired" && <p role="alert">This quote is no longer available for acceptance. Check your orders or request an updated offer.</p>}
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-catalogue-title="sourcing" className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Quotes</h1>
         <div className="grow" />
         <ButtonLink href="/orders/approvals">Purchase approvals</ButtonLink>
@@ -37,6 +38,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
           Request a quote
         </ButtonLink>
       </div>
+      <SourcingSteps current="Quote" />
       {!user ? (
         <SignInState what="your quotes" />
       ) : orgIds.length === 0 ? (

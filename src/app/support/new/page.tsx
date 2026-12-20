@@ -1,3 +1,4 @@
+import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { requestPreview } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
@@ -72,12 +73,17 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
       </Shell>
     );
   const pre = context(sp);
+  const paymentRequest = Boolean(firstParam(sp.payment)) && pre.category === "payment" && !firstParam(sp.document);
   const product = await requestPreview(supabase, firstParam(sp.sample) || firstParam(sp.product));
 
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
-      <PageHead title="New ticket" actions={<ButtonLink href="/support">Back</ButtonLink>} />
+      <PageHead sourcing={paymentRequest} title={paymentRequest ? "Request payment instructions" : "New ticket"} actions={<ButtonLink href="/support">Back</ButtonLink>} />
+      {paymentRequest && <>
+        <SourcingSteps current="Payment" />
+        <p className="mb-4 text-sm">This sends a support request. No payment will be taken. Leave card and bank details out of your message.</p>
+      </>}
       <TwoCol
         aside={
           <Card title="Before you open a ticket">

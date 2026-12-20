@@ -1,3 +1,4 @@
+import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { requestPreview } from "@/lib/product-previews";
 import {PurchaseGate} from "@/components/PurchaseControls";
@@ -140,7 +141,7 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-catalogue-title="sourcing" className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">{quote.code}</h1>
         <Chip tone={st.tone}>{st.label}</Chip>
         <Chip tone="grey">
@@ -148,6 +149,7 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
         </Chip>
       </div>
 
+      <SourcingSteps current="Quote" />
       <div className="mt-4 grid workspace-split gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <Card title="Quotation progress">
@@ -213,6 +215,31 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
             </p>
           </Card>
 
+
+        </div>
+
+        <div className="flex flex-col gap-4">
+          {awaiting && <Card title="Order review">
+            {notice && <p role="alert" className="mb-3 text-red-800">The action could not be confirmed. Check Orders and Approvals. If a pending quote changed, the owner must decline the old request before resubmission.</p>}
+            {preview ? <>
+              <dl className="space-y-2 rounded-card bg-navy p-4 text-sm tabular-nums text-white">
+                {([["Goods",goods],["Shipping",preview.shipping],["VAT",preview.vat],["Total",preview.total],["Deposit ("+preview.rate+"%)",preview.deposit],["Remaining balance",preview.total-preview.deposit]] as const).map(([key,cents])=>
+                  <div className={`flex flex-wrap justify-between gap-2 ${key === "Total" ? "border-t border-white/30 pt-3 text-base font-bold" : ""}`} key={key}><dt>{key}</dt><dd className="font-semibold">{money(cents,preview.currency)}</dd></div>)}
+              </dl>
+              <PurchaseGate kind="sourcing" id={quote.id}/>
+              {!preview.auth.direct ? preview.auth.pending ? <Link className="mt-3 block text-primary" href="/orders/approvals">Awaiting owner review · View approvals</Link> :
+              <form data-kyc="order" action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
+                <p>Owner authorization is required for this purchase. Sending a request creates no order or charge.</p>
+                <button name="request" value="yes" className="w-full rounded-button bg-primary p-3 hover:bg-primary-hover font-semibold text-white">Request owner approval</button>
+              </form> :
+              <form data-kyc="order" action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
+                <p>Accepting creates an order and a proforma invoice. It closes other offers for this request. No payment is taken here.</p>
+                <label className="block"><input required type="checkbox" name="agree" value="yes"/> I am authorized to order and accept the <Link className="text-primary underline" target="_blank" href={"/terms?kind=general&v="+encodeURIComponent(preview.terms.version)}>terms (v{preview.terms.version})</Link>.</label>
+                <button className="w-full rounded-button bg-primary p-3 hover:bg-primary-hover font-semibold text-white">{preview.auth.pending?"Approve request and create order":"Accept and create order"}</button>
+              </form>}
+            </> : <p className="text-sm">The final amount or terms could not be confirmed. <Link className="text-primary" href={withParams("/support/new",{quote:quote.code})}>Request a quote review</Link></p>}
+          </Card>}
+
           {awaiting && (
             <Card title="Decline this quote">
               <p className="mb-3 text-[12px] text-[#6B7280]">
@@ -221,30 +248,6 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
               <DeclineForm quoteId={quote.id} code={quote.code} />
             </Card>
           )}
-        </div>
-
-        <div className="flex flex-col gap-4">
-          {awaiting && <Card title="Review and accept">
-            {notice && <p role="alert" className="mb-3 text-red-800">The action could not be confirmed. Check Orders and Approvals. If a pending quote changed, the owner must decline the old request before resubmission.</p>}
-            {preview ? <>
-              <dl className="space-y-2 text-sm">
-                {([["Goods",goods],["Shipping",preview.shipping],["VAT",preview.vat],["Total",preview.total],["Deposit ("+preview.rate+"%)",preview.deposit],["Remaining balance",preview.total-preview.deposit]] as const).map(([key,cents])=>
-                  <div className="flex justify-between gap-2" key={key}><dt>{key}</dt><dd className="font-semibold">{money(cents,preview.currency)}</dd></div>)}
-              </dl>
-              <PurchaseGate kind="sourcing" id={quote.id}/>
-              {!preview.auth.direct ? preview.auth.pending ? <Link className="mt-3 block text-primary" href="/orders/approvals">Awaiting owner review · View approvals</Link> :
-              <form data-kyc="order" action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
-                <p>Owner authorization is required for this purchase. Sending a request creates no order or charge.</p>
-                <button name="request" value="yes" className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">Request owner approval</button>
-              </form> :
-              <form data-kyc="order" action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
-                <p>Accepting creates an order and a proforma invoice and closes the other offers for this RFQ. Payment is separate.</p>
-                <label className="block"><input required type="checkbox" name="agree" value="yes"/> I am authorized to order and accept the <Link className="text-primary underline" target="_blank" href={"/terms?kind=general&v="+encodeURIComponent(preview.terms.version)}>terms (v{preview.terms.version})</Link>.</label>
-                <button className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">{preview.auth.pending?"Approve request and create order":"Accept and create order"}</button>
-              </form>}
-            </> : <p className="text-sm">The final amount or terms could not be confirmed. <Link className="text-primary" href={withParams("/support/new",{quote:quote.code})}>Request a quote review</Link></p>}
-          </Card>}
-
           <Card title="Terms">
             <Facts
               cols={1}
