@@ -4,13 +4,16 @@ import { Shell } from "@/components/shell/Shell";
 import { firstParam } from "@/components/catalogue/parts";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
-import type { PriceTier, ProductDetail } from "@/lib/types";
+import { PRODUCT_SPEC_COLUMNS, type PriceTier, type ProductDetail, type ProductSpec } from "@/lib/types";
 import { draftScope,readFields } from "./drafts";
 import { RfqForm } from "./client";
 
 export const dynamic = "force-dynamic";
 
 type Search = { [key: string]: string | string[] | undefined };
+type ProductColumn = "id" | "slug" | "title" | "image_url" | "description" | "moq" | "unit" | "incoterm" | "hs_code" | "origin_country"
+  | "lead_time_days" | "product_size_mm" | "carton_size_mm" | "qty_per_carton" | "gross_weight" | "net_weight" | "min_price_usd_cents" | "ready_to_ship";
+const PRODUCT_COLUMNS = "id, slug, title, image_url, description, moq, unit, incoterm, hs_code, origin_country, lead_time_days, product_size_mm, carton_size_mm, qty_per_carton, gross_weight, net_weight, min_price_usd_cents, ready_to_ship";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function RfqPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -30,25 +33,33 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
 
   let product: Parameters<typeof RfqForm>[0]["product"] = null;
   if (UUID.test(productParam)) {
-    const [p, t] = await Promise.all([
+    const [p, t, s] = await Promise.all([
       supabase
         .from("products")
-        .select("id, title, image_url, description, moq, unit, incoterm")
+        .select(PRODUCT_COLUMNS)
         .eq("id", productParam)
         .maybeSingle()
-        .returns<Pick<ProductDetail, "id" | "title" | "image_url" | "description" | "moq" | "unit" | "incoterm"> | null>(),
+        .returns<Pick<ProductDetail, ProductColumn> | null>(),
       supabase
         .from("price_tiers")
         .select("min_qty, unit_price_usd_cents")
         .eq("product_id", productParam)
         .order("min_qty", { ascending: true })
         .returns<Pick<PriceTier, "min_qty" | "unit_price_usd_cents">[]>(),
+      supabase
+        .from("product_specs")
+        .select(PRODUCT_SPEC_COLUMNS)
+        .eq("product_id", productParam)
+        .order("sort", { ascending: true })
+        .limit(12)
+        .returns<ProductSpec[]>(),
     ]);
     if (p.error) console.error("[rfq] product lookup failed:", p.error.message);
     if (p.data) {
       product = {
         ...p.data,
         unit: p.data.unit || "pcs",
+        specs: (s.data ?? []).map((x) => ({ name: x.name, value: x.value })),
         tiers: (t.data ?? [])
           .filter((x): x is { min_qty: number; unit_price_usd_cents: number } => x.unit_price_usd_cents != null)
           .map((x) => ({ min_qty: x.min_qty, cents: x.unit_price_usd_cents })),
@@ -60,11 +71,12 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
   const draft=scope ? (await scope.table.select("fields,saved_at").match(scope.key).maybeSingle()).data : null;
   const past = await supabase
     .from("rfqs")
-    .select("destination_country")
-    
+    .select("destination_country, destination_city")
+    .order("created_at", { ascending: false })
     .limit(50)
-    .returns<{ destination_country: string | null }[]>();
+    .returns<{ destination_country: string | null; destination_city: string | null }[]>();
   const countries = [...new Set((past.data ?? []).map((r) => r.destination_country).filter((c): c is string => Boolean(c)))];
+  const ports = [...new Set((past.data ?? []).map((r) => r.destination_city).filter((c): c is string => Boolean(c)))].slice(0, 12);
 
   return (
     <Shell>
@@ -77,6 +89,7 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
         draft={draft ? readFields(draft.fields) : brief} savedAt={draft?.saved_at ?? ""}
         initialQty={null}
         countries={countries}
+        ports={ports}
         idem={randomUUID()}
       />
     </Shell>
