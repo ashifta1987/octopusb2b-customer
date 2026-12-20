@@ -1,5 +1,6 @@
 "use server";
 
+import { quantity, priceCents } from "./numbers";
 import { draftScope,readFields } from "./drafts";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -25,9 +26,10 @@ export type ActionState = { ok: boolean; message: string; field?: string } | nul
 export async function sendRfq(_prev: ActionState, form: FormData): Promise<ActionState> {
   const product = String(form.get("product_id") ?? "").trim();
   const title = String(form.get("title") ?? "").trim();
-  const qty = Number.parseInt(String(form.get("qty") ?? "").replace(/[^\d]/g, ""), 10);
-  const targetRaw = String(form.get("target") ?? "").replace(/[^\d.]/g, "");
-  const target = targetRaw ? Math.round(Number.parseFloat(targetRaw) * 100) : undefined;
+  const qty = quantity(String(form.get("qty") ?? ""));
+  const targetRaw = String(form.get("target") ?? "").trim();
+  const target = priceCents(targetRaw);
+  if (targetRaw && !target) return { ok: false, message: "Enter a positive target price with at most two decimal places.", field: "target" };
   const reference = String(form.get("reference") ?? "").trim();
   if (reference) {
     let url: URL | undefined;
@@ -45,7 +47,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
   const idem = String(form.get("idem") ?? "") || randomUUID();
 
   if (!product && !title) return { ok: false, message: "Say what you need.", field: "title" };
-  if (!(qty >= 1)) return { ok: false, message: "Enter a quantity of at least 1.", field: "qty" };
+  if (!(qty >= 1)) return { ok: false, message: "Enter a whole number of at least 1.", field: "qty" };
   if (!country) return { ok: false, message: "Choose a destination country.", field: "country" };
 
   const supabase = await createClient();
