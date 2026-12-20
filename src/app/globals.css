@@ -298,3 +298,22 @@
   .customer-content .order-lines tbody tr {grid-template-columns:repeat(3,minmax(0,1fr))}
   .customer-content .order-lines tbody td:nth-child(2) {text-align:left}
 }
+
+/* The sourcing detail keeps both the account and the quote cart in one phone toolbar. */
+@media (max-width:639px) {
+  .customer-header[data-compact] {
+    display:flex; flex-wrap:nowrap; gap:2px; padding:8px 5px 8px 60px;
+  }
+  .customer-header[data-compact] :is(.portal-identity,.portal-badge,.portal-search span) {display:none}
+  .customer-header[data-compact] a.portal-search {
+    order:0; flex:0 0 48px; width:48px; margin:0 0 0 auto; justify-content:center;
+    background:transparent; border:none;
+  }
+  .customer-header[data-compact] .portal-search svg {width:19px;height:19px;stroke:#475569}
+  .customer-header[data-compact] details {order:-1}
+  .customer-header[data-compact] details summary {padding-inline:6px}
+  .customer-header[data-compact] details > div {position:absolute;left:0;right:auto;top:100%}
+}
+@media (max-width:349px) {
+  .customer-header[data-compact] details summary {font-size:12px;padding-inline:2px}
+}

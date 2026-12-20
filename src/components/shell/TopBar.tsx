@@ -5,6 +5,7 @@ import { signOut } from "@/app/auth/actions";
 export function TopBar({
   signInHref = "/sign-in",
   uid,
+  compactMobile,
   badge,
   email,
   role,
@@ -13,6 +14,7 @@ export function TopBar({
 }: {
   signInHref?: string;
   uid?:string;
+  compactMobile?: boolean;
   badge?: { label: string; code: string } | null;
   email?: string | null;
   role?: string;
@@ -20,8 +22,18 @@ export function TopBar({
   name?: string | null;
 }) {
   const initials = (name ?? email)?.slice(0, 2).toUpperCase() ?? "—";
+  const logout = (
+    <form action={signOut}>
+      <button
+        type="submit"
+        className="rounded-button border border-line px-2.5 py-1.5 text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
+      >
+        Sign out
+      </button>
+    </form>
+  );
   return (
-    <header className={uid
+    <header data-compact={uid && email && compactMobile ? "" : undefined} className={uid
       ? "customer-header flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5"
       : "flex min-h-16 items-center gap-1 border-b border-line bg-white py-2 pl-16 pr-2 sm:gap-4 sm:pl-20 sm:pr-5"}>
       {uid ? <div className="hidden xl:block whitespace-nowrap text-[13px] font-semibold text-heading">
@@ -72,6 +84,18 @@ export function TopBar({
 
       {uid && <LiveBell key={uid} uid={uid} />}
 
+      {compactMobile && uid && email && (
+        <>
+          <button type="button" aria-label="My account" popoverTarget="mobile-account" className="grid place-items-center sm:hidden">
+            <span className="grid size-9 place-items-center rounded-full bg-blue-50 text-sm font-bold uppercase text-blue-900">{initials}</span>
+          </button>
+          <div id="mobile-account" popover="auto" className="fixed inset-auto top-16 right-2 m-0 w-60 max-w-[94vw] rounded-xl border border-line bg-white p-4 text-sm text-navy shadow-lg sm:hidden">
+            <strong className="block break-words">{name || email}</strong>
+            {badge && <p className="my-2 break-words text-xs text-slate-600">{badge.label} · {badge.code}</p>}
+            {logout}
+          </div>
+        </>
+      )}
       <div className="portal-identity ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
         {email ? (
           <>
@@ -98,14 +122,7 @@ export function TopBar({
               <span className="block max-w-36 truncate font-semibold text-heading">{name ?? email}</span>
               <span className="block text-[11px] text-[#6B7280]">{role ?? "My account"}</span>
             </span>
-            <form action={signOut}>
-              <button
-                type="submit"
-                className="rounded-button border border-line px-2.5 py-1.5 text-[12px] font-semibold text-[#374151] hover:bg-[#F8F9FB]"
-              >
-                Sign out
-              </button>
-            </form>
+            {logout}
           </>
         ) : (
           <Link
