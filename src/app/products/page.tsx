@@ -1,3 +1,4 @@
+import { PRODUCT_PAGE as PAGE_SIZE, HQ_BATCH, productPage, sourcingSeed } from "@/lib/catalogue-page";
 import { cardTitle, orderQuantity } from '@/lib/catalogue-copy';
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
@@ -26,10 +27,11 @@ import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 24;
+
 const PATH = "/sourcing";
 
 const SORTS = {
+  shuffle: { label: "Shuffle" },
   best: { label: "Best match" },
   price: { label: "Lowest price" },
   moq: { label: "Lowest MOQ" },
@@ -78,26 +80,27 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   const category=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawCategory)?rawCategory:"";
   const q = cleanSearch(firstParam(sp.q) ?? "");
   const ready=firstParam(sp.ready)==="1"?"1":undefined;
-  const sortParam = firstParam(sp.sort) ?? "best";
-  const sort: SortKey = Object.hasOwn(SORTS,sortParam) ? (sortParam as SortKey) : "best";
+  const sortParam = firstParam(sp.sort) ?? (q ? "best" : "shuffle");
+  const sort: SortKey = q && sortParam === "shuffle" ? "best" : Object.hasOwn(SORTS,sortParam) ? (sortParam as SortKey) : "best";
   const page = pageParam(sp.page);
   const moqMax = numParam(firstParam(sp.moq), MOQ_STEPS);
   const leadMax = numParam(firstParam(sp.lead), LEAD_STEPS);
 
   const supabase = await createClient();
+  const seed = sort === "shuffle" ? sourcingSeed(firstParam(sp.mix)) : undefined;
 
-  // One RLS-filtered scan produces both the exact total and the requested page.
+  // Use the caller’s RLS-filtered offsets for every batch.
   const client=supabase as unknown as {
     rpc(name:"customer_sourcing_page_v1",args:Record<string,unknown>):PromiseLike<{
       data:{total:number;rows:ProductCard[]}|null;error:{message:string}|null
     }>;
   };
   const [res, facets] = await Promise.all([
-    client.rpc("customer_sourcing_page_v1",{
+    productPage<ProductCard>(page, batch=>client.rpc("customer_sourcing_page_v1",{
       p_words:q.split(" ").filter(Boolean).slice(0,10), p_category:category||null,
       p_ready:!!ready, p_moq:moqMax??null, p_lead:leadMax??null,
-      p_sort:sort, p_offset:Math.min((page-1)*PAGE_SIZE,2147483647)
-    }),
+      p_sort:sort==="shuffle" ? "best" : sort, p_offset:(batch-1)*HQ_BATCH
+    }), item=>item.id, seed),
     getCatalogueFacets(),
   ]);
 
@@ -121,7 +124,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
     ready,
     category,
     q,
-    sort: sort === "best" ? undefined : sort,
+    sort,
+    mix:seed,
     moq: moqMax,
     lead: leadMax,
   };
@@ -194,7 +198,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           defaultValue={sort}
           className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         >
-          {(Object.keys(SORTS) as SortKey[]).map((k) => (
+          {(Object.keys(SORTS) as SortKey[]).filter(k=>!q || k!=="shuffle").map((k) => (
             <option key={k} value={k}>
               {SORTS[k].label}
             </option>
@@ -283,14 +287,14 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           action={{ label: "Request a quote", href: "/rfq" }}
         />
       ) : (
-        <div className="cc-grid mt-4">
+        <div className="cc-grid cc-sourcing-grid mt-4">
           {products.map((p,i) => (
             <article key={p.id} className="cc-card">
               <Link prefetch={false} href={`/sourcing/${p.slug ?? p.id}`} className="cc-main">
                 <div className="cc-photo">
-                  {p.image_url ? <Photo src={p.image_url} alt="" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" /> : "Photo unavailable"}
+                  {p.image_url ? <Photo sizes="(max-width: 600px) 46vw, (max-width: 1024px) 25vw, 16vw" src={p.image_url} alt="" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" /> : "Photo unavailable"}
                 </div>
-                <h2>{cardTitle(p.title)}</h2>
+                <h2 title={p.title}>{cardTitle(p.title)}</h2>
                 <dl className="cc-terms">
                   <div><dt>Price from</dt><dd>{p.min_price_usd_cents != null && p.min_price_usd_cents>0 ? money(p.min_price_usd_cents, "USD") : "On request"}</dd></div>
                   <div><dt>Minimum order</dt><dd>{p.moq ? orderQuantity(p.moq,p.unit) : "On request"}</dd></div>

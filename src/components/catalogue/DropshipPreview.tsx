@@ -1,6 +1,7 @@
+import { PRODUCT_PAGE, productPage } from "@/lib/catalogue-page";
 import { SamplePitch } from "./SamplePitch";
 import { pricedSample } from "./sample-offer";
-import { Availability, ParcelFacts, publicDetails, publicStock } from "./HqFacts";
+import { Availability, ParcelFacts, publicDetails, productStock } from "./HqFacts";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { GuestSample, type SampleOffer } from "./GuestSample";
@@ -24,7 +25,14 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
     return <><h1>Product unavailable</h1>{back}</>;
   }
   const client = await createClient() as unknown as ReadPreview;
-  const {data, error} = await client.rpc("public_sample_offers", {p_id: id ?? null, p_search: q, p_page: page});
+  const read = (batch:number) => client.rpc("public_sample_offers", {p_id: id ?? null, p_search: q, p_page: batch});
+  const {data, error} = id ? await read(1) : await productPage<Card>(page, async batch => {
+    const result = await read(batch);
+    return {
+      data: result.data ? {rows:result.data,total:Number(result.data[0]?.total ?? 0)} : null,
+      error: result.error ? {message:"Preview unavailable"} : null,
+    };
+  }, item=>item.product_id).then(result=>({data:result.data?.rows,error:result.error}));
   if (error || !data) return <><LoadFailed what="The dropshipping preview" />{back}</>;
   if (id) {
     const item = data[0];
@@ -52,7 +60,7 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
       </article>
     </>;
   }
-  const stocks = await publicStock(q,page);
+  const stocks = await productStock(data.map(row=>row.product_id));
   const eligible = (item:Card) => {
     const stock = stocks.get(item.product_id);
     return stock?.samples_available === true && stock.qc_passed !== false && pricedSample(item);
@@ -83,6 +91,6 @@ export async function DropshipPreview({id, q = "", page = 1, country}: {id?: str
         </div>
       </Link>)}
     </div>}
-    {data[0]?.total > 24 && <Pager page={page} pages={Math.ceil(data[0].total/24)} hrefFor={n=>withParams(path,{q,page:n})} />}
+    {data[0]?.total > PRODUCT_PAGE && <Pager page={page} pages={Math.ceil(data[0].total/PRODUCT_PAGE)} hrefFor={n=>withParams(path,{q,page:n})} />}
   </section>;
 }
