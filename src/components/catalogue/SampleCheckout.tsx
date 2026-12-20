@@ -134,7 +134,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
         if (ctl.signal.aborted) return;
         if (!r.ok) {
           setVerification(j.error === "verification");
-          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Verify your company to calculate delivery and continue to payment.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
+          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Verify your account to calculate delivery and continue to payment.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
           setPhase("error"); return;
         }
         const valid=validBreakdown(j,variant,qty,country,quotedPostal);
@@ -327,7 +327,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
           <div className="p-4">
             {phase === "loading" && <div className="space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}</div>}
             {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} {verification
-              ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Verify company</Link>
+              ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Verify account</Link>
               : validPostcode(country, quotedPostal) && <button type="button" onClick={()=>setRefresh(n=>n+1)} className="underline">Retry</button>}{" "}
               <Link href={productHref + "/sample?" + new URLSearchParams({country,variant,qty:String(qty)})} className="font-semibold text-primary">Edit sample</Link></p>}
             {phase === "ready" && q && q.options.length===0 && <p>No live service for this address. Try another destination.</p>}
@@ -382,7 +382,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
         {!sampleSandboxOnly && <section className="mt-4 rounded-lg border border-line bg-white p-3 text-sm">
           <h3 className="font-semibold text-heading">Business verification (KYC)</h3>
           {needsVerification ? <p className="mt-1">Verify your business before paying. Then return here to confirm the delivery cost.</p>
-            : <p className="mt-1">Company verified</p>}
+            : <p className="mt-1">Account verified</p>}
         </section>}
         {!sampleSandboxOnly && !needsVerification && <fieldset disabled={testing || paying} className="mt-3">
           <legend className="text-[12px] font-semibold uppercase tracking-wide text-[#6B7280]">Pay with</legend>

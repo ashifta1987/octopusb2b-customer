@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 type T = Database["public"]["Tables"];
 
-type Org = Pick<T["organizations"]["Row"], "id" | "name" | "registration_no" | "city" | "country" | "website" | "business_type" | "created_at">;
+type Org = Pick<T["organizations"]["Row"], "id" | "name" | "registration_no" | "city" | "country" | "website" | "business_type" | "created_at"> & { account_type?: string | null };
 type Member = Pick<T["org_members"]["Row"], "org_id" | "user_id" | "member_role" | "created_at">;
 type Person = Pick<T["profiles"]["Row"], "id" | "full_name" | "email">;
 type Address = Pick<T["addresses"]["Row"], "id" | "label" | "line1" | "line2" | "city" | "region" | "postal_code" | "country" | "is_default">;
@@ -45,7 +45,7 @@ export default async function SettingsPage() {
 
   // organizations, org_members, profiles and addresses are org-scoped (BRIEF §3B).
   const [orgs, members, addresses, sessions, team, me, interests] = await Promise.all([
-    supabase.from("organizations").select("id, name, registration_no, city, country, website, business_type, created_at").returns<Org[]>(),
+    supabase.from("organizations").select("id, name, registration_no, city, country, website, business_type, created_at, account_type").returns<Org[]>(),
     supabase.from("org_members").select("org_id, user_id, member_role, created_at").returns<Member[]>(),
     supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<Address[]>(),
     rpc(supabase, "my_active_sessions"),
@@ -114,7 +114,7 @@ export default async function SettingsPage() {
       >
         <section id="company" className="scroll-mt-4">
           <Card title="Company details">
-            <div className="mb-3"><ButtonLink href="/verification" primary>Business verification</ButtonLink></div>
+            <div className="mb-3"><ButtonLink href="/verification" primary>Verification (KYC)</ButtonLink></div>
             {canManage ? <>
             {/* Everyone has an account from the moment they sign in, named
                 after them. This form is how that name becomes a registered
@@ -134,8 +134,20 @@ export default async function SettingsPage() {
                 <Field label="Phone" help="Needed before your first order">
                   <input name="phone" type="tel" defaultValue={me.data?.phone??""} className={field} />
                 </Field>
+                <fieldset className="sm:col-span-2">
+                  <legend className="text-[13px] font-medium text-heading">Who is buying?</legend>
+                  <div className="mt-1 grid gap-2 sm:grid-cols-2 text-[13px]">
+                    {[["company", "Company", "A registered business."], ["individual", "Personal", "Buying in your own name, no registered company."]].map(([v, l, h]) => (
+                      <label key={v} className="flex cursor-pointer gap-2 rounded-md border border-line p-3 has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="account_type" value={v} defaultChecked={(org?.account_type ?? "company") === v} className="mt-1" />
+                        <span><span className="block font-medium">{l}</span><span className="block text-[12px] text-[#6B7280]">{h}</span></span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#6B7280]">Can be changed until your verification is submitted.</p>
+                </fieldset>
                 <div className="sm:col-span-2">
-                  <Field label="Registered company name" help="Your own name is fine until you have one">
+                  <Field label="Registered company name — or your full name for a personal account" help="Your own name is fine until you have a registered company">
                     <input name="company" required defaultValue={org?.name ?? ""} className={field} />
                   </Field>
                 </div>
@@ -166,12 +178,13 @@ export default async function SettingsPage() {
               <div className="mt-4 border-t border-line pt-3">
                 <KV
                   rows={[
-                    ["Registration number", org.registration_no ?? "—"],
+                    ["Account type", org.account_type === "individual" ? "Personal" : "Company"],
+                    ["Registration number", org.account_type === "individual" ? "Not applicable (personal account)" : org.registration_no ?? "—"],
                     ["Website", org.website ?? "—"],
                   ]}
                 />
                 <p className="mt-2 text-[11px] text-[#6B7280]">
-                  Registration number and website are set by Support.
+                  Registration number comes from your verification; website is set by Support.
                 </p>
               </div>
             )}
