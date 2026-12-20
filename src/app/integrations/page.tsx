@@ -73,13 +73,13 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           </p>
           <h2 className="text-2xl font-bold text-heading">Octopus Dropship</h2>
           <p className="mt-2 text-sm leading-6 text-slate-700">Choose products, set your prices and send drafts to your Shopify store.</p>
-          <p className="mt-3 text-sm leading-6 text-slate-600">New installs aren’t available yet. Already connected? Open the app in Shopify Admin.</p>
+          <p className="mt-3 text-sm leading-6 text-slate-600">Installation opens at launch. Existing users can open the app in Shopify Admin.</p>
           <Link href="/support/new?topic=channel" className="mt-2 inline-flex items-center py-2 text-sm font-semibold text-blue-800 underline">Get setup help</Link>
         </div>
         <div className="min-w-0">
           <SetupGuide />
           <details className="mt-2 text-sm">
-            <summary className="cursor-pointer font-semibold text-blue-800">Preview the five setup steps</summary>
+            <summary className="cursor-pointer font-semibold text-blue-800">Shopify setup guide</summary>
             <ol className="mt-2 list-decimal space-y-2 pl-5 leading-5">
               <li>Once the app launches, search the Shopify App Store for Octopus Dropship.</li>
               <li>Check the app name, store, permissions and charges before installing. If you can’t find the listing, ask us for help.</li>

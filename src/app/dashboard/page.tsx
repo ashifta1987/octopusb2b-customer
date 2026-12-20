@@ -1,3 +1,4 @@
+import { ExpandableSection } from "@/components/ExpandableSection";
 import {ProductLists} from "@/components/catalogue/Selection";
 import { SampleOrders } from "@/components/SampleOrders";
 import Link from "next/link";
@@ -20,9 +21,7 @@ export const metadata = { title: "My dashboard" };
 const panel =
   "min-w-0 rounded-xl border border-[#dce3ef] bg-white p-5 text-navy";
 const band =
-  "-mx-5 -mt-5 mb-1 flex items-center justify-between gap-3 rounded-t-xl bg-[#142c55] px-5 py-3 text-white";
-const sectionTitle =
-  "flex items-center gap-3 text-lg font-bold tracking-tight text-navy before:h-5 before:w-1 before:rounded-full before:bg-navy";
+  "-mx-5 -mt-5 mb-1 flex items-center justify-between gap-3 rounded-t-xl bg-page px-5 py-3 text-navy border-b border-line";
 const fmt = (v: string | null) =>
   v
     ? new Date(v).toLocaleDateString("en-GB", {
@@ -248,10 +247,9 @@ export default async function Dashboard({
     .map(([k]) => k);
   return (
     <Shell>
-      <div className="mx-auto max-w-[1500px] space-y-4 text-[13px] text-navy">
+      <div className="mx-auto max-w-[1500px] space-y-4 text-sm text-navy">
         <div className="customer-title flex flex-wrap items-center gap-3">
           <div className="mr-auto min-w-0 max-w-full">
-            <p className="mb-2 text-sm">Dashboard</p>
             <h1 className="text-2xl font-bold">My dashboard</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-slate-600">
               <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -302,7 +300,7 @@ export default async function Dashboard({
           </p>
         )}
         <section className="rounded-2xl border border-line bg-white p-4">
-          <h2 className="text-lg font-bold">Next steps for {name(org)}</h2>
+          <h2 className="text-lg font-bold">Next steps</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {(priorities.length?priorities:[
               {label:"Browse products",href:"/sourcing",count:0},
@@ -367,7 +365,7 @@ export default async function Dashboard({
             </p>
           )}
         </section>
-        <h2 className={sectionTitle + " pt-2"}>Account overview</h2>
+        <ExpandableSection title="Account overview">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Lines
             title="Needs your attention"
@@ -456,12 +454,11 @@ export default async function Dashboard({
           />
         </div>
         <p className="text-xs text-slate-600">
-          Current amounts across all dates. Orders and invoices may cover the
-          same purchase. Invoice totals exclude pro formas, receipts and credit
-          notes.
+          All dates. Orders and invoices can overlap. Invoice totals exclude pro formas, receipts and credit notes.
         </p>
-        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
-          <h2 className={sectionTitle + " mr-auto"}>Buying activity</h2>
+        </ExpandableSection>
+        <ExpandableSection title="Buying activity">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex rounded-lg border border-line bg-white p-1 font-semibold">
             {[30, 90, 365].map((n) => (
               <Link
@@ -585,10 +582,8 @@ export default async function Dashboard({
             ]}
           />
         </div>
-        <div className="flex items-center gap-3 border-t border-line pt-6">
-          <h2 className={sectionTitle}>Recent activity</h2>
-          <span className="text-xs text-slate-600">All dates</span>
-        </div>
+        </ExpandableSection>
+        <ExpandableSection title="Recent activity · All dates">
         <div className="grid gap-4 lg:grid-cols-2">
           <Recent
             title="Recent quote requests"
@@ -643,6 +638,7 @@ export default async function Dashboard({
             }))}
           />
         </div>
+        </ExpandableSection>
       </div>
     </Shell>
   );

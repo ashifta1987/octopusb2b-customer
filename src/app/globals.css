@@ -2,7 +2,8 @@
 @import "./catalogue.css";
 
 @theme {
-  --font-sans: var(--portal-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: var(--portal-figtree, Figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-sans);
   --color-navy: #090E36;
   --color-navy-active: #242e60;
   --color-side-text: #e8f0fc;
@@ -10,7 +11,7 @@
   --color-heading: #090E36;
   --color-primary: #090E36;
   --color-primary-hover: #20295a;
-  --color-page: #f5f7fc;
+  --color-page: #f5f9ff;
   --color-line: #E4E7EC;
   --color-danger: #E0263C;
   --radius-card: 10px;
@@ -79,7 +80,7 @@
     padding: 14px 18px;
     margin-bottom: 14px;
   }
-  .customer-content h1.text-heading { letter-spacing: -.02em; }
+  .customer-content h1.text-heading { letter-spacing: -.035em; }
   .customer-content > form:has(input[type="search"]) {
     border: 1px solid var(--color-line);
     border-radius: 12px;
@@ -105,7 +106,7 @@
 }
 
 .customer-content :is(h2,h3) { line-height: 1.4; }
-.customer-content :is(td,th) { font-size: 13px; }
+.customer-content :is(td,th) { font-size: 14px; }
 .customer-content [class*="text-[11px]"] { font-size: 12px; }
 :where(a,button,summary,input,select,textarea):focus-visible { outline: 3px solid #4285ed; outline-offset: 2px; }
 @media(max-width:1023px) {
@@ -120,11 +121,11 @@
   header a[aria-label="Search"] { min-height:40px }
 }
 
-/* Match the Octopus HQ heading panel. Keep forms, status chips and menus independent. */
+/* Shared heading typography. Keep forms, status chips and menus independent. */
 @media screen {
   .customer-content h1:not(.sr-only) {
-    font: 800 clamp(1.55rem, 2.3vw, 2.125rem)/1.1 var(--portal-figtree, Figtree), var(--font-sans);
-    letter-spacing: -.02em;
+    font: 700 clamp(1.55rem, 2.4vw, 2.125rem)/1.12 var(--font-sans);
+    letter-spacing: -.035em;
     overflow-wrap: anywhere;
     color: white;
     background: var(--color-navy);
@@ -147,7 +148,7 @@
   .customer-content .customer-title > div > p,
   .customer-content .customer-title > a:not([class*="rounded"]) {
     color: #d1d1df;
-    font-family: var(--portal-figtree, Figtree), var(--font-sans);
+    font-family: var(--font-sans);
   }
   .customer-content .customer-title:has(+ .customer-intro) {
     margin-bottom: 0;
@@ -161,7 +162,7 @@
     max-width: none;
     background: var(--color-navy);
     color: #d1d1df;
-    font: 400 .9375rem/1.5 var(--portal-figtree, Figtree), var(--font-sans);
+    font: 400 .9375rem/1.5 var(--font-sans);
   }
   .customer-content .customer-title > :is(a,button)[class*="rounded"]:not(:disabled) {
     background: white;
@@ -174,7 +175,7 @@
 }
 
 .customer-rail nav {scrollbar-width:thin;scrollbar-color:#57769d transparent;position:relative}
-.customer-rail a[aria-current] {background:#293568;border-left-color:#9ed5ff}
+.customer-rail a[aria-current] {background:#1254bc;border-left-color:#9ed5ff}
 .customer-rail :focus-visible {outline:2px solid white;outline-offset:-2px}
 .customer-content {overflow-wrap:anywhere}
 .customer-content :is(h2,h3){letter-spacing:-.012em}
@@ -328,7 +329,7 @@
     color:var(--color-heading);
     border:1px solid var(--color-line);
     border-inline-start:5px solid var(--catalogue-title,var(--journey));
-    border-radius:10px;
+    border-radius:14px;
     padding:clamp(14px,1.4vw,20px);
   }
   .customer-content :is(.customer-title,.flex:has(>h1.text-heading)) h1:not(.sr-only),
@@ -339,10 +340,10 @@
   .customer-content .customer-title > div > p,
   .customer-content .customer-title > a:not([class*="rounded"]),
   .customer-content .customer-title > div[class*="text-[#A8C8EB]"] {color:#435673}
-  .customer-content .customer-title:has(+ .customer-intro) {border-radius:10px 10px 0 0;border-bottom:0}
+  .customer-content .customer-title:has(+ .customer-intro) {border-radius:14px 14px 0 0;border-bottom:0}
   .customer-content .customer-title + .customer-intro {
     background:white;color:#425571;border:1px solid var(--color-line);border-top:0;
-    border-inline-start:5px solid var(--catalogue-title,var(--journey));border-radius:0 0 10px 10px;
+    border-inline-start:5px solid var(--catalogue-title,var(--journey));border-radius:0 0 14px 14px;
   }
   .customer-content :is(.customer-title,.flex:has(>h1.text-heading)) :is(a,button).bg-primary:not(:disabled) {
     color:white;background:var(--journey);border-color:var(--journey);
@@ -353,6 +354,34 @@
   @container workspace (min-width:880px) { .customer-content a[href="#checkout-summary"] {display:none} }
 }
 
+/* Use the public site's type scale without resizing dense controls or status badges. */
+@layer base {
+  body { line-height: 1.6; }
+  button, select, input, textarea, option { font-family: inherit; }
+  .font-mono { font-variant-numeric: tabular-nums; }
+}
+@media screen {
+  .customer-content .rounded-card.bg-white.border-line {
+    border-color: #d6e2f1;
+    box-shadow: 0 2px 8px #102f5208;
+  }
+  .customer-content :is(button,a).bg-primary:not(.rounded-card),
+  .customer-content :is(.cc-sample-buy,.cc-sample-pitch a) {
+    border-radius: 40px;
+    font-weight: 640;
+  }
+  .customer-content :is(h2,h3).text-heading { letter-spacing: -.015em; font-weight: 670; }
+
+  .customer-content thead { background: var(--wash, #edf5ff); }
+  .customer-content :is(input,textarea,select).rounded-control { border-radius: 12px; }
+  .customer-content .portal-task { overflow-wrap: anywhere; }
+  .customer-content .portal-task strong { font-weight: 650; letter-spacing: -.01em; }
+}
+
+.portal-section > summary::-webkit-details-marker { display: none; }
+.portal-section > summary h2 > span::before { content: "+"; }
+.portal-section[open] > summary h2 > span::before { content: "−"; }
+.portal-section > summary:hover h2 > span { background: #eaf1fc; }
 /* Shared customer pages and section navigation */
 .customer-content .portal-card-heading {
   border-radius: 10px 10px 0 0;

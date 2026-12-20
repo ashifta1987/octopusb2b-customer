@@ -11,7 +11,7 @@ export default async function SignInPage({searchParams}: {searchParams: Promise<
   const {provider, next} = await searchParams;
   const sample = typeof next === "string" && isSampleCheckout(next.split("?")[0]);
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#eff5fb] px-4 py-6 sm:p-8">
+    <main className="flex min-h-dvh items-center justify-center bg-page px-4 py-6 sm:p-8">
       <SignInForm googleOnly={sample || provider==="google"} sample={sample} />
     </main>
   );

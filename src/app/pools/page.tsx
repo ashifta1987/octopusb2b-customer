@@ -23,10 +23,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
   const head = (
     <>
       <PageHead title="Group buying" actions={<ButtonLink href="/sourcing">Choose a product</ButtonLink>} />
-      <Intro>
-        Buy under a factory minimum by sharing one production run with other buyers, at the pool price. If you need
-        only a handful, the dropship catalogue starts at 1 pc.
-      </Intro>
+      <Intro>Share a production run to order below the factory minimum. For single items, browse dropshipping.</Intro>
     </>
   );
 
