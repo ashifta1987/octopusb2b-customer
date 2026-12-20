@@ -1,4 +1,4 @@
-import { Availability, publicStock, type Stock } from "@/components/catalogue/HqFacts";
+import { Availability, productStock, type Stock } from "@/components/catalogue/HqFacts";
 import { cardTitle } from '@/lib/catalogue-copy';
 import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
 import Form from "next/form";
@@ -181,7 +181,7 @@ async function Catalogue({
   const hrefFor = (p: number) => withParams(PATH, { country, q, category,stock,sort,page: p > 1 ? p : undefined });
 
   const marketLabel = countryName(country);
-  const stockMap = rows.length ? await publicStock(q,page) : new Map<string,Stock>();
+  const stockMap = rows.length ? await productStock(rows.filter(p=>!p.only_for_you).map(p=>p.product_id)) : new Map<string,Stock>();
 
 
   // Live carrier quotes: one parcel per card, priced in a single request
@@ -294,7 +294,8 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
 }) {
   const href = withParams(`${PATH}/${encodeURIComponent(p.product_id)}`, { country });
   const soldOut = p.stock_status === "out" || p.stock_status === "out_of_stock";
-  const chip = soldOut ? { tone: "grey" as const, label: "Out of stock" } : stockChip(p);
+  const held = availability?.qc_passed === false;
+  const chip = held ? {tone:"grey" as const,label:"QC hold"} : soldOut ? { tone: "grey" as const, label: "Out of stock" } : stockChip(p);
   const goods = p.goods_cents ?? unitPriceCents(p);
   const stock = onHand(p);
   const img = imageUrl(p);
@@ -335,15 +336,15 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
         </div>
         {meta && <div className="mt-0.5 truncate text-[11px] text-[#6B7280]">{meta}</div>}
 
-        {!soldOut && <Availability item={availability}/>}
+        {(!soldOut || held) && <Availability item={availability}/>}
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           <Link
-            prefetch={false} href={soldOut?`${href}#profit`:`${href}#store-import`}
+            prefetch={false} href={(soldOut || held)?`${href}#profit`:`${href}#store-import`}
             className="inline-flex min-h-11 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-            {soldOut?"Check margin":"Store import"}
+            {(soldOut || held)?"Check margin":"Store import"}
           </Link>
-          {!soldOut && <Link
+          {!soldOut && !held && availability?.samples_available !== false && <Link
             prefetch={false} href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}
             className="inline-flex min-h-11 items-center justify-center rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[12px] font-semibold text-heading hover:border-navy"
           >

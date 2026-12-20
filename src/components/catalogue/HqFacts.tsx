@@ -26,6 +26,18 @@ export async function publicStock(search:string,page:number) {
   return map;
 }
 
+export async function productStock(ids:string[]) {
+  const map=new Map<string,Stock>();
+  const db=published();
+  const signal=AbortSignal.timeout(5000);
+  for(let i=0;i<ids.length;i+=24) {
+    const {data}=await db.rpc("public_offer_statuses",{p_ids:ids.slice(i,i+24)}).abortSignal(signal);
+    if(Array.isArray(data)) for(const row of data as Stock[]) map.set(row.product_id,row);
+    if(signal.aborted) break;
+  }
+  return map;
+}
+
 export async function publicDetails(id:string) {
   const db=published();
   const signal=AbortSignal.timeout(3500);
@@ -43,7 +55,7 @@ export function Availability({item}:{item?:Stock}) {
   if (!item) return null;
   const labels = [
     [item.own_units==null?"Supplier stock":"Own stock: "+item.own_units.toLocaleString("en-US"),(item.own_units??0)>0],
-    [item.qc_passed==null?"QC unverified":item.qc_passed?"QC passed":"QC failed",item.qc_passed===true],
+    [item.qc_passed==null?"QC pending verification":item.qc_passed?"QC passed":"QC failed",item.qc_passed===true],
     [item.ready_to_ship?"Ready to ship":"Not ready to ship",item.ready_to_ship],
     [item.samples_available?"Samples available":"Samples unavailable",item.samples_available],
   ] as const;

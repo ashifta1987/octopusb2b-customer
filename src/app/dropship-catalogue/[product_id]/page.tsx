@@ -120,7 +120,9 @@ export default async function DropshipProductPage({
   const published = p.onlyForYou ? null : await publicDetails(id);
   const onHand = p.variants.reduce<number | null>((sum, v) => (v.stock == null ? sum : (sum ?? 0) + v.stock), null);
 
+  const held = published?.stock?.qc_passed === false;
   const soldOut = p.stockStatus === "out" || p.stockStatus === "out_of_stock";
+  const sampleAllowed = !soldOut && !held && published?.stock?.samples_available !== false;
   const unitCents = parcelData?.goods_cents ?? null;
   const processingCents = parcelData?.processing_cents ?? null;
   const countryLabel = countryName(country) ?? country;
@@ -176,8 +178,8 @@ export default async function DropshipProductPage({
           <Gallery key={id} images={photos} title={title} />
           <div className={ui.overview}>
             <div className={ui.info}>
-              <span className={soldOut ? ui.out : onHand ? ui.stock : ui.neutral}>
-                {soldOut ? "Out of stock" : onHand != null ? onHand.toLocaleString("en-US") + " available" : "Stock unconfirmed"}
+              <span className={held || soldOut ? ui.out : onHand ? ui.stock : ui.neutral}>
+                {held ? "QC hold" : soldOut ? "Out of stock" : onHand != null ? onHand.toLocaleString("en-US") + " available" : "Stock unconfirmed"}
               </span>
               
               {p.minOrder != null && <span>Min. {p.minOrder} pc</span>}
@@ -191,7 +193,7 @@ export default async function DropshipProductPage({
               {p.variants.length > 1 && <a href="#specifications">{p.variants.length} variants</a>}
             </div>
             <ParcelFacts info={published?.info}/>
-            {!soldOut && <Availability item={published?.stock}/>}
+            {(!soldOut || held) && <Availability item={published?.stock}/>}
             <DestinationPicker current={country} postcode={postcode} options={pickerOptions} />
             <div className={ui.quote}>
               <div><small>Goods per piece</small><strong>{unitCents != null ? usdCents(unitCents) : "—"}</strong><small>Ex-works</small></div>
@@ -206,12 +208,12 @@ export default async function DropshipProductPage({
                 <span className="block text-xs text-slate-600">Photos may show a different colour. Check the option before ordering.</span>
               </p>
             )}
-            {!soldOut && <p className="my-2 text-sm text-slate-600">Samples include an extra fee. Review the full price before checkout.</p>}
+            {sampleAllowed && <p className="my-2 text-sm text-slate-600">Samples include an extra fee. Review the full price before checkout.</p>}
             <div className={ui.actions}>
-              {!soldOut && <a className={ui.primary} href={sampleHref}>Order a sample</a>}
+              {sampleAllowed && <a className={ui.primary} href={sampleHref}>Order a sample</a>}
               <a href="/dropship#listing-guide">Store setup <span aria-hidden>→</span></a>
             </div>
-            {!soldOut&&<div id="store-import" className="scroll-mt-32"><ImportProduct id={id}/></div>}
+            {!soldOut && !held && <div id="store-import" className="scroll-mt-32"><ImportProduct id={id}/></div>}
 
           </div>
         </section>
@@ -314,7 +316,7 @@ export default async function DropshipProductPage({
           <div className="truncate text-[11px] text-[#6B7280]">Landed to {countryLabel}, from</div>
           <div><LiveHeadline published={null} /></div>
         </div>
-        <a className={ui.mobile} href={soldOut ? "#profit" : sampleHref}>{soldOut ? "Check margin" : "Order a sample"}</a>
+        <a className={ui.mobile} href={!sampleAllowed ? "#profit" : sampleHref}>{!sampleAllowed ? "Check margin" : "Order a sample"}</a>
       </div>
       </div>
       </ProductLiveRates>
