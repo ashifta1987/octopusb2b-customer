@@ -127,7 +127,7 @@ export function FreightCalculator(){
       {compact&&<div className={S.summary}><div><b>{where}</b><p>{kg(weight)} · {dims} · {goods[goodsType]}</p></div><button className={S.link} onClick={()=>collapse(false)}>Edit</button></div>}
       <form ref={shipmentForm} className={[S.panel,S.form,compact?S.collapsed:""].join(" ")} onSubmit={check} onChange={clear}>
         <h3>Shipment</h3>
-        <label>Destination<CountryPicker label="Destination" name="country" countries={countries} value={dest} required
+        <label>Destination<CountryPicker shipping label="Destination" name="country" countries={countries} value={dest} required
           onChange={country=>{
             clear();
             setDest(country);

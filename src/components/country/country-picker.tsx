@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "./country-picker.css";
+import { shippingMarkets } from "@/lib/shipping-markets";
 
 export type Countries = readonly (readonly [code: string, name: string])[];
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   clearable?: boolean;
   onChange?: (code: string, search: string) => void;
   postcodeMatches?: (search: string) => string[];
+  shipping?: boolean;
   routes?: ReadonlySet<string>;
 };
 
@@ -79,6 +81,7 @@ export function CountryPicker({
   required,
   clearable,
   onChange,
+  shipping,
   postcodeMatches,
   routes,
 }: Props) {
@@ -96,9 +99,10 @@ export function CountryPicker({
   const selected = countries.find((c) => c[0] === code);
   const open = !!host && !disabled;
   const listId = uid + "-list";
-  const matches = open
+  const destinations = open && shipping && !query.trim() ? shippingMarkets(countries, code) : null;
+  const matches = destinations?.rows ?? (open
     ? countryMatches(countries, query, query.trim() ? postcodeMatches?.(query.trim()) : [code])
-    : [];
+    : []);
   const rows =
     clearable && code && !query && !required
       ? [...matches.slice(0, 1), ["", placeholder] as const, ...matches.slice(1)]
@@ -336,6 +340,7 @@ export function CountryPicker({
                   key={cc}
                   aria-selected={cc === code}
                   data-active={index === active}
+                  data-divider={destinations?.count === index && index > 0 || undefined}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => close(cc)}
                 >

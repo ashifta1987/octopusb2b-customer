@@ -56,7 +56,7 @@ export function DestinationPicker({
   const [pending, startTransition] = useTransition();
 
   const [postcode, setPostcode] = useState(initialPostcode);
-  const countries = [...options].sort((a,b) => Number(b.hasRoutes) - Number(a.hasRoutes))
+  const countries = options
     .map(o => [o.country, o.label] as const);
   const routes = new Set(options.filter(o => o.hasRoutes).map(o => o.country));
 
@@ -88,7 +88,7 @@ export function DestinationPicker({
     <div className="flex w-full min-w-0 flex-wrap items-end gap-2">
       <div className="relative min-w-0 flex-[2_1_220px]">
         <span className="mb-1 block text-[11px] font-semibold text-heading">{label}{pending && " · Loading…"}</span>
-        <CountryPicker label={label} value={current} countries={countries} routes={routes} disabled={pending}
+        <CountryPicker shipping label={label} value={current} countries={countries} routes={routes} disabled={pending}
           postcodeMatches={postcodeCountries} onChange={choose}/>
       </div>
 

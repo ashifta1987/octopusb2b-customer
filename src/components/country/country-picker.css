@@ -209,3 +209,4 @@
     font-size: 15px;
   }
 }
+.ob-country-menu ul li[data-divider="true"] {border-top:2px solid #cbd9ec;margin-top:6px;padding-top:12px}
