@@ -60,6 +60,10 @@ export function PortField({ id, name, defaultValue = "", country, history = [], 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [recent, setRecent] = useState<string[]>([]);
+  const field = useRef<HTMLInputElement>(null);
+  const picked = resolvePort(value);
+  const flagCode = picked?.country ?? (country && !value.trim() ? country : "");
+  const lastCountry = useRef(country);
 
   useEffect(() => {
     const fromHistory = history.map((h) => resolvePort(h)?.code).filter((c): c is string => !!c);
@@ -74,6 +78,22 @@ export function PortField({ id, name, defaultValue = "", country, history = [], 
     return () => form.removeEventListener("reset", reset);
   }, [defaultValue]);
 
+  // Country first, then port: when the country changes, drop a port from
+  // another country and open the list of that country's seaports.
+  useEffect(() => {
+    if (lastCountry.current === country) return;
+    lastCountry.current = country;
+    if (!country) return;
+    const current = resolvePort(value);
+    if (current && current.country !== country) { setValue(""); onChange?.(""); }
+    if (!current || current.country !== country) {
+      setActive(-1);
+      setOpen(true);
+      requestAnimationFrame(() => field.current?.focus({ preventScroll: false }));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [country]);
+
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
@@ -81,8 +101,9 @@ export function PortField({ id, name, defaultValue = "", country, history = [], 
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
 
-  const matches = open ? portMatches(value, { country: country || null, recent, limit: 8 }) : [];
-  const showingRecent = open && !value.trim() && matches.length > 0;
+  const matches = open ? portMatches(value, { country: country || null, recent, limit: value.trim() ? 8 : country ? 14 : 6 }) : [];
+  const browsing = open && !value.trim() && matches.length > 0;
+  const heading = browsing ? (country ? `Ports in ${countryName(country) || country}` : "Recent ports") : "";
 
   function choose(p: Port) {
     setValue(p.name);
@@ -96,19 +117,21 @@ export function PortField({ id, name, defaultValue = "", country, history = [], 
 
   return (
     <div ref={wrap} className="relative">
+      {flagCode && <span className="pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2"><Flag code={flagCode} /></span>}
       <input
+        ref={field}
         id={id}
         name={name}
         value={value}
         required={required}
-        placeholder={placeholder}
         autoComplete="off"
         role="combobox"
         aria-expanded={open && matches.length > 0}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-        className={className}
+        className={`${className} ${flagCode ? "pl-10" : ""}`}
+        placeholder={country && !picked ? `Choose a port in ${countryName(country) || country}` : placeholder}
         onFocus={() => setOpen(true)}
         onChange={(e) => { setValue(e.target.value); setOpen(true); setActive(-1); onChange?.(e.target.value); }}
         onKeyDown={(e) => {
@@ -122,7 +145,7 @@ export function PortField({ id, name, defaultValue = "", country, history = [], 
       {open && matches.length > 0 && (
         <ul id={listId} role="listbox" aria-label="Ports"
           className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-xl border border-[#becfe3] bg-white py-1 shadow-[0_8px_24px_#142c5520]">
-          {showingRecent && <li aria-hidden className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">Recent ports</li>}
+          {browsing && <li aria-hidden className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">{heading}</li>}
           {matches.map((p, i) => (
             <li key={p.code} id={`${listId}-${i}`} role="option" aria-selected={i === active}
               onPointerDown={(e) => { e.preventDefault(); choose(p); }}
@@ -136,7 +159,7 @@ export function PortField({ id, name, defaultValue = "", country, history = [], 
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[#6B7280]"><path d={kindIcon[p.kind]} /></svg>
             </li>
           ))}
-          <li aria-hidden className="px-3 pb-1 pt-1.5 text-[11px] text-[#6B7280]">Not listed? Keep typing — any city is accepted.</li>
+          <li aria-hidden className="px-3 pb-1 pt-1.5 text-[11px] text-[#6B7280]">{country ? "Not listed? Type the port or city — any name is accepted." : "Pick a country first to browse its seaports, or type a port name."}</li>
         </ul>
       )}
     </div>

@@ -367,17 +367,8 @@ export function RfqForm({
           {/* ---------- Delivery ---------- */}
           <section className={card}>
             <h2 className="text-[15px] font-[650] text-heading">Where it goes</h2>
-            <p className={`${help} mb-4`}>Pick a port and we fill the country. Each factory quotes its own Incoterm; DDP is your call — duty is paid by our shipping partner inside the shipping price, not charged by Octopus.</p>
+            <p className={`${help} mb-4`}>Choose the country, then the port. Each factory quotes its own Incoterm; DDP is your call — duty is paid by our shipping partner inside the shipping price, not charged by Octopus.</p>
             <div className="grid grid-cols-1 gap-4 @min-[460px]/workspace:grid-cols-2">
-              <div>
-                <label htmlFor="city" className={label}>Destination port or city</label>
-                <div className="mt-1">
-                  <PortField id="city" name="city" defaultValue={draft.city} country={country} history={ports} className={input}
-                    onChange={touch}
-                    onPick={(p) => { if (p.country !== country) setCountry(p.country); touch(); }} />
-                </div>
-                <div className={`${help} mt-1`}>Seaports, airports and inland terminals worldwide. Recent ports appear first.</div>
-              </div>
               <div>
                 <label htmlFor="country" className={label}>Country</label>
                 <div className="mt-1">
@@ -385,6 +376,15 @@ export function RfqForm({
                     value={country} preferred={countries}
                     onChange={(code) => { setCountry(code); touch(); }} />
                 </div>
+              </div>
+              <div>
+                <label htmlFor="city" className={label}>Destination port or city</label>
+                <div className="mt-1">
+                  <PortField id="city" name="city" defaultValue={draft.city} country={country} history={ports} className={input}
+                    onChange={touch}
+                    onPick={(p) => { if (p.country !== country) setCountry(p.country); touch(); }} />
+                </div>
+                <div className={`${help} mt-1`}>Seaports first, then airports and inland terminals. Recent ports appear at the top.</div>
               </div>
               <div>
                 <label htmlFor="needed_by" className={label}>Needed by</label>
