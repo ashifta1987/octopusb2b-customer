@@ -24,9 +24,12 @@ test("reject mismatches and avoid implicit store selection",()=>{
 });
 
 import { readFileSync } from "node:fs";
-test("Shopify setup offers search while the listing is unavailable and includes local media", () => {
+test("Shopify setup shows coming soon without a dead install link and includes local media", () => {
   const page = readFileSync(new URL("../src/app/integrations/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /https:\/\/apps\.shopify\.com\/search\?q=Octopus%20Dropship/);
+  assert.match(page, /Coming soon to the Shopify App Store/);
+  assert.doesNotMatch(page, /apps\.shopify\.com/);
+  assert.match(page, /<ShopifyAdminLink/);
+  assert.match(page, /Get setup help/);
   assert.doesNotMatch(page, /woocommerce|ds_channel_waitlist|ebay/i);
   const player = readFileSync(new URL("../src/app/integrations/SetupGuide.tsx", import.meta.url), "utf8");
   assert.match(page, /<SetupGuide/);
