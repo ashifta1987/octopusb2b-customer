@@ -59,7 +59,7 @@ export function TopBar({
       <details className={uid ? "relative" : "relative hidden md:block"}>
         <summary className="cursor-pointer list-none whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
         <div className="absolute right-0 top-full z-40 mt-1 w-52 rounded-md border border-blue-200 bg-white p-1 shadow-md">
-          {[["/rfq","Request a quote"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
+          {[["/rfq","Request a quote"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/warehouse/shipment","Request shipment"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
         </div>
       </details>
 

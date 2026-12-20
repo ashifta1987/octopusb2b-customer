@@ -28430,6 +28430,7 @@ export type Database = {
       wh_portal_invoices: { Args: { p_org: string }; Returns: Json }
       wh_portal_proof: { Args: { p_code: string }; Returns: Json }
       wh_portal_returns: { Args: { p_org: string }; Returns: Json }
+      wh_request_shipment: { Args: { p_key: string; p_details: Json }; Returns: Json }
       wh_portal_support: { Args: { p_org: string }; Returns: Json }
       wh_post_inbound: {
         Args: {

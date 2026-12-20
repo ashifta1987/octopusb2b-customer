@@ -49,11 +49,12 @@ export type TrialParcel = NonNullable<NonNullable<ReturnType<typeof productParce
 
 export const isDutyPaid = (incoterm: string | null) => incoterm?.trim().toUpperCase() === "DDP";
 
-const fields = new Set(["country","weightG","lengthCm","widthCm","heightCm","postcode","battery","liquid"]);
+const fields = new Set(["mode","country","weightG","lengthCm","widthCm","heightCm","postcode","battery","liquid"]);
 export function parseTrial(raw: string): (TrialParcel & { postcode?: string }) | null {
   let parcel;
   try { parcel = JSON.parse(raw); } catch { return null; }
   if (!parcel || typeof parcel !== "object" || Array.isArray(parcel) ||
+      (parcel.mode !== undefined && parcel.mode !== "air") ||
       Object.keys(parcel).some(k => !fields.has(k))) return null;
   const { country, weightG, lengthCm, widthCm, heightCm, postcode = "", battery, liquid } = parcel;
   const box = [lengthCm, widthCm, heightCm];

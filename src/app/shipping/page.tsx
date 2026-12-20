@@ -52,6 +52,14 @@ export default async function ShippingGuide() {
       </Intro>
 
       <div className="mt-4 flex max-w-[900px] flex-col gap-4">
+        <Card title="Ship from the warehouse">
+          <p className="text-sm">Request a 3PL shipment for warehouse stock or planned goods. We check the destination, route and fees with you before booking. The live calculator covers individual air parcels only.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <ButtonLink href="/warehouse/shipment" primary>Request shipment</ButtonLink>
+            <ButtonLink href="/shipments#shipping-calculator">Check air parcel rates</ButtonLink>
+            <ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>
+          </div>
+        </Card>
         <Card title="What the catalogue uses today">
           <p className="text-[13px] text-[#374151]">
             Of the sourcing products live right now, <strong>{counts?.exw ?? "—"}</strong> are quoted EXW and{" "}

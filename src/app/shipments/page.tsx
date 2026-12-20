@@ -25,6 +25,8 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">My shipments</h1>
         <div className="grow" />
+        <ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>
+        <ButtonLink href="/warehouse/shipment" primary>Request shipment</ButtonLink>
         <ButtonLink href="/documents">Documents</ButtonLink>
       </div>
       <p className="mt-1 text-[13px] text-[#6B7280]">
