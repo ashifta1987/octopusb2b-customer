@@ -1,3 +1,4 @@
+import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { historyPhotos } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
@@ -52,14 +53,15 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
   return (
     <Shell>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[19px] leading-7 font-bold text-heading">Requests</h1>
+      <div data-catalogue-title={path === "rfq" ? "sourcing" : undefined} className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[19px] leading-7 font-bold text-heading">{path === "rfq" ? "Quote requests" : "Requests"}</h1>
         <div className="grow" />
         <ButtonLink href="/warehouse/shipment" primary={path==="shipment"}>Request shipment</ButtonLink>
         <ButtonLink href="/rfq" primary={path!=="shipment"}>
           New request
         </ButtonLink>
       </div>
+      {path === "rfq" && <SourcingSteps current="Request" />}
       {!user ? (
         <SignInState what="your requests" />
       ) : orgIds.length === 0 ? (

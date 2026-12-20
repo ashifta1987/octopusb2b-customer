@@ -1,3 +1,4 @@
+import { SourcingSteps } from "@/components/SourcingSteps";
 import {Monthly} from "@/components/PurchaseControls";
 import {Shell} from "@/components/shell/Shell";
 import {Card,PageHead,formatDate} from "@/components/detail";
@@ -78,7 +79,8 @@ export default async function Approvals({searchParams}:{searchParams:Promise<{re
  const {user,orgIds}=await getViewer();
  if(!user)redirect("/sign-in?next=/orders/approvals");
  const sp=await searchParams;
- return <Shell><PageHead title="Purchase approvals" actions={<ButtonLink href="/orders">Orders</ButtonLink>}/>
+ return <Shell><PageHead sourcing title="Purchase approvals" actions={<ButtonLink href="/orders">Orders</ButtonLink>}/>
+ <SourcingSteps current="Quote" />
  {(sp.requested||sp.limit||sp.declined)&&<p role="status" className="mb-3 rounded bg-blue-50 p-3 text-sm">{sp.requested?"Request sent for owner review.":sp.limit?"Spending limit saved.":"Request declined."}</p>}
  {!orgIds.length&&<p>Join a company to use purchase approvals.</p>}
  {orgIds.map(org=><Company org={org} key={org} multiple={orgIds.length>1}/>)}</Shell>
