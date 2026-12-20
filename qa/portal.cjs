@@ -23,15 +23,27 @@ const assert = require('node:assert/strict');
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];
       page.on('pageerror',error=>errors.push([error.name,error.message.slice(0,180)]));
-      for(const route of ['sign-in','octo','products','dropship-catalogue','sourcing','dropshipping','turnkey','search','cart','performance']){
+      const protectedRoutes = new Map([
+        ['dropship-catalogue','/dropshipping'],
+        ['dropshipping','/dropshipping'],
+        ['dropshipping?q=cup&token=discard','/dropshipping?q=cup'],
+        ['dropshipping/example-1?country=AE','/dropshipping/example-1?country=AE'],
+        ['account/turnkey/new?project=1-robotic-cafe','/turnkey-projects/new?project_id=1-robotic-cafe'],
+      ]);
+      for(const route of ['sign-in','octo','products','sourcing','turnkey',...protectedRoutes.keys(),'search','cart','performance']){
         const res=await page.goto((process.env.BASE_URL||'https://app.octopusb2b.com')+'/'+route,{waitUntil:'load'});
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
         await page.waitForLoadState('networkidle',{timeout:7000}).catch(()=>{});
         if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
         assert(await page.evaluate(()=>document.styleSheets.length>0&&!document.body.innerText.includes('This page could not be found')&&!document.body.innerText.includes('Application error')),route);
-        if(['products','dropship-catalogue','sourcing','dropshipping','turnkey'].includes(route)){
-          const active=({products:'sourcing','dropship-catalogue':'dropshipping'})[route]||route;
+        if(protectedRoutes.has(route)){
+          const login = new URL(page.url());
+          assert.equal(login.pathname,'/sign-in');
+          assert.deepEqual([...login.searchParams], [['next',protectedRoutes.get(route)]]);
+          assert(await page.locator('input[type=email]').isVisible());
+        }else if(['products','sourcing','turnkey'].includes(route)){
+          const active=route==='products'?'sourcing':route;
           assert.equal(new URL(page.url()).pathname,'/'+active);
           assert.equal(await page.locator('nav[aria-label="Catalogues"] a').count(),3);
           assert.equal(await page.locator('nav[aria-label="Catalogues"] [aria-current=page]').getAttribute('href'),'/'+active);
