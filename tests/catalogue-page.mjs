@@ -24,3 +24,13 @@ test("a failed batch cannot silently shorten the catalogue",async()=>{
   assert.equal(result.data,null);
   assert.equal(result.error.message,"Offline");
 });
+test("seeded browsing covers every eligible ID once and survives page navigation",async()=>{
+ const rows=Array.from({length:271},(_,id)=>({id:String(id)}));
+ const read=async n=>({data:{rows:rows.slice((n-1)*24,n*24),total:rows.length},error:null});
+ const pages=async seed=>(await Promise.all([1,2,3,4,5].map(page=>productPage(page,read,x=>x.id,seed)))).flatMap(r=>r.data.rows);
+ const first=await pages(98765);
+ assert.equal(new Set(first.map(x=>x.id)).size,271);
+ assert.equal(first.length,271);
+ assert.deepEqual(await pages(98765),first);
+ assert.notDeepEqual(await pages(123),first);
+});

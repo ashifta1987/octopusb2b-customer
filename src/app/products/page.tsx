@@ -1,4 +1,4 @@
-import { PRODUCT_PAGE as PAGE_SIZE, HQ_BATCH, productPage } from "@/lib/catalogue-page";
+import { PRODUCT_PAGE as PAGE_SIZE, HQ_BATCH, productPage, sourcingSeed } from "@/lib/catalogue-page";
 import { cardTitle, orderQuantity } from '@/lib/catalogue-copy';
 import Form from "next/form";
 import {ResultMark} from "@/components/catalogue/ResultMark";
@@ -31,6 +31,7 @@ export const dynamic = "force-dynamic";
 const PATH = "/sourcing";
 
 const SORTS = {
+  shuffle: { label: "Shuffle" },
   best: { label: "Best match" },
   price: { label: "Lowest price" },
   moq: { label: "Lowest MOQ" },
@@ -79,13 +80,14 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
   const category=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawCategory)?rawCategory:"";
   const q = cleanSearch(firstParam(sp.q) ?? "");
   const ready=firstParam(sp.ready)==="1"?"1":undefined;
-  const sortParam = firstParam(sp.sort) ?? "best";
-  const sort: SortKey = Object.hasOwn(SORTS,sortParam) ? (sortParam as SortKey) : "best";
+  const sortParam = firstParam(sp.sort) ?? (q ? "best" : "shuffle");
+  const sort: SortKey = q && sortParam === "shuffle" ? "best" : Object.hasOwn(SORTS,sortParam) ? (sortParam as SortKey) : "best";
   const page = pageParam(sp.page);
   const moqMax = numParam(firstParam(sp.moq), MOQ_STEPS);
   const leadMax = numParam(firstParam(sp.lead), LEAD_STEPS);
 
   const supabase = await createClient();
+  const seed = sort === "shuffle" ? sourcingSeed(firstParam(sp.mix)) : undefined;
 
   // Use the caller’s RLS-filtered offsets for every batch.
   const client=supabase as unknown as {
@@ -97,8 +99,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
     productPage<ProductCard>(page, batch=>client.rpc("customer_sourcing_page_v1",{
       p_words:q.split(" ").filter(Boolean).slice(0,10), p_category:category||null,
       p_ready:!!ready, p_moq:moqMax??null, p_lead:leadMax??null,
-      p_sort:sort, p_offset:(batch-1)*HQ_BATCH
-    }), item=>item.id),
+      p_sort:sort==="shuffle" ? "best" : sort, p_offset:(batch-1)*HQ_BATCH
+    }), item=>item.id, seed),
     getCatalogueFacets(),
   ]);
 
@@ -122,7 +124,8 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
     ready,
     category,
     q,
-    sort: sort === "best" ? undefined : sort,
+    sort,
+    mix:seed,
     moq: moqMax,
     lead: leadMax,
   };
@@ -195,7 +198,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
           defaultValue={sort}
           className="h-9 rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         >
-          {(Object.keys(SORTS) as SortKey[]).map((k) => (
+          {(Object.keys(SORTS) as SortKey[]).filter(k=>!q || k!=="shuffle").map((k) => (
             <option key={k} value={k}>
               {SORTS[k].label}
             </option>
