@@ -23,8 +23,23 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
   const [, path, hint] = modes[index];
   return (
     <section className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <OctoBanner title="Hi, I’m Octo!" subtitle="Find products, plan a project or get help with an order." />
+      <OctoBanner title="What are you looking for?" subtitle="Search a catalogue or ask Octo for help with your order." />
       <div className="p-3 sm:p-5">
+        <form action={path} method="get" role="search" aria-label="Search a catalogue"
+          className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-page p-2">
+          <select aria-label="Catalogue" className="min-h-12 w-full rounded-xl border border-line bg-white px-3 font-semibold @min-[640px]/workspace:w-auto"
+            value={index} onChange={e=>setIndex(Number(e.target.value))}>
+            {modes.map(([label],i)=><option key={label} value={i}>{label}</option>)}
+          </select>
+          <input id="catalog-search" aria-label={hint} className="min-h-12 min-w-0 flex-1 rounded-xl bg-white px-3"
+            type="search" name="q" placeholder={hint} maxLength={80} />
+          <button className="min-h-12 w-full rounded-full bg-primary px-6 font-semibold text-white hover:bg-primary-hover @min-[440px]/workspace:w-auto">
+            Search
+          </button>
+        </form>
+        {guest && index === 1 && (
+          <p className="mb-3 text-sm text-slate-600">Explore dropshipping prices. Sign in at checkout.</p>
+        )}
         <div role="group" aria-label="Start a task" className="grid grid-cols-2 gap-2 @min-[760px]/workspace:grid-cols-5">
           {journeys.map(([label, hint, href, icon]) => (
             <Link key={href} href={href} prefetch={false} data-catalogue-title={href === "/dropshipping" ? "dropshipping" : href === "/turnkey" ? "turnkey" : href === "/brand/new" ? undefined : "sourcing"} className="portal-task block min-w-0 group rounded-xl border border-slate-200 bg-slate-50 p-3 text-navy hover:border-indigo-300 hover:bg-indigo-50">
@@ -38,40 +53,6 @@ export default function Finder({ children, guest }: { children: ReactNode; guest
           ))}
         </div>
         {children}
-        <details className="mt-4 border-t border-line pt-3">
-          <summary className="cursor-pointer py-1 text-sm font-semibold text-navy">Search a catalogue</summary>
-          <select aria-label="Catalogue" className="mt-2 rounded-lg border border-line p-2" value={index} onChange={e=>setIndex(Number(e.target.value))}>
-            {modes.map(([label],i)=><option key={label} value={i}>{label}</option>)}
-          </select>
-
-          <form key={path} action={path} method="get" role="search" className="pt-5">
-            <label className="block text-sm font-semibold" htmlFor="catalog-search">
-              Search {modes[index][0]}
-            </label>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-              <input
-                id="catalog-search"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-3"
-                type="search"
-                name="q"
-                placeholder={hint}
-                maxLength={80}
-              />
-              <button className="rounded-lg bg-primary px-8 py-3 font-semibold text-white hover:bg-primary-hover">
-                Search
-              </button>
-            </div>
-            <Link
-              className="mt-3 inline-block py-2 text-sm font-semibold text-primary hover:underline"
-              href={path}
-            >
-              Browse all →
-            </Link>
-            {guest && index === 1 && (
-              <p className="text-sm text-slate-600">Explore dropshipping prices. Sign in at checkout.</p>
-            )}
-          </form>
-        </details>
       </div>
     </section>
   );

@@ -36,7 +36,7 @@ export function TopBar({
     <header data-compact={uid && email && compactMobile ? "" : undefined} className={uid
       ? "customer-header flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5"
       : "flex min-h-16 items-center gap-1 border-b border-line bg-white py-2 pl-16 pr-2 sm:gap-4 sm:pl-20 sm:pr-5"}>
-      {uid ? <div className="hidden xl:block whitespace-nowrap text-[13px] font-semibold text-heading">
+      {uid ? <div className="hidden xl:block whitespace-nowrap text-[15px] font-semibold text-heading">
         Customer portal
       </div> : (
         <Link href="/octo" aria-label="Octopus B2B home" className="flex min-h-12 w-36 min-w-0 items-center sm:w-40">
@@ -49,7 +49,7 @@ export function TopBar({
         href="/search"
         aria-label="Search"
         className={uid
-          ? "portal-search flex min-w-0 w-full order-last lg:order-none lg:flex-1 items-center gap-2 rounded-[9px] border border-line bg-[#F6F7F9] px-2.5 py-2"
+          ? "portal-search flex min-w-0 w-full order-last lg:order-none lg:flex-1 items-center gap-2 rounded-full border border-line bg-page px-2.5 py-2"
           : "ml-auto flex size-12 shrink-0 items-center justify-center gap-2 rounded-lg sm:h-11 sm:w-auto sm:max-w-3xl sm:flex-1 sm:border sm:border-line sm:bg-slate-50 sm:px-3"}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA1AE" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -69,7 +69,7 @@ export function TopBar({
       )}
 
       <details className={uid ? "relative" : "relative hidden md:block"}>
-        <summary className="cursor-pointer list-none whitespace-nowrap rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
+        <summary className="cursor-pointer list-none whitespace-nowrap rounded-full bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
         <div className="absolute right-0 top-full z-40 mt-1 w-52 rounded-md border border-blue-200 bg-white p-1 shadow-md">
           {[["/rfq","Request a quote"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/warehouse/shipment","Request shipment"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} className="block rounded p-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
         </div>

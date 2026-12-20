@@ -79,14 +79,14 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
                   className={[
                     // The 3px accent bar is on every item, transparent when
                     // inactive, so the label never shifts sideways.
-                    "flex items-center gap-2.5 rounded-[8px] border-l-[3px] py-[7px] pr-3 pl-[13px] text-[13px]",
+                    "flex items-center gap-2.5 rounded-[8px] border-l-[3px] py-[7px] pr-3 pl-[13px] text-[15px] font-semibold",
                     on
-                      ? "border-[#4A90E2] bg-primary text-white font-semibold"
+                      ? "border-[#4A90E2] bg-primary text-white"
                       : "border-transparent text-side-text hover:bg-white/[.06]",
                   ].join(" ")}
                 >
                   <Icon name={it.label} color={on ? "#FFFFFF" : "#A8A7C2"} />
-                  <span className="flex-1 truncate">{it.label}</span>
+                  <span className="min-w-0 flex-1 break-words leading-5">{it.label}</span>
 
                   {it.badge && (
                     <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-white">

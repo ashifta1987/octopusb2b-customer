@@ -20,7 +20,7 @@ export const metadata = { title: "My dashboard" };
 const panel =
   "min-w-0 rounded-xl border border-[#dce3ef] bg-white p-5 text-navy";
 const band =
-  "-mx-5 -mt-5 mb-1 flex items-center justify-between gap-3 rounded-t-xl bg-[#142c55] px-5 py-3 text-white";
+  "-mx-5 -mt-5 mb-1 flex items-center justify-between gap-3 rounded-t-xl bg-page px-5 py-3 text-navy border-b border-line";
 const sectionTitle =
   "flex items-center gap-3 text-lg font-bold tracking-tight text-navy before:h-5 before:w-1 before:rounded-full before:bg-navy";
 const fmt = (v: string | null) =>
@@ -248,10 +248,9 @@ export default async function Dashboard({
     .map(([k]) => k);
   return (
     <Shell>
-      <div className="mx-auto max-w-[1500px] space-y-4 text-[13px] text-navy">
+      <div className="mx-auto max-w-[1500px] space-y-4 text-sm text-navy">
         <div className="customer-title flex flex-wrap items-center gap-3">
           <div className="mr-auto min-w-0 max-w-full">
-            <p className="mb-2 text-sm">Dashboard</p>
             <h1 className="text-2xl font-bold">My dashboard</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-slate-600">
               <span className="min-w-0 [overflow-wrap:anywhere]">

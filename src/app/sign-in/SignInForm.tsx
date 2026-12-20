@@ -125,7 +125,7 @@ export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boole
           unoptimized
           className="mx-auto mb-4 h-auto w-52 max-w-full sm:w-56"
         />
-        <h1 id="sign-in-title" className="text-[28px] leading-9 font-bold tracking-tight text-navy">Sign in</h1>
+        <h1 id="sign-in-title" className="text-[28px] leading-9 font-bold tracking-[-.035em] text-navy">Sign in</h1>
         {!sentTo && (
           <p className="mt-2 text-sm text-slate-600">{sample ? "Continue with Google to review your sample, shipping and total. You’ll choose whether to proceed to payment." : googleOnly ? "Continue with Google to return to your selection. Nothing will be submitted automatically." : "New here? Signing in creates a free account."}</p>
         )}
@@ -200,7 +200,7 @@ export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boole
               <button
                 type="submit"
                 disabled={busy !== null || !redirectTo}
-                className="mt-4 flex w-full items-center justify-center min-h-12! rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 flex w-full items-center justify-center min-h-12! rounded-full bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {busy === "email" ? "Sending…" : "Email me a sign-in link"}
               </button>
