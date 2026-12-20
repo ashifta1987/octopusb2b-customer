@@ -26,9 +26,9 @@ export default async function Verification({searchParams}:{searchParams:Promise<
       {companies && <nav className="flex flex-wrap gap-3" aria-label="Select company">
         {companies.map(c=><Link key={c.id} className="rounded border px-3 py-2 text-blue-800 aria-current:bg-blue-50" aria-current={org===c.id ? "page" : undefined} href={"/verification?"+new URLSearchParams({org:c.id,...(sample?{returnTo:sample}:{})})}>{c.name}</Link>)}
       </nav>}
-      {org ? <Centre key={org} org={org} user={user.id} /> :
-        orgIds.length ? <p>{companies?.length ? "Choose a company to view its verification." : "Company list unavailable. Reload or contact support."}</p> :
-        <Link href="/settings" className="text-blue-700">Set up your company first</Link>}
+      {org ? <Centre key={org} org={org} user={user.id} email={user.email ?? ""} /> :
+        orgIds.length ? <p>{companies?.length ? "Choose an account to view verification." : "Account list unavailable. Reload or contact support."}</p> :
+        <Link href="/settings" className="text-blue-700">Set up your account</Link>}
     </main>
   </Shell>;
 }
