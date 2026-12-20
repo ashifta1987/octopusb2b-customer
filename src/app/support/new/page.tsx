@@ -41,6 +41,15 @@ function context(sp: Search) {
     if (v) return { subject: `${label} ${v}`, body: `About ${label.toLowerCase()} ${v}:\n\n`, category: k === "quote" ? "sourcing" : "order" };
   }
   const topic = firstParam(sp.topic);
+  const service = new Map([
+    ["qc","Pre-shipment inspection"],["factory-audit","Factory audit"],
+    ["certification","Product certification review"],["pool","MOQ pool request"],
+  ]).get(topic ?? "");
+  if (service) {
+    const product=(firstParam(sp.product)??"").slice(0,60);
+    const body=[service,product && "Product reference: "+product,"Product and quantity: ","Destination: ","Requirements: "].filter(Boolean).join("\n");
+    return {subject:service,body,category:"sourcing"};
+  }
   if (topic === "pricing") return {subject:"Pricing rule change",body:"Store address:\nRequested pricing changes:\n",category:"dropship"};
   if (topic === "channel") return { subject: "Connect a sales channel", body: "Store address:\n\n", category: "dropship" };
   if (topic === "terms") return { subject: "Question about the terms", body: "", category: "general" };
