@@ -85,7 +85,7 @@ export default async function TurnkeyCatalogue({
 
   return (
     <Shell>
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-catalogue-title="turnkey" className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Business setup</h1>
         <div className="grow" />
         <ButtonLink href="/turnkey-projects">My projects</ButtonLink>

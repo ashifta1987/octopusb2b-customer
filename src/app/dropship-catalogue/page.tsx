@@ -109,7 +109,7 @@ function TestingNotice() {
 function Header({guest}: {guest: boolean}) {
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-catalogue-title="dropshipping" className="flex flex-wrap items-center gap-3">
         <h1 className="text-[19px] leading-7 font-bold text-heading">Dropshipping catalogue</h1>
         {!guest && <>
 
