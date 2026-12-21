@@ -2,30 +2,42 @@
 
 import {readDelivery} from "@/lib/delivery";
 import {submitDelivery} from "@/lib/delivery.server";
-import { revalidatePath } from "next/cache";
-import type { FormState } from "@/components/forms";
+import {getViewer} from "@/lib/viewer";
+import {revalidatePath} from "next/cache";
+import type {FormState} from "@/components/forms";
 
-/** BRIEF §3C join_pool. WRITE — wired, not exercised. Places a wallet hold for the deposit. */
+export type Cost={unit:number;deposit:number;currency:string};
+export async function poolCost(pool:string,qty:number):Promise<Cost|null>{
+  if(!Number.isSafeInteger(qty)||qty<1) return null;
+  const {supabase,user}=await getViewer();
+  if(!user)return null;
+  const rpc=supabase.rpc.bind(supabase) as unknown as (fn:string,args:object)=>PromiseLike<{data:Cost|null;error:unknown}>;
+  const {data,error}=await rpc("customer_pool_cost",{p_pool:pool,p_qty:qty});
+  return !error && data && Number.isSafeInteger(data.unit) && data.unit>0 &&
+    Number.isSafeInteger(data.deposit) && data.deposit>=0 && data.currency ? data : null;
+}
+
 export async function joinPool(_prev: FormState, form: FormData): Promise<FormState> {
-  const pool = String(form.get("pool_id") ?? "");
-  const code = String(form.get("code") ?? "");
-  const qty = Number.parseInt(String(form.get("qty") ?? "").replace(/[^\d]/g, ""), 10);
-  const min = Number(form.get("min") ?? 1);
-  if (!pool) return { ok: false, message: "Pool not found. Refresh the page." };
-  if (!(qty >= 1)) return { ok: false, message: "Enter a quantity." };
-  if (qty < min) return { ok: false, message: `The smallest commitment in this pool is ${min.toLocaleString()}.` };
-  if (form.get("agree") !== "yes") return { ok: false, message: "Tick the box to confirm the hold on your wallet." };
-
+  const pool=String(form.get("pool_id")??"");
+  const code=String(form.get("code")??"");
+  const raw=String(form.get("qty")??"");
+  const qty=Number(raw);
+  const variant=String(form.get("variant")??"").trim();
+  if(!pool || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(qty))return {ok:false,message:"Check the quantity."};
+  if(!variant || variant.length>120)return {ok:false,message:"Enter a product variant."};
   const address=readDelivery(form);
-  if(!address) return {ok:false,message:"Confirm your delivery address first."};
-  const { error } = await submitDelivery("pool",{pool,qty,org:form.get("org"),confirmed:"yes"},address);
-  if (error) {
-    return {
-      ok: false,
-      message: "We could not add your commitment. Check your wallet has credit for the deposit, then try again.",
-    };
+  if(!address)return {ok:false,message:"Confirm your delivery address first."};
+  if(form.get("agree")!=="yes")return {ok:false,message:"Confirm the deposit before joining."};
+  const cost=await poolCost(pool,qty);
+  if(!cost || JSON.stringify(cost)!==form.get("cost"))return {ok:false,message:"The price or availability changed. Refresh and review your deposit."};
+  const {data,error}=await submitDelivery("pool",{pool,qty,variant,cost,org:form.get("org"),confirmed:"yes"},address);
+  if(error || !data?.pledge){
+    const reason=(error as {message?:string})?.message??"";
+    return {ok:false,message:reason.includes("WALLET_INSUFFICIENT")?"Your available wallet balance is too low for this deposit.":
+      reason.includes("ALREADY_PLEDGED")?"You already joined this pool. Refresh to see your commitment.":
+      "Could not confirm your commitment. Refresh to check the pool and wallet before retrying."};
   }
-  revalidatePath(`/pools/${encodeURIComponent(code)}`);
+  revalidatePath("/pools/"+encodeURIComponent(code));
   revalidatePath("/pools");
-  return { ok: true, message: "You are in. The deposit is held on your wallet until the pool fills." };
+  return {ok:true,message:"You joined the pool. Your deposit is in escrow."};
 }

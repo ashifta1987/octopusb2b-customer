@@ -19,12 +19,14 @@ export function ActionForm({
   done,
   requireVerification = false,
   requireDelivery = false,
+  blocked = false,
 }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
   children: React.ReactNode;
   submit: string;
   requireVerification?: boolean;
   requireDelivery?: boolean;
+  blocked?: boolean;
   className?: string;
   /** Rendered instead of the form after a successful submit. */
   done?: React.ReactNode;
@@ -38,7 +40,7 @@ export function ActionForm({
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={pending || (requireDelivery && !confirmed)}
+          disabled={pending || blocked || (requireDelivery && !confirmed)}
           className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? "Sending…" : submit}
