@@ -39,7 +39,7 @@ export async function GET(req: Request) {
     if(response.ok){
       const data=await response.json();
       if(Array.isArray(data?.places)&&data.places.length)
-        return Response.json({places:data.places,area:!!data.area},{headers:{"Cache-Control":"public, s-maxage=86400"}});
+        return Response.json({places:data.places,area:!!data.area,source:data.source},{headers:{"Cache-Control":"public, s-maxage=86400"}});
     }
   } catch { /* Keep the existing independent providers as fallback. */ }
   const results = country === "IN" ? await Promise.all([lookup(country,code,true), lookup(country,code,false)]) :
