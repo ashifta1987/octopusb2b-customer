@@ -10,7 +10,21 @@ import {
 } from "react";
 import s from "./parcel-prices.module.css";
 
+import { ImportPanel } from "./import-panel";
+import {
+  type Declaration,
+  type Rule,
+  emptyDeclaration,
+  declaration,
+  limitMessage,
+  blocked,
+  summary,
+  projection,
+  terms,
+} from "./import-cost";
+
 export type LiveBox = {
+  customs?: Declaration;
   country: string;
   postcode: string;
   weightG: number;
@@ -21,6 +35,7 @@ export type LiveBox = {
   liquid: boolean;
 };
 export type LiveOption = {
+  importRule?: Rule;
   serviceName: string;
   source: string;
   priceMinor: number;
@@ -74,8 +89,11 @@ export function ParcelPrices({
   const [where, setWhere] = useState(initial?.country ?? "");
   const iso = resolve(where, destinations);
   const required = ["AU", "MY", "AR", "PH"].includes(iso);
+  const [draft, update] = useState<Declaration>(emptyDeclaration);
+  const plan = declaration(iso, draft);
   const [pending, wait] = useState(false);
   const [answer, display] = useState<Answer>();
+  const choices = answer?.options.filter((r) => !blocked(plan, r)) ?? [];
   const [note, message] = useState("");
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -96,7 +114,7 @@ export function ParcelPrices({
   }
   async function check(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (controller.current) return;
+    if (controller.current || plan.error) return;
     reset();
     const f = new FormData(e.currentTarget);
     const country = resolve(String(f.get("country")), destinations);
@@ -217,7 +235,12 @@ export function ParcelPrices({
               placeholder="Country or code"
               list={list}
               value={where}
-              onChange={(e) => setWhere(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (resolve(value, destinations) !== iso)
+                  update(emptyDeclaration());
+                setWhere(value);
+              }}
             />
             <datalist id={list}>
               {ordered.map((c) => (
@@ -287,8 +310,9 @@ export function ParcelPrices({
             </label>
           ))}
         </div>
+        <ImportPanel key={iso} country={iso} draft={draft} update={update} />
         <div className={s.action}>
-          <button type="submit" disabled={pending}>
+          <button type="submit" disabled={pending || !!plan.error}>
             {pending ? "Checking live prices…" : "Check live prices"}
           </button>
           <small>
@@ -305,30 +329,59 @@ export function ParcelPrices({
             </strong>{" "}
             · Checked at {answer.time} local time
           </p>
-          {answer.options.map((r, i) => (
-            <div className={s.option} key={i}>
-              <div>
-                <strong>{r.serviceName}</strong>{" "}
-                {i === 0 && <span>Lowest price</span>}
-                <small>
-                  {duration(r)} ·{" "}
-                  {r.dutyTerms === "DDP"
-                    ? "DDP"
-                    : r.dutyTerms === "DAP"
-                      ? "DAP · Duties may apply"
-                      : "Duties unconfirmed"}
-                </small>
-              </div>
-              <b>{usd(r.priceMinor)}</b>
-              {details?.(r, answer.parcel)}
-            </div>
-          ))}
+          {choices.length < answer.options.length && (
+            <p role="status">
+              {answer.options.length - choices.length} service(s) excluded by
+              declared value.{" "}
+              {choices.length
+                ? "Confirm limits with the remaining services."
+                : limitMessage(iso)}
+            </p>
+          )}
+          {plan.error && (
+            <p>Correct the customs details before comparing services.</p>
+          )}
+          {!plan.error &&
+            choices.map((r, i) => {
+              const estimate = projection(plan, r);
+              return (
+                <div className={s.option} key={i}>
+                  <div>
+                    <strong>{r.serviceName}</strong>{" "}
+                    {i === 0 && <span>Lowest freight</span>}
+                    <small>
+                      {duration(r)} · {estimate ? terms(r) : summary(plan, r)}
+                    </small>
+                  </div>
+                  <b>{usd(r.priceMinor)}</b>
+                  {estimate && (
+                    <p className="ob-import-summary">
+                      <strong>
+                        Estimated landed cost {usd(estimate.total)} ·{" "}
+                        {usd(estimate.perUnit)} per unit
+                      </strong>
+                      <small>
+                        Goods {usd(estimate.goods)} + freight{" "}
+                        {usd(r.priceMinor)} + imports {usd(estimate.extra)} ·{" "}
+                        {r.dutyTerms === "DDP"
+                          ? "DDP, no additional import charge"
+                          : "Separate charges assumed. Confirm before payment."}
+                      </small>
+                    </p>
+                  )}
+                  {details?.(r, answer.parcel)}
+                </div>
+              );
+            })}
           <p>
             Final charges depend on carrier acceptance, reweighing, taxes and
             remote area fees.
           </p>
-          {transfer && (
-            <button type="button" onClick={() => transfer(answer.parcel)}>
+          {transfer && !plan.error && choices.length > 0 && (
+            <button
+              type="button"
+              onClick={() => transfer({ ...answer.parcel, customs: draft })}
+            >
               Use parcel in detailed calculator
             </button>
           )}

@@ -1,4 +1,6 @@
 "use client";
+import { ImportPanel } from "@/components/import-panel";
+import { emptyDeclaration, declaration, blocked, summary as importSummary, limitMessage, type Rule } from "@/components/import-cost";
 import {GlobalRates} from "@/components/global-rates";
 import {optionalPostal} from "@/lib/address-policy";
 import {AreaFields} from "@/components/PlaceInput";
@@ -14,7 +16,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 const names=new Intl.DisplayNames(["en"],{type:"region"});
 const countries=destinations.map(code=>[code,names.of(code)??code] as const)
   .sort((a,b)=>a[1].localeCompare(b[1],"en"));
-type Rate={serviceName:string;serviceCode:string;currency:string;priceMinor:number;daysMin?:number|null;daysMax?:number|null;source:string;carrier?:string;cnyMinor?:number;fxDate?:string};
+type Rate={importRule?:Rule;dutyTerms?:string|null;serviceName:string;serviceCode:string;currency:string;priceMinor:number;daysMin?:number|null;daysMax?:number|null;source:string;carrier?:string;cnyMinor?:number;fxDate?:string};
 const staff=false;
 const goods=["General","With battery","Cosmetics","Clothing","Special goods"];
 const money=(n:number,c:string)=>new Intl.NumberFormat("en-US",{style:"currency",currency:c}).format(n/100);
@@ -24,7 +26,7 @@ const S=styles;
 export function FreightCalculator({scope=""}:{scope?:string}){
   const shipmentForm = useRef<HTMLFormElement>(null);
   const active=useRef<AbortController|null>(null);
-  const [rows,setRows]=useState<Rate[]>([]);
+  const [rawRows,setRows]=useState<Rate[]>([]);
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [goodsType,choose]=useState(0);
@@ -48,6 +50,10 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   const weight = Number(weightInput);
   const [box,setBox]=useState([0,0,0]);
   const [value,setValue]=useState(0);
+  const [draft,update]=useState(emptyDeclaration);
+  const plan=declaration(dest,draft);
+  const rows=plan.error?[]:rawRows.filter(r=>!blocked(plan,r));
+  const customsMessage=plan.error||(rawRows.length&&!rows.length&&plan.over?limitMessage(dest):"");
   const [savedAt,stamp]=useState("");
   const weights=referenceWeight(Math.round(weight*1000),box);
   const volume=(weights?.volumeG ?? 0)/1000;
@@ -63,6 +69,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   }
   async function check(e:FormEvent<HTMLFormElement>){
     e.preventDefault();clear();
+    if(plan.error){setMessage(plan.error);return}
     if(!supported){setMessage("Special goods need a shipping review. Include the material and parcel details in your request.");return}
     if(needPost){setMessage("This destination has multiple delivery zones. Add a postcode to check the price.");return}
     const postcode=formatPostal(dest,post);
@@ -89,7 +96,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
         setMessage(result.notes?.some((n:string)=>n.includes("unavailable"))?"Live pricing unavailable. Try again shortly.":"No service matched "+where+". Check the postcode, weight and contents or request a manual review.");
         return;
       }
-      setRows(items);setMarkup(result.markupPct??null);collapse(true);
+      setRows(items);setMarkup(result.markupPct??null);collapse(!plan.zone);
       stamp(new Date().toLocaleString("en-GB",{timeZone:"UTC"})+" UTC");expand(0);
       if(!items.every(o=>o.cnyMinor))setCurrency(false);
     }catch(err){
@@ -107,7 +114,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   const summary=<div className={S.dims}>{[["Actual",kg(weight)],["Volumetric*",kg(volume)],["Reference*",kg((weights?.referenceG ?? 0)/1000)]].map(([title,n])=><div key={title}><small>{title}</small><b>{n}</b></div>)}</div>;
   const note=<p>* Reference only, using {dims} ÷ 5,000 and rounding up to 100 g. The carrier receives actual grams and whole centimetres rounded up. Final weight can vary by service.</p>;
   if(focus){
-    const quote=[focus.serviceName,focus.serviceCode,parcel,savedAt,value>0?"Declared value "+money(Math.round(value*100),"CNY"):"","Shipping estimate "+price(focus),other(focus),transit(focus),"Subject to reweighing, duties and any remote area fees. No booking or payment."].join("\n");
+    const quote=[focus.serviceName,focus.serviceCode,parcel,savedAt,value>0?"Declared value "+money(Math.round(value*100),"CNY"):"","Shipping estimate "+price(focus),other(focus),transit(focus),importSummary(plan,focus),"Subject to reweighing, duties and any remote area fees. No booking or payment."].join("\n");
     return <section className={S.pc}>
       <button className={S.link} onClick={()=>detail(null)}>← Back to results</button>
       <h2>{focus.serviceName}</h2><p>Foshan → {where} · {transit(focus)}</p>
@@ -118,7 +125,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
             <p>Octopus Logistics · {savedAt}</p>
             <div className={S.line}><span>Shipping including service fees</span><b>{price(focus)}</b></div>
             <div className={S.line}><span>Insurance</span><span>Not included</span></div>
-            <div className={S.line}><span>Remote-area fees and duties</span><span>Subject to confirmation</span></div>
+            <div className={S.line}><span>Import estimate</span><span>{importSummary(plan,focus)}</span></div>
             <div className={S.line}><b>Estimated freight</b><b>{price(focus)} {other(focus)}</b></div>
           </div>
           <div className={S.panel}><h3>Service conditions</h3><p>{parcel}</p><p>Availability and final cost depend on the packed dimensions, destination and goods inspection. No payment has been taken.</p></div>
@@ -140,7 +147,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   return <section id="shipping-calculator" className={S.pc}>
     <GlobalRates destinations={destinations} select={(iso, grams, battery, packed) => {
       clear();
-      setDest(iso);
+      setDest(iso);setValue(0);update(packed?.customs??emptyDeclaration());
       setPost(optionalPostal(iso) ? "" : (packed?.postcode ?? postalChoice(scope, iso, "")));
       setArea({city:"",region:""});
       choose(battery ? 1 : packed?.liquid ? 2 : 0);
@@ -158,7 +165,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
         <label>Destination<CountryPicker shipping label="Destination" name="country" countries={countries} value={dest} required
           postcodeMatches={query=>matchPostal(scope,query)} onChange={(country,query)=>{
             clear();
-            setDest(country);
+            setDest(country);setValue(0);update(emptyDeclaration());
             setArea({city:"",region:""});
             const next=optionalPostal(country)?"":postalChoice(scope,country,query);
             setPost(next);
@@ -173,23 +180,25 @@ export function FreightCalculator({scope=""}:{scope?:string}){
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
           <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" value={weightInput} placeholder="1.20" onChange={e=>setWeight(e.target.value)}/></label>
-          <label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>
+          {!plan.zone&&<label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>}
         </div>
+        <ImportPanel key={dest} country={dest} draft={draft} update={d=>{update(d);setMessage("");expand(0)}}/>
         <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" value={box[i]||""} placeholder={n} min="0.1" max="300" step="0.1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
         {volume>0&&<p>Volumetric estimate {kg(volume)} (÷5,000). {weight>0&&(weight>=volume?"Actual weight is higher or equal.":"Volumetric weight is higher.")}</p>}
         {box.some(n=>n>100)&&<div className={S.warn}>Large parcel · Confirm size limits and oversize charges before booking.</div>}
         {value>0&&<p>Insurance requires confirmation. The declared value is recorded in the estimate only.</p>}
-        <button type="submit" disabled={busy} className={S.primary}>{busy?"Checking services…":"Check prices"}</button>
+        <button type="submit" disabled={busy||!!plan.error} className={S.primary}>{busy?"Checking services…":"Check prices"}</button>
       </form>
       <div className={S.stack} aria-live="polite">
         {rows.length===0?<div className={S.panel+" "+S.stack}>
-          <h3>{busy?"Checking prices…":message?"Rate unavailable":needPost?"Postcode needed":"Compare air parcel services"}</h3>
-          <p>{message||(needPost?"Enter the delivery postcode to check available services.":"Enter the packed weight and dimensions to compare delivery times and prices from Foshan.")}</p>
-          {message&&!staff&&<a href={request}>Request a shipment for review</a>}
+          <h3>{busy?"Checking prices…":customsMessage||message?"Rate unavailable":needPost?"Postcode needed":"Compare air parcel services"}</h3>
+          <p>{customsMessage||message||(needPost?"Enter the delivery postcode to check available services.":"Enter the packed weight and dimensions to compare delivery times and prices from Foshan.")}</p>
+          {(customsMessage||message)&&!staff&&<a href={request}>Request a shipment for review</a>}
           {!message&&!busy&&volume>0&&<>{summary}{note}</>}
         </div>:<>
           <div className={S.banner}>{where} · Reference weight {kg(Math.max(weight,volume))} · {weight>=volume?"Actual":"Volumetric"}</div>
           {note}
+          {rows.length<rawRows.length&&<p role="status">Some services exceed the declaration limit. Confirm the remaining services before booking.</p>}
           <div className={S.toolbar}>
             <b>{rows.length} {rows.length===1?"service":"services"} available</b>
             <div className={S.actions}>
@@ -207,14 +216,14 @@ export function FreightCalculator({scope=""}:{scope?:string}){
             <p>Gross margin before other expenses. Prices are grouped by currency. Review and publish rate cards through the existing controls below.</p></>:<>
             {ordered.slice(0,all?undefined:5).map((r,i)=><article key={r.serviceCode+i} className={S.card} data-open={open===i}>
               <div className={S.main}>
-                <div><h3>{r.serviceName}{r.priceMinor===least&&<span className={S.badge}>Cheapest</span>}{speed(r)&&<span className={S.fast}>Fastest</span>}</h3><p>{transit(r)} · {r.serviceCode}</p></div>
+                <div><h3>{r.serviceName}{r.priceMinor===least&&<span className={S.badge}>Cheapest</span>}{speed(r)&&<span className={S.fast}>Fastest</span>}</h3><p>{transit(r)} · {r.serviceCode}</p><p className="ob-import-summary">{importSummary(plan,r)}</p></div>
                 <div className={S.price}><strong>{price(r)}</strong><small>{other(r)}</small></div>
                 <button aria-expanded={open===i} onClick={()=>expand(open===i?-1:i)}>{open===i?"Hide":"Breakdown"}</button>
               </div>
               {open===i&&<div className={S.info}>
                 <div className={S.line}><span>Freight including service fees</span><b>{price(r)}</b></div>
                 <div className={S.line}><b>Shipping estimate</b><b>{price(r)}</b></div>
-                <p>Insurance excluded. Duties and remote-area charges require confirmation.</p>
+                <p>{importSummary(plan,r)}. Insurance excluded. Confirm remote-area fees.</p>
                 <button className={S.link} onClick={()=>detail(r)}>View full quote →</button>
               </div>}
             </article>)}
