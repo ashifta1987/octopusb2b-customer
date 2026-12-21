@@ -1,10 +1,10 @@
-import {OrderDelivery} from "@/components/Delivery";
+import {PoolCheckout} from "./PoolCheckout";
 import {deliveryBook} from "@/lib/delivery.server";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, KV, Muted, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
-import { ActionForm, Field, field } from "@/components/forms";
+
 import { SignInState, NoCompanyState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { money } from "@/lib/status";
@@ -21,7 +21,7 @@ import {
 import { pledgeStatus } from "@/lib/status";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { joinPool } from "./actions";
+
 
 export const dynamic = "force-dynamic";
 
@@ -103,7 +103,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
             </Card>
             <Card title="If it does not fill">
               <p className="text-[12px] leading-5 text-[#6B7280]">
-                The pool expires at the cut-off and the hold is released back to your wallet. Nothing is charged.
+                If the pool expires without filling, your deposit is returned to your wallet.
               </p>
             </Card>
           </>
@@ -138,33 +138,12 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
                 ["Order", myPledge.order_code ?? "—"],
               ]}
             />
-          ) : pool.status !== "open" ? (
+          ) : pool.status !== "open" || Date.parse(pool.deadline_at)<=Date.now() || left<pool.min_pledge ? (
             <Muted>This pool is no longer taking commitments.</Muted>
-          ) : (
-            <>
-              <p className="mb-3 text-[12px] text-[#6B7280]">
-                Wallet credit covering the deposit is held, not charged. It is charged only when the pool fills and the
-                price locks.
-              </p>
-              {org && orgIds.includes(org) ? <ActionForm requireDelivery key={pool.id} action={joinPool} submit="Join the pool">
-                <input type="hidden" name="org" value={org}/>
-                <p className="mb-2 text-sm">The deposit covers your group commitment. Freight is confirmed separately.</p>
-                <OrderDelivery key={pool.id} book={await deliveryBook(org)}>
-                <input type="hidden" name="pool_id" value={pool.id} />
-                <input type="hidden" name="code" value={pool.code} />
-                <input type="hidden" name="min" value={pool.min_pledge} />
-                <div className="grid max-w-[480px] grid-cols-2 gap-3">
-                  <Field label={`Quantity (${unit})`} help={`${left.toLocaleString()} left before the cut-off`}>
-                    <input name="qty" inputMode="numeric" defaultValue={pool.min_pledge} className={field} />
-                  </Field>
-                </div>
-                <label className="mt-3 flex items-center gap-2 text-[12px] text-[#374151]">
-                  <input type="checkbox" name="agree" value="yes" /> Hold the deposit on my wallet until the pool fills or expires.
-                </label>
-                </OrderDelivery>
-              </ActionForm> : <Muted>Select a company to join.</Muted>}
-            </>
-          )}
+          ) : org && orgIds.includes(org) ? (
+            <PoolCheckout key={pool.id} pool={pool.id} code={pool.code} org={org} unit={unit}
+              minimum={pool.min_pledge} left={left} book={await deliveryBook(org)}/>
+          ) : <Muted>Select a company to join.</Muted>}
         </Card>
 
         <Card title="Who is in">
