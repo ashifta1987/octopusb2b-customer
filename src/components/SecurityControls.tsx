@@ -1,8 +1,9 @@
 "use client";
+import { recordBrowser } from "@/lib/record-browser";
 import {useState,useEffect} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {workspace} from "@/lib/customer-workspace";
-import {destination,snapshot} from "@/lib/account-security";
+import {destination} from "@/lib/account-security";
 
 const button="rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
 export function SecurityControls({verify=false,others=false}:{verify?:boolean;others?:boolean}){
@@ -50,7 +51,7 @@ export function SecurityControls({verify=false,others=false}:{verify?:boolean;ot
       const {error}=await auth.mfa.challengeAndVerify({factorId,code});
       if(error){setError("Verification failed. Use a fresh six-digit code and try again.");return}
       if(action==="verify"){
-        const saved=await snapshot(client,true);
+        const saved=await recordBrowser();
         if(!saved){setError("Couldn’t confirm your session. Please sign in again.");return}
         const pending=await workspace(client,"invitations");
         if(pending.data?.length){window.location.replace("/account/invitations");return;}
