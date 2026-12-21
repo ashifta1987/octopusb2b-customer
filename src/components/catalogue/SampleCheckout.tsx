@@ -51,7 +51,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const preset = addresses.find((a) => a.country === initialCountry && a.is_default) ?? addresses.find((a) => a.country === initialCountry) ?? null;
   // Memory: the last sample order's recipient (and, for the same country, its
   // address) is filled in and shown as a card; the merchant can edit anything.
-  const mem = remembered?.address ? remembered : null;
+  const mem = !sampleSandboxOnly && remembered?.address ? remembered : null;
   const [addr, setAddr] = useState({
     name: remembered?.name || companyName, phone: remembered?.phone || "",
     line1: mem?.address?.line1 ?? preset?.line1 ?? "", line2: mem?.address?.line2 ?? preset?.line2 ?? "", city: mem?.address?.city ?? preset?.city ?? "",
@@ -110,7 +110,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
     const ctl = new AbortController();
     setPhase("loading"); setQ(null); setErr(""); setVerification(false); setReviewed("");
     if (!validPostcode(country, quotedPostal)) {
-      setErr(quotedPostal ? "Check the postcode for this destination." : "Enter a postcode in your shipping address to see delivery options.");
+      setErr(quotedPostal ? "Check the postcode for this destination." : "Enter a postcode to see delivery options.");
       setPhase("error");
       return;
     }
@@ -169,7 +169,9 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const mode: PayMode = sampleSandboxOnly ? "sandbox" : payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
   const postcodeOk = validPostcode(country, postal);
   const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim()) && postcodeOk;
-  const ready = phase==="ready" && !!q?.quoteId && !!chosen && addressOk && (mode !== "sandbox" || sandbox) &&
+  // The sandbox receives a destination and a quote, never recipient details.
+  const deliveryReady = mode === "sandbox" ? sandbox && postcodeOk : addressOk;
+  const ready = phase==="ready" && !!q?.quoteId && !!chosen && deliveryReady &&
     postal===quotedPostal && (q.postcode ?? "")===postal && !paying;
   const canPay = ready && (mode === "online" ? onlinePayments : mode==="wallet" && walletCovers);
   // Keep wallet retry keys unchanged. Never reuse another buyer's sandbox session.
@@ -286,9 +288,9 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
         <section ref={addressForm} aria-labelledby="shipping-heading" className="scroll-mt-16 rounded-card border border-line bg-white">
           <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
             <div>
-              <h2 id="shipping-heading" className="text-[15px] font-bold text-heading">Shipping address</h2>
+              <h2 id="shipping-heading" className="text-[15px] font-bold text-heading">{mode === "sandbox" ? "Delivery destination" : "Shipping address"}</h2>
               <p className="text-[12px] text-[#6B7280]">
-                {mode === "sandbox" ? "Use test details. Only the country and postcode are used to calculate delivery."
+                {mode === "sandbox" ? "Check the destination for your test rate. No street address is needed."
                   : mem ? `Remembered from your last sample order (${mem.orderNumber}).` : preset ? "Prefilled from your saved company address — change anything you need." : "Where the sample should be delivered."}
               </p>
             </div>
@@ -300,7 +302,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
             <div className="px-4 py-3">{addressSummary}</div>
           ) : (
             <div className="grid gap-3 p-4 sm:grid-cols-2">
-              {addressFields.map(([key, label, autocomplete, max, required]) => (
+              {addressFields.filter(([key]) => mode !== "sandbox" || key === "postalCode").map(([key, label, autocomplete, max, required]) => (
                 <label key={key} className={`block min-w-0 text-[13px] font-semibold text-heading ${key === "line1" || key === "line2" ? "sm:col-span-2" : ""}`}>
                   {label}{!required && <span className="font-normal text-slate-600"> (optional)</span>}
                   <input className={`${field} scroll-mt-28`} type={key === "phone" ? "tel" : "text"}
@@ -313,7 +315,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
                     }} />
                 </label>
               ))}
-              <label className="min-w-0 text-[13px] font-semibold text-heading">Country
+              <label className={`min-w-0 text-[13px] font-semibold text-heading ${mode === "sandbox" ? "order-first" : ""}`}>Country
                 <span className="mt-1 block">
                   <CountryField shipping label="Country" codes={destinations} value={country} onChange={changeCountry} required/>
                 </span>
@@ -376,7 +378,11 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
           </dl>
         ) : <p className="mt-2 text-[13px] text-[#6B7280]">{phase === "loading" ? "Checking price…" : "Get a delivery quote to confirm your total."}</p>}
-        <section className="mt-3 border-t border-[#BFD3EE] pt-3">
+        {mode === "sandbox" ? (
+          <p className="mt-3 border-t border-[#BFD3EE] pt-3 text-sm">
+            Test destination · {countryLabel} {postal}
+          </p>
+        ) : <section className="mt-3 border-t border-[#BFD3EE] pt-3">
           <div className="mb-1 flex items-center justify-between gap-2">
             <h3 className="text-[13px] font-bold text-heading">Ship to</h3>
             <button type="button" onClick={editAddress} disabled={testing || paying}
@@ -389,7 +395,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
               {!postcodeOk ? "Enter a valid postcode for this destination." : "Enter the recipient name, street address and city to continue."}
             </p>
           )}
-        </section>
+        </section>}
         {!sampleSandboxOnly && <section className="mt-4 rounded-lg border border-line bg-white p-3 text-sm">
           <h3 className="font-semibold text-heading">Business verification (KYC)</h3>
           {needsVerification ? <p className="mt-1">Verify your business before paying. Then return here to confirm the delivery cost.</p>

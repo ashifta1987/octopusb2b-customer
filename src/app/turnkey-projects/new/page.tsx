@@ -6,7 +6,6 @@ import { Breadcrumb, Card, KV, PageHead, TwoCol } from "@/components/detail";
 import { Field, area, field } from "@/components/forms";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
-import Link from "next/link";
 import { publicMediaUrl } from "@/lib/media";
 import { EnquiryForm, ProjectPicker } from "./EnquiryForm";
 import { codes, tomorrow } from "./options";
@@ -59,17 +58,12 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                 Review the deposit, balance and delivery schedule in your supplier quote before accepting.
               </p>
             </Card>
-            <Card title="Your projects">
-              <Link href="/turnkey-projects" className="text-[12px] font-semibold text-primary">
-                View my projects
-              </Link>
-            </Card>
           </>
         }
       >
         <Card>
           <EnquiryForm>
-            <p className="journey-note mb-4">We’ll confirm the consultation fee before work begins. No payment is taken here.</p>
+            <p className="journey-note mb-4">No payment when you enquire. We’ll confirm the consultation fee before work begins.</p>
             <h2 className="mb-2 text-[14px] font-[650] text-heading">Your project</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
@@ -83,11 +77,11 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
               <Field label="Country">
                 <CountryField name="country" label="Country" codes={codes} required />
               </Field>
-              <Field label="Floor area (m², optional)">
-                <input name="area" type="number" min="0" max="1000000" step="any" inputMode="decimal" className={field} />
-              </Field>
               <Field label="Target opening date">
                 <input name="open_on" type="date" min={tomorrow()} required className={field} />
+              </Field>
+              <Field label="Estimated budget (US$)">
+                <input name="budget" type="number" min="0.01" step="0.01" inputMode="decimal" required className={field} />
               </Field>
               <div className="sm:col-span-2">
                 <Field label="What you want included" help="Required, 20 to 3,500 characters">
@@ -96,10 +90,13 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
               </div>
             </div>
 
-            <h2 className="mb-2 mt-5 text-[14px] font-[650] text-heading">Budget</h2>
+            <p className="mt-3 text-sm text-slate-600">Suppliers quote EXW or FOB unless you select other delivery terms below.</p>
+            <details className="mt-2 rounded-lg border border-line p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-primary">Delivery terms and site details (optional)</summary>
+            <p className="mt-2 mb-3 text-xs text-slate-600">You can share floor plans and photos later.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Estimated budget (US$)" help="Your estimate helps us select suitable equipment.">
-                <input name="budget" type="number" min="0.01" step="0.01" inputMode="decimal" required className={field} />
+              <Field label="Floor area (m²)">
+                <input name="area" type="number" min="0.01" max="1000000" step="any" inputMode="decimal" className={field} />
               </Field>
               <Field label="Delivery terms">
                 <select name="terms" className={field}>
@@ -111,12 +108,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                 </select>
               </Field>
             </div>
-            <details className="mt-4 rounded-lg border border-line p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-primary">Site utilities (optional)</summary>
-            <p className="mb-2 text-[12px] text-[#6B7280]">
-              Your team will ask for floor plans and photos after you send your enquiry.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Power supply">
                 <input name="power" maxLength={180} placeholder="e.g. 380V 3-phase" className={field} />
               </Field>
