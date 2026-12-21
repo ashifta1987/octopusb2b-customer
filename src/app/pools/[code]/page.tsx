@@ -1,3 +1,4 @@
+import { MembershipNotice, blockedByMembership } from "@/components/WebsiteMembership";
 import {PoolCheckout} from "./PoolCheckout";
 import {deliveryBook} from "@/lib/delivery.server";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
@@ -66,6 +67,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
     if (r.error) console.error(`[pool] ${n} failed:`, r.error.message);
   }
 
+  const locked = await blockedByMembership("pools");
   const org=orgIds.length===1 ? orgIds[0] : (await supabase.rpc("my_org_id")).data;
   const st = poolState(pool);
   const left = Math.max(0, pool.target_qty - pool.filled_qty);
@@ -140,7 +142,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
             />
           ) : pool.status !== "open" || Date.parse(pool.deadline_at)<=Date.now() || left<pool.min_pledge ? (
             <Muted>This pool is no longer taking commitments.</Muted>
-          ) : org && orgIds.includes(org) ? (
+          ) : locked ? <MembershipNotice feature="pools"/> : org && orgIds.includes(org) ? (
             <PoolCheckout key={pool.id} pool={pool.id} code={pool.code} org={org} unit={unit}
               minimum={pool.min_pledge} left={left} book={await deliveryBook(org)}/>
           ) : <Muted>Select a company to join.</Muted>}

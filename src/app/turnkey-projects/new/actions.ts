@@ -56,6 +56,7 @@ export async function submitEnquiry(_prev: FormState, form: FormData): Promise<F
     p_target_open_on: open,
   });
   if (error) {
+    if (error.message.includes("MEMBERSHIP_LIMIT")) return {ok:false,message:"No requests remaining. Open Plan to check your membership."};
     console.error("[turnkey-new] tk_submit_enquiry failed:", error.message);
     return { ok: false, message: "We could not send the enquiry. Check My projects before retrying." };
   }

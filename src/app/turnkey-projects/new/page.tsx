@@ -1,3 +1,4 @@
+import { MembershipNotice, blockedByMembership } from "@/components/WebsiteMembership";
 import { CommerceSteps } from "@/components/CommerceSteps";
 import { CountryField } from "@/components/country";
 import { Shell } from "@/components/shell/Shell";
@@ -29,6 +30,7 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
       </Shell>
     );
 
+  if (await blockedByMembership("turnkey")) return <Shell><MembershipNotice feature="turnkey"/></Shell>;
   // Public read, PK project_id. Project previews only — never a budget.
   const { data: catalogue } = await supabase
     .from("turnkey_projects")
