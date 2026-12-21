@@ -85,7 +85,9 @@ export function PlaceInput({country:raw,kind,city,region,change,...props}:Props)
   }
   setOpen(false);setActive(-1);
  }
- const shown=open&&!!options.length;
+ // An already completed city must not cover checkout actions on small screens.
+ const exact=isCity&&options.length===1&&value===options[0][0]&&region===options[0][1];
+ const shown=open&&!!options.length&&!exact;
  return <span style={{position:"relative",display:"block",minWidth:0,width:"100%"}}>
   <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={shown} aria-controls={shown?id:undefined}
    aria-activedescendant={shown&&options[active]?id+"-"+active:undefined}
