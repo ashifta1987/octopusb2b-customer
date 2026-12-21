@@ -60,7 +60,7 @@ const loadPage = cache(async (id: string, wantedCountry: string | undefined, wan
     fallback: "GB",
   });
   const memoryScope=user && orgIds.length===1 ? user.id+":"+orgIds[0] : "";
-  const postcode = cleanPostcode(wantedPostcode ?? scopedPostcode(jar.get(POSTCODE_COOKIE)?.value,memoryScope,country));
+  const postcode = cleanPostcode(wantedPostcode ?? scopedPostcode(jar.get(POSTCODE_COOKIE)?.value,memoryScope,country ?? ""));
 
   const { data, error } = await customerProducts(supabase, { p_id: id });
   if (error) console.error("[dropship-product] customer_product_browser failed:", error.message);
