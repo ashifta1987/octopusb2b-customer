@@ -71,6 +71,35 @@ module.exports = async (page, width, define) => {
   await page.locator("summary").filter({hasText:"Customisation"}).click();
   assert(await page.locator("#spec").isVisible());
   await fit("RFQ");
+  // This form is mounted locally with a stub action. No files leave the browser.
+  const upload = page.locator("#rfq-files");
+  const fileStatus = page.locator("#file-note");
+  const png = {name:"drawing-"+"x".repeat(130)+".png", mimeType:"image/png",
+    buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64")};
+  const clearFiles = page.getByRole("button",{name:"Clear files"});
+  const sendQuote = page.getByRole("button",{name:"Send quote request"});
+  await upload.setInputFiles(png);
+  await fileStatus.filter({hasText:png.name}).waitFor();
+  assert(await page.getByText("Replace files",{exact:true}).isVisible());
+  assert(await clearFiles.isVisible());
+  await fit("RFQ long filename");
+  const disclosure = page.locator("summary").filter({hasText:"Customisation"});
+  await disclosure.click();
+  assert((await disclosure.innerText()).includes("1 file selected"));
+  await disclosure.click();
+  await upload.setInputFiles(Array(5).fill(png));
+  await fileStatus.filter({hasText:"up to four files"}).waitFor();
+  assert(await sendQuote.isDisabled());
+  await upload.setInputFiles([{...png,name:"first.png"},{...png,name:"second.png"}]);
+  await fileStatus.filter({hasText:"2 files selected"}).waitFor();
+  assert(await sendQuote.isEnabled());
+  await fit("RFQ replacement");
+  await clearFiles.click();
+  await clearFiles.waitFor({state:"detached"});
+  assert.equal(await upload.inputValue(),"");
+  assert.equal(await fileStatus.textContent(),"");
+  assert.equal(await page.locator("#qty").inputValue(),"25");
+  console.log("RFQ attachment selection, replacement and clearing passed",width);
   await mount('h(modules.turnkey.ProjectPicker,{preset:"cafe",projects:[{project_id:"cafe",title:"Cafe",category:"Food"}],className:"w-full"})');
   await page.getByRole("button",{name:"Rename project"}).waitFor();
   assert.equal(await page.locator('[name=title]').inputValue(),"Cafe");
