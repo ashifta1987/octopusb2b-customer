@@ -7,6 +7,10 @@
  */
 export const COUNTRY_COOKIE = "ds_country";
 export const POSTCODE_COOKIE = "ds_postcode";
+export function scopedPostcode(raw:string|undefined,scope:string,country:string) {
+  const [owner,market,code]=raw?.split("|")??[];
+  return scope && owner===scope && market===country ? cleanPostcode(code) : "";
+}
 export const DEFAULT_COUNTRY = "GB";
 
 /** One year, in seconds. */

@@ -1,3 +1,5 @@
+import {OrderDelivery} from "@/components/Delivery";
+import {deliveryBook} from "@/lib/delivery.server";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip } from "@/components/catalogue/parts";
@@ -64,6 +66,7 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
     if (r.error) console.error(`[pool] ${n} failed:`, r.error.message);
   }
 
+  const org=orgIds.length===1 ? orgIds[0] : (await supabase.rpc("my_org_id")).data;
   const st = poolState(pool);
   const left = Math.max(0, pool.target_qty - pool.filled_qty);
   const unit = product.data?.unit ?? "pcs";
@@ -143,7 +146,10 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
                 Wallet credit covering the deposit is held, not charged. It is charged only when the pool fills and the
                 price locks.
               </p>
-              <ActionForm action={joinPool} submit="Join the pool">
+              {org && orgIds.includes(org) ? <ActionForm requireDelivery key={pool.id} action={joinPool} submit="Join the pool">
+                <input type="hidden" name="org" value={org}/>
+                <p className="mb-2 text-sm">The deposit covers your group commitment. Freight is confirmed separately.</p>
+                <OrderDelivery key={pool.id} book={await deliveryBook(org)}>
                 <input type="hidden" name="pool_id" value={pool.id} />
                 <input type="hidden" name="code" value={pool.code} />
                 <input type="hidden" name="min" value={pool.min_pledge} />
@@ -155,7 +161,8 @@ export default async function PoolPage({ params }: { params: Promise<{ code: str
                 <label className="mt-3 flex items-center gap-2 text-[12px] text-[#374151]">
                   <input type="checkbox" name="agree" value="yes" /> Hold the deposit on my wallet until the pool fills or expires.
                 </label>
-              </ActionForm>
+                </OrderDelivery>
+              </ActionForm> : <Muted>Select a company to join.</Muted>}
             </>
           )}
         </Card>

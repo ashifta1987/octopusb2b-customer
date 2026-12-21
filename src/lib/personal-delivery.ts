@@ -6,11 +6,3 @@ export async function personalDelivery(client: unknown, orgIds:string[]) {
   const {data,error} = await api.rpc("my_personal_delivery",{p_org:orgIds[0]});
   return error ? null : data;
 }
-
-export function forCheckout(saved:Delivery|null, country:string, postcode:string) {
-  if (!saved || saved.country !== country || (postcode && postcode.toUpperCase() !== saved.postal.toUpperCase())) return null;
-  return {
-    personal:true, name:saved.company, phone:saved.phone, orderNumber:"",
-    address:{line1:saved.address,line2:"",city:saved.city,region:saved.state,postalCode:saved.postal},
-  };
-}

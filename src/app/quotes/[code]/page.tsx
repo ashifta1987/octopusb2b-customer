@@ -1,3 +1,7 @@
+import {OrderDelivery} from "@/components/Delivery";
+import {deliveryBook,submitDelivery} from "@/lib/delivery.server";
+import {readDelivery} from "@/lib/delivery";
+import {countryCode} from "@/app/verification/countries";
 import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { requestPreview } from "@/lib/product-previews";
@@ -32,7 +36,7 @@ async function review(id:string) {
   const {data:q}=await supabase.from("quotes").select("id,rfq_id,code,status,valid_until,unit_price_cents,quantity,shipping_cents,currency").eq("id",id).maybeSingle().returns<Pick<QuoteRow,"id"|"rfq_id"|"code"|"status"|"valid_until"|"unit_price_cents"|"quantity"|"shipping_cents"|"currency">|null>();
   if(!q || !["sent","viewed"].includes(q.status) || !q.valid_until || !(Date.parse(q.valid_until)>Date.now()) || q.shipping_cents==null) return null;
   const [r,terms,entity,pct]=await Promise.all([
-    supabase.from("rfqs").select("org_id").eq("id",q.rfq_id).maybeSingle().returns<{org_id:string}|null>(),
+    supabase.from("rfqs").select("org_id,destination_country,destination_city").eq("id",q.rfq_id).maybeSingle().returns<{org_id:string;destination_country:string|null;destination_city:string|null}|null>(),
     supabase.from("terms_versions").select("id,version").eq("kind","general").eq("status","published").order("published_at",{ascending:false}).limit(1).maybeSingle().returns<{id:string;version:string}|null>(),
     rpc(supabase,"current_legal_entity_id",{p_at:new Date().toISOString()}),
     rpc(supabase,"setting",{p_key:"deposit_pct"})
@@ -47,7 +51,7 @@ async function review(id:string) {
   if(!tax || !Number.isSafeInteger(tax.total_cents) || tax.total_cents!==subtotal+tax.vat_cents) return null;
   const {data:auth}=await purchase(supabase,"check",{quote:id});
   if(!auth || auth.total!==tax.total_cents || auth.currency!==q.currency || auth.terms!==terms.data.id || auth.vat!==tax.vat_cents || auth.rate!==rate)return null;
-  return {auth,id,org,code:q.code,terms:terms.data,rate,entity:entity.data,qty:q.quantity,unit:q.unit_price_cents,shipping:q.shipping_cents,currency:q.currency,total:tax.total_cents,vat:tax.vat_cents,deposit:Math.round(tax.total_cents*rate/100)};
+  return {auth,id,org,destination:r.data?.destination_country??"",city:r.data?.destination_city?.trim()??"",code:q.code,terms:terms.data,rate,entity:entity.data,qty:q.quantity,unit:q.unit_price_cents,shipping:q.shipping_cents,currency:q.currency,total:tax.total_cents,vat:tax.vat_cents,deposit:Math.round(tax.total_cents*rate/100)};
 }
 
 async function accept(id:string, snapshot:string, form:FormData) {
@@ -65,7 +69,10 @@ async function accept(id:string, snapshot:string, form:FormData) {
     redirect("/orders/approvals?requested=1");
   }
   if(form.get("agree")!=="yes") redirect(back);
-  const {data,error}=await purchase(supabase,"order",input);
+  const address=readDelivery(form);
+  if(!address || address.country!==countryCode(current.destination) ||
+    (current.city && current.city.toLowerCase()!==address.city.trim().toLowerCase())) redirect(back);
+  const {data,error}=await submitDelivery("order",{...input,confirmed:"yes",destination:current.destination},address);
   if(error || !isObj(data) || typeof data.order_code!=="string") redirect(back);
   redirect("/orders/"+encodeURIComponent(data.order_code));
 }
@@ -234,8 +241,11 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
               </form> :
               <form data-kyc="order" action={accept.bind(null,quote.id,JSON.stringify(preview))} className="mt-4 space-y-3 text-sm">
                 <p>Accepting creates an order and a proforma invoice. It closes other offers for this request. No payment is taken here.</p>
+                <Link className="block text-primary underline" href={withParams("/support/new",{quote:quote.code})}>Request a different freight destination</Link>
+                {countryCode(preview.destination) ? <OrderDelivery key={preview.id} book={await deliveryBook(preview.org)} country={countryCode(preview.destination)} city={preview.city}>
                 <label className="block"><input required type="checkbox" name="agree" value="yes"/> I am authorized to order and accept the <Link className="text-primary underline" target="_blank" href={"/terms?kind=general&v="+encodeURIComponent(preview.terms.version)}>terms (v{preview.terms.version})</Link>.</label>
                 <button className="w-full rounded-button bg-primary p-3 hover:bg-primary-hover font-semibold text-white">{preview.auth.pending?"Approve request and create order":"Accept and create order"}</button>
+                </OrderDelivery> : <p>Ask for a confirmed freight destination before ordering.</p>}
               </form>}
             </> : <p className="text-sm">The final amount or terms could not be confirmed. <Link className="text-primary" href={withParams("/support/new",{quote:quote.code})}>Request a quote review</Link></p>}
           </Card>}

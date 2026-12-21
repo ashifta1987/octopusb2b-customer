@@ -33,7 +33,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { DestinationPicker } from "@/components/catalogue/DestinationPicker";
 import { DestinationOnboarding } from "@/components/catalogue/DestinationOnboarding";
-import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
+import { COUNTRY_COOKIE, POSTCODE_COOKIE, scopedPostcode, resolveDestination } from "@/lib/destination-memory";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
 import { samplePostcode } from "@/lib/sample-postcodes";
 import { LiveLanded, LiveRatesProvider, LiveRatesStatus, type LiveItem } from "@/components/catalogue/LiveRates";
@@ -147,13 +147,15 @@ async function Catalogue({
 
   const jar = await cookies();
   const remembered = jar.get(COUNTRY_COOKIE)?.value;
-  const postcode = cleanPostcode(jar.get(POSTCODE_COOKIE)?.value);
+  const {status,user,orgIds}=await loadShell();
+  const memoryScope=user && orgIds.length===1 ? user.id+":"+orgIds[0] : "";
   const country = resolveDestination({
     param: countryParam,
     cookie: remembered,
     allowed: destinations,
     fallback: "GB",
   }) ?? "GB";
+  const postcode=scopedPostcode(jar.get(POSTCODE_COOKIE)?.value,memoryScope,country);
   // First visit with nothing remembered and no market in the link: ask once.
   const askDestination = !remembered && !countryParam;
   const pickerOptions = [...destinations]
@@ -206,7 +208,6 @@ async function Catalogue({
     return { id: row.product_id, parcel };
   });
 
-  const {status,user,orgIds}=await loadShell();
   const scope=status==="verified" && user && orgIds.length===1 ? user.id+"."+orgIds[0] : "";
   // Keep external carrier latency outside the document response.
   return (
@@ -229,10 +230,10 @@ async function Catalogue({
           className="h-9 min-w-0 flex-[1_1_260px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
         <input type="hidden" name="country" value={country} />
-        <div className="w-full sm:w-[260px]">
+        <div className="w-full sm:w-[360px]">
           <DestinationPicker
             compact
-            showPostcode={false}
+            scope={memoryScope} postcode={postcode}
             label="Ships to"
             current={country}
             options={pickerOptions}

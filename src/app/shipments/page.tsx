@@ -39,7 +39,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
       ) : orgIds.length === 0 ? (
         <NoCompanyState what="Shipments" />
       ) : (
-        <><FreightCalculator /><List supabase={supabase} group={group} /></>
+        <><FreightCalculator scope={orgIds.length===1 ? user.id+":"+orgIds[0] : ""} /><List supabase={supabase} group={group} /></>
       )}
     </Shell>
   );

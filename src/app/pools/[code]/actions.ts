@@ -1,8 +1,8 @@
 "use server";
 
+import {readDelivery} from "@/lib/delivery";
+import {submitDelivery} from "@/lib/delivery.server";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
-import { rpc } from "@/lib/rpc";
 import type { FormState } from "@/components/forms";
 
 /** BRIEF §3C join_pool. WRITE — wired, not exercised. Places a wallet hold for the deposit. */
@@ -16,10 +16,10 @@ export async function joinPool(_prev: FormState, form: FormData): Promise<FormSt
   if (qty < min) return { ok: false, message: `The smallest commitment in this pool is ${min.toLocaleString()}.` };
   if (form.get("agree") !== "yes") return { ok: false, message: "Tick the box to confirm the hold on your wallet." };
 
-  const supabase = await createClient();
-  const { error } = await rpc(supabase, "join_pool", { p_pool: pool, p_qty: qty });
+  const address=readDelivery(form);
+  if(!address) return {ok:false,message:"Confirm your delivery address first."};
+  const { error } = await submitDelivery("pool",{pool,qty,org:form.get("org"),confirmed:"yes"},address);
   if (error) {
-    console.error("[pool] join_pool failed:", error.message);
     return {
       ok: false,
       message: "We could not add your commitment. Check your wallet has credit for the deposit, then try again.",

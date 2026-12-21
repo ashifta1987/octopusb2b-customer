@@ -5,7 +5,7 @@ const clean = (s: unknown) => typeof s === "string" ? s.trim().slice(0,100) : ""
 
 async function lookup(country: string, postal: string, india: boolean): Promise<Place[]> {
   const url = india ? "https://api.postalpincode.in/pincode/" + postal :
-    "https://api.zippopotam.us/" + country.toLowerCase() + "/" + encodeURIComponent(postal);
+    "https://api.zippopotam.us/" + country.toLowerCase() + "/" + encodeURIComponent(country === "CA" ? postal.slice(0,3) : postal);
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(4500), redirect: "error", next: { revalidate: 86400 } });
     if (!res.ok) return [];
@@ -27,6 +27,7 @@ export async function GET(req: Request) {
   const country = params.get("country")?.toUpperCase() ?? "";
   const code = params.get("code")?.trim().toUpperCase() ?? "";
   if (!countries.some(([c]) => c === country) || !/^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(code)
+    || (country === "CA" && !/^[A-Z]\d[A-Z](?:[ -]?\d[A-Z]\d)?$/.test(code))
     || (country === "IN" && !/^[1-9]\d{5}$/.test(code))) {
     return Response.json({ places: [] }, { status: 400 });
   }

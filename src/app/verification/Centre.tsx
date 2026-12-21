@@ -237,7 +237,7 @@ export default function Centre({ org, user, email, sample }: { sample?: string |
           <p className="break-all">Account email · {email}</p>
         </div>}
         {step < 2 && <div className={personal ? "grid min-w-0 gap-4 sm:grid-cols-2 sm:[&>div]:col-span-2" : "space-y-4"}>{Object.entries(groups[step]).map(([key,label]) =>
-          key === "state" ? <PostalAddress key={fields.country || "region"} fields={fields} update={update} /> :
+          key === "state" ? <PostalAddress scope={user+":"+org} key={fields.country || "region"} fields={fields} update={update} /> :
           key === "city" || key === "postal" ? null : <label key={key} className="block min-w-0 font-medium">{label}
           {key === "country" ? (
             <span className="mt-1 block">
@@ -261,7 +261,7 @@ export default function Centre({ org, user, email, sample }: { sample?: string |
               </span>
             </>
           ) : (
-          <input required minLength={personal ? 2 : undefined} autoComplete={key === "company" && personal ? "name" : key === "address" ? "street-address" : undefined} maxLength={500}
+          <input required minLength={personal ? 2 : undefined} autoComplete={key === "company" && personal ? "name" : key === "address" ? "street-address" : undefined} maxLength={personal ? (key === "company" ? 80 : 120) : 500}
             type={key === "email" ? "email" : "text"}
             pattern={".*\\S.*"}
             className="mt-1 block w-full rounded-md border border-slate-300 p-2 font-normal"

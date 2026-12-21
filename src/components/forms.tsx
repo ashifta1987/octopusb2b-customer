@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { createContext, useActionState, useState } from "react";
 
 /**
  * Generic form wrapper for a Server Action that returns { ok, message }.
@@ -9,6 +9,8 @@ import { useActionState } from "react";
  */
 export type FormState = { ok: boolean; message: string } | null;
 
+export const DeliveryGate=createContext<((value:boolean)=>void)|null>(null);
+
 export function ActionForm({
   action,
   children,
@@ -16,24 +18,27 @@ export function ActionForm({
   className = "",
   done,
   requireVerification = false,
+  requireDelivery = false,
 }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
   children: React.ReactNode;
   submit: string;
   requireVerification?: boolean;
+  requireDelivery?: boolean;
   className?: string;
   /** Rendered instead of the form after a successful submit. */
   done?: React.ReactNode;
 }) {
+  const [confirmed,setConfirmed]=useState(false);
   const [state, run, pending] = useActionState<FormState, FormData>(action, null);
   if (state?.ok && done) return <>{done}<p role="status" className="mt-2 text-[12px] text-[#166534]">{state.message}</p></>;
   return (
     <form data-kyc={requireVerification ? "request" : undefined} action={run} className={className}>
-      {children}
+      {requireDelivery ? <DeliveryGate.Provider value={setConfirmed}>{children}</DeliveryGate.Provider> : children}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || (requireDelivery && !confirmed)}
           className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? "Sending…" : submit}
