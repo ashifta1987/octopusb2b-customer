@@ -26,12 +26,13 @@ export async function requestShipment(key:string, org:string, ref:FreightRef|nul
   }
   const parsed=parseShipment(form,destinations,needsPostcode);
   if(!parsed.details) return {ok:false,message:parsed.error};
+  let seaStage:"estimate"|"dispatch"|undefined;
   if(parsed.details.mode==="sea"){
-    const stage=current?.stage ?? (form.get("stage")==="dispatch" ? "dispatch" : "estimate");
-    parsed.details.notes=seaNotes(stage,parsed.details.notes,current??undefined);
+    seaStage=current?.stage ?? (form.get("stage")==="dispatch" ? "dispatch" : "estimate");
+    parsed.details.notes=seaNotes(seaStage,parsed.details.notes,current??undefined);
     if(parsed.details.notes.length>600) return {ok:false,message:"Shorten your notes to leave space for the freight request."};
   }
-  const {data,error}=await rpc(supabase,"wh_request_shipment",{p_key:key,p_details:parsed.details});
+  const {data,error}=await rpc(supabase,"wh_request_shipment",{p_key:key,p_details:seaStage ? {...parsed.details,sea_stage:seaStage} : parsed.details});
   if(error || !isObj(data) || typeof data.id!=="string" || !/^[a-f0-9-]{36}$/i.test(data.id)){
     const reason=error?.message??"";
     const message=reason.includes("KYC_") ? "Complete business verification before sending your shipment request."

@@ -1,3 +1,4 @@
+import {SeaQuote} from "./SeaQuote";
 import {progress,TicketTiming,sendEscalation} from "../progress";
 import { SeenReplies } from "./SeenReplies";
 import { SupportForm } from "../SupportForm";
@@ -55,6 +56,7 @@ export default async function Conversation({params,searchParams}:{params:Promise
   const {data,error}=await supabase.from("ticket_messages").select("id,body,is_staff,created_at,attachments").eq("ticket_id",ticket.id).eq("internal",false).order("created_at").returns<{id:string;body:string;attachments:Json;is_staff:boolean;created_at:string}[]>();
   const context = ticket.category==="warehouse" ? (await rpc(supabase,"wh_ticket_context",{p_ticket:ticket.id})).data : null;
   const shipment=isObj(context)&&context.kind==="shipment";
+  const sea=shipment && isObj(context) && context.mode==="sea";
   const timing=await progress(supabase,[ticket.id]);
   const clock=timing?.[ticket.id];
   const links=new Map<string,string>();
@@ -70,10 +72,11 @@ export default async function Conversation({params,searchParams}:{params:Promise
     {shipment?<Link href="/requests?path=shipment" className="text-primary">← Shipment requests</Link>:<Link href="/support" className="text-primary">← Support</Link>}
     {shipment && sp.shipment==="received" && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">Request received. Our team will reply here with the cost and estimated delivery time. Review and approve the final quote before booking.</p>}
     <h1 className="break-words text-xl font-bold text-heading">{ticket.code} · {ticket.subject}</h1>
+    {sea && <SeaQuote ticket={ticket.id}/>}
     <section className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-heading">
       <strong>{shipment && ticket.status==="new"?"Requested":humanise(ticket.status)}</strong> · {humanise(ticket.category)} · {humanise(ticket.priority)} priority
       {timing===null?<p>Ticket timing is temporarily unavailable.</p>:<TicketTiming p={clock}/>}
-      {ticket.status==="waiting_customer" && <p>Support needs your reply to continue.</p>}
+      {!sea && ticket.status==="waiting_customer" && <p>Support needs your reply to continue.</p>}
       {ticket.csat != null && <p>Your team’s rating · {ticket.csat}/5</p>}
     </section>
     {error ? <p role="alert">Messages could not be loaded.</p> : data?.map(m=><article data-reply={m.is_staff?m.id:undefined} key={m.id} className="rounded-md border border-blue-200 bg-white p-4">
