@@ -1,4 +1,5 @@
 "use client";
+import {PostalPreview} from "@/components/PostalLookup";
 import { PostalInput } from "@/components/PostalInput";
 import { formatPostal, lastDestination, matchPostal, postalChoice, rememberPostal } from "@/lib/postal-memory";
 import { shipmentHref } from "@/lib/shipment-request";
@@ -151,6 +152,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
             });
           }}/></label>
         <label>Postcode<PostalInput country={dest} scope={scope} required={needsPostcode(dest)} value={post} change={setPost}/></label>
+        <PostalPreview country={dest} postal={post}/>
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
