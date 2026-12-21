@@ -43,8 +43,8 @@ begin
     o:=public.my_org_id();
     if o is null or o is distinct from (p_input->>'org')::uuid or not exists(select from public.org_members where org_id=o and user_id=u)
       then raise exception 'Invalid membership'; end if;
-    select id into addr from public.addresses where org_id=o and country=p_delivery->>'country'
-      and line1=p_delivery->>'line1' and coalesce(line2,'')=p_delivery->>'line2' and city=p_delivery->>'city'
+    select id into addr from public.addresses a where org_id=o and country=p_delivery->>'country'
+      and line1=p_delivery->>'line1' and coalesce(line2,'')=p_delivery->>'line2' and a.city=p_delivery->>'city'
       and coalesce(region,'')=p_delivery->>'region' and coalesce(postal_code,'')=p_delivery->>'postalCode' limit 1;
     pid:=public.join_pool((p_input->>'pool')::uuid,(p_input->>'qty')::integer,addr);
     result:=jsonb_build_object('pledge',pid);
