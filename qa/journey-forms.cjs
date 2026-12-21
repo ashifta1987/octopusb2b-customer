@@ -44,6 +44,7 @@ module.exports = async (page, width, define) => {
   const mount = content=>page.addScriptTag({content:"root.render("+content+");"});
   const fit = async name=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+" overflow "+width);
   page.setDefaultTimeout(5000);
+  page.on("pageerror", error=>console.error("Journey render", error.message));
   await mount('h(modules.rfq.RfqForm,{product:{id:"demo",title:"Sample cable",moq:10,unit:"pcs",specs:[],tiers:[{min_qty:10,cents:150},{min_qty:25,cents:100}]},draft:{},countries:[],idem:"fixture"})');
   await page.getByRole("button",{name:/Use 25 pcs/}).click();
   assert.equal(await page.locator("#qty").inputValue(),"25");
@@ -60,11 +61,11 @@ module.exports = async (page, width, define) => {
   await fit("Turnkey");
   const checkout=(country,sandbox)=>mount('h(modules.drop.SampleCheckout,'+JSON.stringify({
     key:country+String(sandbox),country,countryLabel:country,postcode:"",qty:1,variant:"demo",productId:"demo",
-    productHref:"/dropshipping/demo",service:"",scope:"test",wallet:{available:null},addresses:[],sandbox,verified:true
+    productHref:"/dropshipping/demo",service:"",scope:"test",wallet:{available:null},addresses:[],companyName:"",remembered:null,email:null,onlinePayments:false,sandbox,verified:true
   })+')');
   await checkout("AE",true);
   const pay=page.getByRole("button",{name:/Continue to Airwallex sandbox/});
-  await page.getByText("Saver",{exact:false}).first().waitFor();
+  await page.getByRole("radiogroup",{name:"Delivery service"}).getByText("Saver").waitFor();
   await page.waitForFunction(()=>document.querySelector("#checkout-summary button:not(:disabled)")?.textContent.includes("12.21"));
   assert(await pay.isEnabled());
   assert.equal(await page.getByText("Recipient name").count(),0);
