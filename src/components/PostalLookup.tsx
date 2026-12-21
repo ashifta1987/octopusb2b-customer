@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatPostal } from "@/lib/postal-memory";
 
 type Place = { city: string; state: string };
-type Matches = { places: Place[]; area: boolean };
+type Matches = { places: Place[]; area: boolean; source?: string };
 type Change = (patch: Partial<Place>) => void;
 function ready(country: string, code: string) {
   if (
@@ -61,9 +61,13 @@ export function usePostalLookup(
                 (p: Place) =>
                   typeof p?.city === "string" &&
                   p.city &&
+                  !(
+                    country === "CA" && /^Government of Canada/i.test(p.city)
+                  ) &&
                   typeof p.state === "string",
               ),
               area: !!body.area,
+              source: body.source,
             };
         }
       } catch {
@@ -167,23 +171,35 @@ export function usePostalLookup(
               ·{" "}
             </span>
           )}
-          <a
-            href="https://www.geonames.org/"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            GeoNames
-          </a>{" "}
-          ·{" "}
-          <a
-            href="https://creativecommons.org/licenses/by/4.0/"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            CC BY 4.0
-          </a>
+          {found.source === "viacep" ? (
+            <a href="https://viacep.com.br/" target="_blank" rel="noreferrer">
+              ViaCEP
+            </a>
+          ) : found.source === "postcodes" ? (
+            <a href="https://postcodes.io/" target="_blank" rel="noreferrer">
+              Postcodes.io
+            </a>
+          ) : (
+            <>
+              <a
+                href="https://www.geonames.org/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                GeoNames
+              </a>{" "}
+              ·{" "}
+              <a
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                CC BY 4.0
+              </a>
+            </>
+          )}
         </>
       )}
     </div>
