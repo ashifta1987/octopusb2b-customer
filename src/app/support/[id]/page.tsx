@@ -76,6 +76,7 @@ export default async function Conversation({params,searchParams}:{params:Promise
     <section className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-heading">
       <strong>{shipment && ticket.status==="new"?"Requested":humanise(ticket.status)}</strong> · {humanise(ticket.category)} · {humanise(ticket.priority)} priority
       {timing===null?<p>Ticket timing is temporarily unavailable.</p>:<TicketTiming p={clock}/>}
+      {sea && ticket.status==="waiting_customer" && <p>Use replies for questions or changes. Only the requester can use “Approve sea freight quote” when a final quote is ready and still valid.</p>}
       {!sea && ticket.status==="waiting_customer" && <p>Support needs your reply to continue.</p>}
       {ticket.csat != null && <p>Your team’s rating · {ticket.csat}/5</p>}
     </section>

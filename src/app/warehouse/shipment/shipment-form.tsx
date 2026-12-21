@@ -67,7 +67,10 @@ export function ShipmentForm({scope,context,address,action,stock,initialSku,init
       <ol className="list-decimal space-y-2 pl-4 text-sm">
         <li>{sea ? (final ? "Our team checks the final packing list, route and any freight already included." : "Our team estimates sea freight and delivery time. Ask for a final quote when the goods are packed.") : "Our team reviews the goods, route and delivery address."}</li>
         <li>Check the quote and delivery time in Shipment requests.</li>
-        <li>{sea&&!final ? "An estimate is for planning only. Approve the final quote before booking." : "Reply to approve the final quote before we book. Tracking follows carrier handoff."}</li>
+        <li>{sea ? (final
+          ? "Review the price, delivery time and terms. Tick the confirmation box and select “Approve sea freight quote”. Our team will arrange booking manually."
+          : "An early estimate is for planning only. You can approve the final quote when the goods are ready.")
+          : "Reply to approve the final quote before we book. Tracking follows carrier handoff."}</li>
       </ol>
       <Link className="mt-4 block text-sm font-semibold text-primary" href="/requests?path=shipment">View shipment requests →</Link>
     </Card>
@@ -126,7 +129,7 @@ export function ShipmentForm({scope,context,address,action,stock,initialSku,init
             <option value="dispatch">Final quote for goods ready to ship</option>
           </select>
         </Field></div>}
-        <p className="mt-3 text-sm" role="status">{sea ? (final ? "We’ll confirm freight and estimated delivery time before dispatch. Reply to approve the final quote." : "Our team will estimate freight and delivery time now and reconfirm both before dispatch.") : airEstimate ? <>Air parcel estimate for review · {airEstimate}</> :
+        <p className="mt-3 text-sm" role="status">{sea ? (final ? "We’ll confirm freight and estimated delivery time before dispatch. Open Shipment requests to review and approve the final quote." : "Our team will estimate freight and delivery time now and reconfirm both before dispatch.") : airEstimate ? <>Air parcel estimate for review · {airEstimate}</> :
           mode==="air"?"We’ll check air service availability and packed weight.":"Our team will quote this shipment separately. Air parcel rates do not apply."}</p>
         {airEstimate && <><input type="hidden" name="estimate" value={airEstimate}/><input type="hidden" name="estimateCountry" value={initialCountry}/></>}
       </Card>
