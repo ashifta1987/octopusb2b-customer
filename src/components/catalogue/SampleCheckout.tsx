@@ -20,6 +20,7 @@ export type RememberedDelivery = {
   name: string; phone: string;
   /** Present only when the last order went to the same country as this one. */
   address: { line1: string; line2: string; city: string; region: string; postalCode: string } | null;
+  personal?: boolean;
   orderNumber: string;
 };
 
@@ -134,7 +135,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
         if (ctl.signal.aborted) return;
         if (!r.ok) {
           setVerification(j.error === "verification");
-          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Verify your account to calculate delivery and continue to payment.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
+          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Add delivery details for Personal or verify your business.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
           setPhase("error"); return;
         }
         const valid=validBreakdown(j,variant,qty,country,quotedPostal);
@@ -167,8 +168,9 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const walletCovers = !!chosen && wallet.available != null && short === 0;
   // Default to the wallet when it covers the order, otherwise to paying online.
   const mode: PayMode = sampleSandboxOnly ? "sandbox" : payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
-  const postcodeOk = validPostcode(country, postal);
-  const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim()) && postcodeOk;
+  const personalPostcode = !!mem?.personal && (country === initialCountry && !!mem.address?.postalCode || ["IN","US"].includes(country));
+  const postcodeOk = validPostcode(country, postal) && (!personalPostcode || (country === "IN" ? /^[1-9][0-9]{5}$/.test(postal) : country === "US" ? /^[0-9]{5}$/.test(postal) : !!postal));
+  const addressOk = (!mem?.personal || (/^[+]?[0-9 ()-]{7,30}$/.test(addr.phone.trim()) && addr.phone.replace(/\D/g,"").length >= 7 && addr.name.trim().length >= 2 && addr.line1.trim().length >= 2)) && !!(addr.name.trim() && addr.line1.trim() && addr.city.trim()) && postcodeOk;
   const ready = phase==="ready" && !!q?.quoteId && !!chosen && addressOk && (mode !== "sandbox" || sandbox) &&
     postal===quotedPostal && (q.postcode ?? "")===postal && !paying;
   const canPay = ready && (mode === "online" ? onlinePayments : mode==="wallet" && walletCovers);
@@ -247,12 +249,12 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const field = "mt-1 min-h-11 w-full min-w-0 rounded-control border border-[#CBD2DC] bg-white px-3 py-2 text-base font-normal focus:border-primary focus:outline-none focus:ring-2 focus:ring-blue-100 sm:text-sm";
   const addressFields = [
     ["name", "Recipient name", "name", 80, true],
-    ["phone", "Phone", "tel", 32, false],
+    ["phone", "Phone", "tel", 32, !!mem?.personal],
     ["line1", "Street address", "address-line1", 120, true],
     ["line2", "Building, floor or unit", "address-line2", 120, false],
     ["city", "City", "address-level2", 80, true],
     ["region", "State / region", "address-level1", 80, false],
-    ["postalCode", "Postcode", "postal-code", 20, needsPostcode(country)],
+    ["postalCode", "Postcode", "postal-code", 20, personalPostcode || needsPostcode(country)],
   ] as const;
   const addressSummary = (
     <address className="text-[13px] not-italic leading-5 text-heading [overflow-wrap:anywhere]">
@@ -288,7 +290,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
             <div>
               <h2 id="shipping-heading" className="text-[15px] font-bold text-heading">Shipping address</h2>
               <p className="text-[12px] text-[#6B7280]">
-                {mode === "sandbox" ? "Use test details. Only the country and postcode are used to calculate delivery."
+                {mem?.personal ? <>Saved delivery details · <Link className="text-primary underline" href={verifyHref}>Update saved address</Link></> : mode === "sandbox" ? "Use test details. Only the country and postcode are used to calculate delivery."
                   : mem ? `Remembered from your last sample order (${mem.orderNumber}).` : preset ? "Prefilled from your saved company address — change anything you need." : "Where the sample should be delivered."}
               </p>
             </div>
@@ -335,7 +337,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
           <div className="p-4">
             {phase === "loading" && <div className="space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}</div>}
             {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} {verification
-              ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Verify account</Link>
+              ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Continue</Link>
               : validPostcode(country, quotedPostal) && <button type="button" onClick={()=>setRefresh(n=>n+1)} className="underline">Retry</button>}{" "}
               <Link href={editSample} className="font-semibold text-primary">Edit sample</Link></p>}
             {phase === "ready" && q && q.options.length===0 && <p>No live service for this address. Try another destination.</p>}
