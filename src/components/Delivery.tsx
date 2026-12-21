@@ -1,4 +1,5 @@
 "use client";
+import {usePostalLookup} from "@/components/PostalLookup";
 import {PostalInput} from "@/components/PostalInput";
 import {recentPostal} from "@/lib/postal-memory";
 import {DeliveryGate} from "@/components/forms";
@@ -18,12 +19,13 @@ export function DeliverySummary({a}:{a:Delivery}) {
 export function DeliveryCard({scope,book,a,change,confirmed,confirm,restriction}:{scope?:string;book:Book;a:Delivery;change:(next:Delivery)=>void;confirmed:boolean;confirm:(v:boolean)=>void;restriction?:string}) {
   const [editing,edit]=useState(!complete(a));
   const [attempt,tried]=useState(false);
+  const lookup=usePostalLookup(a.country,editing?a.postalCode:"",a.city,a.region,({city=a.city,state=a.region})=>change({...a,city,region:state}));
   const style="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal focus:ring-2 focus:ring-blue-300";
   const fields=[
     ["name","Recipient name","name",80,true],["phone","Phone","tel",32,true],
     ["line1","Street address","address-line1",120,true],["line2","Apartment, floor or unit","address-line2",120,false],
-    ["city","City","address-level2",80,true],["region","State / region","address-level1",80,false],
-    ["postalCode","Postcode","postal-code",20,requiresPostal(a.country)]
+    ["postalCode","Postcode","postal-code",20,requiresPostal(a.country)],
+    ["city","City","address-level2",80,true],["region","State / region","address-level1",80,false]
   ] as const;
   return <section className="min-w-0 rounded-xl border border-line bg-white p-4 text-sm text-heading">
     <div className="flex items-center justify-between gap-2">
@@ -44,11 +46,12 @@ export function DeliveryCard({scope,book,a,change,confirmed,confirm,restriction}
           k==="postalCode" && a.postalCode && !deliveryPostal(a.country,a.postalCode) ? "Check the postcode format." :
           attempt && required && !a[k].trim() ? "Required" : "";
         return <label key={k} className={`min-w-0 font-semibold ${k==="line1"||k==="line2"?"sm:col-span-2":""}`}>{label}{!required && <span className="font-normal"> (optional)</span>}
-          {k==="postalCode" && scope ? <PostalInput country={a.country} scope={scope} value={a.postalCode} className={style} required={required} aria-invalid={!!error} change={postalCode=>change({...a,postalCode})}/> :
+          {k==="postalCode" ? <PostalInput country={a.country} scope={scope??""} value={a.postalCode} className={style} required={required} aria-invalid={!!error} change={postalCode=>{const patch=lookup.reset(postalCode);change({...a,postalCode,city:patch.city??a.city,region:patch.state??a.region})}}/> :
           <input type={k==="phone"?"tel":"text"} className={style} autoComplete={"shipping "+auto} maxLength={max} required={required} aria-invalid={!!error} value={a[k]} onChange={e=>change({...a,[k]:e.target.value})}/>}
           {error && <span className="text-xs text-red-700">{error}</span>}
         </label>
       })}
+      {lookup.hint}
     </div> : <DeliverySummary a={a}/>}
     {restriction ? <p role="alert" className="mt-3 text-amber-800">{restriction}</p> :
     confirmed ? <p role="status" className="mt-3 font-semibold text-green-800">✓ Delivery address confirmed</p> :

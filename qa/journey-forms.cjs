@@ -31,6 +31,13 @@ module.exports = async (page, width, define) => {
       "@/lib/quality":{record:()=>{},afterPaint:()=>{}}
     });
     window.fetch=async (url,opts)=>{
+      if(url.startsWith("/api/postal?")){
+        const code=new URL(url,"https://test.invalid").searchParams.get("code");
+        const places=code==="K1A 0B1"?[{city:"Ottawa",state:"Ontario"}]:
+          code==="10001"?[{city:"New York",state:"New York"}]:
+          code==="680001"?[{city:"Thrissur",state:"Kerala"},{city:"Locality",state:"Kerala"}]:[];
+        return {ok:true,json:async()=>({places,area:code==="K1A 0B1"})};
+      }
       if(url!=="/api/dropship-sample/quote")throw Error("Unexpected network request");
       const {variant,country,qty,postcode}=JSON.parse(opts.body);
       const shipping=postcode==="10001" ? 1176 : 976;
@@ -44,6 +51,7 @@ module.exports = async (page, width, define) => {
   `});
   for(const [id,path] of Object.entries({
     "@/components/PostalInput":"components/PostalInput",
+    "@/components/PostalLookup":"components/PostalLookup",
     "@/components/Delivery":"components/Delivery",
     rfq:"app/rfq/client",turnkey:"app/turnkey-projects/new/EnquiryForm",drop:"components/catalogue/SampleCheckout"
   })) await define(id,ts.transpileModule('import * as React from "react";\n'+fs.readFileSync("src/"+path+".tsx","utf8"),{
@@ -104,7 +112,35 @@ module.exports = async (page, width, define) => {
   await postal.fill("k1a0b1");
   await postal.press("Tab");
   assert.equal(await postal.inputValue(),"K1A 0B1");
+  const options=page.getByLabel("Postal code suggestions");
+  await options.waitFor();
+  const state=page.locator('input[autocomplete="shipping address-level1"]');
+  const city=page.locator('input[autocomplete="shipping address-level2"]');
+  assert.equal(await state.inputValue(),"Ontario");
+  assert.equal(await city.inputValue(),"");
+  await options.selectOption("0");
+  assert.equal(await city.inputValue(),"Ottawa");
   await fit("Canadian checkout");
+  await checkout("US",false);
+  await page.getByRole("button",{name:"Edit address"}).click();
+  await city.fill("");
+  await state.fill("");
+  await postal.fill("10001");
+  await page.waitForFunction(()=>document.querySelector('input[autocomplete="shipping address-level2"]')?.value==="New York");
+  assert.equal(await state.inputValue(),"New York");
+  await postal.fill("00501");
+  await page.getByText(/No match/).waitFor();
+  assert.equal(await city.inputValue(),"");
+  await postal.fill("10001");
+  await city.fill("My locality");
+  await options.waitFor();
+  assert.equal(await city.inputValue(),"My locality");
+  await checkout("IN",true);
+  await postal.fill("680001");
+  await options.waitFor();
+  assert.equal(await state.inputValue(),"Kerala");
+  assert.equal(await city.inputValue(),"");
+  await fit("Multiple localities");
   await checkout("AU",true);
   await page.getByText(/Enter a postcode to see/).waitFor();
   assert(await pay.isDisabled());
