@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Details = Record<string, string>;
 type Snapshot = {
-  delivery_saved?: boolean; status: string; owner: boolean; editable: boolean; submitted?: string;
+  delivery_only?: boolean; delivery_saved?: boolean; status: string; owner: boolean; editable: boolean; submitted?: string;
   message?: string; valid_until?: string;
   history?: {type:string; date:string; expires:string|null; permanent:boolean; version:number}[];
   revision: string | null; details: Details | null;
@@ -92,6 +92,7 @@ export default function Centre({ org, user, email, sample }: { sample?: string |
       if (!data.revision && data.status === "not_started" && !data.delivery_saved && !data.submitted && !current.current.registration) {
         current.current = { account_type:"individual", country: current.current.country || "" };
       }
+      if (sample && !current.current.country) current.current.country = countryCode(new URL(sample, window.location.origin).searchParams.get("country") ?? "");
       setFields(current.current);
       setSnapshot(data);
       if (data.revision) setSaved("Saved draft restored");
@@ -103,7 +104,7 @@ export default function Centre({ org, user, email, sample }: { sample?: string |
     return () => { live = false; window.removeEventListener("beforeunload", warn); };
     // Read once for the signed-in company. Writes use the current revision.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org, user, client, email]);
+  }, [org, user, client, email, sample]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   function flush() {
@@ -158,7 +159,7 @@ export default function Centre({ org, user, email, sample }: { sample?: string |
   }
   if (!snapshot) return <p role="status">{error || "Loading verification…"}</p>;
   return <div className="space-y-4">
-    {personal && snapshot.editable && !snapshot.submitted ? (snapshot.delivery_saved && !snapshot.revision && !saved && <p role="status" className="font-medium text-green-800">Delivery details saved. We’ll fill them in at checkout.</p>) : <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+    {personal && snapshot.editable && (!snapshot.submitted || snapshot.delivery_only) ? (snapshot.delivery_saved && !snapshot.revision && !saved && <p role="status" className="font-medium text-green-800">Delivery details saved. We’ll fill them in at checkout.</p>) : <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
       <h2 className="font-semibold text-blue-950">{statusLabels[snapshot.status === "not_started" && saved === "Draft saved" ? "draft" : snapshot.status] ?? "Check with support"}</h2>
       {snapshot.submitted && <p>Last submitted {new Date(snapshot.submitted).toLocaleString()}</p>}
       {snapshot.message && <p className="mt-2 whitespace-pre-wrap">{snapshot.message}</p>}
@@ -220,7 +221,7 @@ export default function Centre({ org, user, email, sample }: { sample?: string |
           className={"rounded px-3 py-2 font-medium " + (i === step ? "bg-blue-700 text-white" : "text-slate-600")}>{i+1}. {name}</li>)}
       </ol>}
       <fieldset disabled={busy} className="min-w-0 space-y-4 p-4 sm:p-5">
-        {step === 0 && <fieldset>
+        {step === 0 && !snapshot.delivery_only && <fieldset>
           <legend className="font-medium">Who is buying?</legend>
           <div className="mt-1 grid gap-2 sm:grid-cols-2">
             {accountTypes.filter(t => t.value !== "individual" || !snapshot.submitted || personal).map(t => <label key={t.value} className={"flex cursor-pointer gap-3 rounded-md border p-3 " + (kind === t.value ? "border-blue-700 bg-blue-50" : "border-slate-300 bg-white")}>
@@ -234,6 +235,7 @@ export default function Centre({ org, user, email, sample }: { sample?: string |
         </fieldset>}
         {personal && <div className="rounded-md bg-blue-50 p-3 text-sm text-blue-950">
           <p className="font-semibold">Shipping details</p>
+          {snapshot.delivery_only && <p>Use the recipient’s name and address. Your earlier submission stays separate.</p>}
           <p className="break-all">Account email · {email}</p>
         </div>}
         {step < 2 && <div className={personal ? "grid min-w-0 gap-4 sm:grid-cols-2 sm:[&>div]:col-span-2" : "space-y-4"}>{Object.entries(groups[step]).map(([key,label]) =>
