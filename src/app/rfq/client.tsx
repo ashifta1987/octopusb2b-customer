@@ -311,7 +311,7 @@ export function RfqForm({
           {product && product.tiers.length > 0 && (
             <section className={`${card} p-0`}>
               <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h2 className="text-[14px] font-[650] text-heading">Published price tiers</h2>
+                <h2 className="text-[14px] font-[650] text-heading">Quantity pricing</h2>
                 {product.incoterm && <span className={`${chip} bg-[#ecfdf3] text-[#15803d]`}>{product.incoterm} China</span>}
               </div>
               <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-[#6B7280]">
@@ -321,22 +321,28 @@ export function RfqForm({
                 const next = product.tiers[i + 1];
                 const on = qty >= t.min_qty && (!next || qty < next.min_qty);
                 return (
-                  <div key={t.min_qty} className={`grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 items-center border-t border-[#edf0f5] px-4 py-2.5 text-[13px] tabular-nums ${on ? "bg-teal-50" : ""}`}>
+                  <button type="button" key={t.min_qty} onClick={() => setQty(t.min_qty)}
+                    aria-label={`Use ${t.min_qty.toLocaleString()} ${product.unit} at ${usd(t.cents)} each`}
+                    aria-pressed={qty === t.min_qty}
+                    className={`grid w-full min-h-12 text-left hover:bg-teal-50 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 items-center border-t border-[#edf0f5] px-4 py-2.5 text-[13px] tabular-nums ${on ? "bg-teal-50" : ""}`}>
                     <span className="font-semibold text-teal-900">{t.min_qty.toLocaleString()}{next ? ` – ${(next.min_qty - 1).toLocaleString()}` : "+"}</span>
                     <span className="font-bold text-heading">{usd(t.cents)}</span>
                     <span className="text-right text-slate-600">{usd(t.cents * t.min_qty)}</span>
-                  </div>
+                  </button>
                 );
               })}
               <p className={`${help} border-t border-[#edf0f5] px-4 py-3`}>
-                Totals use the minimum quantity in each tier. Your estimate uses your selected quantity.
+                Select a row to use its minimum quantity. Your estimate updates above.
               </p>
             </section>
           )}
 
-          <section className={card}>
-            <h2 className="text-[15px] font-[650] text-heading">Packaging &amp; customisation</h2>
-            <p className={`${help} mb-4`}>Include colours, logos, box design or units per carton if needed.</p>
+          <details className={card} open={!product || !!draft.spec || !!draft.reference}
+            onInvalidCapture={e => { e.currentTarget.open = true; }}>
+            <summary className="cursor-pointer text-[15px] font-[650] text-heading">
+              Customisation, files and links (optional)
+            </summary>
+            <p className={`${help} mb-4 mt-2`}>Add colours, branding or packaging instructions.</p>
             <div className="space-y-4">
               <div>
                 <label htmlFor="spec" className={label}>Requirements</label>
@@ -386,15 +392,15 @@ export function RfqForm({
                 </div>
               </div>
             </div>
-          </section>
+          </details>
 
           {/* ---------- Delivery ---------- */}
           <section className={card}>
             <h2 className="text-[15px] font-[650] text-heading">Delivery details</h2>
-            <p className={`${help} mb-4`}>Select a port to fill in the country, or choose the destination country yourself.</p>
+            <p className={`${help} mb-4`}>Choose a country or select a port to fill it in automatically.</p>
             <div className="grid grid-cols-1 gap-4 @min-[460px]/workspace:grid-cols-2">
               <div>
-                <label htmlFor="city" className={label}>Destination port or city</label>
+                <label htmlFor="city" className={label}>Port or city (optional)</label>
                 <div className="mt-1">
                   <PortField id="city" name="city" defaultValue={draft.city} country={country} history={ports} className={input}
                     onChange={touch}
@@ -411,7 +417,7 @@ export function RfqForm({
                 </div>
               </div>
               <div>
-                <label htmlFor="needed_by" className={label}>Needed by</label>
+                <label htmlFor="needed_by" className={label}>Needed by (optional)</label>
                 <input id="needed_by" name="needed_by" defaultValue={draft.needed_by} type="date" className={`${input} mt-1`} />
               </div>
             </div>
@@ -494,7 +500,7 @@ export function RfqForm({
               </span>
               <span className="text-[13px] leading-5">
                 <strong className="text-heading">Need a sample first?</strong><br />
-                <Link href={`/support/new?sample=${encodeURIComponent(product.id)}&item=${encodeURIComponent(product.title.slice(0, 95))}`} className="font-semibold text-primary">Buy a sample</Link> · <Link href="/octo" className="font-semibold text-primary">Ask Octo</Link>
+                <Link href={`/support/new?sample=${encodeURIComponent(product.id)}&item=${encodeURIComponent(product.title.slice(0, 95))}`} className="font-semibold text-primary">Request a sample</Link> · <Link href="/octo" className="font-semibold text-primary">Ask Octo</Link>
               </span>
             </section>
           )}
