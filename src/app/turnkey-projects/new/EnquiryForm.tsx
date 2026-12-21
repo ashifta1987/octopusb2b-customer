@@ -27,6 +27,7 @@ type Project = { project_id: string; title: string; category: string; image: str
 export function ProjectPicker({ projects, preset, className }: { projects: Project[]; preset: string; className: string }) {
   const [project, select] = useState(() => projects.find(p => p.project_id === preset));
   const [name, rename] = useState(project?.title ?? "");
+  const [renameOpen, setRenameOpen] = useState(false);
   const [query, search] = useState("");
   const [category, filter] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,6 +37,7 @@ export function ProjectPicker({ projects, preset, className }: { projects: Proje
 
   function choose(next?: Project) {
     rename(nextName(name, project?.title ?? "", next?.title ?? ""));
+    setRenameOpen(false);
     select(next);
     dialog.current?.close();
   }
@@ -91,10 +93,17 @@ export function ProjectPicker({ projects, preset, className }: { projects: Proje
       </div>
       <button type="button" className={ui.custom} onClick={() => choose()}>+ Describe my own project</button>
     </dialog>
-    <div className="mt-4">
+    {project && name === project.title && name.trim() && name.length <= 160 && !renameOpen ? (
+      <>
+        <input type="hidden" name="title" value={name} />
+        <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => setRenameOpen(true)}>
+          Rename project
+        </button>
+      </>
+    ) : <div className="mt-4">
       <Field label="Project name" help="For example, Coffee shop in Dubai">
         <input name="title" maxLength={160} required value={name} onChange={e => rename(e.target.value)} className={className} />
       </Field>
-    </div>
+    </div>}
   </>;
 }

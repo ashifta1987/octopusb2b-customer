@@ -148,13 +148,14 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             <p className="text-sm">Personal buyers can continue immediately. Business buyers can check verification here.</p>
           </section>
         ) : (
+          <><div className="mb-3 text-sm">{delivery && sampleSandboxOnly && <Link className="text-primary underline" href={"/verification?" + new URLSearchParams({returnTo: checkoutReturn(productHref + "/sample/checkout", new URLSearchParams({country,variant,qty:String(qty),service}))})}>Edit saved delivery details</Link>}</div>
           <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[id,variant,qty,service,country,postcode].join(":")}
             verified={verified}
             sandbox={sandbox}
             productId={id}
             country={country}
             countryLabel={countryLabel}
-            postcode={postcode}
+            postcode={postcode || (delivery?.country === country ? delivery.postal : "")}
             variant={variant}
             qty={qty}
             service={service}
@@ -164,8 +165,8 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             productHref={productHref}
             email={sampleSandboxOnly ? null : user.email ?? null}
             onlinePayments={onlinePayments}
-            remembered={remembered}
-          />
+            remembered={sampleSandboxOnly ? null : remembered}
+          /></>
         )}
       </div>
     </Shell>

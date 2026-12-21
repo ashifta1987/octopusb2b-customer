@@ -67,4 +67,5 @@ module.exports = async function checkSummary(page, width) {
   assert.equal(await page.locator("form").getAttribute("data-submitted"),null);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
   console.log("Product summary passed",width);
+  await require("./journey-forms.cjs")(page, width, define);
 };

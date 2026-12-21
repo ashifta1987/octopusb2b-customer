@@ -12,7 +12,7 @@ function load(file, imports = {}, browser) {
   return mod;
 }
 
-test("sandbox checkout requires a shipping address before card review and keeps test details out of the payment basket", async () => {
+test("sandbox checkout requires only destination before card review and keeps test details out of the payment basket", async () => {
   // Mount with a valid carried quote, without a browser, payment SDK or network.
   const quote = {quoteId:"fixture", country:"BR", postcode:null, variant:{id:"variant"}, qty:2,
     goods:40, processing:40, sampleFee:200, options:[{serviceCode:"test", shipping:1701, subtotal:1981, vat:0, total:1981}]};
@@ -58,29 +58,26 @@ test("sandbox checkout requires a shipping address before card review and keeps 
   render();
   await Promise.resolve();
   assert.ok(render().some(n => n.type === "input" && n.props.checked));
-  assert.equal(next().props.disabled, true);
-  enter("Recipient name","Test Recipient");
-  enter("Street address","Example Street");
-  enter("City","  ");
-  assert.equal(next().props.disabled, true);
-  enter("City","Test City");
+  for (const label of ["Recipient name","Street address","City","Phone"]) {
+    assert.ok(!render().some(n=>n.type==="label" && n.props.children[0]===label));
+  }
   assert.equal(next().props.disabled, false);
   next().props.onClick();
   const card = render().find(n => n.type === "test-card");
   assert.deepEqual(Object.keys(card.props.basket).sort(), ["attempt","country","postcode","qty","quoteId","service","total","variant"]);
   assert.doesNotMatch(JSON.stringify(card.props), /Test Recipient|Example Street|Test City/);
-  enter("Street address","Changed Street");
-  assert.equal(next().props.disabled, false);
+
+  assert.equal(next(), undefined);
   enter("Postcode","04567-000");
   assert.equal(next().props.disabled, true);
   assert.ok(!render().some(n => n.type === "input" && n.props.checked));
   const field = name => walk(render().find(n => n.type === "label" && n.props.children[0] === name)).find(n => n.type === "input").props;
   render().find(n => n.type === "country-field").props.onChange("AU");
   assert.equal(updated.search, "?qty=2&variant=variant&country=AU");
-  assert.equal(field("City").value, "");
+
   assert.equal(field("Postcode").value, "");
   assert.equal(field("Postcode").required, true);
-  assert.equal(field("Recipient name").value, "Test Recipient");
+
   assert.equal(next().props.disabled, true);
   assert.ok(!render().some(n => n.type === "input" && n.props.checked));
 });
