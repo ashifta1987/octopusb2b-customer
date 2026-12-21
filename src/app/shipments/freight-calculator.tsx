@@ -1,4 +1,5 @@
 "use client";
+import {GlobalRates} from "@/components/global-rates";
 import {optionalPostal} from "@/lib/address-policy";
 import {AreaFields} from "@/components/PlaceInput";
 import {PostalPreview} from "@/components/PostalLookup";
@@ -43,7 +44,8 @@ export function FreightCalculator({scope=""}:{scope?:string}){
     });
     return ()=>cancelAnimationFrame(id);
   },[scope]);
-  const [weight,setWeight]=useState(0);
+  const [weightInput,setWeight]=useState("");
+  const weight = Number(weightInput);
   const [box,setBox]=useState([0,0,0]);
   const [value,setValue]=useState(0);
   const [savedAt,stamp]=useState("");
@@ -136,6 +138,16 @@ export function FreightCalculator({scope=""}:{scope?:string}){
     </section>
   }
   return <section id="shipping-calculator" className={S.pc}>
+    <GlobalRates destinations={destinations} select={(iso, grams, battery, packed) => {
+      clear();
+      setDest(iso);
+      setPost(optionalPostal(iso) ? "" : (packed?.postcode ?? postalChoice(scope, iso, "")));
+      setArea({city:"",region:""});
+      choose(battery ? 1 : packed?.liquid ? 2 : 0);
+      if (packed) setBox([packed.lengthCm,packed.widthCm,packed.heightCm]);
+      setWeight(String(grams / 1000));
+      requestAnimationFrame(() => shipmentForm.current?.scrollIntoView({block:"center"}));
+    }} />
     <h2>{staff?"Rate comparison — cost and margin":"Air parcel price checker"}</h2>
     <p>Foshan warehouse · One air parcel · Prices may be cached for 5 minutes.</p>
     <p className="mt-2">Shipping from 3PL or sending bulk goods? <a className={S.link} href="/warehouse/shipment">Request a shipment</a></p>
@@ -160,10 +172,10 @@ export function FreightCalculator({scope=""}:{scope?:string}){
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
-          <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" defaultValue={weight||""} placeholder="1.20" onChange={e=>setWeight(Number(e.target.value))}/></label>
+          <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" value={weightInput} placeholder="1.20" onChange={e=>setWeight(e.target.value)}/></label>
           <label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>
         </div>
-        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" defaultValue={box[i]||""} placeholder={n} min="0.1" max="300" step="0.1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
+        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" value={box[i]||""} placeholder={n} min="0.1" max="300" step="0.1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
         {volume>0&&<p>Volumetric estimate {kg(volume)} (÷5,000). {weight>0&&(weight>=volume?"Actual weight is higher or equal.":"Volumetric weight is higher.")}</p>}
         {box.some(n=>n>100)&&<div className={S.warn}>Large parcel · Confirm size limits and oversize charges before booking.</div>}
         {value>0&&<p>Insurance requires confirmation. The declared value is recorded in the estimate only.</p>}
