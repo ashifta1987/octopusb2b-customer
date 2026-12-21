@@ -45,7 +45,7 @@ export const loadShell = cache(async () => {
   const [membership, staff, company, selections] = await Promise.all([
     user && orgIds.length === 1 ? supabase.from("org_members").select("member_role").eq("user_id",user.id).eq("org_id",orgIds[0]).maybeSingle().returns<{member_role:string}|null>() : null,
     user ? rpc(supabase, "is_staff") : null,
-    user && orgIds.length === 1 ? supabase.from("organizations").select("buyer_code,kyc_status,kyc_valid_until,archived_at").eq("id",orgIds[0]).maybeSingle().returns<{buyer_code:string|null;kyc_status:string;kyc_valid_until:string|null;archived_at:string|null}|null>() : null,
+    user && orgIds.length === 1 ? supabase.from("organizations").select("buyer_code,account_type,kyc_status,kyc_valid_until,archived_at").eq("id",orgIds[0]).maybeSingle().returns<{buyer_code:string|null;account_type:string|null;kyc_status:string;kyc_valid_until:string|null;archived_at:string|null}|null>() : null,
     user ? productLists(supabase).catch(()=>null) : null,
   ]);
   const badge = user
@@ -54,7 +54,8 @@ export const loadShell = cache(async () => {
   const status = !user || staff?.data ? null : orgIds.length === 0 ? "setup" :
     orgIds.length > 1 ? "multiple" : currentKyc(company?.data);
 
-  return {user,orgIds,membership,badge,status,selections};
+  const personal = company?.data?.account_type === "individual" && (status === "not_started" || status === "submitted");
+  return {user,orgIds,membership,badge,status,selections,personal};
 });
 
 // Begin header reads alongside page-specific queries. The Shell awaits the
@@ -64,7 +65,7 @@ export function preloadShell() {
 }
 
 export async function Shell({ children, signInHref, compactMobile }: { children: React.ReactNode; signInHref?: string; compactMobile?: boolean }) {
-  const {user,orgIds,membership,badge,status,selections} = await loadShell();
+  const {user,orgIds,membership,badge,status,selections,personal} = await loadShell();
   return (
     <div className="relative flex min-h-screen">
       <Sidebar key={user ? "member" : "guest"} signedIn={Boolean(user)} />
@@ -83,7 +84,7 @@ export async function Shell({ children, signInHref, compactMobile }: { children:
           name={(user?.user_metadata?.full_name as string | undefined) ?? null}
         />
         <SelectionProvider initial={selections?.data??null} scope={user ? user.id+"."+[...orgIds].sort().join(".") : ""} key={user?.id+":"+orgIds.join(".")}>
-        <VerificationContent status={status} owner={membership?.data?.member_role === "owner"}>{children}</VerificationContent>
+        <VerificationContent personal={personal} status={status} owner={membership?.data?.member_role === "owner"}>{children}</VerificationContent>
         </SelectionProvider>
       </div>
     </div>

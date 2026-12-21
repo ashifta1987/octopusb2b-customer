@@ -11,12 +11,13 @@ export function PostalAddress({ scope, fields, update }: { scope:string; fields:
   const { country, postal = "", city = "", state = "" } = fields;
   const india = country === "IN";
   const us = country === "US";
+  const postalRequired = india || us || (fields.account_type === "individual" && "AU AR MY PH GB CA DE FR IT ES BR CN JP PK BD LK NZ ZA SA SG NL BE CH AT PL KR TR MX RU ID TH".split(" ").includes(country));
   const regions = india ? states : country === "AE" ? emirates : [];
   const lookup=usePostalLookup(country,postal,city,state,update);
   return <div className="grid gap-4 sm:grid-cols-2">
-    <label className="font-medium">{india ? "PIN code" : us ? "ZIP code" : "ZIP / Postal code (if applicable)"}
+    <label className="font-medium">{india ? "PIN code" : us ? "ZIP code" : postalRequired ? "Postal code" : "ZIP / Postal code (if applicable)"}
       <PostalInput className={input} scope={scope} country={country} inputMode={india || us ? "numeric" : "text"}
-        required={india || us} maxLength={india ? 6 : us ? 5 : 12} {...(india || us ? {pattern:india ? "[1-9][0-9]{5}" : "[0-9]{5}", placeholder:india ? "6-digit PIN code" : "5-digit ZIP code"} : {})}
+        required={postalRequired} maxLength={india ? 6 : us ? 5 : 12} {...(india || us ? {pattern:india ? "[1-9][0-9]{5}" : "[0-9]{5}", placeholder:india ? "6-digit PIN code" : "5-digit ZIP code"} : {})}
         value={postal} change={value => update({...lookup.reset(value),postal:value})} />
     </label>
     <label className="font-medium">{country === "AE" ? "Emirate" : india ? "State / Union territory" : "State / Province / Region"}
@@ -29,7 +30,7 @@ export function PostalAddress({ scope, fields, update }: { scope:string; fields:
         onChange={e => update({state:e.target.value})} />}
     </label>
     <label className="font-medium sm:col-span-2">City / Locality
-      <input className={input} required pattern=".*\S.*" autoComplete="address-level2" maxLength={150}
+      <input className={input} required pattern=".*\S.*" autoComplete="address-level2" maxLength={fields.account_type === "individual" ? 80 : 150}
        value={city} onChange={e=>update({city:e.target.value})}/>
     </label>
     {lookup.hint}

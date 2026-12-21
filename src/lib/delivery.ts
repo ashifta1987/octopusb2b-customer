@@ -2,7 +2,7 @@ import { internationalPhone } from "@/app/verification/phone";
 import { destinations, needsPostcode, validPostcode } from "./shipping-parcel";
 
 export type Delivery = Record<"name"|"phone"|"line1"|"line2"|"city"|"region"|"country"|"postalCode",string>;
-export type Book = { entries: Delivery[]; name:string; phone:string };
+export type Book = { personal?:boolean; entries: Delivery[]; name:string; phone:string };
 export const requiresPostal = (c:string) => needsPostcode(c) || ["CA","US","IN","GB","BR","DE","FR","IT","ES","JP","CN","NZ","NL","PK","BD","SG","SA"].includes(c);
 export function deliveryPostal(c:string, raw:string) {
   const p=raw.trim();
@@ -18,7 +18,7 @@ export function complete(a:Delivery) {
 }
 export function initialDelivery(book:Book,country="",postalCode="",city=""):Delivery {
   const matches=book.entries.filter(a=>(!country || country===a.country) && (!city || a.city.toLowerCase()===city.toLowerCase()));
-  return matches.find(a=>postalCode && a.postalCode===postalCode) ?? matches[0] ??
+  return matches.find(a=>postalCode && a.postalCode===postalCode) ?? (book.personal && postalCode ? undefined : matches[0]) ??
     {name:book.name,phone:book.phone,country,postalCode,city,line1:"",line2:"",region:""};
 }
 export function readDelivery(form:FormData) {

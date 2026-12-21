@@ -1,3 +1,4 @@
+import { personalDelivery } from "@/lib/personal-delivery";
 import { CommerceSteps } from "@/components/CommerceSteps";
 import { sampleSandboxOnly } from "@/lib/sample-mode";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
@@ -37,15 +38,16 @@ export default async function Sample({ params, searchParams }: { params: Promise
   if (!user) return <Shell><DropshipPreview id={id} country={first(sp.country)} /></Shell>;
 
   const jar = await cookies();
-  const [products, history] = await Promise.all([
+  const [delivery, products, history] = await Promise.all([
+    personalDelivery(supabase, orgIds),
     customerProducts(supabase, { p_id: id }),
     rpc(supabase, "list_my_dropship_sample_orders", { p_product_id: id }),
   ]);
   const country = resolveDestination({
-    param: first(sp.country), cookie: jar.get(COUNTRY_COOKIE)?.value, allowed: destinations, fallback: "GB",
+    param: first(sp.country), cookie: delivery?.country ?? jar.get(COUNTRY_COOKIE)?.value, allowed: destinations, fallback: "GB",
   }) ?? "GB";
   const memoryScope=user && orgIds.length===1 ? user.id+":"+orgIds[0] : "";
-  const postcode = cleanPostcode(first(sp.postcode) ?? scopedPostcode(jar.get(POSTCODE_COOKIE)?.value,memoryScope,country));
+  const postcode = cleanPostcode(first(sp.postcode) ?? (delivery?.country === country ? delivery.postal : scopedPostcode(jar.get(POSTCODE_COOKIE)?.value,memoryScope,country)));
   const countryLabel = countryName(country);
 
   const data = products.data?.[0];
@@ -81,7 +83,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
       <div className="mt-4">
         {orgIds.length !== 1 ? (
           <p className="rounded-card border border-line bg-white p-4 text-[13px] text-[#6B7280]">
-            Samples are ordered from a single company account. <Link href={"/support/new?sample=" + id} className="font-semibold text-primary">Request help</Link>
+            Samples are ordered from one account. <Link href={"/support/new?sample=" + id} className="font-semibold text-primary">Request help</Link>
           </p>
         ) : !p || variants.length === 0 ? (
           <p className="rounded-card border border-line bg-white p-4 text-[13px] text-[#6B7280]">

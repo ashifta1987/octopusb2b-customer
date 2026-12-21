@@ -78,3 +78,16 @@ test("sandbox checkout requires a shipping address before card review and keeps 
   assert.equal(next().props.disabled,true);
   assert.ok(!render().some(n => n.type === "input" && n.props.checked));
 });
+
+test("saved delivery is scoped to the user’s one account and matching destination", async () => {
+  const {personalDelivery} = load("lib/personal-delivery.ts");
+  const d = {company:"Test Person", phone:"+919999999999", address:"Test Street", city:"Test City", state:"Kerala", country:"IN", postal:"680001"};
+  const db = {rpc:async (name,args) => {
+    assert.equal(name,"my_personal_delivery");
+    assert.deepEqual(args,{p_org:"one"});
+    return {data:d,error:null};
+  }};
+  assert.equal(await personalDelivery(db,["one","two"]),null);
+  assert.equal(await personalDelivery(db,["one"]),d);
+  assert.equal(await personalDelivery({rpc:async()=>({error:true,data:d})},["one"]),null);
+});

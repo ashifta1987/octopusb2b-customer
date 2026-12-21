@@ -36,7 +36,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     const query = new URLSearchParams();
     for (const key of ["country", "variant", "qty", "service"]) query.set(key, first(sp[key]) ?? "");
     const next = checkoutReturn(productHref + "/sample/checkout", query);
-    redirect("/sign-in?" + new URLSearchParams({provider:"google", next}));
+    redirect("/sign-in?" + new URLSearchParams({from:"website", next}));
   }
 
   const country = cleanCountry(first(sp.country));
@@ -54,7 +54,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   if (orgIds.length !== 1) return (
     <Shell>
       <h1 className="text-xl font-bold text-heading">Sample checkout</h1>
-      <p className="my-4">Sample checkout requires a single company account. No payment has been taken.</p>
+      <p className="my-4">Sample checkout requires one account. No payment has been taken.</p>
       <Link href={"/support/new?sample=" + id} className="font-semibold text-primary">Get help with your account</Link>
     </Shell>
   );
@@ -115,6 +115,14 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
           <p className="rounded-card border border-line bg-white p-4 text-[13px] text-[#6B7280]">
             This sample or quantity is unavailable for your account. Try another option. <Link href={editSample} className="font-semibold text-primary">Back to the sample page</Link>
           </p>
+        ) : !verified && !book.personal && !sandbox ? (
+          <section className="space-y-3 py-4">
+            <h2 className="font-semibold">Where should we send your sample?</h2>
+            <Link className="inline-flex min-h-12 items-center rounded-button bg-primary px-5 font-semibold text-white" href={"/verification?" + new URLSearchParams({returnTo: checkoutReturn(productHref + "/sample/checkout", new URLSearchParams({country,variant,qty:String(qty),service}))})}>
+              Add delivery details
+            </Link>
+            <p className="text-sm">Personal buyers can continue immediately. Business buyers can check verification here.</p>
+          </section>
         ) : (
           <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[user.id,orgIds[0],id,variant,qty,service,country,postcode].join(":")}
             verified={verified}

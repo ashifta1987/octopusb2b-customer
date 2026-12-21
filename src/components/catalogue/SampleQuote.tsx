@@ -28,7 +28,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
   const [qty, setQty] = useState(initialQty && [1, 2, 3].includes(initialQty) ? initialQty : 1);
   const [picked, setPicked] = useState(initialService ?? "");
   const [retry, setRetry] = useState(0);
-  const [state, setState] = useState<{ phase: "idle" | "loading" | "ready" | "error"; quote?: Quote; received?: number; error?: string }>({ phase: "idle" });
+  const [state, setState] = useState<{ phase: "idle" | "loading" | "ready" | "error"; quote?: Quote; received?: number; delivery?: boolean; error?: string }>({ phase: "idle" });
 
   const blocked = postcodeNeeded && !postcode;
   const body = useMemo(() => JSON.stringify({ product: productId, variant, qty, country, postcode }), [productId, variant, qty, country, postcode]);
@@ -45,13 +45,13 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
         if (ctl.signal.aborted) return;
         if (!r.ok) {
           const msg = {
-            stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Live prices are shown once your company is verified.",
+            stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Add delivery details for Personal or verify your business to get a price.",
             limited: "Too many price checks in a minute — try again shortly.",
             restricted: "This product cannot be quoted automatically (restricted goods or missing box size). Ask us and we will price it by hand.",
             postcode: "Enter a postcode for this destination.",
             company: "Samples are ordered by a single company account.",
           }[j.error ?? ""] ?? "Live prices are unavailable right now. Try again in a moment.";
-          setState({ phase: "error", error: msg });
+          setState({ phase: "error", delivery: j.error === "verification", error: msg });
           return;
         }
         const q = j as Quote;
@@ -110,7 +110,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
           {state.phase === "loading" && (
             <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}<p className="text-[12px] text-[#6B7280]">Checking live carrier prices…</p></div>
           )}
-          {state.phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{state.error} <button type="button" onClick={() => setRetry(n => n + 1)} className="font-semibold text-primary underline">Retry pricing</button></p>}
+          {state.phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{state.error} {state.delivery ? <Link className="font-semibold text-primary underline" href={"/verification?" + new URLSearchParams({returnTo: "/dropshipping/" + productId + "/sample/checkout?" + new URLSearchParams({variant, qty:String(qty), country})})}>Continue</Link> : <button type="button" onClick={() => setRetry(n => n + 1)} className="font-semibold text-primary underline">Retry pricing</button>}</p>}
           {state.phase === "ready" && q && q.options.length === 0 && <p className="text-[13px] text-[#6B7280]">No carrier service currently prices this parcel to {countryLabel}. <Link className="font-semibold text-primary" href={`/support/new?sample=${productId}`}>Ask us to quote it</Link>.</p>}
           {state.phase === "ready" && q && q.options.length > 0 && (
             <div role="radiogroup" aria-label="Delivery service" className="grid gap-2">

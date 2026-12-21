@@ -112,7 +112,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
         if (ctl.signal.aborted) return;
         if (!r.ok) {
           setVerification(j.error === "verification");
-          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Verify your account to calculate delivery and continue to payment.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
+          setErr({ stock: "This quantity is unavailable. Choose fewer pieces.", unavailable: "This account or product is not eligible for sample checkout. Check your dropshipping access.", verification: "Add delivery details for Personal or verify your business.", limited: "Too many price checks in a minute — try again shortly.", postcode: "A postcode is needed for this destination.", restricted: "This product cannot be quoted automatically." }[j.error ?? ""] ?? "Live prices are unavailable right now.");
           setPhase("error"); return;
         }
         const valid=validBreakdown(j,variant,qty,country,quotedPostal);
@@ -243,6 +243,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
     <div className="grid gap-4 @min-[880px]/workspace:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <fieldset disabled={testing || paying} className="flex min-w-0 flex-col gap-4">
         <div id="delivery-address" className="scroll-mt-20">
+          {book.personal && <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" href={verifyHref}>Update saved delivery details</Link>}
           <DeliveryCard scope={scope} a={addr} book={book} change={changeAddress} confirmed={confirmed}
             confirm={v=>{setConfirmed(v);setReviewed("")}}/>
         </div>
@@ -255,7 +256,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
           <div className="p-4">
             {phase === "loading" && <div className="space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}</div>}
             {phase === "error" && <p role="alert" className="text-[13px] text-[#B91C1C]">{err} {verification
-              ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Verify account</Link>
+              ? <Link href={verifyHref} prefetch={false} className="font-semibold underline">Continue</Link>
               : deliveryPostal(country, quotedPostal) && <button type="button" onClick={()=>setRefresh(n=>n+1)} className="underline">Retry</button>}{" "}
               <Link href={editSample} className="font-semibold text-primary">Edit sample</Link></p>}
             {phase === "ready" && q && q.options.length===0 && <p>No live service for this address. Try another destination.</p>}
