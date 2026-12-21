@@ -115,6 +115,11 @@ export function RfqForm({
           return;
         }
         const payload = new FormData(event.currentTarget);
+        // An unselected file input can become a named, empty blob in transit.
+        const input = event.currentTarget.elements.namedItem("files");
+        if (input instanceof HTMLInputElement && input.files?.length === 0) {
+          payload.delete("files");
+        }
         startTransition(() => action(payload));
       }}
       onChange={touch}
