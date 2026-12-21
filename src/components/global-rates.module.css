@@ -1,0 +1,182 @@
+.widget {
+  display: block;
+  width: 100%;
+  border: 1px solid #cddaea;
+  background: white;
+  border-radius: 12px;
+  color: #112d54;
+  margin: 14px 0;
+  scroll-margin-top: 105px;
+  container-type: inline-size;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+.widget * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.widget summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+  padding: 17px 20px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+}
+.widget summary::-webkit-details-marker {
+  display: none;
+}
+.widget summary:after {
+  content: "+";
+  margin-left: auto;
+  color: #1556b2;
+}
+.widget[open] summary:after {
+  content: "−";
+}
+.widget small,
+.body p {
+  font-size: 13px;
+  font-weight: 400;
+  color: #465e7b;
+  margin: 0;
+}
+.body {
+  padding: 0 20px 18px;
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.body p,
+.controls,
+.list {
+  width: 100%;
+}
+.controls {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 12px;
+}
+.controls label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.controls input,
+.controls select,
+.body button {
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid #bfcee0;
+  color: #123864;
+  background: white;
+  border-radius: 7px;
+  min-height: 40px;
+}
+.body button {
+  cursor: pointer;
+  color: #1558b7;
+  font-weight: 650;
+}
+.body button:hover {
+  background: #edf5ff;
+}
+.list {
+  border: 1px solid #d9e3f0;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.labels,
+.line {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.8fr) repeat(6, 1fr);
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 10px;
+  font-size: 13px;
+}
+.labels {
+  background: #edf4ff;
+}
+.line {
+  border-top: 1px solid #dce6f1;
+}
+.line > strong,
+.labels > b:first-child {
+  text-align: left;
+  padding-left: 6px;
+  overflow-wrap: anywhere;
+}
+.line > div {
+  display: grid;
+  justify-items: center;
+}
+.line > div > span {
+  display: none;
+}
+.line button {
+  padding: 5px 2px;
+  border: 0;
+  font-size: 14px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.line button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.line small {
+  font-size: 11px;
+}
+.line em {
+  grid-column: 1/-1;
+}
+@container (max-width:760px) {
+  .widget summary {
+    padding: 13px;
+  }
+  .body {
+    padding: 0 12px 12px;
+  }
+  .controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .controls label:first-child {
+    grid-column: 1/-1;
+  }
+  .controls input,
+  .controls select {
+    font-size: 16px;
+    width: 100%;
+    padding: 8px;
+  }
+  .labels {
+    display: none;
+  }
+  .line {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px 3px;
+    padding: 12px 6px;
+  }
+  .line > strong {
+    grid-column: 1/-1;
+    font-size: 15px;
+  }
+  .line > div > span {
+    display: block;
+    color: #526683;
+    font-size: 12px;
+  }
+  .line button {
+    font-size: 14px;
+    min-height: 40px;
+  }
+}
