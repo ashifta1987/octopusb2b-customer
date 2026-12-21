@@ -72,6 +72,7 @@ export function RfqForm({
   idem: string;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(sendRfq, null);
+  const [dismissedFileError, setDismissedFileError] = useState<ActionState>(null);
   const [fileNote, setFileNote] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const [notice, setNotice] = useState(savedAt ? "Saved draft restored" : "");
@@ -126,6 +127,7 @@ export function RfqForm({
       onReset={() => {
         const input = formRef.current?.elements.namedItem("files");
         if (input instanceof HTMLInputElement) input.setCustomValidity("");
+        setDismissedFileError(state);
         setFileNote("");
         setDirty(false);
         setQtyRaw(String(draft.qty ?? initialQty ?? product?.moq ?? ""));
@@ -366,14 +368,16 @@ export function RfqForm({
                     <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-primary"><path d="M11 15V5m0 0L7 9m4-4l4 4M4 15v2a2 2 0 002 2h10a2 2 0 002-2v-2" /></svg>
                     <span aria-hidden="true" className="text-[13px] text-[#1F2A44]"><strong className="text-primary">{fileNote ? "Replace files" : "Choose files"}</strong> or drag here</span>
                     <span aria-hidden="true" className="text-[11px] text-[#6B7280]">Up to 4 files · PDF, JPG, PNG · 2 MB total</span>
-                    <input id="rfq-files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg"
+                    <input id="rfq-files" type="file" name="files" disabled={pending} multiple accept=".pdf,.png,.jpg,.jpeg"
                       aria-describedby="file-help file-note"
                       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                       onChange={event => {
                         const input = event.currentTarget;
+                        setDismissedFileError(state);
                         const selected = Array.from(input.files ?? []);
                         const bytes = selected.reduce((n, f) => n + f.size, 0);
                         const problem = selected.length > 4 || bytes > 2097152 ? "Select up to four files totalling 2 MB or less."
+                          : selected.some(f => f.name.length > 160) ? "Shorten filenames to 160 characters or fewer."
                           : selected.some(f => f.size < 8 || !/\.(pdf|png|jpe?g)$/i.test(f.name)) ? "Choose a non-empty PDF, JPG or PNG." : "";
                         input.setCustomValidity(problem);
                         setFileNote(problem || selected.map(f => f.name).join(" · "));
@@ -381,9 +385,10 @@ export function RfqForm({
                   </div>
                   <p className={`${help} mt-1`} id="file-help">Files are sent with the request and excluded from saved drafts.</p>
                   <p id="file-note" role="status" className="break-words text-xs font-medium">{fileNote}</p>
-                  {fileNote && <button type="button" className="min-h-10 text-sm underline" onClick={() => {
+                  {fileNote && <button type="button" disabled={pending} className="min-h-10 text-sm underline" onClick={() => {
                     const input = formRef.current?.elements.namedItem("files");
                     if (input instanceof HTMLInputElement) { input.value = ""; input.setCustomValidity(""); }
+                    setDismissedFileError(state);
                     setFileNote("");
                   }}>Clear files</button>}
                 </div>
@@ -466,9 +471,19 @@ export function RfqForm({
               </div>
               <Row k="Estimated balance (70%)" v={goods != null ? usd(goods - Math.round(goods * 0.3)) : "—"} />
             </div>
-      {state && !state.ok && (
+      {state && !state.ok && (state.field !== "files" || state !== dismissedFileError) && (
         <p role="alert" className="mt-2 rounded-control border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[13px] text-[#854D0E]">
           {state.message}
+          {state.field === "files" && (
+            <button type="button" className="ml-2 font-semibold underline" onClick={() => {
+              const input = formRef.current?.elements.namedItem("files");
+              if (!(input instanceof HTMLInputElement)) return;
+              const details = input.closest("details");
+              if (details) details.open = true;
+              input.scrollIntoView({ block: "center" });
+              input.focus({ preventScroll: true });
+            }}>Review attachments</button>
+          )}
         </p>
       )}
             {(invalidQty || invalidTarget) && <p role="alert" className="mt-3 text-sm text-amber-100">
