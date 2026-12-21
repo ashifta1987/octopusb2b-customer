@@ -1,4 +1,6 @@
 "use client";
+import {regionLabel} from "@/lib/address-policy";
+import {PlaceInput} from "@/components/PlaceInput";
 import {usePostalLookup} from "@/components/PostalLookup";
 import {PostalInput} from "@/components/PostalInput";
 import {recentPostal} from "@/lib/postal-memory";
@@ -25,7 +27,7 @@ export function DeliveryCard({scope,book,a,change,confirmed,confirm,restriction}
     ["name","Recipient name","name",80,true],["phone","Phone","tel",32,true],
     ["line1","Street address","address-line1",120,true],["line2","Apartment, floor or unit","address-line2",120,false],
     ["postalCode","Postcode","postal-code",20,requiresPostal(a.country)],
-    ["city","City","address-level2",80,true],["region","State / region","address-level1",80,false]
+    ["region",regionLabel(a.country),"address-level1",80,false],["city","City","address-level2",80,true]
   ] as const;
   return <section className="min-w-0 rounded-xl border border-line bg-white p-4 text-sm text-heading">
     <div className="flex items-center justify-between gap-2">
@@ -39,14 +41,16 @@ export function DeliveryCard({scope,book,a,change,confirmed,confirm,restriction}
           {book.entries.map((v,i)=><option key={i} value={i}>{[v.line1,v.city,v.postalCode,v.country].filter(Boolean).join(", ")}</option>)}
         </select></label>}
       <div className="min-w-0 font-semibold sm:col-span-2">Country
-        <CountryField shipping required label="Country" codes={destinations} value={a.country} onChange={country=>{if(country!==a.country)change({...a,country,postalCode:scope ? recentPostal(scope,country)[0]??"" : "",region:"",city:"",line1:"",line2:"",phone:""})}}/>
+        <CountryField shipping required label="Country" codes={destinations} value={a.country} onChange={country=>{if(country!==a.country)change({...a,country,postalCode:scope && country!=="AE" ? recentPostal(scope,country)[0]??"" : "",region:"",city:"",line1:"",line2:"",phone:""})}}/>
       </div>
-      {fields.map(([k,label,auto,max,required])=>{
+      {fields.filter(([k])=>k!=="postalCode"||a.country!=="AE"||!!a.postalCode).map(([k,label,auto,max,required])=>{
         const error=k==="phone" && a.phone && !internationalPhone(a.country,a.phone) ? "Check the phone number for this country." :
           k==="postalCode" && a.postalCode && !deliveryPostal(a.country,a.postalCode) ? "Check the postcode format." :
           attempt && required && !a[k].trim() ? "Required" : "";
         return <label key={k} className={`min-w-0 font-semibold ${k==="line1"||k==="line2"?"sm:col-span-2":""}`}>{label}{!required && <span className="font-normal"> (optional)</span>}
-          {k==="postalCode" ? <PostalInput country={a.country} scope={scope??""} value={a.postalCode} className={style} required={required} aria-invalid={!!error} change={postalCode=>{const patch=lookup.reset(postalCode);change({...a,postalCode,city:patch.city??a.city,region:patch.state??a.region})}}/> :
+          {k==="region"||k==="city" ? <PlaceInput country={a.country} kind={k} region={a.region} city={a.city}
+            change={(city,region)=>change({...a,city,region})} maxLength={max} className={style} required={required} aria-invalid={!!error} autoComplete={"shipping "+auto}/> :
+           k==="postalCode" ? <PostalInput country={a.country} scope={scope??""} value={a.postalCode} className={style} required={required} aria-invalid={!!error} change={postalCode=>{const patch=lookup.reset(postalCode);change({...a,postalCode,city:patch.city??a.city,region:patch.state??a.region})}}/> :
           <input type={k==="phone"?"tel":"text"} className={style} autoComplete={"shipping "+auto} maxLength={max} required={required} aria-invalid={!!error} value={a[k]} onChange={e=>change({...a,[k]:e.target.value})}/>}
           {error && <span className="text-xs text-red-700">{error}</span>}
         </label>

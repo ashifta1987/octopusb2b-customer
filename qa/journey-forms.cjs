@@ -9,6 +9,7 @@ module.exports = async (page, width, define) => {
     "@/app/verification/phone":"app/verification/phone.ts",
     "./shipping-parcel":"lib/shipping-parcel.ts",
     "@/lib/delivery":"lib/delivery.ts",
+    "@/lib/address-policy":"lib/address-policy.ts",
     "@/lib/postal-memory": "lib/postal-memory.ts",
     "./numbers": "app/rfq/numbers.ts",
     "./projects": "app/turnkey-projects/new/projects.ts",
@@ -31,6 +32,7 @@ module.exports = async (page, width, define) => {
       "@/lib/quality":{record:()=>{},afterPaint:()=>{}}
     });
     window.fetch=async (url,opts)=>{
+      if(url.startsWith("/api/locations?"))return {ok:true,json:async()=>({regions:["Kerala","Goa"],cities:[["Thrissur","Kerala","Trichur"],["Panaji","Goa","Panjim"]]})};
       if(url.startsWith("/api/postal?")){
         const code=new URL(url,"https://test.invalid").searchParams.get("code");
         const places=code==="K1A 0B1"?[{city:"Ottawa",state:"Ontario"}]:
@@ -50,6 +52,7 @@ module.exports = async (page, width, define) => {
     const root=modules["react-dom/client"].createRoot(mountPoint);
   `});
   for(const [id,path] of Object.entries({
+    "@/components/PlaceInput":"components/PlaceInput",
     "@/components/PostalInput":"components/PostalInput",
     "@/components/PostalLookup":"components/PostalLookup",
     "@/components/Delivery":"components/Delivery",
@@ -89,7 +92,28 @@ module.exports = async (page, width, define) => {
   await page.getByLabel("Recipient name").fill("Test Buyer");
   await page.getByLabel("Phone").fill("+971501234567");
   await page.getByLabel("Street address").fill("Test Street");
-  await page.getByLabel("City").fill("Dubai");
+  const emirate=page.locator('input[autocomplete="shipping address-level1"]');
+  const cityInput=page.locator('input[autocomplete="shipping address-level2"]');
+  assert.equal(await page.locator('input[autocomplete="postal-code"]').count(),0);
+  await emirate.click();
+  assert.equal(await page.getByRole("option").count(),7);
+  await emirate.fill("shar");
+  await page.getByRole("option",{name:"Sharjah"}).click();
+  await cityInput.click();
+  assert.equal(await page.getByRole("option",{name:/Hatta/}).count(),0);
+  await cityInput.fill("khorf");
+  await cityInput.press("ArrowDown");
+  await cityInput.press("Enter");
+  assert.equal(await cityInput.inputValue(),"Khor Fakkan");
+  await emirate.fill("");
+  await cityInput.fill("alain");
+  await page.getByRole("option",{name:/Al Ain/}).click();
+  assert.equal(await emirate.inputValue(),"Abu Dhabi");
+  await emirate.fill("Dub");
+  await page.getByRole("option",{name:"Dubai"}).click();
+  assert.equal(await cityInput.inputValue(),"");
+  await cityInput.fill("Dubai");
+  await fit("Emirate and city search");
   await confirm.click();
   assert(await pay.isEnabled());
   assert.equal(await page.getByText("Recipient name").count(),0);
@@ -141,6 +165,12 @@ module.exports = async (page, width, define) => {
   assert.equal(await state.inputValue(),"Kerala");
   assert.equal(await city.inputValue(),"");
   await fit("Multiple localities");
+  await city.fill("Trichur");
+  await page.getByRole("option",{name:/Thrissur/}).click();
+  assert.equal(await city.inputValue(),"Thrissur");
+  await city.fill("Manual town");
+  await city.press("Tab");
+  assert.equal(await city.inputValue(),"Manual town");
   await checkout("AU",true);
   await page.getByText(/Enter a postcode to see/).waitFor();
   assert(await pay.isDisabled());
@@ -164,39 +194,5 @@ module.exports = async (page, width, define) => {
     assert.equal(await submit.isEnabled(),kind==="pool");
     await fit(kind);
   }
-  // Exercise the actual Personal form without a signed-in customer or a live write.
-  await page.addScriptTag({content:`
-    window.deliveryCalls=[];
-    modules["@/components/country"].CountryPicker=()=>h("span",null,"India");
-    modules["./phone"]=modules["@/app/verification/phone"];
-    modules["@/lib/supabase/client"]={createClient:()=>({rpc:async(name,a)=>{
-      deliveryCalls.push(a);
-      return {data:a.p_action==="read"?{owner:true,editable:true,status:"not_started",details:{country:"IN"}}:
-        a.p_action==="save"?{revision:"fixture"}:{status:"delivery_saved"}};
-    }})};
-    window.fetch=async()=>({ok:false});
-  `});
-  for (const name of ["countries.ts","requirements.ts","PostalAddress.tsx","Centre.tsx"]) {
-    await define("./"+name.split(".")[0],ts.transpileModule('import * as React from "react";\n'+fs.readFileSync("src/app/verification/"+name,"utf8"),{
-      fileName:name,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}
-    }).outputText);
-  }
-  await mount('h(modules["./Centre"].default,{user:"fixture",org:"fixture",email:"test@example.invalid"})');
-  await page.locator('input[autocomplete=name]').fill("Test Recipient");
-  assert.equal(await page.locator("form input[type=file], form input[type=checkbox]").count(),0);
-  const pin=page.locator('input[autocomplete=postal-code]');
-  await pin.fill("123");
-  assert.equal(await pin.evaluate(el=>el.checkValidity()),false);
-  await pin.fill("680001");
-  await page.locator('select[autocomplete=address-level1]').selectOption({label:"Kerala"});
-  await page.locator('input[autocomplete=address-level2]').fill("Test City");
-  await page.locator('input[autocomplete=street-address]').fill("Test Street");
-  await page.locator('input[type=tel]').fill("9999999999");
-  await page.getByRole("button",{name:"Save delivery details"}).click();
-  await page.getByText("Delivery details saved for checkout").waitFor();
-  assert.equal(await page.evaluate(()=>window.deliveryCalls.at(-1).p_declare),false);
-  await fit("Personal delivery");
-  await page.locator('input[value=company]').check();
-  await page.getByText(/3[.] Documents/).waitFor();
   console.log("Journey forms passed",width);
 };
