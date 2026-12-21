@@ -1,3 +1,4 @@
+import { LoginAlertBody } from "@/components/LoginTime";
 import {alerts,defaults,type Alert} from "@/lib/alerts";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -78,11 +79,13 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <ul className="rounded-card border border-line bg-white">
           {rows.map(n=>{
             const href=portalHref(n.link);
+            const login = n.kind === "personal" && n.link === "/settings/security" &&
+              ["New customer sign-in", "New sign-in to your account"].includes(n.title);
             return <li key={n.item} className={"flex flex-wrap items-center gap-3 border-b border-line p-4 last:border-0 "+(!n.read_at?"bg-blue-50":"")}>
               <div className="min-w-0 flex-[1_1_260px] break-words">
                 <p className="text-xs text-slate-600">{!n.read_at && <strong className="text-primary">Unread · </strong>}{humanise(n.service||n.kind)} · {ago(n.created_at)}</p>
-                <h2 className="mt-1 text-sm font-semibold text-heading">{n.title}</h2>
-                {n.body && <p className="text-[13px] text-slate-700">{n.body}</p>}
+                <h2 className="mt-1 text-sm font-semibold text-heading">{login ? "New sign-in to your account" : n.title}</h2>
+                {n.body && <p className="text-[13px] text-slate-700">{login ? <LoginAlertBody body={n.body}/> : n.body}</p>}
               </div>
               {!n.read_at && <form action={markRead.bind(null,[n.item],null)}><button className="rounded border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-primary">Mark read</button></form>}
               {href && (n.read_at?<Link href={href} className="text-sm text-primary">Open</Link>:<form action={markRead.bind(null,[n.item],href)}><button className="rounded bg-primary px-3 py-2 text-xs font-semibold text-white">Open</button></form>)}
