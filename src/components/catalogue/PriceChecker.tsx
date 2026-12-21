@@ -62,25 +62,24 @@ export default function PriceChecker({landed}: {landed: number | null}) {
   if (landed == null) return <p>Choose a service with a landed price to calculate profit.</p>;
   const result = estimate(landed, target, target ? goal : sale, rate, ads, other);
   const r = result.price == null ? null : result;
-  const loss = r && r.profit < 0;
+  const status = !r ? undefined : r.profit < 0 ? "Loss" : r.profit > 0 ? "Profit" : "Break-even";
   function changeMode(next: boolean) {
     if (!next && target && r) setSale((r.price/100).toFixed(2));
     setTarget(next);
   }
   return <section aria-label="Price checker and margin calculator" className={styles.tool}>
     <div className={styles.header}>
-      <strong>Price &amp; margin</strong>
-      <span>USD per piece</span>
+      <div><strong>Price checker</strong><span>USD per piece</span></div>
+      <div className={styles.tabs} role="group" aria-label="Calculation mode">
+        <button type="button" aria-pressed={target} onClick={()=>changeMode(true)}>Find a price</button>
+        <button type="button" aria-pressed={!target} onClick={()=>changeMode(false)}>Check margin</button>
+      </div>
       <button type="button" onClick={() => {
         setTarget(true); setGoal("30"); setSale(""); setRate(""); setAds(""); setOther("");
       }}>Reset</button>
     </div>
     <div className={styles.layout}>
       <div className={styles.controls}>
-        <div className={styles.tabs} role="group" aria-label="Calculation mode">
-          <button type="button" aria-pressed={target} onClick={()=>changeMode(true)}>Find a price</button>
-          <button type="button" aria-pressed={!target} onClick={()=>changeMode(false)}>Check margin</button>
-        </div>
         {target ? <Field label="Target margin (%)" unit="%" value={goal} set={setGoal}/> :
           <SellingPrice value={sale} set={setSale}/>}
         {target && <div className={styles.presets}>
@@ -94,19 +93,22 @@ export default function PriceChecker({landed}: {landed: number | null}) {
         </div>
         <p>Blank costs count as zero. Include any duties you pay under other costs.</p>
       </div>
-      <div className={styles.summary} aria-live="polite" aria-atomic="true">
+      <div className={styles.summary} data-status={status} aria-live="polite" aria-atomic="true">
         {!r ? <p role="alert">{result.error}</p> : <>
           <div className={styles.hero}>
-            <span>{target ? "Suggested selling price" : "Selling price"}</span>
+            <div className={styles.caption}>
+              <span>{target ? "Suggested selling price" : "Selling price"}</span>
+              <b>{status}</b>
+            </div>
             <strong>{money(r.price)}</strong>
             <div className={styles.metrics}>
-              <div><span>{loss ? "Estimated loss" : "Estimated profit"}</span>
-                <b className={loss?styles.loss:styles.gain}>{money(r.profit)}</b></div>
-              <div><span>Margin</span><b className={loss?styles.loss:styles.gain}>{percent(r.margin)}</b></div>
+              <div><span>{status === "Loss" ? "Estimated loss" : status === "Profit" ? "Estimated profit" : "Net result"}</span>
+                <b>{money(r.profit)}</b></div>
+              <div><span>Margin</span><b>{percent(r.margin)}</b></div>
             </div>
           </div>
           <div className={styles.details}>
-            {loss ? <p>Raise your price by {money(r.breakEven-r.price)} to cover costs.</p> :
+            {status === "Loss" ? <p>Raise your price by {money(r.breakEven-r.price)} to cover costs.</p> :
               <div className={styles.bar} aria-hidden>
                 {[landed,r.fees,r.advertising+r.extra,r.profit].map((v,i)=>
                   <span key={i} style={{width:(100*v/r.price)+"%"}}/>)}
@@ -115,7 +117,7 @@ export default function PriceChecker({landed}: {landed: number | null}) {
               <div><dt>Landed cost</dt><dd>{money(landed)}</dd></div>
               <div><dt>Selling fee</dt><dd>{money(r.fees)}</dd></div>
               <div><dt>Ads &amp; other costs</dt><dd>{money(r.advertising+r.extra)}</dd></div>
-              <div><dt className={loss?styles.negative:undefined}>{loss?"Loss":"Profit"}</dt><dd>{money(r.profit)}</dd></div>
+              <div><dt>{status === "Break-even" ? "Net result" : status}</dt><dd>{money(r.profit)}</dd></div>
               <div><dt>Break-even price</dt><dd>{money(r.breakEven)}</dd></div>
             </dl>
           </div>
