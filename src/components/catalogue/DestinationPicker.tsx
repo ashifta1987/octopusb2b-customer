@@ -97,7 +97,7 @@ export function DestinationPicker({
           postcodeMatches={q=>matchPostal(scope,q)} onChange={choose}/>
       </div>
 
-      {showPostcode && (
+      {showPostcode && (current!=="AE"||postcode) && (
         <label className="min-w-0 flex-[1_1_120px]">
           <span className="mb-1 block text-[11px] font-semibold text-heading">Postcode</span>
           <PostalInput country={current} scope={scope}

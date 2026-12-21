@@ -1,4 +1,6 @@
 "use client";
+import {regionLabel} from "@/lib/address-policy";
+import {PlaceInput} from "@/components/PlaceInput";
 import { useState } from "react";
 import { CountryField } from "@/components/country";
 import { PostalInput } from "@/components/PostalInput";
@@ -6,6 +8,7 @@ import { usePostalLookup } from "@/components/PostalLookup";
 export function BrandDestination({ field }: { field: string }) {
   const blank = { country: "", city: "", state: "", postcode: "" };
   const [v, set] = useState(blank);
+  const location={country:v.country,city:v.city,region:v.state,className:field,change:(city:string,state:string)=>set({...v,city,state})};
   const lookup = usePostalLookup(
     v.country,
     v.postcode,
@@ -25,7 +28,7 @@ export function BrandDestination({ field }: { field: string }) {
           onChange={(country) => set({ ...blank, country })}
         />
       </label>
-      <label>
+      {v.country!=="AE"&&<label>
         Postal code (if applicable)
         <PostalInput
           scope=""
@@ -37,29 +40,12 @@ export function BrandDestination({ field }: { field: string }) {
             set({ ...v, ...lookup.reset(postcode), postcode })
           }
         />
+      </label>}
+      <label>{regionLabel(v.country)} (optional)
+        <PlaceInput {...location} kind="region" name="region" autoComplete="shipping address-level1" maxLength={200}/>
       </label>
-      <label>
-        City
-        <input
-          required
-          autoComplete="shipping address-level2"
-          name="city"
-          className={field}
-          maxLength={200}
-          value={v.city}
-          onChange={(e) => set({ ...v, city: e.target.value })}
-        />
-      </label>
-      <label>
-        State or region (optional)
-        <input
-          autoComplete="shipping address-level1"
-          name="region"
-          className={field}
-          maxLength={200}
-          value={v.state}
-          onChange={(e) => set({ ...v, state: e.target.value })}
-        />
+      <label>City
+        <PlaceInput {...location} kind="city" required name="city" autoComplete="shipping address-level2" maxLength={200}/>
       </label>
       {lookup.hint}
     </>

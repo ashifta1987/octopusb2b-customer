@@ -1,4 +1,6 @@
 "use client";
+import {optionalPostal} from "@/lib/address-policy";
+import {AreaFields} from "@/components/PlaceInput";
 import {PostalPreview} from "@/components/PostalLookup";
 import { PostalInput } from "@/components/PostalInput";
 import { formatPostal, lastDestination, matchPostal, postalChoice, rememberPostal } from "@/lib/postal-memory";
@@ -37,7 +39,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   useEffect(()=>{
     const id=requestAnimationFrame(()=>{
       const country=lastDestination(scope,destinations);
-      if(country){setDest(country);setPost(postalChoice(scope,country,""))}
+      if(country){setDest(country);setPost(optionalPostal(country)?"":postalChoice(scope,country,""))}
     });
     return ()=>cancelAnimationFrame(id);
   },[scope]);
@@ -48,7 +50,8 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   const weights=referenceWeight(Math.round(weight*1000),box);
   const volume=(weights?.volumeG ?? 0)/1000;
   const dims=box.join(" × ")+" cm";
-  const where=dest?[names.of(dest),post].filter(Boolean).join(" · "):"";
+  const [area,setArea]=useState({city:"",region:""});
+  const where=dest?[names.of(dest),area.city,area.region!==area.city?area.region:"",post].filter(Boolean).join(" · "):"";
   const parcel=[where,kg(weight),dims,goods[goodsType]].join(" · ");
   const needPost=needsPostcode(dest)&&!post.trim();
   const supported=goodsType!==4;
@@ -98,7 +101,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   const price=(r:Rate)=>cny&&r.cnyMinor?money(r.cnyMinor,"CNY"):money(r.priceMinor,r.currency);
   const other=(r:Rate)=>r.cnyMinor?"≈ "+(cny?money(r.priceMinor,"USD"):money(r.cnyMinor,"CNY")):"";
   const speed=(r:Rate)=>shortest!==Infinity && (r.daysMax??r.daysMin)===shortest;
-  const request=shipmentHref(dest,focus?[kg(weight),dims,goods[goodsType],focus.serviceName,focus.serviceCode,price(focus)].join(" · "):"");
+  const request=shipmentHref(dest,focus?[area.city,area.region,kg(weight),dims,goods[goodsType],focus.serviceName,focus.serviceCode,price(focus)].filter(Boolean).join(" · "):[area.city,area.region].filter(Boolean).join(", "));
   const summary=<div className={S.dims}>{[["Actual",kg(weight)],["Volumetric*",kg(volume)],["Reference*",kg((weights?.referenceG ?? 0)/1000)]].map(([title,n])=><div key={title}><small>{title}</small><b>{n}</b></div>)}</div>;
   const note=<p>* Reference only, using {dims} ÷ 5,000 and rounding up to 100 g. The carrier receives actual grams and whole centimetres rounded up. Final weight can vary by service.</p>;
   if(focus){
@@ -144,14 +147,15 @@ export function FreightCalculator({scope=""}:{scope?:string}){
           postcodeMatches={query=>matchPostal(scope,query)} onChange={(country,query)=>{
             clear();
             setDest(country);
-            const next=postalChoice(scope,country,query);
+            setArea({city:"",region:""});
+            const next=optionalPostal(country)?"":postalChoice(scope,country,query);
             setPost(next);
             if (next || !needsPostcode(country)) requestAnimationFrame(() => {
               const form=shipmentForm.current;
               if (form?.matches(":valid")) form.requestSubmit();
             });
           }}/></label>
-        <label>Postcode<PostalInput country={dest} scope={scope} required={needsPostcode(dest)} value={post} change={setPost}/></label>
+        {optionalPostal(dest)?<AreaFields country={dest} {...area} change={(city,region)=>setArea({city,region})}/>:<label>Postcode<PostalInput country={dest} scope={scope} required={needsPostcode(dest)} value={post} change={setPost}/></label>}
         <PostalPreview country={dest} postal={post}/>
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
