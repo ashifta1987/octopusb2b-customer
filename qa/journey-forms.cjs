@@ -5,6 +5,7 @@ const ts = require("typescript");
 
 module.exports = async (page, width, define) => {
   for (const [id, file] of Object.entries({
+    "@/lib/postal-memory": "lib/postal-memory.ts",
     "./numbers": "app/rfq/numbers.ts",
     "./projects": "app/turnkey-projects/new/projects.ts",
     "@/lib/sample-route": "lib/sample-route.ts",
@@ -37,6 +38,7 @@ module.exports = async (page, width, define) => {
     const root=modules["react-dom/client"].createRoot(mountPoint);
   `});
   for(const [id,path] of Object.entries({
+    "@/components/PostalInput":"components/PostalInput",
     rfq:"app/rfq/client",turnkey:"app/turnkey-projects/new/EnquiryForm",drop:"components/catalogue/SampleCheckout"
   })) await define(id,ts.transpileModule('import * as React from "react";\n'+fs.readFileSync("src/"+path+".tsx","utf8"),{
     compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}
@@ -70,6 +72,12 @@ module.exports = async (page, width, define) => {
   assert(await pay.isEnabled());
   assert.equal(await page.getByText("Recipient name").count(),0);
   await fit("Checkout");
+  await checkout("CA",true);
+  const postal=page.locator('input[autocomplete="postal-code"]');
+  await postal.fill("k1a0b1");
+  await postal.press("Tab");
+  assert.equal(await postal.inputValue(),"K1A 0B1");
+  await fit("Canadian checkout");
   await checkout("AU",true);
   await page.getByText(/Enter a postcode to see/).waitFor();
   assert(await pay.isDisabled());

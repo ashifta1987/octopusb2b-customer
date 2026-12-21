@@ -1,5 +1,7 @@
 "use client";
 
+import { PostalInput } from "@/components/PostalInput";
+import { formatPostal, recentPostal, completePostal } from "@/lib/postal-memory";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkoutReturn } from "@/lib/sample-route";
 import { sampleSandboxOnly } from "@/lib/sample-mode";
@@ -77,7 +79,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const [refresh, setRefresh] = useState(0);
   const [testing,setTesting] = useState(false);
   const locked=useRef(false);
-  const postal=addr.postalCode.trim();
+  const postal=formatPostal(country,addr.postalCode);
   const [quotedPostal,setQuotedPostal]=useState(postal);
   function changeCountry(next: string) {
     // A service and postcode belong to the old delivery lane. Never offer them on the new one.
@@ -85,8 +87,9 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
     setPicked("");
     setQ(null);
     setPhase("loading");
-    setQuotedPostal("");
-    setAddr({ ...addr, country:next, city:"", region:"", postalCode:"" });
+    const nextPostal=sampleSandboxOnly ? recentPostal(scope,next)[0]??"" : "";
+    setQuotedPostal(nextPostal);
+    setAddr({ ...addr, country:next, city:"", region:"", postalCode:nextPostal });
     const url = new URL(window.location.href);
     url.searchParams.set("country", next);
     url.searchParams.delete("postcode");
@@ -109,7 +112,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   useEffect(() => {
     const ctl = new AbortController();
     setPhase("loading"); setQ(null); setErr(""); setVerification(false); setReviewed("");
-    if (!validPostcode(country, quotedPostal)) {
+    if (!validPostcode(country, quotedPostal) || (country==="CA" && quotedPostal && !completePostal(country,quotedPostal))) {
       setErr(quotedPostal ? "Check the postcode for this destination." : "Enter a postcode to see delivery options.");
       setPhase("error");
       return;
@@ -167,7 +170,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const walletCovers = !!chosen && wallet.available != null && short === 0;
   // Default to the wallet when it covers the order, otherwise to paying online.
   const mode: PayMode = sampleSandboxOnly ? "sandbox" : payMode ?? (walletCovers || !onlinePayments ? "wallet" : "online");
-  const postcodeOk = validPostcode(country, postal);
+  const postcodeOk = validPostcode(country, postal) && (country!=="CA" || !postal || completePostal(country,postal));
   const addressOk = !!(addr.name.trim() && addr.line1.trim() && addr.city.trim()) && postcodeOk;
   // The sandbox receives a destination and a quote, never recipient details.
   const deliveryReady = mode === "sandbox" ? sandbox && postcodeOk : addressOk;
@@ -212,7 +215,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
       const r = await fetch("/api/dropship-sample/order", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ quoteId: q.quoteId, service: chosen.serviceCode, variant, qty, idempotencyKey: idem, expectedTotal: chosen.total, payMode: mode, name: addr.name, phone: addr.phone,
-          address: { line1: addr.line1, line2: addr.line2, city: addr.city, region: addr.region, postalCode: addr.postalCode, country: addr.country } }),
+          address: { line1: addr.line1, line2: addr.line2, city: addr.city, region: addr.region, postalCode: postal, country: addr.country } }),
       });
       const j = (await r.json().catch(() => ({}))) as {
         ok?: boolean; code?: string; message?: string; order_number?: string; store_order_id?: string; payment_state?: string;
@@ -305,14 +308,16 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
               {addressFields.filter(([key]) => mode !== "sandbox" || key === "postalCode").map(([key, label, autocomplete, max, required]) => (
                 <label key={key} className={`block min-w-0 text-[13px] font-semibold text-heading ${key === "line1" || key === "line2" ? "sm:col-span-2" : ""}`}>
                   {label}{!required && <span className="font-normal text-slate-600"> (optional)</span>}
+                  {key==="postalCode" ? <PostalInput country={country} scope={scope} value={addr.postalCode}
+                    className={`${field} scroll-mt-28`} required={required} aria-invalid={postal && !postcodeOk ? true : undefined}
+                    change={postalCode=>{setReviewed("");setAddr({...addr,postalCode})}}/> :
                   <input className={`${field} scroll-mt-28`} type={key === "phone" ? "tel" : "text"}
                     autoComplete={mode === "sandbox" ? "off" : `shipping ${autocomplete}`}
                     required={required} maxLength={max} value={addr[key]}
-                    aria-invalid={key === "postalCode" && postal && !postcodeOk ? true : undefined}
                     onChange={e => {
                       setReviewed("");
                       setAddr({ ...addr, [key]: e.target.value });
-                    }} />
+                    }} />}
                 </label>
               ))}
               <label className={`min-w-0 text-[13px] font-semibold text-heading ${mode === "sandbox" ? "order-first" : ""}`}>Country

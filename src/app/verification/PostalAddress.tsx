@@ -1,5 +1,7 @@
 "use client";
 
+import { PostalInput } from "@/components/PostalInput";
+import { formatPostal } from "@/lib/postal-memory";
 import { useEffect, useState } from "react";
 
 type Place = { city: string; state: string };
@@ -8,13 +10,13 @@ const input = "mt-1 block w-full rounded-md border border-slate-300 bg-white p-2
 const states = ["Andaman and Nicobar Islands","Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chandigarh","Chhattisgarh","Dadra and Nagar Haveli and Daman and Diu","Delhi","Goa","Gujarat","Haryana","Himachal Pradesh","Jammu and Kashmir","Jharkhand","Karnataka","Kerala","Ladakh","Lakshadweep","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Puducherry","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal"];
 const emirates = ["Abu Dhabi","Ajman","Dubai","Fujairah","Ras Al Khaimah","Sharjah","Umm Al Quwain"];
 
-export function PostalAddress({ fields, update }: { fields: Fields; update: (changes: Fields) => void }) {
+export function PostalAddress({ scope, fields, update }: { scope:string; fields: Fields; update: (changes: Fields) => void }) {
   const { country, postal = "", city = "", state = "" } = fields;
   const india = country === "IN";
   const us = country === "US";
   const regions = india ? states : country === "AE" ? emirates : [];
-  const code = postal.trim().toUpperCase();
-  const ready = !!country && (india ? /^[1-9]\d{5}$/.test(code) : us ? /^\d{5}$/.test(code) : /^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(code));
+  const code = formatPostal(country,postal);
+  const ready = !!country && (country==="CA" ? /^[A-Z]\d[A-Z](?: \d[A-Z]\d)?$/.test(code) : india ? /^[1-9]\d{5}$/.test(code) : us ? /^\d{5}$/.test(code) : /^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(code));
   const key = country + ":" + code;
   const [manual,setManual] = useState(false);
   const [result,setResult] = useState<{ key: string; places: Place[] }>();
@@ -46,10 +48,9 @@ export function PostalAddress({ fields, update }: { fields: Fields; update: (cha
         onChange={e => update({state:e.target.value})} />}
     </label>
     <label className="font-medium">{india ? "PIN code" : us ? "ZIP code" : "ZIP / Postal code (if applicable)"}
-      <input className={input} autoComplete="postal-code" inputMode={india || us ? "numeric" : "text"}
-        required={india || us} maxLength={india ? 6 : us ? 5 : 12} pattern={india ? "[1-9][0-9]{5}" : us ? "[0-9]{5}" : undefined}
-        placeholder={india ? "6-digit PIN code" : undefined}
-        value={postal} onChange={e => { setManual(false); update({postal:e.target.value,city:""}); }} />
+      <PostalInput className={input} scope={scope} country={country} inputMode={india || us ? "numeric" : "text"}
+        required={india || us} maxLength={india ? 6 : us ? 5 : 12} {...(india || us ? {pattern:india ? "[1-9][0-9]{5}" : "[0-9]{5}", placeholder:india ? "6-digit PIN code" : "5-digit ZIP code"} : {})}
+        value={postal} change={value => { if(formatPostal(country,value)===code){update({postal:value});return} setManual(false); update({postal:value,city:""}); }} />
     </label>
     <div className="sm:col-span-2">
       <label className="block font-medium">City / Locality

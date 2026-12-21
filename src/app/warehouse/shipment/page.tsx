@@ -34,7 +34,7 @@ export default async function ShipmentRequestPage({searchParams}:{searchParams:P
     <Breadcrumb items={[{label:"Warehouse stock",href:"/warehouse"},{label:"Request shipment"}]} />
     <PageHead title="Request a shipment" actions={<ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>} />
     <Intro>Tell our warehouse what to send and where. We’ll check the route and costs for your approval before booking.</Intro>
-    <ShipmentForm action={requestShipment.bind(null,randomUUID())} stock={stock}
+    <ShipmentForm scope={user ? user.id+":"+org : ""} action={requestShipment.bind(null,randomUUID())} stock={stock}
       initialSku={stock.find(r=>r.id===q.sku)?.id} initialCountry={country} initialMode={mode} estimate={estimate} />
   </Shell>;
 }

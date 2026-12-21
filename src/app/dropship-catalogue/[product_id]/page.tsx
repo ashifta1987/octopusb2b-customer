@@ -15,7 +15,7 @@ import { DestinationPicker, Flag } from "@/components/catalogue/DestinationPicke
 import { LiveHeadline, LiveHeadlineSub, LiveMarketsTable, LiveRoutesPanel, LiveServicesBadge, ProductLiveRates, type LiveMarket } from "@/components/catalogue/ProductLiveRates";
 import { samplePostcode } from "@/lib/sample-postcodes";
 import { needsPostcode, validPostcode } from "@/lib/shipping-parcel";
-import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
+import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, scopedPostcode, resolveDestination } from "@/lib/destination-memory";
 import { cookies } from "next/headers";
 import { Gallery, Sku } from "./ProductTools";
 import ui from "./product.module.css";
@@ -48,7 +48,7 @@ function countryName(code: string): string | null {
  * title costs no extra round trip.
  */
 const loadPage = cache(async (id: string, wantedCountry: string | undefined, wantedPostcode: string | undefined) => {
-  const { supabase, user } = await getViewer();
+  const { supabase, user, orgIds } = await getViewer();
   if (!user) return { ready: false as const };
   const markets = destinations.map(country => ({country}))
     .sort((a,b) => (countryName(a.country) ?? a.country).localeCompare(countryName(b.country) ?? b.country, "en"));
@@ -59,13 +59,14 @@ const loadPage = cache(async (id: string, wantedCountry: string | undefined, wan
     allowed: markets.map((c) => c.country),
     fallback: "GB",
   });
-  const postcode = cleanPostcode(wantedPostcode ?? jar.get(POSTCODE_COOKIE)?.value);
+  const memoryScope=user && orgIds.length===1 ? user.id+":"+orgIds[0] : "";
+  const postcode = cleanPostcode(wantedPostcode ?? scopedPostcode(jar.get(POSTCODE_COOKIE)?.value,memoryScope,country));
 
   const { data, error } = await customerProducts(supabase, { p_id: id });
   if (error) console.error("[dropship-product] customer_product_browser failed:", error.message);
   const parcelData = data?.[0] ?? null;
   const p = readDropshipProduct(parcelData);
-  return { ready: true as const, error, markets, country, postcode, parcelData, p };
+  return { ready: true as const, memoryScope, error, markets, country, postcode, parcelData, p };
 });
 
 export async function generateMetadata({
@@ -198,7 +199,7 @@ export default async function DropshipProductPage({
             </div>
             <ParcelFacts info={published?.info}/>
             {!soldOut && <Availability item={published?.stock}/>}
-            <DestinationPicker current={country} postcode={postcode} options={pickerOptions} />
+            <DestinationPicker key={country+postcode} scope={d.memoryScope} current={country} postcode={postcode} options={pickerOptions} />
             <div className={ui.quote}>
               <div><small>Goods per piece</small><strong>{unitCents != null ? usdCents(unitCents) : "—"}</strong><small>Ex-works</small></div>
               <div><small>Landed in {countryLabel} from</small>
