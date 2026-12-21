@@ -166,7 +166,7 @@ module.exports = async (page, width, define) => {
   assert.equal(await city.inputValue(),"");
   await fit("Multiple localities");
   await city.fill("Trichur");
-  await page.getByRole("option",{name:/Thrissur/}).click();
+  await page.getByRole("listbox",{name:"City choices"}).getByRole("option",{name:/Thrissur/}).click();
   assert.equal(await city.inputValue(),"Thrissur");
   await city.fill("Manual town");
   await city.press("Tab");
