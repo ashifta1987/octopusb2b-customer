@@ -29,6 +29,7 @@ test("sandbox checkout requires a shipping address before card review and keeps 
       useRef: current => ({current}), useMemo: factory => factory(),
       useEffect(effect) { if (cursor++ === state.length) { state.push(null); effect(); } },
     },
+    "next/link": {default:"a"},
     "react/jsx-runtime": require("react/jsx-runtime"),
     "@/lib/sample-mode": {sampleSandboxOnly:true},
     "@/lib/sample-route": {checkoutReturn: () => "/"},
@@ -82,4 +83,20 @@ test("sandbox checkout requires a shipping address before card review and keeps 
   assert.equal(field("Recipient name").value, "Test Recipient");
   assert.equal(next().props.disabled, true);
   assert.ok(!render().some(n => n.type === "input" && n.props.checked));
+});
+
+test("saved delivery is scoped to the user’s one account and matching destination", async () => {
+  const {forCheckout,personalDelivery} = load("lib/personal-delivery.ts");
+  const d = {company:"Test Person", phone:"+919999999999", address:"Test Street", city:"Test City", state:"Kerala", country:"IN", postal:"680001"};
+  const db = {rpc:async (name,args) => {
+    assert.equal(name,"my_personal_delivery");
+    assert.deepEqual(args,{p_org:"one"});
+    return {data:d,error:null};
+  }};
+  assert.equal(await personalDelivery(db,["one","two"]),null);
+  assert.equal(await personalDelivery(db,["one"]),d);
+  assert.equal(forCheckout(d,"AE",""),null);
+  assert.equal(forCheckout(d,"IN","680002"),null);
+  assert.deepEqual(forCheckout(d,"IN",""),{personal:true,orderNumber:"",name:d.company,phone:d.phone,
+    address:{line1:d.address,line2:"",city:d.city,region:d.state,postalCode:d.postal}});
 });
