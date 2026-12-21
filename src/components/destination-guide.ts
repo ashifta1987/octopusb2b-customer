@@ -582,15 +582,27 @@ export function extraNotes(country: string) {
     return "Check restrictions on phones, communications devices, antiques and jewellery.";
   return "";
 }
-export function postalNote(country: string) {
-  if (country === "BR")
-    return "Tracked Packet requires a matching CPF and a 6-digit HS code or an 8-digit NCM.";
+export const euTrackedMarkets = new Set(
+  "AT BE CY DE DK EE ES FI FR GR HR HU IE IT LU LV NL PL PT RO SE SI SK".split(
+    " ",
+  ),
+);
+export function postalNote(country: string, tracked = true) {
+  if (country === "BR" && tracked)
+    return "Tracked Packet requires a matching 11-digit CPF and a 6-digit HS code or an 8-digit NCM. The post office may collect a separate fee.";
   if (country === "NO")
     return "Supply VOEC where applicable to reduce duplicate taxation and clearance delays.";
   if (country === "SG")
     return "Confirm GST before dispatch. The postal and direct sheets differ.";
   if (guides[country]?.cur === "EUR")
-    return "Provide HS codes and verify IOSS. Direct parcel fee assumptions are excluded.";
+    return (
+      (tracked && euTrackedMarkets.has(country)
+        ? "Tracked Packet orders up to €45 or US$50. "
+        : "") +
+      "Provide HS codes and verify IOSS. A postal clearance fee may apply even on low values."
+    );
+  if (["GA", "AR", "AU", "BR", "AZ", "PK", "TR", "CG"].includes(country))
+    return "The local post office may collect a separate declaration fee even on low values. Confirm the amount with the destination post office.";
   return "Check recipient phone, postcode, HS codes, prohibited goods and any local clearance fees.";
 }
 export function referenceCharge(

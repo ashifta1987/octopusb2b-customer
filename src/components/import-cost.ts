@@ -4,6 +4,7 @@ import {
   guides,
   rangeNote,
   postalNote,
+  euTrackedMarkets,
   type Area,
   type Rule,
 } from "./destination-guide";
@@ -240,6 +241,13 @@ export function exclusion(p: Plan, r: Freight): string {
     return areaMessages[r.area] + ".";
   if (r.importRule === "post135" || r.importRule === "post150") {
     if (p.units > 99) return "Postal service accepts at most 99 units.";
+    if (
+      r.importRule === "post135" &&
+      euTrackedMarkets.has(p.country) &&
+      p.declared !== null &&
+      p.declared > (p.c === "EUR" ? 4500 : 5000)
+    )
+      return "Tracked Packet exceeds the EU order limit of €45 or US$50.";
     const max = r.importRule === "post135" ? 135 : 150;
     if (p.c === "USD" && p.cumulative > max * 100)
       return "Postal daily value exceeds US$" + max + ".";
@@ -316,7 +324,7 @@ export function terms(r: Freight, p?: Plan) {
       "Postal DAP · Recipient pays duties and local clearance · 99 units maximum · daily CNY 1,000 (card reference US$" +
       (r.importRule === "post135" ? 135 : 150) +
       "). " +
-      postalNote(p?.country ?? "") +
+      postalNote(p?.country ?? "", r.importRule === "post135") +
       postfix
     );
   if (explicit) return explicit + postfix;
