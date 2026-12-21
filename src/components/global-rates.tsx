@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { ParcelPrices, type LiveBox } from "./parcel-prices";
 import styles from "./global-rates.module.css";
 
 export type RateCell = {
@@ -25,7 +26,12 @@ export function GlobalRates({
 }: {
   destinations: string[];
   preview?: Listing;
-  select?: (iso: string, grams: number, battery: boolean) => void;
+  select?: (
+    iso: string,
+    grams: number,
+    battery: boolean,
+    box?: LiveBox,
+  ) => void;
 }) {
   const [listing, loaded] = useState<Listing | undefined>(preview);
   const [query, find] = useState("");
@@ -34,6 +40,11 @@ export function GlobalRates({
   const [notice, say] = useState("");
   const [limit, more] = useState(12);
   const lock = useRef(false);
+  const live = useRef<HTMLDivElement>(null);
+  const [choice, prefill] = useState<{ box: Partial<LiveBox>; id: number }>({
+    box: {},
+    id: 0,
+  });
   const panelRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (preview) return;
@@ -59,7 +70,7 @@ export function GlobalRates({
         say(
           r.status === 429
             ? "Please wait a minute and try again."
-            : "The rate table is unavailable. Try the parcel calculator.",
+            : "Published prices are unavailable. You can still check live prices above.",
         );
         return;
       }
@@ -68,7 +79,9 @@ export function GlobalRates({
       loaded(result);
       say("");
     } catch {
-      say("The rate table is unavailable. Try the parcel calculator.");
+      say(
+        "Published prices are unavailable. You can still check live prices above.",
+      );
     } finally {
       lock.current = false;
     }
@@ -111,9 +124,10 @@ export function GlobalRates({
             (b.rates[weights.indexOf(sort)]?.minor ?? Infinity)
           : 0) || a.title.localeCompare(b.title, "en"),
     );
-  function pick(iso: string, g: number) {
+  function pick(iso: string, g: number, box?: LiveBox) {
+    const hasBattery = box?.battery ?? battery;
     if (select) {
-      select(iso, g, battery);
+      select(iso, g, hasBattery, box);
       return;
     }
     const target = document.getElementById("estimate");
@@ -121,7 +135,7 @@ export function GlobalRates({
     if (panel) panel.open = true;
     window.dispatchEvent(
       new CustomEvent("octopus:rate-choice", {
-        detail: { iso, grams: g, battery },
+        detail: { iso, grams: g, battery: hasBattery, box },
       }),
     );
     target?.scrollIntoView({ block: "start" });
@@ -138,15 +152,33 @@ export function GlobalRates({
     >
       <summary>
         <span>
-          {preview ? "Review selling prices" : "Global shipping rates"}
+          {preview
+            ? "Review selling prices"
+            : "Global shipping rates · Live quotes"}
         </span>
         <small>Foshan, China · USD per parcel</small>
       </summary>
       <div className={styles.body}>
+        {!preview && (
+          <div ref={live} style={{ width: "100%", scrollMarginTop: 110 }}>
+            <ParcelPrices
+              key={choice.id}
+              destinations={destinations}
+              initial={choice.box}
+              endpoint={
+                select ? "/api/shipping-trial" : "/api/v1/parcel-estimate"
+              }
+              transfer={(box) => pick(box.country, box.weightG, box)}
+            />
+          </div>
+        )}
+        <strong>
+          {preview ? "Selling price review" : "Published starting prices"}
+        </strong>
         <p>
           Compare starting prices by weight. Final charges depend on packed
           size, postal zone and any applicable taxes or fees.
-          {!preview && " Select a price to fill in the parcel calculator."}
+          {!preview && " Select a price to check the current live rate."}
         </p>
         {notice && <p role="status">{notice}</p>}
         {listing && (
@@ -192,7 +224,9 @@ export function GlobalRates({
             <p>
               <strong>
                 {rows.filter((x) => x.rates.some(Boolean)).length} priced
-                destinations
+                {rows.filter((x) => x.rates.some(Boolean)).length === 1
+                  ? "destination"
+                  : "destinations"}
               </strong>{" "}
               · {listing.week ? "Week of " + listing.week : "Published rates"} ·
               A dash means no published price.
@@ -218,7 +252,19 @@ export function GlobalRates({
                             <button
                               type="button"
                               disabled={!!preview}
-                              onClick={() => pick(x.iso, r.grams)}
+                              onClick={() => {
+                                prefill((c) => ({
+                                  box: {
+                                    country: x.iso,
+                                    weightG: r.grams,
+                                    battery: r.battery,
+                                  },
+                                  id: c.id + 1,
+                                }));
+                                live.current?.scrollIntoView({
+                                  block: "start",
+                                });
+                              }}
                               aria-label={
                                 x.title +
                                 " " +
@@ -250,7 +296,7 @@ export function GlobalRates({
               <p>
                 {query
                   ? "No matching destination."
-                  : "No published prices for these goods yet. Use the parcel calculator for a specific destination."}
+                  : "No published prices for these goods yet. Check live prices above."}
               </p>
             )}
             {visible.length > limit && (

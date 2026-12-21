@@ -138,12 +138,13 @@ export function FreightCalculator({scope=""}:{scope?:string}){
     </section>
   }
   return <section id="shipping-calculator" className={S.pc}>
-    <GlobalRates destinations={destinations} select={(iso, grams, battery) => {
+    <GlobalRates destinations={destinations} select={(iso, grams, battery, packed) => {
       clear();
       setDest(iso);
-      setPost(optionalPostal(iso) ? "" : postalChoice(scope, iso, ""));
+      setPost(optionalPostal(iso) ? "" : (packed?.postcode ?? postalChoice(scope, iso, "")));
       setArea({city:"",region:""});
-      choose(battery ? 1 : 0);
+      choose(battery ? 1 : packed?.liquid ? 2 : 0);
+      if (packed) setBox([packed.lengthCm,packed.widthCm,packed.heightCm]);
       setWeight(String(grams / 1000));
       requestAnimationFrame(() => shipmentForm.current?.scrollIntoView({block:"center"}));
     }} />
@@ -174,7 +175,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
           <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" value={weightInput} placeholder="1.20" onChange={e=>setWeight(e.target.value)}/></label>
           <label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>
         </div>
-        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" defaultValue={box[i]||""} placeholder={n} min="0.1" max="300" step="0.1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
+        <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" value={box[i]||""} placeholder={n} min="0.1" max="300" step="0.1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
         {volume>0&&<p>Volumetric estimate {kg(volume)} (÷5,000). {weight>0&&(weight>=volume?"Actual weight is higher or equal.":"Volumetric weight is higher.")}</p>}
         {box.some(n=>n>100)&&<div className={S.warn}>Large parcel · Confirm size limits and oversize charges before booking.</div>}
         {value>0&&<p>Insurance requires confirmation. The declared value is recorded in the estimate only.</p>}

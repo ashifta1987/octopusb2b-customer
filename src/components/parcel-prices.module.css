@@ -1,0 +1,167 @@
+.live {
+  color: #102d51;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 18px;
+  border: 1px solid #cbddef;
+  background: #f5f9ff;
+  border-radius: 12px;
+  container-type: inline-size;
+  scroll-margin-top: 106px;
+}
+.live * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.live h3 {
+  font-size: 18px;
+  font-weight: 720;
+  line-height: 1.3;
+  margin: 0 0 6px;
+}
+.live p,
+.live small {
+  font-size: 13px;
+  color: #46617f;
+  font-weight: 450;
+  margin: 0;
+}
+.live small {
+  display: block;
+}
+.live form,
+.results {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.fields,
+.measure {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 12px;
+}
+.measure {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fields label,
+.measure label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.live input,
+.live select,
+.live button {
+  min-height: 42px;
+  background: #fff;
+  border: 1px solid #b7cbe2;
+  border-radius: 7px;
+  color: #12365d;
+  padding: 9px 10px;
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 450;
+}
+.live button {
+  font-weight: 650;
+  width: fit-content;
+  cursor: pointer;
+}
+.live button:hover {
+  background: #e5f1ff;
+}
+.live .action button {
+  background: #1052ae;
+  color: #fff;
+  border-color: #1052ae;
+  padding: 10px 18px;
+}
+.live .action button:hover {
+  background: #103e86;
+}
+.live button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.live [role="status"]:not(:empty) {
+  padding: 9px 12px;
+  margin-top: 10px;
+  color: #793605;
+  background: #fff5de;
+  border-radius: 6px;
+}
+.action,
+.option {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.action small {
+  flex: 1 1 215px;
+}
+.results {
+  gap: 8px;
+}
+.option {
+  background: white;
+  border: 1px solid #d6e4f2;
+  border-radius: 8px;
+  justify-content: space-between;
+  padding: 12px;
+}
+.option:first-of-type {
+  border-color: #7bbca8;
+}
+.option > div {
+  flex: 1 1 155px;
+}
+.option > p {
+  width: 100%;
+  border-top: 1px solid #dce7f5;
+  padding-top: 6px;
+}
+.option span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #00664e;
+  background: #dcf7ed;
+  border-radius: 4px;
+  padding: 3px 6px;
+  display: inline-block;
+}
+.option b {
+  font-size: 19px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width:620px) {
+  .fields,
+  .measure {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .fields label:first-child {
+    grid-column: 1/-1;
+  }
+  .live .action button {
+    width: 100%;
+  }
+  .live input,
+  .live select {
+    font-size: 16px;
+    padding-inline: 7px;
+  }
+}
+@container (max-width:255px) {
+  .fields,
+  .measure {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
