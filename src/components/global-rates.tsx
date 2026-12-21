@@ -223,7 +223,7 @@ export function GlobalRates({
             </div>
             <p>
               <strong>
-                {rows.filter((x) => x.rates.some(Boolean)).length} priced
+                {rows.filter((x) => x.rates.some(Boolean)).length} priced{" "}
                 {rows.filter((x) => x.rates.some(Boolean)).length === 1
                   ? "destination"
                   : "destinations"}
