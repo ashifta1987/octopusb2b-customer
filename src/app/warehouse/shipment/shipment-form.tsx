@@ -1,5 +1,6 @@
 "use client";
 
+import { PostalInput } from "@/components/PostalInput";
 import { useState } from "react";
 import Link from "next/link";
 import { CountryField, CountryText } from "@/components/country";
@@ -15,6 +16,7 @@ const modes = [
 ] as const;
 
 type Props = {
+  scope:string;
   action:(prev:FormState,form:FormData)=>Promise<FormState>;
   stock:StockChoice[];
   initialSku?:string;
@@ -23,7 +25,7 @@ type Props = {
   estimate:string;
 };
 
-export function ShipmentForm({action,stock,initialSku,initialCountry,initialMode,estimate}:Props) {
+export function ShipmentForm({scope,action,stock,initialSku,initialCountry,initialMode,estimate}:Props) {
   const [source,setSource]=useState(stock.length?"stock":"planned");
   const [mode,setMode]=useState(initialMode);
   const [country,setCountry]=useState(initialCountry);
@@ -108,7 +110,7 @@ export function ShipmentForm({action,stock,initialSku,initialCountry,initialMode
           <Field label="City"><input {...bind("city")} required autoComplete="shipping address-level2" maxLength={100} className={field}/></Field>
           <div className="sm:col-span-2"><Field label="Street, unit and building"><input {...bind("street")} required autoComplete="shipping address-line1" maxLength={200} className={field}/></Field></div>
           <Field label="State or region"><input {...bind("region")} autoComplete="shipping address-level1" maxLength={100} className={field}/></Field>
-          <Field label={needsPostcode(country)?"Postcode":"Postcode (if applicable)"}><input {...bind("postcode")} required={needsPostcode(country)} autoComplete="shipping postal-code" maxLength={20} className={field}/></Field>
+          <Field label={needsPostcode(country)?"Postcode":"Postcode (if applicable)"}><PostalInput scope={scope} country={country} name="postcode" value={values.postcode??""} change={postcode=>setValues(v=>({...v,postcode}))} required={needsPostcode(country)} autoComplete="shipping postal-code" maxLength={20} className={field}/></Field>
           <div className="sm:col-span-2"><Field label="Shipment notes (optional)" help="Include any pickup details, carton sizes, weight, special handling or deadlines.">
             <textarea {...bind("notes")} rows={3} maxLength={600} className={area}/>
           </Field></div>

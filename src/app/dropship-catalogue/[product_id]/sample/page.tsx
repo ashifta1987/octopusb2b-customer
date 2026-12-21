@@ -11,7 +11,7 @@ import { rpc } from "@/lib/rpc";
 import { isObj } from "@/lib/untyped";
 import { money, humanise } from "@/lib/status";
 import { readDropshipProduct } from "@/lib/dropship";
-import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, resolveDestination } from "@/lib/destination-memory";
+import { COUNTRY_COOKIE, POSTCODE_COOKIE, cleanPostcode, scopedPostcode, resolveDestination } from "@/lib/destination-memory";
 import { destinations, needsPostcode } from "@/lib/shipping-parcel";
 import { cookies } from "next/headers";
 import { DropshipPreview } from "@/components/catalogue/DropshipPreview";
@@ -44,7 +44,8 @@ export default async function Sample({ params, searchParams }: { params: Promise
   const country = resolveDestination({
     param: first(sp.country), cookie: jar.get(COUNTRY_COOKIE)?.value, allowed: destinations, fallback: "GB",
   }) ?? "GB";
-  const postcode = cleanPostcode(first(sp.postcode) ?? jar.get(POSTCODE_COOKIE)?.value);
+  const memoryScope=user && orgIds.length===1 ? user.id+":"+orgIds[0] : "";
+  const postcode = cleanPostcode(first(sp.postcode) ?? scopedPostcode(jar.get(POSTCODE_COOKIE)?.value,memoryScope,country));
   const countryLabel = countryName(country);
 
   const data = products.data?.[0];
@@ -74,7 +75,7 @@ export default async function Sample({ params, searchParams }: { params: Promise
         href={`/dropshipping/${id}?country=${country}`} />}
 
       <section className="mt-4 rounded-card border border-line border-l-[5px] border-l-primary bg-white px-4 py-3">
-        <DestinationPicker current={country} postcode={postcode} options={options} />
+        <DestinationPicker key={country+postcode} scope={memoryScope} current={country} postcode={postcode} options={options} />
       </section>
 
       <div className="mt-4">

@@ -1,11 +1,12 @@
 "use client";
 
+import { PostalInput } from "@/components/PostalInput";
+import { formatPostal, matchPostal, postalChoice, rememberPostal } from "@/lib/postal-memory";
 import {
   COUNTRY_COOKIE,
   DESTINATION_COOKIE_MAX_AGE,
   POSTCODE_COOKIE,
   cleanPostcode,
-  postcodeCountries,
 } from "@/lib/destination-memory";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -36,6 +37,7 @@ export function setDestinationCookie(name: string, value: string) {
  * re-prices) and to a cookie (so the next page opens on the same market).
  */
 export function DestinationPicker({
+  scope,
   current,
   options,
   postcode: initialPostcode = "",
@@ -43,6 +45,7 @@ export function DestinationPicker({
   label = "Ship to",
   compact = false,
 }: {
+  scope: string;
   current: string;
   options: DestinationOption[];
   postcode?: string;
@@ -63,22 +66,23 @@ export function DestinationPicker({
   const navigate = (country: string, pc: string) => {
     const params = new URLSearchParams(search?.toString() ?? "");
     params.set("country", country);
-    const clean = cleanPostcode(pc);
+    const clean = cleanPostcode(formatPostal(country,pc));
     if (clean) params.set("postcode", clean);
     else params.delete("postcode");
     setDestinationCookie(COUNTRY_COOKIE, country);
-    setDestinationCookie(POSTCODE_COOKIE, clean);
+    setDestinationCookie(POSTCODE_COOKIE, clean && scope ? [scope,country,clean].join("|") : "");
+    if(clean) rememberPostal(scope,country,clean);
     startTransition(() => router.replace(`${pathname}?${params.toString()}`, { scroll: false }));
   };
 
   function choose(code: string, query: string) {
-    const next = postcodeCountries(query).includes(code) ? query : code === current ? postcode : "";
+    const next = code === current && !/\d/.test(query) ? postcode : postalChoice(scope,code,query);
     setPostcode(next);
     if (code !== current || next !== initialPostcode) navigate(code, next);
   }
 
-  const commitPostcode = () => {
-    const clean = cleanPostcode(postcode);
+  const commitPostcode = (value:string) => {
+    const clean = cleanPostcode(value);
     if (clean !== postcode) setPostcode(clean);
     if (clean !== cleanPostcode(initialPostcode)) navigate(current, clean);
   };
@@ -89,25 +93,23 @@ export function DestinationPicker({
       <div className="relative min-w-0 flex-[2_1_220px]">
         <span className="mb-1 block text-[11px] font-semibold text-heading">{label}{pending && " · Loading…"}</span>
         <CountryPicker shipping label={label} value={current} countries={countries} routes={routes} disabled={pending}
-          postcodeMatches={postcodeCountries} onChange={choose}/>
+          postcodeMatches={q=>matchPostal(scope,q)} onChange={choose}/>
       </div>
 
       {showPostcode && (
         <label className="min-w-0 flex-[1_1_120px]">
           <span className="mb-1 block text-[11px] font-semibold text-heading">Postcode</span>
-          <input
-            inputMode="text"
+          <PostalInput country={current} scope={scope}
             autoComplete="postal-code"
             maxLength={20}
             value={postcode}
-            placeholder="Optional"
             disabled={pending}
-            onChange={(e) => setPostcode(e.target.value)}
-            onBlur={commitPostcode}
+            change={setPostcode}
+            commit={commitPostcode}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                commitPostcode();
+                e.currentTarget.blur();
               }
             }}
             className={`${h} w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px] uppercase placeholder:normal-case disabled:opacity-60`}

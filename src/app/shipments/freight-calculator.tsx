@@ -1,9 +1,11 @@
 "use client";
+import { PostalInput } from "@/components/PostalInput";
+import { formatPostal, lastDestination, matchPostal, postalChoice, rememberPostal } from "@/lib/postal-memory";
 import { shipmentHref } from "@/lib/shipment-request";
 import { CountryPicker } from "@/components/country";
 import { destinations, referenceWeight, needsPostcode, validPostcode } from "@/lib/shipping-parcel";
 import styles from "./price-checker.module.css";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
 const countries=destinations.map(code=>[code,names.of(code)??code] as const)
@@ -15,7 +17,7 @@ const money=(n:number,c:string)=>new Intl.NumberFormat("en-US",{style:"currency"
 const transit=(r:Rate)=>r.daysMin==null?"Transit time unavailable":r.daysMin+(r.daysMax && r.daysMax!==r.daysMin?"–"+r.daysMax:"")+" days";
 const kg=(n:number)=>Number(n.toFixed(3)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3})+" kg";
 const S=styles;
-export function FreightCalculator(){
+export function FreightCalculator({scope=""}:{scope?:string}){
   const shipmentForm = useRef<HTMLFormElement>(null);
   const active=useRef<AbortController|null>(null);
   const [rows,setRows]=useState<Rate[]>([]);
@@ -31,6 +33,13 @@ export function FreightCalculator(){
   const [compact,collapse]=useState(false);
   const [dest,setDest]=useState("");
   const [post,setPost]=useState("");
+  useEffect(()=>{
+    const id=requestAnimationFrame(()=>{
+      const country=lastDestination(scope,destinations);
+      if(country){setDest(country);setPost(postalChoice(scope,country,""))}
+    });
+    return ()=>cancelAnimationFrame(id);
+  },[scope]);
   const [weight,setWeight]=useState(0);
   const [box,setBox]=useState([0,0,0]);
   const [value,setValue]=useState(0);
@@ -50,10 +59,13 @@ export function FreightCalculator(){
     e.preventDefault();clear();
     if(!supported){setMessage("Special goods need a shipping review. Include the material and parcel details in your request.");return}
     if(needPost){setMessage("This destination has multiple delivery zones. Add a postcode to check the price.");return}
-    if(!weights || !validPostcode(dest,post)){setMessage("Check the packed dimensions, weight and postcode.");return}
+    const postcode=formatPostal(dest,post);
+    if(!weights || !validPostcode(dest,postcode)){setMessage("Check the packed dimensions, weight and postcode.");return}
+    if(postcode)rememberPostal(scope,dest,postcode);
+    setPost(postcode);
     const data=new FormData(e.currentTarget);
     const country=String(data.get("country"));
-    const body={mode:"air",country,weightG:Math.round(weight*1000),postcode:post.trim(),
+    const body={mode:"air",country,weightG:Math.round(weight*1000),postcode,
       lengthCm:Math.ceil(box[0]),widthCm:Math.ceil(box[1]),heightCm:Math.ceil(box[2]),
       battery:goodsType===1,liquid:goodsType===2,...(staff?{warehouse:"FS-01"}:{})};
     const ctl=new AbortController();active.current=ctl;setBusy(true);
@@ -128,16 +140,17 @@ export function FreightCalculator(){
       <form ref={shipmentForm} className={[S.panel,S.form,compact?S.collapsed:""].join(" ")} onSubmit={check} onChange={clear}>
         <h3>Shipment</h3>
         <label>Destination<CountryPicker shipping label="Destination" name="country" countries={countries} value={dest} required
-          onChange={country=>{
+          postcodeMatches={query=>matchPostal(scope,query)} onChange={(country,query)=>{
             clear();
             setDest(country);
-            if (post && dest) { setPost(""); return; }
-            if (!needsPostcode(country)) requestAnimationFrame(() => {
+            const next=postalChoice(scope,country,query);
+            setPost(next);
+            if (next || !needsPostcode(country)) requestAnimationFrame(() => {
               const form=shipmentForm.current;
               if (form?.matches(":valid")) form.requestSubmit();
             });
           }}/></label>
-        <label>Postcode<input autoComplete="postal-code" required={needsPostcode(dest)} value={post} placeholder={needPost?"Enter postcode":"If applicable"} maxLength={20} onChange={e=>setPost(e.target.value)}/></label>
+        <label>Postcode<PostalInput country={dest} scope={scope} required={needsPostcode(dest)} value={post} change={setPost}/></label>
         <fieldset><legend>Goods type</legend><div className={S.chips}>{goods.map((g,i)=><button key={g} type="button" aria-pressed={goodsType===i} onClick={()=>{clear();choose(i)}}>{g}</button>)}</div></fieldset>
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
