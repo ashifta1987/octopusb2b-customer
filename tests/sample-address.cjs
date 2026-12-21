@@ -14,7 +14,7 @@ function load(file, imports = {}, browser) {
 
 test("sandbox checkout requires a shipping address before card review and keeps test details out of the payment basket", async () => {
   // Mount with a valid carried quote, without a browser, payment SDK or network.
-  const quote = {quoteId:"fixture", country:"BR", postcode:null, variant:{id:"variant"}, qty:2,
+  const quote = {quoteId:"fixture", country:"BR", postcode:"04567-000", variant:{id:"variant"}, qty:2,
     goods:40, processing:40, sampleFee:200, options:[{serviceCode:"test", shipping:1701, subtotal:1981, vat:0, total:1981}]};
   const state = [];
   let cursor = 0;
@@ -30,6 +30,13 @@ test("sandbox checkout requires a shipping address before card review and keeps 
       useEffect(effect) { if (cursor++ === state.length) { state.push(null); effect(); } },
     },
     "react/jsx-runtime": require("react/jsx-runtime"),
+    "next/link":{default:"link"},
+    "@/lib/postal-memory":load("lib/postal-memory.ts"),
+    "@/components/Delivery": {DeliveryCard:"delivery",DeliverySummary:"summary"},
+    "@/lib/delivery":load("lib/delivery.ts",{
+      "./shipping-parcel":load("lib/shipping-parcel.ts"),
+      "@/app/verification/phone":load("app/verification/phone.ts",{"libphonenumber-js":require("libphonenumber-js")})
+    }),
     "@/lib/sample-mode": {sampleSandboxOnly:true},
     "@/lib/sample-route": {checkoutReturn: () => "/"},
     "@/lib/shipping-parcel": load("lib/shipping-parcel.ts"),
@@ -46,40 +53,28 @@ test("sandbox checkout requires a shipping address before card review and keeps 
   const render = () => {
     cursor = 0;
     return walk(SampleCheckout({sandbox:true, scope:"fixture", productId:"product", country:"BR", countryLabel:"Brazil",
-      postcode:"", variant:"variant", qty:2, service:"test", addresses:[], companyName:"", wallet:{available:null}}));
+      postcode:"04567-000", variant:"variant", qty:2, service:"test", book:{entries:[],name:"",phone:""}, wallet:{available:null}}));
   };
   const next = () => render().find(n => n.type === "button" && String(n.props.children).includes("Continue to Airwallex"));
-  const enter = (name,value) => {
-    const label = render().find(n => n.type === "label" && n.props.children[0] === name);
-    assert.ok(label, name);
-    walk(label).find(n => n.type === "input").props.onChange({target:{value}});
-  };
+  const delivery=()=>render().find(n=>n.type==="delivery").props;
+  const enter=changes=>delivery().change({...delivery().a,...changes});
   render();
   await Promise.resolve();
   assert.ok(render().some(n => n.type === "input" && n.props.checked));
-  assert.equal(next().props.disabled, true);
-  enter("Recipient name","Test Recipient");
-  enter("Street address","Example Street");
-  enter("City","  ");
-  assert.equal(next().props.disabled, true);
-  enter("City","Test City");
-  assert.equal(next().props.disabled, false);
+  assert.equal(next().props.disabled,true);
+  enter({name:"Test Recipient",phone:"+5511987654321",line1:"Example Street",city:"Test City"});
+  assert.equal(next().props.disabled,true);
+  delivery().confirm(true);
+  assert.equal(next().props.disabled,false);
   next().props.onClick();
   const card = render().find(n => n.type === "test-card");
   assert.deepEqual(Object.keys(card.props.basket).sort(), ["attempt","country","postcode","qty","quoteId","service","total","variant"]);
-  assert.doesNotMatch(JSON.stringify(card.props), /Test Recipient|Example Street|Test City/);
-  enter("Street address","Changed Street");
-  assert.equal(next().props.disabled, false);
-  enter("Postcode","04567-000");
-  assert.equal(next().props.disabled, true);
-  assert.ok(!render().some(n => n.type === "input" && n.props.checked));
-  const field = name => walk(render().find(n => n.type === "label" && n.props.children[0] === name)).find(n => n.type === "input").props;
-  render().find(n => n.type === "country-field").props.onChange("AU");
-  assert.equal(updated.search, "?qty=2&variant=variant&country=AU");
-  assert.equal(field("City").value, "");
-  assert.equal(field("Postcode").value, "");
-  assert.equal(field("Postcode").required, true);
-  assert.equal(field("Recipient name").value, "Test Recipient");
-  assert.equal(next().props.disabled, true);
+  assert.doesNotMatch(JSON.stringify(card.props), /Test Recipient|Example Street|Test City|987654321/);
+  enter({line1:"Changed Street"});
+  assert.equal(next().props.disabled,true);
+  delivery().confirm(true);
+  assert.equal(next().props.disabled,false);
+  enter({postalCode:"04567-001"});
+  assert.equal(next().props.disabled,true);
   assert.ok(!render().some(n => n.type === "input" && n.props.checked));
 });

@@ -98,7 +98,7 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
       setPhase("paying");
       submitted.current=true;
       try { sessionStorage.setItem(storageKey,currentKey); } catch {}
-      const s: Session = await request("start",JSON.parse(current));
+      const s: Session = await request("start",{...JSON.parse(current),deliveryConfirmed:true});
       if (s.confirmed) { setReceipt(s.ref); setPhase("done"); return; }
       if (s.cancelled) { setPhase("cancelled"); return; }
       if (!s.retry) { setPhase("pending"); return; }

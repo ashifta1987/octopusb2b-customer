@@ -56,6 +56,7 @@ export async function POST(req: Request) {
       return Response.json({confirmed:j.confirmed===true, retry:j.retry===true,cancelled:j.cancelled===true,ref:j.ref,amount:j.amount},{headers});
     }
     const b=await req.json();
+    if (action.endsWith("/start") && b.deliveryConfirmed !== true) return deny();
     if (!Number.isSafeInteger(b.total) || !Number.isSafeInteger(b.qty) || ![b.quoteId,b.variant,b.attempt].every(x=>typeof x==="string" && /^[a-f0-9-]{36}$/.test(x))) return deny();
     const {data,error}=await (supabase as unknown as {rpc:(name:string,args:Record<string,unknown>)=>Promise<{
       data:{ticket:string;ref:string;amount:number}|null;error:unknown}>}).rpc("start_sample_sandbox",{

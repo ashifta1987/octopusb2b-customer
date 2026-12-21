@@ -3,7 +3,8 @@ import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { customerProducts } from "@/lib/customer-products";
 import { Shell, preloadShell, loadShell } from "@/components/shell/Shell";
 import { Breadcrumb } from "@/components/detail";
-import { SampleCheckout, type RememberedDelivery, type SavedAddress } from "@/components/catalogue/SampleCheckout";
+import { SampleCheckout } from "@/components/catalogue/SampleCheckout";
+import { deliveryBook } from "@/lib/delivery.server";
 import { getViewer } from "@/lib/viewer";
 import { checkoutReturn, sampleId } from "@/lib/sample-route";
 import { sampleSandboxOnly } from "@/lib/sample-mode";
@@ -23,22 +24,6 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 const uuid = (v: string | undefined) => (v && sampleId.test(v) ? v : null);
 
 export const metadata: Metadata = { title: "Sample checkout · Dropship · Octopus B2B" };
-
-/** Delivery memory is only used for real orders. */
-const txt = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-function rememberDelivery(rows: { order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[], country: string): RememberedDelivery | null {
-  const latest = rows[0];
-  if (!latest) return null;
-  const same = rows.find((r) => r.destination_country === country) ?? null;
-  const raw = same?.shipping_address;
-  const a = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
-  const address = a && txt(a.line1) && txt(a.city)
-    ? { line1: txt(a.line1), line2: txt(a.line2), city: txt(a.city, 80), region: txt(a.region, 80), postalCode: txt(a.postal_code, 20) }
-    : null;
-  const name = txt((same ?? latest).buyer_name, 80);
-  if (!name && !address) return null;
-  return { name, phone: txt((same ?? latest).buyer_phone, 32), address, orderNumber: (same ?? latest).order_number };
-}
 
 export default async function SampleCheckoutPage({ params, searchParams }: { params: Promise<{ product_id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   preloadShell();
@@ -77,11 +62,10 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
   // This only enables the eligibility lookup. The database checks the owner,
   // single-use session and current quote again before authorising a demo intent.
   const testBasket = sampleSandboxOnly && process.env.VERCEL_ENV === "production";
-  const [products, walletRes, addrRes, orgRes, optRes, providerReady, access, lastRes] = await Promise.all([
+  const [products, walletRes, book, optRes, providerReady, access] = await Promise.all([
     customerProducts(supabase, { p_id: id }),
     sampleSandboxOnly ? null : rpc(supabase, "my_wallet_summary"),
-    sampleSandboxOnly ? null : supabase.from("addresses").select("id, label, line1, line2, city, region, postal_code, country, is_default").order("is_default", { ascending: false }).returns<SavedAddress[]>(),
-    sampleSandboxOnly ? null : supabase.from("organizations").select("name").eq("id",orgIds[0]).limit(1).maybeSingle<{ name: string }>(),
+    deliveryBook(orgIds[0]),
     // "Pay for this order" is offered only when HQ has pay-now switched on for
     // dropship and an online provider enabled; otherwise wallet only.
     sampleSandboxOnly ? null : supabase.from("payment_option_settings").select("enabled").eq("service", "dropship").eq("option", "pay_now").maybeSingle<{ enabled: boolean }>(),
@@ -89,16 +73,10 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
     testBasket ? (supabase as unknown as {
       rpc(name: string, args: { p_ref: null }): Promise<{data: unknown; error: unknown}>;
     }).rpc("sample_sandbox_access", { p_ref: null }) : null,
-    // Memory: the most recent sample orders (cancelled ones excluded) — the
-    // latest gives the recipient; the latest to this country gives the address.
-    sampleSandboxOnly ? null : supabase.from("store_orders").select("order_number, buyer_name, buyer_phone, shipping_address, destination_country")
-      .eq("kind", "sample").is("cancelled_at", null).order("created_at", { ascending: false }).limit(12)
-      .returns<{ order_number: string; buyer_name: string | null; buyer_phone: string | null; shipping_address: unknown; destination_country: string | null }[]>(),
   ]);
   const verified = (await loadShell()).status === "verified";
   const sandbox = access?.data === true && !access.error;
   const onlinePayments = !sandbox && optRes?.data?.enabled === true && providerReady;
-  const remembered = rememberDelivery(lastRes?.data ?? [], country);
   const data = products.data?.[0];
   const p = isObj(data) && data.product_id === id ? readDropshipProduct(data) : null;
   const title = p?.title ?? "Dropship product";
@@ -138,7 +116,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             This sample or quantity is unavailable for your account. Try another option. <Link href={editSample} className="font-semibold text-primary">Back to the sample page</Link>
           </p>
         ) : (
-          <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[id,variant,qty,service,country,postcode].join(":")}
+          <SampleCheckout scope={user.id + ":" + orgIds[0]} key={[user.id,orgIds[0],id,variant,qty,service,country,postcode].join(":")}
             verified={verified}
             sandbox={sandbox}
             productId={id}
@@ -149,12 +127,10 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
             qty={qty}
             service={service}
             wallet={{ available, reference: w && typeof w.reference === "string" ? w.reference : null }}
-            addresses={addrRes?.data ?? []}
-            companyName={orgRes?.data?.name ?? ""}
+            book={book}
             productHref={productHref}
             email={sampleSandboxOnly ? null : user.email ?? null}
             onlinePayments={onlinePayments}
-            remembered={remembered}
           />
         )}
       </div>
