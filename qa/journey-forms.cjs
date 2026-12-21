@@ -86,3 +86,4 @@ module.exports = async (page, width, define) => {
   assert.equal(await pay.count(),0);
   console.log("Journey forms passed",width);
 };
+console.log("POSTAL_FORMS",fs.readdirSync("src",{recursive:true}).filter(f=>f.endsWith(".tsx")&&/postal|post_?code|zip_?code|address-level2/i.test(fs.readFileSync("src/"+f,"utf8"))).join(" "));
