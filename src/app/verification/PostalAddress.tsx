@@ -12,6 +12,7 @@ export function PostalAddress({ fields, update }: { fields: Fields; update: (cha
   const { country, postal = "", city = "", state = "" } = fields;
   const india = country === "IN";
   const us = country === "US";
+  const postalRequired = india || us || (fields.account_type === "individual" && "AU AR MY PH GB CA DE FR IT ES BR CN JP PK BD LK NZ ZA SA SG NL BE CH AT PL KR TR MX RU ID TH".split(" ").includes(country));
   const regions = india ? states : country === "AE" ? emirates : [];
   const code = postal.trim().toUpperCase();
   const ready = !!country && (india ? /^[1-9]\d{5}$/.test(code) : us ? /^\d{5}$/.test(code) : /^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(code));
@@ -45,9 +46,9 @@ export function PostalAddress({ fields, update }: { fields: Fields; update: (cha
       </select> : <input className={input} autoComplete="address-level1" required={us} maxLength={100} value={state}
         onChange={e => update({state:e.target.value})} />}
     </label>
-    <label className="font-medium">{india ? "PIN code" : us ? "ZIP code" : "ZIP / Postal code (if applicable)"}
+    <label className="font-medium">{india ? "PIN code" : us ? "ZIP code" : postalRequired ? "Postal code" : "ZIP / Postal code (if applicable)"}
       <input className={input} autoComplete="postal-code" inputMode={india || us ? "numeric" : "text"}
-        required={india || us} maxLength={india ? 6 : us ? 5 : 12} pattern={india ? "[1-9][0-9]{5}" : us ? "[0-9]{5}" : undefined}
+        required={postalRequired} maxLength={india ? 6 : us ? 5 : 12} pattern={india ? "[1-9][0-9]{5}" : us ? "[0-9]{5}" : undefined}
         placeholder={india ? "6-digit PIN code" : undefined}
         value={postal} onChange={e => { setManual(false); update({postal:e.target.value,city:""}); }} />
     </label>
