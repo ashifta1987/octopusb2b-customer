@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Details = Record<string, string>;
 type Snapshot = {
-  status: string; owner: boolean; editable: boolean; submitted?: string;
+  delivery_saved?: boolean; status: string; owner: boolean; editable: boolean; submitted?: string;
   message?: string; valid_until?: string;
   history?: {type:string; date:string; expires:string|null; permanent:boolean; version:number}[];
   revision: string | null; details: Details | null;
@@ -37,7 +37,7 @@ async function format(file: Blob) {
   throw new Error("Choose a valid PDF, JPEG or PNG.");
 }
 
-export default function Centre({ org, user, email }: { org: string; user: string; email: string }) {
+export default function Centre({ org, user, email, sample }: { sample?: string | null; org: string; user: string; email: string }) {
   const [client] = useState(() => createClient());
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [fields, setFields] = useState<Details>({});
@@ -69,6 +69,7 @@ export default function Centre({ org, user, email }: { org: string; user: string
       p_org: org, p_action: action, p_revision: revision.current,
       p_details: details ?? null, p_declare: action === "submit" && consent,
     });
+    if (error?.message === "DELIVERY_NOT_AVAILABLE") throw new Error("Use business verification for a shared or previously reviewed account.");
     if (error?.message === "EMAIL_CONFIRMATION_REQUIRED") throw new Error("Confirm your account email before submitting.");
     if (error?.message === "INCOMPLETE_ADDRESS") throw new Error("Check your full name, street address, region and postal code.");
     if (error?.message === "DOCUMENT_EXPIRED") throw new Error("Replace expired files and check the expiry dates.");
@@ -88,6 +89,9 @@ export default function Centre({ org, user, email }: { org: string; user: string
       current.current = Object.fromEntries(Object.entries(data.details ?? {}).filter(([,v]) => typeof v === "string"));
       current.current.country = countryCode(current.current.country);
       if (!data.revision && current.current.company === email.split("@")[0] && data.status === "not_started") current.current.company = "";
+      if (!data.revision && data.status === "not_started" && !data.delivery_saved && !data.submitted && !current.current.registration) {
+        current.current = { account_type:"individual", country: current.current.country || "" };
+      }
       setFields(current.current);
       setSnapshot(data);
       if (data.revision) setSaved("Saved draft restored");
@@ -154,7 +158,7 @@ export default function Centre({ org, user, email }: { org: string; user: string
   }
   if (!snapshot) return <p role="status">{error || "Loading verification…"}</p>;
   return <div className="space-y-4">
-    <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+    {personal && snapshot.editable && !snapshot.submitted ? (snapshot.delivery_saved && !snapshot.revision && !saved && <p role="status" className="font-medium text-green-800">Delivery details saved. We’ll fill them in at checkout.</p>) : <section className="rounded-lg border border-blue-200 bg-blue-50 p-4">
       <h2 className="font-semibold text-blue-950">{statusLabels[snapshot.status === "not_started" && saved === "Draft saved" ? "draft" : snapshot.status] ?? "Check with support"}</h2>
       {snapshot.submitted && <p>Last submitted {new Date(snapshot.submitted).toLocaleString()}</p>}
       {snapshot.message && <p className="mt-2 whitespace-pre-wrap">{snapshot.message}</p>}
@@ -164,7 +168,7 @@ export default function Centre({ org, user, email }: { org: string; user: string
       {snapshot.editable && snapshot.status === "verified" && <p className="mt-2 font-medium">Renewal is open. Saving a draft keeps current access. Submitting a renewal pauses business actions until approval.</p>}
       {!snapshot.owner && <p>Your account owner manages verification.</p>}
       {snapshot.editable && snapshot.submitted && <p>Check your details and submit again for review.</p>}
-    </section>
+    </section>}
     {snapshot.owner && !!snapshot.history?.length && <details className="rounded-lg border border-slate-200 bg-white p-4">
       <summary className="cursor-pointer font-semibold">Submitted document history</summary>
       <ul className="mt-2 divide-y divide-slate-200">{snapshot.history.map(item =>
@@ -193,6 +197,19 @@ export default function Centre({ org, user, email }: { org: string; user: string
           if (issue) throw new Error(issue);
         }
         if (!finalStep) { setStep(step + 1); return; }
+        if (personal) {
+          const result = await request("submit");
+          if (result.status !== "delivery_saved") throw new Error("Reload to check your delivery details.");
+          revision.current = null;
+          if (sample) {
+            const next = new URL(sample, window.location.origin);
+            next.searchParams.set("country", fields.country);
+            window.location.assign(next.pathname + next.search);
+          } else {
+            setSaved("Delivery details saved for checkout");
+          }
+          return;
+        }
         if (!consent) throw new Error("Please confirm the declaration.");
         await request("submit");
         window.location.reload();
@@ -206,12 +223,12 @@ export default function Centre({ org, user, email }: { org: string; user: string
         {step === 0 && <fieldset>
           <legend className="font-medium">Who is buying?</legend>
           <div className="mt-1 grid gap-2 sm:grid-cols-2">
-            {accountTypes.map(t => <label key={t.value} className={"flex cursor-pointer gap-3 rounded-md border p-3 " + (kind === t.value ? "border-blue-700 bg-blue-50" : "border-slate-300 bg-white")}>
+            {accountTypes.filter(t => t.value !== "individual" || !snapshot.submitted || personal).map(t => <label key={t.value} className={"flex cursor-pointer gap-3 rounded-md border p-3 " + (kind === t.value ? "border-blue-700 bg-blue-50" : "border-slate-300 bg-white")}>
               <input type="radio" name="account_type" className="mt-1" value={t.value} checked={kind === t.value}
                 onChange={() => update(t.value === "individual"
                   ? { account_type: t.value, authorised_id: "", authorised_id_expiry: "", registration: "", business_registration: "", business_registration_expiry: "", tax_registration: "", tax_registration_expiry: "" }
                   : { account_type: t.value })} />
-              <span><span className="block font-medium">{t.label}</span><span className="block text-xs text-slate-600">{t.hint}</span></span>
+              <span><span className="block font-medium">{t.label}</span><span className="block text-xs text-slate-600">{t.value === "individual" ? "Save your address once. No ID or review." : t.hint}</span></span>
             </label>)}
           </div>
         </fieldset>}
@@ -294,19 +311,17 @@ export default function Centre({ org, user, email }: { org: string; user: string
             </div>
           </div>
         ))}
-        {finalStep && <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
+        {!personal && finalStep && <label className="flex items-start gap-2 rounded bg-slate-50 p-3">
           <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
-          {kind === "individual"
-            ? "I confirm that my name, contact details and shipping address are accurate."
-            : "I am authorised to represent this business and confirm that these details and documents are accurate."}
+          I am authorised to represent this business and confirm that these details and documents are accurate.
         </label>}
       </fieldset>
       {error && <p role="alert" className="px-5 pb-3 text-red-700">{error}</p>}
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 p-4">
         <span role="status" className="mr-auto text-slate-600">{busy ? "Working…" : saved}</span>
         {step > 0 && <button type="button" className={secondary} disabled={busy} onClick={() => { setStep(step-1); setConsent(false); }}>Back</button>}
-        <button type="button" className={secondary} disabled={busy} onClick={() => void run(flush)}>Save draft</button>
-        <button className={primary} disabled={busy || (finalStep && !consent)}>{finalStep ? "Submit for review" : "Continue"}</button>
+        {!personal && <button type="button" className={secondary} disabled={busy} onClick={() => void run(flush)}>Save draft</button>}
+        <button className={primary} disabled={busy || (!personal && finalStep && !consent)}>{personal ? (sample ? "Save & continue to checkout" : "Save delivery details") : finalStep ? "Submit for review" : "Continue"}</button>
       </div>
     </form>}
     {preview && <dialog open aria-label="Document preview" className="fixed inset-0 z-50 m-auto w-11/12 max-w-3xl rounded-lg border bg-white p-4 shadow-xl">
