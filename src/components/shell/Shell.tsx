@@ -54,7 +54,7 @@ export const loadShell = cache(async () => {
   const status = !user || staff?.data ? null : orgIds.length === 0 ? "setup" :
     orgIds.length > 1 ? "multiple" : currentKyc(company?.data);
 
-  const personal = company?.data?.account_type === "individual" && status === "not_started";
+  const personal = company?.data?.account_type === "individual" && (status === "not_started" || status === "submitted");
   return {user,orgIds,membership,badge,status,selections,personal};
 });
 
