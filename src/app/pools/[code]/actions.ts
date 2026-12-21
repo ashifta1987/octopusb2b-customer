@@ -33,6 +33,7 @@ export async function joinPool(_prev: FormState, form: FormData): Promise<FormSt
   const {data,error}=await submitDelivery("pool",{pool,qty,variant,cost,org:form.get("org"),confirmed:"yes"},address);
   if(error || !data?.pledge){
     const reason=(error as {message?:string})?.message??"";
+    if(reason.includes("MEMBERSHIP_LIMIT"))return {ok:false,message:"Check your Professional or Enterprise allowance under Plan."};
     return {ok:false,message:reason.includes("WALLET_INSUFFICIENT")?"Your available wallet balance is too low for this deposit.":
       reason.includes("ALREADY_PLEDGED")?"You already joined this pool. Refresh to see your commitment.":
       "Could not confirm your commitment. Refresh to check the pool and wallet before retrying."};

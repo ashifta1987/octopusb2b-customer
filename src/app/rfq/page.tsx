@@ -1,3 +1,4 @@
+import { MembershipNotice, blockedByMembership } from "@/components/WebsiteMembership";
 import { websiteBrief } from "./brief";
 import { randomUUID } from "node:crypto";
 import { Shell } from "@/components/shell/Shell";
@@ -31,6 +32,7 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
     );
   }
 
+  if (await blockedByMembership("rfq")) return <Shell><MembershipNotice feature="rfq"/></Shell>;
   let product: Parameters<typeof RfqForm>[0]["product"] = null;
   if (UUID.test(productParam)) {
     const [p, t, s] = await Promise.all([

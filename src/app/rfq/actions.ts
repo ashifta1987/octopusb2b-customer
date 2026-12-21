@@ -101,6 +101,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
       });
 
   if (error) {
+    if (error.message.includes("MEMBERSHIP_LIMIT")) return {ok:false,message:"No requests remaining. Open Plan to check your membership."};
     if (error.message.includes("KYC_")) return {ok:false,message:"Approval is required. Save your draft and complete business verification."};
     console.error("[rfq] submit failed");
     return {

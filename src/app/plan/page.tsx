@@ -1,3 +1,4 @@
+import { WebsiteMembership } from "@/components/WebsiteMembership";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, Facts, Intro, KV, PageHead, TwoCol, formatDate } from "@/components/detail";
@@ -21,13 +22,13 @@ export default async function PlanPage() {
   return (
     <Shell>
       <PageHead title="Plan" actions={<ButtonLink href="/invoices">Invoices</ButtonLink>} />
-      <Intro>Monthly plans cover dropshipping and warehousing. We quote sourcing, group buying, samples, branding and China visits separately.</Intro>
+      <Intro>Website membership and merchant billing are managed separately.</Intro>
       {!user ? (
         <SignInState what="your plan" />
       ) : orgIds.length === 0 ? (
         <NoCompanyState what="Plan" />
       ) : (
-        <Body supabase={supabase} />
+        <><WebsiteMembership /><Body supabase={supabase} /></>
       )}
     </Shell>
   );
@@ -91,13 +92,12 @@ async function Body({ supabase }: { supabase: Awaited<ReturnType<typeof getViewe
       }
     >
       <Card
-        title="Your plan"
+        title="Merchant plan"
         aside={live ? <Chip tone={live.suspended_at ? "amber" : "green"}>{humanise(live.status)}</Chip> : undefined}
       >
         {!live ? (
           <p className="text-[13px] text-[#6B7280]">
-            No plan is attached to your company. You can browse the catalogues, send requests, join group orders and use
-            your wallet without one — a plan only applies to the dropship and warehouse services.
+            No separate merchant plan is attached to your company.
           </p>
         ) : (
           <Facts
@@ -123,7 +123,7 @@ async function Body({ supabase }: { supabase: Awaited<ReturnType<typeof getViewe
         {(plans.data ?? []).length === 0 ? (
           <EmptyState
             title="No plans are published yet."
-            body="Nothing you use today depends on a plan."
+            body="Merchant billing is separate from website allowances."
             action={{ label: "Ask about plans", href: "/support" }}
           />
         ) : (
