@@ -60,7 +60,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
   if(!context) return {ok:false,message:"Sign in with one company before sending a quote request."};
   const files = form.getAll("files").filter((v): v is File => typeof v !== "string" && !!v.name);
   if (files.length > 4 || files.reduce((bytes,f)=>bytes+f.size,0)>2097152)
-    return {ok:false,message:"Choose up to four files totalling 2 MB or less."};
+    return {ok:false,field:"files",message:"Choose up to four files totalling 2 MB or less."};
   const uploads: {name:string;content:string}[]=[];
   for (const f of files) {
     const data=Buffer.from(await f.arrayBuffer());
@@ -68,7 +68,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
     const magic=ext==="png" ? "89504e470d0a1a0a" : ext==="pdf" ? "255044462d" : ext==="jpg" || ext==="jpeg" ? "ffd8ff" : "";
     if (!magic || data.length<8 || !data.subarray(0,8).toString("hex").startsWith(magic) ||
         f.name.length>160 || /[\/\\\x00-\x1f]/.test(f.name))
-      return {ok:false,message:"Check the file format and name. Use PDF, JPG or PNG only."};
+      return {ok:false,field:"files",message:"Replace or clear the invalid attachment. Use a valid PDF, JPG or PNG with a filename of up to 160 characters."};
     uploads.push({name:f.name,content:data.toString("base64")});
   }
   // The database commits the files and RFQ together, including any existing RFQ fee.
