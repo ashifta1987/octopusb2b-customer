@@ -31,7 +31,7 @@ const googleButton =
   "flex w-full items-center justify-center gap-2.5 min-h-12! rounded-lg border border-slate-300 bg-white px-4 py-[11px] text-[14px] font-semibold text-[#374151] " +
   "hover:bg-[#F8F9FB] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
-export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boolean; sample?: boolean}) {
+export function SignInForm({googleOnly=false, sample=false, resume=null}: {googleOnly?: boolean; sample?: boolean; resume?: string | null}) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
@@ -55,9 +55,9 @@ export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boole
         "This link is invalid or expired. Request a new link and open only the latest email in this browser.",
       );
     } else if (/code verifier|code challenge|pkce/i.test(e ?? "")) {
-      setError(
-        "We could not verify this sign-in. Start again here and finish in the same browser on this device. For email, use only the newest link.",
-      );
+      if (!resume) setError(googleOnly
+        ? "This sign-in expired. Continue with Google in this tab to return to your selection."
+        : "Start again in this browser. For email sign-in, open only the newest link.");
     } else if (e) {
       setError("Sign-in failed. Please try again or contact support if the problem continues.");
     }
@@ -65,7 +65,7 @@ export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boole
     setRedirectTo(
       `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
     );
-  }, []);
+  }, [googleOnly, resume]);
 
   useEffect(() => {
     function restore(event: PageTransitionEvent) {
@@ -127,10 +127,15 @@ export function SignInForm({googleOnly=false, sample=false}: {googleOnly?: boole
         />
         <h1 id="sign-in-title" className="text-[28px] leading-9 font-bold tracking-[-.035em] text-navy">Sign in</h1>
         {!sentTo && (
-          <p className="mt-2 text-sm text-slate-600">{sample ? "Continue with Google to review your sample, shipping and total. You’ll choose whether to proceed to payment." : googleOnly ? "Continue with Google to return to your selection. Nothing will be submitted automatically." : "New here? Signing in creates a free account."}</p>
+          <p className="mt-2 text-sm text-slate-600">{resume ? "This sign-in link expired, but you’re signed in here. Resume checkout or choose another Google account." : sample ? "Continue with Google to review your sample, shipping and total. You’ll choose whether to proceed to payment." : googleOnly ? "Continue with Google to return to your selection. Nothing will be submitted automatically." : "New here? Signing in creates a free account."}</p>
         )}
       </div>
       <div className="space-y-5 wrap-anywhere">
+        {resume && !busy && (
+          <a className="flex min-h-12 w-full items-center justify-center rounded-full bg-navy px-4 py-3 font-semibold text-white" href={resume}>
+            Resume sample checkout
+          </a>
+        )}
         {error && (
           <p
             role="alert"
