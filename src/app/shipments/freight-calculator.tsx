@@ -1,6 +1,7 @@
 "use client";
+import { guides,postalMarkets } from "@/components/destination-guide";
 import { ImportPanel } from "@/components/import-panel";
-import { emptyDeclaration, declaration, blocked, summary as importSummary, limitMessage, type Rule } from "@/components/import-cost";
+import { emptyDeclaration, declaration, blocked, summary as importSummary, reasons, type Rule } from "@/components/import-cost";
 import {GlobalRates} from "@/components/global-rates";
 import {optionalPostal} from "@/lib/address-policy";
 import {AreaFields} from "@/components/PlaceInput";
@@ -53,7 +54,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
   const [draft,update]=useState(emptyDeclaration);
   const plan=declaration(dest,draft);
   const rows=plan.error?[]:rawRows.filter(r=>!blocked(plan,r));
-  const customsMessage=plan.error||(rawRows.length&&!rows.length&&plan.over?limitMessage(dest):"");
+  const customsMessage=plan.error||(rawRows.length&&!rows.length?reasons(plan,rawRows):"");
   const [savedAt,stamp]=useState("");
   const weights=referenceWeight(Math.round(weight*1000),box);
   const volume=(weights?.volumeG ?? 0)/1000;
@@ -96,7 +97,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
         setMessage(result.notes?.some((n:string)=>n.includes("unavailable"))?"Live pricing unavailable. Try again shortly.":"No service matched "+where+". Check the postcode, weight and contents or request a manual review.");
         return;
       }
-      setRows(items);setMarkup(result.markupPct??null);collapse(!plan.zone);
+      setRows(items);setMarkup(result.markupPct??null);collapse(!guides[dest]&&!postalMarkets.has(dest));
       stamp(new Date().toLocaleString("en-GB",{timeZone:"UTC"})+" UTC");expand(0);
       if(!items.every(o=>o.cnyMinor))setCurrency(false);
     }catch(err){
@@ -180,7 +181,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
         {goodsType===3&&<p>Clothing uses the general cargo rate.</p>}
         <div className={S.grid}>
           <label>Actual weight (kg)<input required type="number" step="0.001" min="0.001" max="30" value={weightInput} placeholder="1.20" onChange={e=>setWeight(e.target.value)}/></label>
-          {!plan.zone&&<label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>}
+          {!guides[dest]&&!postalMarkets.has(dest)&&<label>Declared value (¥)<input type="number" min="0" max="99999999" step="0.01" defaultValue={value||""} placeholder="Optional" onChange={e=>setValue(Number(e.target.value))}/></label>}
         </div>
         <ImportPanel key={dest} country={dest} draft={draft} update={d=>{update(d);setMessage("");expand(0)}}/>
         <fieldset><legend>Dimensions (cm)</legend><div className={S.dims}>{["Length","Width","Height"].map((n,i)=><input required key={n} aria-label={n+" (cm)"} type="number" value={box[i]||""} placeholder={n} min="0.1" max="300" step="0.1" onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>)}</div></fieldset>
@@ -198,7 +199,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
         </div>:<>
           <div className={S.banner}>{where} · Reference weight {kg(Math.max(weight,volume))} · {weight>=volume?"Actual":"Volumetric"}</div>
           {note}
-          {rows.length<rawRows.length&&<p role="status">Some services exceed the declaration limit. Confirm the remaining services before booking.</p>}
+          {rows.length<rawRows.length&&<p role="status">{reasons(plan,rawRows)}</p>}
           <div className={S.toolbar}>
             <b>{rows.length} {rows.length===1?"service":"services"} available</b>
             <div className={S.actions}>

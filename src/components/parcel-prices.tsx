@@ -16,7 +16,7 @@ import {
   type Rule,
   emptyDeclaration,
   declaration,
-  limitMessage,
+  reasons,
   blocked,
   summary,
   projection,
@@ -36,6 +36,7 @@ export type LiveBox = {
 };
 export type LiveOption = {
   importRule?: Rule;
+  area?: import("./destination-guide").Area;
   serviceName: string;
   source: string;
   priceMinor: number;
@@ -331,11 +332,8 @@ export function ParcelPrices({
           </p>
           {choices.length < answer.options.length && (
             <p role="status">
-              {answer.options.length - choices.length} service(s) excluded by
-              declared value.{" "}
-              {choices.length
-                ? "Confirm limits with the remaining services."
-                : limitMessage(iso)}
+              {answer.options.length - choices.length} service(s) excluded.{" "}
+              {reasons(plan, answer.options)}
             </p>
           )}
           {plan.error && (
@@ -350,7 +348,8 @@ export function ParcelPrices({
                     <strong>{r.serviceName}</strong>{" "}
                     {i === 0 && <span>Lowest freight</span>}
                     <small>
-                      {duration(r)} · {estimate ? terms(r) : summary(plan, r)}
+                      {duration(r)} ·{" "}
+                      {estimate ? terms(r, plan) : summary(plan, r)}
                     </small>
                   </div>
                   <b>{usd(r.priceMinor)}</b>
