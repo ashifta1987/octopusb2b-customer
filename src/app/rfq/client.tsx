@@ -73,7 +73,10 @@ export function RfqForm({
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(sendRfq, null);
   const [dismissedFileError, setDismissedFileError] = useState<ActionState>(null);
-  const [fileNote, setFileNote] = useState("");
+  const [fileNames, setFileNames] = useState<string[]>([]);
+  const selection = `${fileNames.length} ${fileNames.length === 1 ? "file" : "files"} selected`;
+  const fileNote = fileNames.length ? `${selection} · ${fileNames.join(" · ")}` : "";
+  const [fileProblem, setFileProblem] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const [notice, setNotice] = useState(savedAt ? "Saved draft restored" : "");
   const [saving, setSaving] = useState(false);
@@ -128,7 +131,8 @@ export function RfqForm({
         const input = formRef.current?.elements.namedItem("files");
         if (input instanceof HTMLInputElement) input.setCustomValidity("");
         setDismissedFileError(state);
-        setFileNote("");
+        setFileNames([]);
+        setFileProblem("");
         setDirty(false);
         setQtyRaw(String(draft.qty ?? initialQty ?? product?.moq ?? ""));
         setTargetRaw(draft.target ?? "");
@@ -348,6 +352,7 @@ export function RfqForm({
             onInvalidCapture={e => { e.currentTarget.open = true; }}>
             <summary className="cursor-pointer text-[15px] font-[650] text-heading">
               Customisation, files and links (optional)
+              {fileNote && <span className="block text-sm font-medium">{fileProblem ? "Check attachment" : selection}</span>}
             </summary>
             <p className={`${help} mb-4 mt-2`}>Add colours, branding or packaging instructions.</p>
             <div className="space-y-4">
@@ -369,6 +374,7 @@ export function RfqForm({
                     <span aria-hidden="true" className="text-[13px] text-[#1F2A44]"><strong className="text-primary">{fileNote ? "Replace files" : "Choose files"}</strong> or drag here</span>
                     <span aria-hidden="true" className="text-[11px] text-[#6B7280]">Up to 4 files · PDF, JPG, PNG · 2 MB total</span>
                     <input id="rfq-files" type="file" name="files" disabled={pending} multiple accept=".pdf,.png,.jpg,.jpeg"
+                      aria-invalid={!!fileProblem}
                       aria-describedby="file-help file-note"
                       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                       onChange={event => {
@@ -380,16 +386,20 @@ export function RfqForm({
                           : selected.some(f => f.name.length > 160) ? "Shorten filenames to 160 characters or fewer."
                           : selected.some(f => f.size < 8 || !/\.(pdf|png|jpe?g)$/i.test(f.name)) ? "Choose a non-empty PDF, JPG or PNG." : "";
                         input.setCustomValidity(problem);
-                        setFileNote(problem || selected.map(f => f.name).join(" · "));
+                        setFileProblem(problem);
+                        setFileNames(selected.map(f => f.name));
                       }} />
                   </div>
                   <p className={`${help} mt-1`} id="file-help">Files are sent with the request and excluded from saved drafts.</p>
-                  <p id="file-note" role="status" className="break-words text-xs font-medium">{fileNote}</p>
-                  {fileNote && <button type="button" disabled={pending} className="min-h-10 text-sm underline" onClick={() => {
+                  <p id="file-note" role="status" className="text-sm font-medium [overflow-wrap:anywhere]">
+                    {fileProblem ? <span className="text-[#B91C1C]">{fileProblem}</span> : fileNote}
+                  </p>
+                  {fileNote && <button type="button" disabled={pending} className="min-h-11 text-sm underline" onClick={() => {
                     const input = formRef.current?.elements.namedItem("files");
                     if (input instanceof HTMLInputElement) { input.value = ""; input.setCustomValidity(""); }
                     setDismissedFileError(state);
-                    setFileNote("");
+                    setFileNames([]);
+                    setFileProblem("");
                   }}>Clear files</button>}
                 </div>
                 <div>
@@ -486,10 +496,11 @@ export function RfqForm({
           )}
         </p>
       )}
+            {fileProblem && <p role="alert" className="mt-3 text-sm text-amber-100">Replace or clear the attachment under Customisation. {fileProblem}</p>}
             {(invalidQty || invalidTarget) && <p role="alert" className="mt-3 text-sm text-amber-100">
               Check the <a className="underline" href={invalidQty ? "#qty" : "#target"}>{invalidQty ? "quantity" : "target price"}</a> before sending.
             </p>}
-            <button type="submit" disabled={pending || saving || invalidQty || invalidTarget}
+            <button type="submit" disabled={pending || saving || invalidQty || invalidTarget || !!fileProblem}
               className="mt-4 min-h-11 w-full rounded-button bg-white text-[14px] font-bold text-navy hover:bg-[#eaf1fc] disabled:opacity-60">
               {pending ? "Sending…" : "Send quote request"}
             </button>
