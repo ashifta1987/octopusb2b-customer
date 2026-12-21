@@ -179,11 +179,13 @@ async function List({
       if(!isObj(r)||r.kind!=="shipment"||typeof r.id!=="string"||typeof r.code!=="string"||
          typeof r.status!=="string"||typeof r.subject!=="string") return [];
       const done=["closed","resolved"].includes(r.status);
+      const sea=typeof r.sea_state==="string"?r.sea_state:"";
+      const label=sea==="approved"?"Freight approved":sea==="offered"?"Quote ready":sea==="estimate"?"Estimate ready":sea==="expired"?"Quote expired":"";
       return [{key:"ship-"+r.id,ref:r.code,path:"shipment",product:r.subject,
         sent:typeof r.created_at==="string"?r.created_at:null,
-        status:{label:r.status==="new"?"Requested":humanise(r.status),tone:done?"grey":"blue"},
-        who:done?"—":r.status==="waiting_customer"?"You":"Warehouse",
-        href:"/support/"+encodeURIComponent(r.id),cta:"View request"}];
+        status:{label:done?humanise(r.status):label||(r.status==="new"?"Requested":humanise(r.status)),tone:done?"grey":sea==="approved"?"green":"blue"},
+        who:done?"—":sea==="estimate"?"—":r.status==="waiting_customer"?"You":"Warehouse",
+        href:"/support/"+encodeURIComponent(r.id),cta:!done&&sea==="offered"?"Review quote":"View request"}];
     }),
     ...(dsReqs.data ?? []).map((d): Item => ({
       key: `drp-${d.rfq_id}`,

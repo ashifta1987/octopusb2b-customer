@@ -1,7 +1,6 @@
 """Native Safari smoke checks on an ephemeral macOS CI runner."""
 from selenium.webdriver import Safari
 from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.common.by import By
 import os
 from urllib.parse import urlparse
 with Safari() as driver:
@@ -13,9 +12,14 @@ with Safari() as driver:
         expected = (urlparse(os.getenv("BASE_URL","https://app.octopusb2b.com")).hostname
                     if path == "sign-in?from=website" else "www.hostoctopus.com")
         try:
-            WebDriverWait(driver,20).until(lambda d: urlparse(d.current_url).hostname == expected
-                and d.execute_script("return document.readyState") == "complete"
-                and d.find_elements(By.CSS_SELECTOR,'main,h1,input[type=email]'))
+            # During a redirect Safari can detach a WebElement while the driver
+            # serializes it. Check the same conditions in one document and only
+            # transfer a boolean, never a reference to a live node.
+            WebDriverWait(driver,20).until(lambda d: d.execute_script("""
+                return location.hostname === arguments[0]
+                    && document.readyState === 'complete'
+                    && document.querySelector('main,h1,input[type=email]') !== null;
+            """, expected))
         except Exception:
             print("Safari navigation", path, "expected", expected, "reached", urlparse(driver.current_url).hostname)
             raise
