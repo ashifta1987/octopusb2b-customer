@@ -39,6 +39,7 @@ export async function POST(request:Request) {
     if(options.length && !valid.length) throw Error();
     const services=valid.map((o,i)=>{
       return {
+        ...(o.importRule==="US60"||o.importRule==="EU150"?{importRule:o.importRule}:{}),
         serviceCode:Object.prototype.hasOwnProperty.call(titles,o.serviceCode)?o.serviceCode:"OCT-"+(i+1),
         serviceName:Object.prototype.hasOwnProperty.call(titles,o.serviceCode)?titles[o.serviceCode]:"Octopus Logistics "+(i+1),
         currency:'USD',priceMinor:o.priceMinor,cnyMinor:o.cnyMinor,fxDate:o.fxDate,

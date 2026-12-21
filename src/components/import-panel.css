@@ -1,0 +1,158 @@
+.ob-import,
+.ob-import-note {
+  grid-column: 1/-1;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #bdd3ed;
+  border-radius: 10px;
+  background: #f1f6fc;
+  color: #14365a;
+  padding: 14px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.48;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.ob-import * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.ob-import .ob-import-heading,
+.ob-import-lines > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+}
+.ob-import .ob-import-heading > div {
+  flex: 1 1 290px;
+}
+.ob-import .ob-import-heading strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+.ob-import .ob-import-heading small,
+.ob-import .ob-import-body small,
+.ob-import > small {
+  display: block;
+  color: #435f7e;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 3px 0 0;
+}
+.ob-import .ob-import-body {
+  margin-top: 10px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ob-import .ob-import-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+  gap: 10px;
+}
+.ob-import .ob-import-item,
+.ob-import .ob-import-lines {
+  background: #fff;
+  border: 1px solid #cfdff2;
+  padding: 12px;
+  border-radius: 9px;
+}
+.ob-import-item .ob-import-heading {
+  margin-bottom: 8px;
+}
+.ob-import .ob-import-lines > div {
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.ob-import-lines > div:last-child {
+  border-top: 1px solid #dae4f2;
+  padding-top: 10px;
+  margin-top: 4px;
+  color: #114e96;
+}
+.ob-import .ob-import-body label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.45;
+  font-size: 12px;
+  color: #1a416c;
+}
+.ob-import .ob-import-body input,
+.ob-import .ob-import-body select,
+.ob-import .ob-import-heading button,
+.ob-import .ob-import-body button {
+  min-height: 40px;
+  padding: 8px 10px;
+  color: #163d68;
+  border: 1px solid #b3cbe6;
+  background: white;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 450;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+.ob-import .ob-import-body label.ob-import-confirm {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+.ob-import .ob-import-body .ob-import-confirm input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex-shrink: 0;
+  accent-color: #145bb6;
+  appearance: auto;
+}
+.ob-import .ob-import-heading button,
+.ob-import .ob-import-body button {
+  width: fit-content;
+  color: #11509e;
+  font-weight: 650;
+  cursor: pointer;
+  font-size: 13px;
+}
+.ob-import .ob-import-heading button:hover,
+.ob-import .ob-import-body button:hover {
+  background: #e0edff;
+}
+.ob-import-warning {
+  background: #fff5dc;
+  padding: 10px;
+  color: #7d3805;
+  margin-top: 10px;
+  border: 1px solid #ffdaa4;
+  border-radius: 7px;
+}
+.ob-import-summary {
+  display: block;
+  line-height: 1.55;
+  font-size: 13px;
+  color: #154d76;
+  overflow-wrap: anywhere;
+}
+@container (max-width:560px) {
+  .ob-import .ob-import-body input,
+  .ob-import .ob-import-body select {
+    font-size: 16px;
+  }
+  .ob-import .ob-import-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:310px) {
+  .ob-import .ob-import-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
