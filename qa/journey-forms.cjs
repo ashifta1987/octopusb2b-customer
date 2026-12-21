@@ -89,7 +89,7 @@ module.exports = async (page, width, define) => {
     window.fetch=async()=>({ok:false});
   `});
   for (const name of ["countries.ts","requirements.ts","PostalAddress.tsx","Centre.tsx"]) {
-    await define("./"+name.split(".")[0],ts.transpileModule('import * as React from "react";\\n'+fs.readFileSync("src/app/verification/"+name,"utf8"),{
+    await define("./"+name.split(".")[0],ts.transpileModule('import * as React from "react";\n'+fs.readFileSync("src/app/verification/"+name,"utf8"),{
       fileName:name,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}
     }).outputText);
   }
