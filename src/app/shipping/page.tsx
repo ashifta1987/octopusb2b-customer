@@ -50,9 +50,10 @@ export default async function ShippingGuide() {
 
       <div className="mt-4 flex max-w-[900px] flex-col gap-4">
         <Card title="Ship from the warehouse">
-          <p className="text-sm">Request shipping for goods already in storage or arriving soon. We check the destination, route and fees with you before booking. The live calculator covers individual air parcels only.</p>
+          <p className="text-sm">Use live air rates for dropshipping and samples. For other goods, ask our team for an early sea freight estimate. Confirm the final cost and delivery time before dispatch.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <ButtonLink href="/warehouse/shipment" primary>Request shipment</ButtonLink>
+            <ButtonLink href="/warehouse/shipment?mode=sea" primary>Request sea freight quote</ButtonLink>
+            <ButtonLink href="/warehouse/shipment">Request shipment</ButtonLink>
             <ButtonLink href="/shipments#shipping-calculator">Check air parcel rates</ButtonLink>
             <ButtonLink href="/requests?path=shipment">Shipment requests</ButtonLink>
           </div>

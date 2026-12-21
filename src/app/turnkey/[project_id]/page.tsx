@@ -92,7 +92,7 @@ export default async function TurnkeyProjectPage({
     { label: "Layout drawing", when: "you approve" },
     { label: "Bill of quantities", when: "you approve" },
     { label: "Production and QC", when: lead ? `about ${lead} days` : "per the bill of quantities" },
-    { label: "Ship and install", when: "by sea or air" },
+    { label: "Ship and install", when: "Sea freight by quote" },
   ];
 
   return (

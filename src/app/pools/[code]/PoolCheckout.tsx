@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import {seaHref} from "@/lib/sea-freight";
 import {useEffect,useState} from "react";
 import {OrderDelivery} from "@/components/Delivery";
 import {ActionForm,field} from "@/components/forms";
@@ -44,8 +46,9 @@ export function PoolCheckout({pool,code,org,book,minimum,left,unit}:{
         !cost ? <span>Deposit unavailable. <button type="button" className="underline" onClick={()=>{setQuote(undefined);setRetry(r=>r+1)}}>Retry</button></span> :
         <><p>{qty} × {money(cost.unit,cost.currency)} · Goods {money(qty*cost.unit,cost.currency)}</p>
         <strong>Deposit due now · {money(cost.deposit,cost.currency)}</strong>
-        <p>Freight is confirmed separately.</p></>}
+        <p>Sea freight is quoted separately. Confirm cost and delivery time before dispatch.</p></>}
     </div>
+    {valid && <Link href={seaHref("pool",code,qty)} className="block font-semibold text-primary underline">Request sea freight estimate for {qty} {unit}</Link>}
     <OrderDelivery book={book}>
       {cost && <div key={JSON.stringify([cost,qty,variant])}>
         <input type="hidden" name="cost" value={JSON.stringify(cost)}/>

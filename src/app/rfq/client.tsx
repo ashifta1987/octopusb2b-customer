@@ -462,6 +462,11 @@ export function RfqForm({
                 </label>
               </div>
             </fieldset>
+            <label className="mt-4 flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-[13px]">
+              <input type="checkbox" className="mt-1" name="sea_estimate" value="yes" defaultChecked={draft.sea_estimate==="yes"}/>
+              <span><strong className="block">Request a sea freight estimate</strong>
+                Our team will estimate freight and delivery time with this quote. We’ll confirm both before dispatch.</span>
+            </label>
           </section>
         </div>
 
