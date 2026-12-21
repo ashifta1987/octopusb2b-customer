@@ -68,7 +68,7 @@ export default async function Conversation({params,searchParams}:{params:Promise
   const done=["resolved","closed"].includes(ticket.status);
   return <Shell><div className="mx-auto max-w-3xl space-y-4">
     {shipment?<Link href="/requests?path=shipment" className="text-primary">← Shipment requests</Link>:<Link href="/support" className="text-primary">← Support</Link>}
-    {shipment && sp.shipment==="received" && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">Shipment request received. Our warehouse team will review the route and quote. Sending a request does not book a shipment.</p>}
+    {shipment && sp.shipment==="received" && <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-900">Request received. Our team will reply here with the cost and estimated delivery time. Review and approve the final quote before booking.</p>}
     <h1 className="break-words text-xl font-bold text-heading">{ticket.code} · {ticket.subject}</h1>
     <section className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-heading">
       <strong>{shipment && ticket.status==="new"?"Requested":humanise(ticket.status)}</strong> · {humanise(ticket.category)} · {humanise(ticket.priority)} priority

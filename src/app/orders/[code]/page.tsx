@@ -1,3 +1,5 @@
+import {SeaFreight} from "@/components/SeaFreight";
+import {orderFreightStage} from "@/lib/sea-freight";
 import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { orderPreview } from "@/lib/product-previews";
@@ -41,10 +43,10 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   // Org-scoped by RLS: a code from another organisation simply returns nothing.
   const { data, error } = await supabase
     .from("orders")
-    .select(ORDER_COLUMNS)
+    .select(ORDER_COLUMNS+", quote_id, rfq_id, pool_id")
     .eq("code", code)
     .limit(1)
-    .returns<OrderRow[]>();
+    .returns<(OrderRow & {quote_id:string|null;rfq_id:string|null;pool_id:string|null})[]>();
 
   if (error) {
     console.error("[order] query failed:", error.message);
@@ -72,6 +74,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   if (docs.error) console.error("[order] documents failed:", docs.error.message);
   if (shipments.error) console.error("[order] shipments failed:", shipments.error.message);
 
+  const freight=orderFreightStage(order,shipments.error?null:shipments.data);
   const st = orderStatus(order.status);
   const itemPreview = await orderPreview(supabase, order.id);
   const owed = Math.max(0, order.total_cents - order.paid_cents);
@@ -101,7 +104,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
             <Card title="Payment summary">
               <KV
                 rows={[
-                  ["Goods and shipping", money(order.total_cents, order.currency)],
+                  ["Order total", money(order.total_cents, order.currency)],
                   ["Paid so far", money(order.paid_cents, order.currency)],
                   ["Outstanding total", owed === 0 ? "Nothing" : money(owed, order.currency)],
                   ["Deposit", money(order.deposit_cents, order.currency)],
@@ -114,6 +117,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
                 </p>
               )}
             </Card>
+            <SeaFreight kind="order" code={order.code} stage={freight}/>
             <Card title="Shipments">
               {(shipments.data ?? []).length === 0 ? (
                 <p className="text-[13px] text-[#6B7280]">No shipment yet. One appears when the goods leave.</p>

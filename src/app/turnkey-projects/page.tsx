@@ -1,3 +1,5 @@
+import {SeaFreight} from "@/components/SeaFreight";
+import {projectFreightStage} from "@/lib/sea-freight";
 import { CommerceSteps } from "@/components/CommerceSteps";
 import {PurchaseGate} from "@/components/PurchaseControls";
 import {rpc} from "@/lib/rpc";
@@ -146,6 +148,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
                 Review the current quote and supplier terms. Acceptance issues a deposit invoice. Payment is separate.
               </p>
             </Card>
+            <SeaFreight kind="project" code={current.code} stage={projectFreightStage(current)}/>
             <Card title="Visit the factories">
               <p className="text-[12px] text-[#6B7280]">See the lines running before you commit.</p>
               <div className="mt-2">

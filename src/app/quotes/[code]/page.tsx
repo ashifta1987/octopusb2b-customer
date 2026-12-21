@@ -1,3 +1,4 @@
+import {SeaFreight} from "@/components/SeaFreight";
 import {OrderDelivery} from "@/components/Delivery";
 import {deliveryBook,submitDelivery} from "@/lib/delivery.server";
 import {readDelivery} from "@/lib/delivery";
@@ -217,8 +218,8 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
             <p className="mt-2 text-[12px] text-[#6B7280]">
               {quote.shipping_cents > 0
                 ? `Shipping quoted at ${money(quote.shipping_cents, quote.currency)}.`
-                : "No separate shipping amount is listed. Confirm freight before accepting."}{" "}
-              Under DDP the duty is paid by the shipping partner inside the shipping price; it is not an Octopus charge.
+                : "No separate freight amount is listed. Check the agreed delivery terms for what is included."}{" "}
+              A sea freight request leaves these amounts and terms unchanged.
             </p>
           </Card>
 
@@ -226,12 +227,13 @@ export default async function QuotePage({ params,searchParams }: { params: Promi
         </div>
 
         <div className="flex flex-col gap-4">
+          {awaiting && !placed.error && !placed.data?.length && <SeaFreight kind="quote" code={quote.code} stage="estimate"/>}
           {awaiting && <Card title="Order review">
             {notice && <p role="alert" className="mb-3 text-red-800">The action could not be confirmed. Check Orders and Approvals. If a pending quote changed, the owner must decline the old request before resubmission.</p>}
             {preview ? <>
               <dl className="space-y-2 rounded-card bg-navy p-4 text-sm tabular-nums text-white">
                 {([["Goods",goods],["Shipping",preview.shipping],["VAT",preview.vat],["Total",preview.total],["Deposit ("+preview.rate+"%)",preview.deposit],["Remaining balance",preview.total-preview.deposit]] as const).map(([key,cents])=>
-                  <div className={`flex flex-wrap justify-between gap-2 ${key === "Total" ? "border-t border-white/30 pt-3 text-base font-bold" : ""}`} key={key}><dt>{key}</dt><dd className="font-semibold">{money(cents,preview.currency)}</dd></div>)}
+                  <div className={`flex flex-wrap justify-between gap-2 ${key === "Total" ? "border-t border-white/30 pt-3 text-base font-bold" : ""}`} key={key}><dt>{key}</dt><dd className="font-semibold">{key==="Shipping" && !cents ? "No separate amount" : money(cents,preview.currency)}</dd></div>)}
               </dl>
               <PurchaseGate kind="sourcing" id={quote.id}/>
               {!preview.auth.direct ? preview.auth.pending ? <Link className="mt-3 block text-primary" href="/orders/approvals">Awaiting owner review · View approvals</Link> :

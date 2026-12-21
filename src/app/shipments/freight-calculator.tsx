@@ -158,7 +158,7 @@ export function FreightCalculator({scope=""}:{scope?:string}){
     }} />
     <h2>{staff?"Rate comparison — cost and margin":"Air parcel price checker"}</h2>
     <p>Foshan warehouse · One air parcel · Prices may be cached for 5 minutes.</p>
-    <p className="mt-2">Shipping from 3PL or sending bulk goods? <a className={S.link} href="/warehouse/shipment">Request a shipment</a></p>
+    {!staff && <p className="mt-2">Air rates apply to dropshipping and samples. For other goods, <a className={S.link} href="/warehouse/shipment?mode=sea">request a sea freight quote</a>. Our team confirms cost and delivery time before dispatch.</p>}
     <div className={S.layout}>
       {compact&&<div className={S.summary}><div><b>{where}</b><p>{kg(weight)} · {dims} · {goods[goodsType]}</p></div><button className={S.link} onClick={()=>collapse(false)}>Edit</button></div>}
       <form ref={shipmentForm} className={[S.panel,S.form,compact?S.collapsed:""].join(" ")} onSubmit={check} onChange={clear}>

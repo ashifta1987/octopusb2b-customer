@@ -1,5 +1,6 @@
 "use server";
 
+import { estimateRequest } from "@/lib/sea-freight";
 import { quantity, priceCents } from "./numbers";
 import { draftScope,readFields } from "./drafts";
 import { randomUUID } from "node:crypto";
@@ -38,8 +39,8 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
       return { ok: false, field: "reference", message: "Use an HTTPS link without login details." };
     }
   }
-  const spec = [String(form.get("spec") ?? "").trim(), reference && `Reference: ${reference}`].filter(Boolean).join("\n");
-  if (spec.length > 4000) return { ok: false, field: "spec", message: "Keep the description and reference together under 4,000 characters." };
+  const spec = [String(form.get("spec") ?? "").trim(), reference && `Reference: ${reference}`, form.get("sea_estimate")==="yes" && estimateRequest].filter(Boolean).join("\n");
+  if (spec.length > 4000) return { ok: false, field: "spec", message: "Shorten the description so the reference and shipping request fit within 4,000 characters." };
   const country = String(form.get("country") ?? "").trim();
   const city = String(form.get("city") ?? "").trim();
   const incoterm = String(form.get("incoterm") ?? "").trim();
