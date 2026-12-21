@@ -31,6 +31,17 @@ export async function GET(req: Request) {
     || (country === "IN" && !/^[1-9]\d{5}$/.test(code))) {
     return Response.json({ places: [] }, { status: 400 });
   }
+  // Same public directory as the website. Forward only ISO country and code.
+  try {
+    const url = new URL("https://hq.octopusb2b.com/api/v1/postal");
+    url.search = new URLSearchParams({country,code}).toString();
+    const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(6000),next:{revalidate:86400}});
+    if(response.ok){
+      const data=await response.json();
+      if(Array.isArray(data?.places)&&data.places.length)
+        return Response.json({places:data.places,area:!!data.area},{headers:{"Cache-Control":"public, s-maxage=86400"}});
+    }
+  } catch { /* Keep the existing independent providers as fallback. */ }
   const results = country === "IN" ? await Promise.all([lookup(country,code,true), lookup(country,code,false)]) :
     [await lookup(country,code,false)];
   const unique = new Map<string,Place>();
@@ -39,5 +50,5 @@ export async function GET(req: Request) {
     unique.set((p.city + "|" + p.state).toLowerCase(),p);
   }
   const places = [...unique.values()].slice(0,150).sort((a,b) => a.city.localeCompare(b.city,"en"));
-  return Response.json({ places }, { headers: { "Cache-Control": places.length ? "public, s-maxage=86400" : "no-store" } });
+  return Response.json({ places,area:["CA","GB","IE","MT","NL","AR","CN","CL"].includes(country) }, { headers: { "Cache-Control": places.length ? "public, s-maxage=86400" : "no-store" } });
 }

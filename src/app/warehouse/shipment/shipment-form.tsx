@@ -1,5 +1,6 @@
 "use client";
 
+import {usePostalLookup} from "@/components/PostalLookup";
 import { PostalInput } from "@/components/PostalInput";
 import { useState } from "react";
 import Link from "next/link";
@@ -31,6 +32,8 @@ export function ShipmentForm({scope,action,stock,initialSku,initialCountry,initi
   const [country,setCountry]=useState(initialCountry);
   const [lines,setLines]=useState([{id:initialSku??"",qty:"1"}]);
   const [values,setValues]=useState<Record<string,string>>({});
+  const lookup=usePostalLookup(country,values.postcode??"",values.city??"",values.region??"",patch=>
+    setValues(v=>({...v,city:patch.city??v.city??"",region:patch.state??v.region??""})));
   const bind=(name:string)=>({name,value:values[name]??"",onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>
     setValues(v=>({...v,[name]:e.target.value}))});
   const update=(i:number,change:Partial<typeof lines[number]>)=>
@@ -105,12 +108,13 @@ export function ShipmentForm({scope,action,stock,initialSku,initialCountry,initi
           <Field label="Recipient"><input {...bind("recipient")} required autoComplete="shipping name" maxLength={120} className={field}/></Field>
           <Field label="Phone with country code"><input {...bind("phone")} type="tel" required autoComplete="shipping tel" maxLength={32} className={field}/></Field>
           <div className="grid min-w-0 gap-1 text-[13px] font-semibold">Country
-            <CountryField shipping label="Country" codes={destinations} name="country" value={country} required onChange={code=>{setCountry(code);setValues(v=>({...v,postcode:"",region:""}));}}/>
+            <CountryField shipping label="Country" codes={destinations} name="country" value={country} required onChange={code=>{setCountry(code);setValues(v=>({...v,postcode:"",region:"",city:""}));}}/>
           </div>
+          <Field label={needsPostcode(country)?"Postcode":"Postcode (if applicable)"}><PostalInput scope={scope} country={country} name="postcode" value={values.postcode??""} change={postcode=>{const patch=lookup.reset(postcode);setValues(v=>({...v,postcode,city:patch.city??v.city??"",region:patch.state??v.region??""}))}} required={needsPostcode(country)} autoComplete="shipping postal-code" maxLength={20} className={field}/></Field>
           <Field label="City"><input {...bind("city")} required autoComplete="shipping address-level2" maxLength={100} className={field}/></Field>
           <div className="sm:col-span-2"><Field label="Street, unit and building"><input {...bind("street")} required autoComplete="shipping address-line1" maxLength={200} className={field}/></Field></div>
           <Field label="State or region"><input {...bind("region")} autoComplete="shipping address-level1" maxLength={100} className={field}/></Field>
-          <Field label={needsPostcode(country)?"Postcode":"Postcode (if applicable)"}><PostalInput scope={scope} country={country} name="postcode" value={values.postcode??""} change={postcode=>setValues(v=>({...v,postcode}))} required={needsPostcode(country)} autoComplete="shipping postal-code" maxLength={20} className={field}/></Field>
+          {lookup.hint}
           <div className="sm:col-span-2"><Field label="Shipment notes (optional)" help="Include any pickup details, carton sizes, weight, special handling or deadlines.">
             <textarea {...bind("notes")} rows={3} maxLength={600} className={area}/>
           </Field></div>

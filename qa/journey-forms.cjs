@@ -4,7 +4,11 @@ const assert = require("node:assert/strict");
 const ts = require("typescript");
 
 module.exports = async (page, width, define) => {
+  await define("libphonenumber-js",fs.readFileSync("node_modules/libphonenumber-js/bundle/libphonenumber-js.min.js","utf8"));
   for (const [id, file] of Object.entries({
+    "@/app/verification/phone":"app/verification/phone.ts",
+    "./shipping-parcel":"lib/shipping-parcel.ts",
+    "@/lib/delivery":"lib/delivery.ts",
     "@/lib/postal-memory": "lib/postal-memory.ts",
     "./numbers": "app/rfq/numbers.ts",
     "./projects": "app/turnkey-projects/new/projects.ts",
@@ -19,7 +23,7 @@ module.exports = async (page, width, define) => {
       "./gallery.module.css":{}, "./actions":{sendRfq:()=>{throw Error("Unexpected send")}},
       "@/components/SourcingSteps":{SourcingSteps:()=>null},
       "@/components/country":{CountryField:()=>h("span",null,"Country"),PortField:()=>null,Flag:()=>null},
-      "@/components/forms":{Field:({children})=>children},
+      "@/components/forms":{DeliveryGate:modules.react.createContext(null),Field:({children})=>children},
       "@/components/catalogue/Photo":modules["./Photo"],
       "@/app/verification/countries":{countryName:code=>code},
       "@/lib/duty-terms":{DUTY_CHIP:{},dutyLabel:()=>({short:"DAP",long:"Duty may apply"})},
@@ -27,11 +31,19 @@ module.exports = async (page, width, define) => {
       "@/lib/quality":{record:()=>{},afterPaint:()=>{}}
     });
     window.fetch=async (url,opts)=>{
+      if(url.startsWith("/api/postal?")){
+        const code=new URL(url,"https://test.invalid").searchParams.get("code");
+        const places=code==="K1A 0B1"?[{city:"Ottawa",state:"Ontario"}]:
+          code==="10001"?[{city:"New York",state:"New York"}]:
+          code==="680001"?[{city:"Thrissur",state:"Kerala"},{city:"Locality",state:"Kerala"}]:[];
+        return {ok:true,json:async()=>({places,area:code==="K1A 0B1"})};
+      }
       if(url!=="/api/dropship-sample/quote")throw Error("Unexpected network request");
       const {variant,country,qty,postcode}=JSON.parse(opts.body);
+      const shipping=postcode==="10001" ? 1176 : 976;
       return {ok:true,json:async()=>({country,qty,postcode,variant:{id:variant},quoteId:"fixture",
         processing:25,goods:20,sampleFee:200,options:[{serviceName:"Saver",serviceCode:"OCT-AA",
-        shipping:976,vat:0,subtotal:1221,total:1221}]})};
+        shipping,vat:0,subtotal:245+shipping,total:245+shipping}]})};
     };
     const mountPoint=document.createElement("div");
     document.querySelector("main").replaceChildren(mountPoint);
@@ -39,6 +51,8 @@ module.exports = async (page, width, define) => {
   `});
   for(const [id,path] of Object.entries({
     "@/components/PostalInput":"components/PostalInput",
+    "@/components/PostalLookup":"components/PostalLookup",
+    "@/components/Delivery":"components/Delivery",
     rfq:"app/rfq/client",turnkey:"app/turnkey-projects/new/EnquiryForm",drop:"components/catalogue/SampleCheckout"
   })) await define(id,ts.transpileModule('import * as React from "react";\n'+fs.readFileSync("src/"+path+".tsx","utf8"),{
     compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}
@@ -63,27 +77,92 @@ module.exports = async (page, width, define) => {
   await fit("Turnkey");
   const checkout=(country,sandbox)=>mount('h(modules.drop.SampleCheckout,'+JSON.stringify({
     key:country+String(sandbox),country,countryLabel:country,postcode:"",qty:1,variant:"demo",productId:"demo",
-    productHref:"/dropshipping/demo",service:"",scope:"test",wallet:{available:null},addresses:[],companyName:"",remembered:null,email:null,onlinePayments:false,sandbox,verified:true
+    productHref:"/dropshipping/demo",service:"",scope:"test",wallet:{available:null},book:{entries:country==="US"?[{country,name:"Test Buyer",phone:"+12125550123",line1:"10 Test St",line2:"",city:"New York",region:"NY",postalCode:"10282"}]:[],name:"",phone:""},email:null,onlinePayments:false,sandbox,verified:true
   })+')');
   await checkout("AE",true);
   const pay=page.getByRole("button",{name:/Continue to Airwallex sandbox/});
   await page.getByRole("radiogroup",{name:"Delivery service"}).getByText("Saver").waitFor();
-  await page.waitForFunction(()=>document.querySelector("#checkout-summary button:not(:disabled)")?.textContent.includes("12.21"));
+  assert(await pay.isDisabled());
+  const confirm=page.getByRole("button",{name:"Confirm delivery address"});
+  await confirm.click();
+  assert(await pay.isDisabled());
+  await page.getByLabel("Recipient name").fill("Test Buyer");
+  await page.getByLabel("Phone").fill("+971501234567");
+  await page.getByLabel("Street address").fill("Test Street");
+  await page.getByLabel("City").fill("Dubai");
+  await confirm.click();
   assert(await pay.isEnabled());
   assert.equal(await page.getByText("Recipient name").count(),0);
   await fit("Checkout");
+  await checkout("US",true);
+  await page.getByText("10 Test St",{exact:false}).waitFor();
+  assert(await pay.isDisabled());
+  await confirm.click();
+  assert(await pay.isEnabled());
+  await page.getByRole("button",{name:"Edit address"}).click();
+  assert(await pay.isDisabled());
+  await page.getByLabel("Postcode").fill("10001");
+  assert.equal(await page.getByRole("radiogroup").count(),0);
+  await confirm.click();
+  await page.getByRole("radiogroup").waitFor();
+  assert(await pay.isEnabled());
+  assert.match(await pay.innerText(),/14\.21/);
   await checkout("CA",true);
   const postal=page.locator('input[autocomplete="postal-code"]');
   await postal.fill("k1a0b1");
   await postal.press("Tab");
   assert.equal(await postal.inputValue(),"K1A 0B1");
+  const options=page.getByLabel("Postal code suggestions");
+  await options.waitFor();
+  const state=page.locator('input[autocomplete="shipping address-level1"]');
+  const city=page.locator('input[autocomplete="shipping address-level2"]');
+  assert.equal(await state.inputValue(),"Ontario");
+  assert.equal(await city.inputValue(),"");
+  await options.selectOption("0");
+  assert.equal(await city.inputValue(),"Ottawa");
   await fit("Canadian checkout");
+  await checkout("US",false);
+  await page.getByRole("button",{name:"Edit address"}).click();
+  await city.fill("");
+  await state.fill("");
+  await postal.fill("10001");
+  await page.waitForFunction(()=>document.querySelector('input[autocomplete="shipping address-level2"]')?.value==="New York");
+  assert.equal(await state.inputValue(),"New York");
+  await postal.fill("00501");
+  await page.getByText(/No match/).waitFor();
+  assert.equal(await city.inputValue(),"");
+  await postal.fill("10001");
+  await city.fill("My locality");
+  await options.waitFor();
+  assert.equal(await city.inputValue(),"My locality");
+  await checkout("IN",true);
+  await postal.fill("680001");
+  await options.waitFor();
+  assert.equal(await state.inputValue(),"Kerala");
+  assert.equal(await city.inputValue(),"");
+  await fit("Multiple localities");
   await checkout("AU",true);
   await page.getByText(/Enter a postcode to see/).waitFor();
   assert(await pay.isDisabled());
   await checkout("AE",false);
   await page.getByText(/Payment testing is unavailable/).waitFor();
   assert.equal(await pay.count(),0);
+  for(const kind of ["sourcing","pool"]){
+    const address={country:"US",name:"Test Buyer",phone:"+12125550123",line1:"10 Test St",line2:"",city:"New York",region:"NY",postalCode:"10282"};
+    const props={key:kind,book:{entries:[address],name:"",phone:""},...(kind==="sourcing"?{country:"US",city:"New York"}:{})};
+    await mount('h(modules["@/components/Delivery"].OrderDelivery,'+JSON.stringify(props)+',h("button",null,"Submit '+kind+'"))');
+    const submit=page.getByRole("button",{name:"Submit "+kind});
+    await submit.waitFor();
+    assert(await submit.isDisabled());
+    await confirm.click();
+    assert(await submit.isEnabled());
+    await page.getByRole("button",{name:"Edit address"}).click();
+    assert(await submit.isDisabled());
+    await page.getByLabel("City").fill("Boston");
+    if(kind==="sourcing")await page.getByText(/Request updated freight/).waitFor();
+    else await confirm.click();
+    assert.equal(await submit.isEnabled(),kind==="pool");
+    await fit(kind);
+  }
   console.log("Journey forms passed",width);
 };
-console.log("POSTAL_FORMS",fs.readdirSync("src",{recursive:true}).filter(f=>f.endsWith(".tsx")&&/postal|post_?code|zip_?code|address-level2/i.test(fs.readFileSync("src/"+f,"utf8"))).join(" "));

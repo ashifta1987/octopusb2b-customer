@@ -1,3 +1,4 @@
+import {BrandDestination} from "./BrandDestination";
 import { CountryField, CountryText } from "@/components/country";
 import {getViewer} from "@/lib/viewer";
 async function client(){return (await getViewer()).supabase}
@@ -107,9 +108,9 @@ export async function Shipping({project}:{project:string}){
    <ReviewForm submit={submit.bind(null,"book")} label="Submit warehouse booking">
     <h3 className="font-bold">Ship all {s.units} units to one address</h3>
     <div className="grid gap-3 sm:grid-cols-2">
-     {Object.entries({name:"Recipient",phone:"Phone with country code",line1:"Street address",line2:"Apartment or suite (optional)",city:"City",region:"State or region (optional)",postcode:"Postal code (if applicable)"}).map(([key,name])=>
+     {Object.entries({name:"Recipient",phone:"Phone with country code",line1:"Street address",line2:"Apartment or suite (optional)"}).map(([key,name])=>
       <label key={key}>{name}<input className={field} name={key} required={!["line2","region","postcode"].includes(key)} maxLength={200}/></label>)}
-     <label>Country<CountryField name="country" label="Country" required/></label>
+     <BrandDestination field={field}/>
     </div>
     <p>The warehouse checks stock, packing and customs before assigning a carrier. No payment is taken here.</p>
     <label><input type="checkbox" name="confirm" value="yes" required/> I confirm the address and authorize fulfilment of all {s.units} units.</label>

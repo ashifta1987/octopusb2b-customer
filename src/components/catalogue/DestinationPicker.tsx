@@ -1,5 +1,6 @@
 "use client";
 
+import {PostalPreview} from "@/components/PostalLookup";
 import { PostalInput } from "@/components/PostalInput";
 import { formatPostal, matchPostal, postalChoice, rememberPostal } from "@/lib/postal-memory";
 import {
@@ -116,6 +117,7 @@ export function DestinationPicker({
           />
         </label>
       )}
+      {showPostcode && postcode && <div className="w-full"><PostalPreview country={current} postal={postcode}/></div>}
     </div>
   );
 }
