@@ -52,7 +52,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const [payMode, setPayMode] = useState<PayMode | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [receipt, setReceipt] = useState<{
-    ref: string; total: number; destination: string; service: string; lines: [string, number][];
+    ref: string; product: string; total: number; destination: string; service: string; lines: [string, number][];
   } | null>(null);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -246,6 +246,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
           <p className="break-all font-mono text-sm">{receipt.ref}</p>
         </div>
         <h3 className="font-bold">Sample receipt</h3>
+        <p className="mt-2 break-words text-sm font-semibold">{receipt.product}</p>
         <p className="mb-3 break-words text-sm">{receipt.service} · {receipt.destination}</p>
         <dl className="space-y-2 text-sm">
           {receipt.lines.map(([label, cents]) => (
@@ -394,7 +395,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
           : ready && q?.quoteId && chosen && reviewed === storageKey
             ? <SampleDemoCard key={storageKey} storageKey={storageKey} onBusy={setTesting}
                 onVerified={ref => setReceipt({
-                  ref, total: chosen.total, destination: countryLabel, service: chosen.serviceName,
+                  ref, product: [q.title, q.variant.label].filter(Boolean).join(" · "), total: chosen.total, destination: countryLabel, service: chosen.serviceName,
                   lines: [
                     [`Goods · Qty ${q.qty}`, q.goods], ["Pick & pack", q.processing],
                     ["Sample fee", q.sampleFee], ["Shipping", chosen.shipping],
