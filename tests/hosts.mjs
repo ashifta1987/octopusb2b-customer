@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { appOrigin, appUrl, appHost } from "../src/lib/hosts.ts";
+import { refColumn } from "../src/lib/record-ref.ts";
 import { legacyRedirect, portalHref } from "../src/lib/mother-links.ts";
 
 assert.equal(appOrigin("hq", "production"), "https://hq.octopusb2b.com");
@@ -53,4 +54,12 @@ assert.equal(legacyRedirect("GET", "/account/dropship/pushed", "?f=failed"), "/d
 for (const path of ["/account/invitations", "/shopify/authorise", "/auth/callback", "/sign-in", "/verify-account", "/octo"]) {
   assert.equal(legacyRedirect("GET", path, "?next=/orders"), null);
 }
+// Links carried by notifications must open the record, not a list.
+for (const [from, to] of [
+  ["/account/turnkey/TKP-10001", "/turnkey-projects?project=TKP-10001"], ["/account/turnkey", "/turnkey-projects"],
+  ["/shop/pools/POOL-1008", "/pools/POOL-1008"], ["/shop/turnkey/gym", "/turnkey"],
+]) assert.equal(portalHref(from), to);
+assert.equal(refColumn("0f3a0000-0000-4000-8000-000000000001", "code"), "id");
+assert.equal(refColumn("ORD-1001", "code"), "code");
+assert.equal(refColumn("DSO-100011", "order_number"), "order_number");
 console.log("hosts + mother-links checks passed");

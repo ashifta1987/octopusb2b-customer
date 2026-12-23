@@ -33,8 +33,10 @@ export function portalHref(href: string | null | undefined): string | null {
     if (clean === "/shop/products") return "/sourcing";
     const product = /^\/shop\/products\/([a-zA-Z0-9_-][\w.-]*)$/.exec(clean);
     if (product) return "/sourcing/" + product[1];
+    const pool = /^\/shop\/pools\/([a-zA-Z0-9_-]+)$/.exec(clean);
+    if (pool) return "/pools/" + pool[1];
     if (clean === "/shop/pools") return "/pools";
-    if (clean === "/shop/turnkey") return "/turnkey";
+    if (clean === "/shop/turnkey" || clean.startsWith("/shop/turnkey/")) return "/turnkey";
     if (clean === "/shop/quote-list") return "/cart";
     if (clean === "/shop" || clean.startsWith("/shop/")) return "/dashboard";
     return href;
@@ -50,6 +52,8 @@ export function portalHref(href: string | null | undefined): string | null {
     return project ? "/brand?project=" + encodeURIComponent(project) : "/brand";
   }
   if (/^(orders|quotes|pools|shipments|documents|dropship\/orders)\/[a-zA-Z0-9_-]+$/.test(key)) return "/" + key;
+  const project = /^turnkey\/(TKP-\d+)$/.exec(key);
+  if (project) return "/turnkey-projects?project=" + project[1];
   if (key.startsWith("dropship/orders/")) return "/dropship#orders";
   const detail = /^(support|dropship\/catalogue)\/([a-zA-Z0-9_-]+)$/.exec(key);
   if (detail) return (detail[1] === "support" ? "/support/" : "/dropship-catalogue/") + detail[2];
