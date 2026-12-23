@@ -1,3 +1,4 @@
+import { SandboxHistory } from "@/components/SandboxHistory";
 import {documentRows} from "@/lib/issued-documents";
 import { Shell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, firstParam, withParams } from "@/components/catalogue/parts";
@@ -41,6 +42,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       <p className="mt-1 text-[13px] text-[#6B7280]">
         Review issued invoices, payments and credit notes. Open the document for the issuing entity and original file.
       </p>
+      {user && orgIds.length===1 && <SandboxHistory />}
       {!user ? (
         <SignInState what="your invoices" />
       ) : orgIds.length === 0 ? (
