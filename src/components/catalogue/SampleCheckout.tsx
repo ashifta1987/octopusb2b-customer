@@ -237,21 +237,26 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
 
   return (
     <>
-    {chosen && <a href="#checkout-summary" className="journey-note mb-3 flex flex-wrap items-center justify-between gap-2 font-semibold text-primary @min-[880px]/workspace:hidden">
-      Review order <span>{usd(chosen.total)} ↓</span>
-    </a>}
+    {!paying && !testing && <nav className="checkout-jump" aria-label="Checkout sections">
+      <a href={!confirmed ? "#delivery-address" : !chosen ? "#delivery-service" : "#checkout-summary"}>
+        {!confirmed ? "Delivery address" : !chosen ? "Check delivery" : "Review order"} ↓
+      </a>
+      <a href="#checkout-summary" aria-live="polite">
+        {chosen ? <>Total {usd(chosen.total)}</> : "Order summary"}
+      </a>
+    </nav>}
     <div className="grid gap-4 @min-[880px]/workspace:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <fieldset disabled={testing || paying} className="flex min-w-0 flex-col gap-4">
-        <div id="delivery-address" className="scroll-mt-20">
+        <div id="delivery-address" tabIndex={-1} className="scroll-mt-20">
           {book.personal && <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" href={verifyHref}>Update saved delivery details</Link>}
           <DeliveryCard scope={scope} a={addr} book={book} change={changeAddress} confirmed={confirmed}
             confirm={v=>{setConfirmed(v);setReviewed("")}}/>
         </div>
 
-        <section className="rounded-card border border-line bg-white">
+        <section id="delivery-service" tabIndex={-1} className="rounded-card border border-line bg-white">
           <div className="border-b border-line px-4 py-3">
-            <h2 className="text-[15px] font-bold text-heading">Delivery service · live price</h2>
-            <p className="text-[12px] text-[#6B7280]">To <span className="inline-flex items-center gap-1 align-middle"><Flag code={country} /> {countryLabel}</span>{postal ? ` · postcode ${postal}` : ""}. Prices hold for 30 minutes.</p>
+            <h2 className="text-[15px] font-bold text-heading">Choose your delivery service</h2>
+            <p className="text-[12px] text-[#6B7280]">To <span className="inline-flex items-center gap-1 align-middle"><Flag code={country} /> {countryLabel}</span>{postal ? ` · postcode ${postal}` : ""}. Each price shows the order total with delivery.</p>
           </div>
           <div className="p-4">
             {phase === "loading" && <div className="space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-[#FAFBFD]" />)}</div>}
@@ -266,13 +271,15 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
                   const on = o.serviceCode === chosen?.serviceCode; const d = dutyLabel(o.dutyTerms);
                   return (
                     <label key={o.serviceCode} className={`flex cursor-pointer items-center gap-3 rounded-card border p-3 ${on ? "border-[#102e54] shadow-[0_0_0_3px_#E3ECF8]" : "border-line hover:border-[#9FB0CC]"}`}>
-                      <input type="radio" name="service" className="sr-only" checked={on} onChange={() => { setReviewed(""); setPicked(o.serviceCode); }} />
+                      <input type="radio" name="service" className="sr-only" checked={on} onChange={() => { setReviewed(""); setPayErr(null); setPicked(o.serviceCode); }} />
                       <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-[#102e54]" : "border-[#CBD2DC]"}`}>{on && <span className="h-2 w-2 rounded-full bg-[#102e54]" />}</span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-heading">{o.serviceName}<span title={d.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span></span>
                         <span className="mt-0.5 block text-[12px] text-[#6B7280]">{o.daysMin != null && o.daysMax != null ? `${o.daysMin}–${o.daysMax} days after dispatch · ` : ""}shipping {usd(o.shipping)}</span>
                       </span>
-                      <span className="text-[15px] font-bold tabular-nums text-heading">{usd(o.total)}</span>
+                      <span className="service-total">{usd(o.total)}
+                        <small>Order total</small>
+                      </span>
                     </label>
                   );
                 })}
@@ -291,22 +298,25 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
           <dl className="mt-2 space-y-1 text-[13px] [&_dd]:shrink-0 [&_dd]:whitespace-nowrap [&_dt]:min-w-0 [&_dt]:break-words">
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Goods · Qty {q.qty}</dt><dd className="tabular-nums text-heading">{usd(q.goods)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Pick & pack</dt><dd className="tabular-nums text-heading">{usd(q.processing)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Sample processing fee</dt><dd className="tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Sample fee</dt><dd className="tabular-nums text-heading">{usd(q.sampleFee)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">Shipping · {chosen?.serviceName ?? "—"}</dt><dd className="tabular-nums text-heading">{chosen ? usd(chosen.shipping) : "—"}</dd></div>
             {chosen && chosen.vat > 0 && <div className="flex justify-between gap-3"><dt className="text-[#6B7280]">VAT</dt><dd className="tabular-nums text-heading">{usd(chosen.vat)}</dd></div>}
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-[#BFD3EE] pt-2"><dt className="font-semibold text-heading">Total</dt><dd className="text-[20px] font-bold tabular-nums text-heading">{chosen ? usd(chosen.total) : "—"}</dd></div>
           </dl>
         ) : <p className="mt-2 text-[13px] text-[#6B7280]">{phase === "loading" ? "Checking price…" : "Get a delivery quote to confirm your total."}</p>}
         <section className="mt-3 border-t border-[#BFD3EE] pt-3">
-          <h3 className="mb-1 text-sm font-bold">Ship to</h3>
+          <h3 className="mb-1 text-sm font-bold">{confirmed ? "Delivery address confirmed" : "Delivery address"}</h3>
           {confirmed && <DeliverySummary a={addr}/>}
+          {confirmed && chosen && chosen.daysMin != null && chosen.daysMax != null && (
+            <p className="mt-2 text-sm">{chosen.daysMin}–{chosen.daysMax} days after dispatch</p>
+          )}
           <a href="#delivery-address" className="inline-block py-2 text-sm font-semibold text-primary underline">
             {confirmed ? "Review delivery address" : "Confirm your delivery address to continue"}
           </a>
         </section>
         {!sampleSandboxOnly && <section className="mt-4 rounded-lg border border-line bg-white p-3 text-sm">
-          <h3 className="font-semibold text-heading">Business verification (KYC)</h3>
-          {needsVerification ? <p className="mt-1">Verify your business before paying. Then return here to confirm the delivery cost.</p>
+          <h3 className="font-semibold text-heading">Account verification</h3>
+          {needsVerification ? <p className="mt-1">Complete your account details before paying. Then review the delivery cost.</p>
             : <p className="mt-1">Account verified</p>}
         </section>}
         {!sampleSandboxOnly && !needsVerification && <fieldset disabled={testing || paying} className="mt-3">
@@ -346,7 +356,7 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
               </button>
         ) : needsVerification ? (
           <Link href={verifyHref} prefetch={false} className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-button bg-primary px-4 text-sm font-semibold text-white">
-            Continue to business verification →
+            Review account details →
           </Link>
         ) : mode === "wallet" && short > 0 ? (
           <Link href={topUpUrl} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-[13px] font-semibold text-white hover:bg-primary-hover">Top up wallet by {usd(Math.max(100,payErr?.shortfall ?? short))} →</Link>

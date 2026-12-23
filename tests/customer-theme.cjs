@@ -11,8 +11,8 @@ function MockLink({ prefetch, ...props }) {
 
 test("All customer routes inherit the workspace theme without styling menu containers", () => {
   const shell = fs.readFileSync("src/components/shell/Shell.tsx", "utf8");
-  assert.match(shell, /<Sidebar[\s\S]*<TopBar compactMobile=\{compactMobile\}[\s\S]*<SelectionProvider[\s\S]*<VerificationContent/);
-  assert.match(fs.readFileSync("src/components/shell/VerificationContent.tsx", "utf8"), /<main className="customer-content/);
+  assert.match(shell, /<Sidebar[\s\S]*<TopBar compactMobile=\{compactMobile \?\? true\}[\s\S]*<SelectionProvider[\s\S]*<VerificationContent/);
+  assert.match(fs.readFileSync("src/components/shell/VerificationContent.tsx", "utf8"), /<main data-journey=[^>]*data-area=[^>]*className="customer-content/);
   const routes = fs.readdirSync("src/app", {recursive:true}).filter(path => path.endsWith("page.tsx"));
   assert.ok(routes.length >= 55);
   for (const path of routes) {
@@ -33,9 +33,9 @@ test("Catalogue and filter navigation preserve links, selected state and zero co
   new Function("exports","require",code)(parts,k=> k==="next/link"?{default:MockLink}:require(k));
   const render=(component,props)=>renderToStaticMarkup(React.createElement(component,props));
   const catalogue=render(parts.CatalogueSwitcher,{active:"dropship"});
-  assert.match(catalogue,/href="\/dropshipping" aria-current="page"/);
+  assert.match(catalogue,/href="\/dropshipping" data-catalogue-title="dropshipping" aria-current="page"/);
   assert.equal(catalogue.match(/aria-current/g).length,1);
-  assert.deepEqual([...catalogue.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ["/sourcing", "/dropshipping", "/turnkey"]);
+  assert.deepEqual([...catalogue.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ["/dropshipping", "/sourcing", "/turnkey"]);
   const filters=render(parts.FilterTabs,{tabs:[{href:"/orders",label:"All",on:true,count:0}]});
   assert.match(filters,/bg-navy/);
   assert.match(filters,/>0<\/span>/);

@@ -102,7 +102,7 @@ export function SubmitForm({ countries, idem }: { countries: string[]; idem: str
           </label>
           <input id="needed_by" name="needed_by" type="date" className={`${input} mt-1 w-full`} />
         </div>
-        <div className="col-span-2">
+        <div className="lg:col-span-2">
           <label htmlFor="notes" className="block text-[11px] text-[#6B7280]">
             Anything else
           </label>

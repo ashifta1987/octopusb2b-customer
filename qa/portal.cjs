@@ -39,7 +39,15 @@ const assert = require('node:assert/strict');
           assert.match(res.headers()['cache-control'],/no-store/);
         }
       }
-      for(const route of ['sign-in?from=website','sign-in?from=website&provider=google&next=%2Frfq']){
+      const id='11111111-1111-4111-8111-111111111111';
+      const entries = new Map([
+        ['/rfq?qty=500&country=AE','Qty 500 · Ship to AE'],
+        ['/turnkey-projects/new','Plan your project'],
+        ['/dropshipping/'+id+'/sample/checkout?variant='+id+'&qty=2&country=GB','2 samples · Ship to GB']
+      ]);
+      const routes=['sign-in?from=website','sign-in?from=website&provider=google&next=%2Frfq'];
+      if(process.env.BASE_URL) for(const path of entries.keys()) routes.push('sign-in?from=website&provider=google&next='+encodeURIComponent(path));
+      for(const route of routes){
         const res=await page.goto((process.env.BASE_URL||'https://app.octopusb2b.com')+'/'+route,{waitUntil:'load'});
         await page.locator('h1, main, input[type=email]').first().waitFor({state:'visible'});
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
@@ -47,6 +55,11 @@ const assert = require('node:assert/strict');
         if(!process.env.BASE_URL)assert.match(res.headers()['strict-transport-security']||'',/max-age=[1-9]/i);
         assert(await page.evaluate(()=>document.styleSheets.length>0&&!document.body.innerText.includes('This page could not be found')&&!document.body.innerText.includes('Application error')),route);
         if(route.startsWith('sign-in')){
+          const expected = entries.get(new URLSearchParams(route.slice(route.indexOf('?')+1)).get('next'));
+          if (expected) {
+            assert(await page.getByText(expected,{exact:true}).isVisible());
+            assert(await page.locator('a.entry-back').isVisible());
+          }
           assert(await page.getByRole('button',{name:'Continue with Google'}).isVisible());
           assert.equal(await page.locator('input[type=email]').count(),route.includes('provider=google')?0:1);
         }

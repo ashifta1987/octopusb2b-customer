@@ -19,7 +19,10 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
   const visible = filtering ? NAV.map(group => ({
     ...group, items: group.items.filter(item => matchesPage(item,group.group,filter)),
   })).filter(group => group.items.length) : NAV;
-  const [compact,setCompact] = useState(false);
+  // Leave room for the form and summary on laptops.
+  const focused = /^\/(?:rfq|cart|turnkey-projects\/new|(?:dropshipping|dropship-catalogue)\/[^/]+\/sample(?:\/checkout)?)\/?$/.test(pathname);
+  const [preference,setCompact] = useState<boolean | null>(null);
+  const compact = preference ?? focused;
   const drawer = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   useEffect(() => {
@@ -127,10 +130,10 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
   );
   return (
     <>
-      {signedIn && <aside className={`sticky top-0 hidden h-dvh shrink-0 bg-navy lg:block ${compact ? "w-14" : "w-[232px]"}`}>
+      {signedIn && <aside data-expanded={!compact} className={`sticky top-0 hidden h-dvh shrink-0 bg-navy lg:block ${compact ? "w-14" : "w-[232px]"}`}>
         {compact ? <button type="button" aria-label="Expand navigation" title="Expand navigation"
-          aria-expanded="false" className="size-14 text-xl text-white hover:bg-white/10"
-          onClick={()=>setCompact(false)}>☰</button> : content}
+          aria-expanded="false" className="flex min-h-20 w-14 flex-col items-center justify-center gap-1 text-xl text-white hover:bg-white/10"
+          onClick={()=>setCompact(false)}>☰<span className="text-xs font-semibold">Menu</span></button> : content}
       </aside>}
       <button type="button" aria-haspopup="dialog" aria-label="Open navigation"
         className={`absolute top-2 left-2 z-30 size-12 rounded-lg bg-navy text-white ${signedIn ? "lg:hidden" : ""}`} onClick={()=>{drawer.current?.showModal();drawer.current?.querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest"});}}>☰</button>

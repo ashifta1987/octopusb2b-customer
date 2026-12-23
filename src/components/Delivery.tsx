@@ -5,7 +5,7 @@ import {usePostalLookup} from "@/components/PostalLookup";
 import {PostalInput} from "@/components/PostalInput";
 import {recentPostal} from "@/lib/postal-memory";
 import {DeliveryGate} from "@/components/forms";
-import {useContext,useState} from "react";
+import {useContext,useState,useRef} from "react";
 import {CountryField} from "@/components/country";
 import {countryName} from "@/app/verification/countries";
 import {internationalPhone} from "@/app/verification/phone";
@@ -19,6 +19,7 @@ export function DeliverySummary({a}:{a:Delivery}) {
   </address>;
 }
 export function DeliveryCard({scope,book,a,change,confirmed,confirm,restriction}:{scope?:string;book:Book;a:Delivery;change:(next:Delivery)=>void;confirmed:boolean;confirm:(v:boolean)=>void;restriction?:string}) {
+  const panel=useRef<HTMLElement>(null);
   const [editing,edit]=useState(!complete(a));
   const [attempt,tried]=useState(false);
   const lookup=usePostalLookup(a.country,editing?a.postalCode:"",a.city,a.region,({city=a.city,state=a.region})=>change({...a,city,region:state}));
@@ -29,7 +30,7 @@ export function DeliveryCard({scope,book,a,change,confirmed,confirm,restriction}
     ["postalCode","Postcode","postal-code",20,requiresPostal(a.country)],
     ["region",regionLabel(a.country),"address-level1",80,false],["city","City","address-level2",80,true]
   ] as const;
-  return <section className="min-w-0 rounded-xl border border-line bg-white p-4 text-sm text-heading">
+  return <section ref={panel} className="delivery-card min-w-0 rounded-xl border border-line bg-white p-4 text-sm text-heading">
     <div className="flex items-center justify-between gap-2">
       <h2 className="font-bold">Delivery address</h2>
       {!editing && <button type="button" className="min-h-10 font-semibold text-primary underline" onClick={()=>{confirm(false);edit(true)}}>Edit address</button>}
@@ -60,7 +61,14 @@ export function DeliveryCard({scope,book,a,change,confirmed,confirm,restriction}
     {restriction ? <p role="alert" className="mt-3 text-amber-800">{restriction}</p> :
     confirmed ? <p role="status" className="mt-3 font-semibold text-green-800">✓ Delivery address confirmed</p> :
     <button type="button" className="mt-3 min-h-11 w-full rounded-lg bg-primary px-3 font-semibold text-white"
-      onClick={()=>{tried(true);if(complete(a)){edit(false);confirm(true)}}}>Confirm delivery address</button>}
+      onClick={()=>{
+        tried(true);
+        if(complete(a)){edit(false);confirm(true);return}
+        requestAnimationFrame(()=>{
+          const target=panel.current?.querySelector<HTMLElement>('input[aria-invalid="true"],select[aria-invalid="true"],input:invalid,select:invalid');
+          target?.focus();
+        });
+      }}>Confirm delivery address</button>}
     {attempt && !complete(a) && <p role="alert" className="mt-2 text-red-700">Choose a country and check the required fields.</p>}
   </section>;
 }

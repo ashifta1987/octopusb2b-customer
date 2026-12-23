@@ -36,9 +36,10 @@ export function TopBar({
     <header data-compact={uid && email && compactMobile ? "" : undefined} className={uid
       ? "customer-header flex flex-wrap items-center gap-2 pl-16 lg:pl-5 lg:gap-2 xl:gap-4 border-b border-line bg-white pr-3 py-2.5"
       : "flex min-h-16 items-center gap-1 border-b border-line bg-white py-2 pl-16 pr-2 sm:gap-4 sm:pl-20 sm:pr-5"}>
-      {uid ? <div className="hidden xl:block whitespace-nowrap text-[15px] font-semibold text-heading">
-        Customer portal
-      </div> : (
+      {uid ? <Link href="/octo" prefetch={false} aria-label="Octopus B2B home" className="hidden min-h-12 w-36 shrink-0 items-center lg:flex">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/octopus-b2b-logo.jpg" alt="Octopus B2B" className="h-auto w-full" />
+      </Link> : (
         <Link href="/octo" aria-label="Octopus B2B home" className="flex min-h-12 w-36 min-w-0 items-center sm:w-40">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/octopus-b2b-logo.jpg" alt="Octopus B2B" className="guest-logo h-auto w-full" />

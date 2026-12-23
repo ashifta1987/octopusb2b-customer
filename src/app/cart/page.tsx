@@ -1,3 +1,4 @@
+import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { randomUUID } from "node:crypto";
 import { Shell, preloadShell } from "@/components/shell/Shell";
@@ -89,6 +90,7 @@ export default async function CartPage() {
         Request one quote for all items. Save any item changes before sending your request.
       </p>
 
+      {lines.length > 0 && <SourcingSteps current="Request" />}
       {lines.length === 0 ? (
         <EmptyState
           title="Your quote cart is empty."

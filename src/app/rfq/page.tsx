@@ -6,7 +6,7 @@ import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { PRODUCT_SPEC_COLUMNS, type PriceTier, type ProductDetail, type ProductSpec } from "@/lib/types";
 import { draftScope,readFields } from "./drafts";
-import { RfqForm } from "./client";
+import { RfqEntry, type RfqForm } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -80,10 +80,7 @@ export default async function RfqPage({ searchParams }: { searchParams: Promise<
 
   return (
     <Shell>
-      {draft && Object.keys(brief).length > 0 && (
-        <p className="mb-3 text-sm">You have a saved quote. Your existing draft takes priority over the website brief.</p>
-      )}
-      <RfqForm
+      <RfqEntry brief={brief}
         product={product}
         key={JSON.stringify([product?.id, brief])}
         draft={draft ? readFields(draft.fields) : brief} savedAt={draft?.saved_at ?? ""}

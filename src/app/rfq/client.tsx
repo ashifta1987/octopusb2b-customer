@@ -58,14 +58,39 @@ const Icon = ({ d, className = "text-[#15803d]" }: { d: string; className?: stri
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${className}`}><path d={d} /></svg>
 );
 
+export function RfqEntry({ brief, ...props }: React.ComponentProps<typeof RfqForm> & { brief: Draft }) {
+  const conflict = !!props.savedAt && Object.keys(brief).length > 0;
+  const [choice, choose] = useState<"website" | "saved" | null>(null);
+  if (!conflict || choice) {
+    // Sending the website request must not clear the unrelated saved draft.
+    return choice === "website"
+      ? <RfqForm {...props} draft={brief} savedAt="" existingDraft />
+      : <RfqForm {...props} />;
+  }
+  return <section className="brief-choice">
+    <h1 className="text-2xl font-bold">Which request would you like to use?</h1>
+    <p className="mt-2 text-sm text-slate-600">You have a saved draft. Choosing a request won’t change it.</p>
+    <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      {(["website","saved"] as const).map(source => {
+        const item = source === "website" ? brief : props.draft;
+        return <button key={source} type="button" onClick={() => choose(source)}>
+          <strong>{source === "website" ? "Use website selection" : "Continue saved draft"} →</strong>
+          <span>{props.product?.title || item.title || "Custom product"}</span>
+          <span>{[item.qty && "Qty " + item.qty, item.country, item.city].filter(Boolean).join(" · ")}</span>
+        </button>;
+      })}
+    </div>
+  </section>;
+}
+
 export function RfqForm({
-  product, draft, savedAt,
+  product, draft, savedAt, existingDraft = false,
   initialQty,
   countries,
   ports = [],
   idem,
 }: {
-  product: Product; draft: Draft; savedAt: string;
+  product: Product; draft: Draft; savedAt: string; existingDraft?: boolean;
   initialQty: number | null;
   countries: string[];
   ports?: string[];
@@ -156,6 +181,7 @@ export function RfqForm({
           <button type="button" disabled={saving || pending} className="rounded-button border border-white/40 px-3 py-1.5 font-semibold"
             onClick={async () => {
               if (!formRef.current) return;
+              if (existingDraft && !version && !window.confirm("Replace your earlier saved draft with this request?")) return;
               setSaving(true);
               try {
                 const data = new FormData(formRef.current);
@@ -179,6 +205,11 @@ export function RfqForm({
         We’ll compare up to three factories and send you a quote to review. Sending this request does not place an order.
       </p>
       <SourcingSteps current="Request" />
+      <nav aria-label="Request sections" className="request-links">
+        <a href="#qty">Quantity</a>
+        <a href="#rfq-delivery">Delivery</a>
+        <a href="#rfq-summary">Review request ↓</a>
+      </nav>
       <div className="mt-4 grid workspace-split gap-4">
         <div className="flex min-w-0 flex-col gap-4">
 
@@ -415,7 +446,7 @@ export function RfqForm({
           </details>
 
           {/* ---------- Delivery ---------- */}
-          <section className={card}>
+          <section id="rfq-delivery" tabIndex={-1} className={card}>
             <h2 className="text-[15px] font-[650] text-heading">Delivery details</h2>
             <p className={`${help} mb-4`}>Choose a country or select a port to fill it in automatically.</p>
             <div className="grid grid-cols-1 gap-4 @min-[460px]/workspace:grid-cols-2">
@@ -472,11 +503,13 @@ export function RfqForm({
 
         {/* ---------- Right rail ---------- */}
         <div className="flex min-w-0 flex-col gap-4 @min-[860px]/workspace:sticky @min-[860px]/workspace:top-20 @min-[860px]/workspace:self-start">
-          <section className="rounded-card border border-navy bg-navy p-5 text-white">
+          <section id="rfq-summary" tabIndex={-1} className="rounded-card border border-navy bg-navy p-5 text-white">
             <h2 className="mb-3 text-base font-bold">Request summary</h2>
             <div className="space-y-2 text-[13px]">
               <Row k={`Goods${qty ? ` · ${qty.toLocaleString()} ${product?.unit ?? "units"}${unitCents != null ? ` × ${usd(unitCents)}` : ""}` : ""}`} v={goods != null ? usd(goods) : "on quote"} strong />
               {targetCents > 0 && qty > 0 && <Row k="At your target" v={usd(targetCents * qty)} accent />}
+              <Row k="Destination" v={country || "Choose country"} />
+              {fileNames.length > 0 && <Row k="Attachments" v={selection} />}
               <Row k="Freight" v="To be quoted" muted />
               <Row k="Duty" v={incoterm === "DDP" ? "on DDP quote" : "not included"} muted />
               <div className="my-1 border-t border-white/20" />
@@ -509,7 +542,7 @@ export function RfqForm({
               className="mt-4 min-h-11 w-full rounded-button bg-white text-[14px] font-bold text-navy hover:bg-[#eaf1fc] disabled:opacity-60">
               {pending ? "Sending…" : "Send quote request"}
             </button>
-            <p className="mt-2.5 text-xs leading-5 text-white/80">Goods estimate only. Your plan’s RFQ credits or fees may apply. Review the final order amount and payment terms in your quote.</p>
+            <p className="mt-2.5 text-xs leading-5 text-white/80">No deposit is due now. Your plan’s RFQ credits or fees may apply. Check final pricing in your quote.</p>
           </section>
 
           <section className={card}>

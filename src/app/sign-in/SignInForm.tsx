@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { priceCheckerReturn } from "@/lib/price-checker-return";
+import type { entryContext } from "./entry";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -31,7 +32,7 @@ const googleButton =
   "flex w-full items-center justify-center gap-2.5 min-h-12! rounded-lg border border-slate-300 bg-white px-4 py-[11px] text-[14px] font-semibold text-[#374151] " +
   "hover:bg-[#F8F9FB] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
-export function SignInForm({googleOnly=false, sample=false, resume=null}: {googleOnly?: boolean; sample?: boolean; resume?: string | null}) {
+export function SignInForm({entry, googleOnly=false, resume=null}: {entry: ReturnType<typeof entryContext>; googleOnly?: boolean; resume?: string | null}) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
@@ -114,8 +115,9 @@ export function SignInForm({googleOnly=false, sample=false, resume=null}: {googl
   }
 
   return (
-    <section aria-labelledby="sign-in-title" className="w-full min-w-0 max-w-[436px] rounded-2xl border border-slate-100 bg-white p-5 shadow-sm shadow-navy/5 sm:p-8">
-      <div className="mb-6 text-center">
+    <section aria-labelledby="sign-in-title" data-service={entry?.kind} className="entry-panel">
+      <div className="entry-brand">
+        <a href="https://www.hostoctopus.com/" aria-label="Octopus B2B homepage">
         <Image
           src="/octopus-b2b-logo.jpg"
           alt="Octopus B2B — Global Sourcing, Simplified"
@@ -123,13 +125,27 @@ export function SignInForm({googleOnly=false, sample=false, resume=null}: {googl
           height={338}
           preload
           unoptimized
-          className="mx-auto mb-4 h-auto w-52 max-w-full sm:w-56"
+          className="h-auto w-44 max-w-full"
         />
-        <h1 id="sign-in-title" className="text-[28px] leading-9 font-bold tracking-[-.035em] text-navy">Sign in</h1>
-        {!sentTo && (
-          <p className="mt-2 text-sm text-slate-600">{resume ? "This sign-in link expired, but you’re signed in here. Resume checkout or choose another Google account." : sample ? "Continue with Google to review your sample, shipping and total. You’ll choose whether to proceed to payment." : googleOnly ? "Continue with Google to return to your selection. Nothing will be submitted automatically." : "New here? Signing in creates a free account."}</p>
-        )}
+        </a>
+        {entry && <span>{entry.label}</span>}
       </div>
+      <div className="entry-body">
+        {entry && <div className="entry-context">
+          <div className="entry-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round">
+              <path d={entry.kind === "sourcing" ? "M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4" : entry.kind === "turnkey" ? "M3 21V7l9-4 9 4v14H3zM8 21v-8h8v8M7 9h10" : "M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"}/>
+            </svg>
+          </div>
+          <h2>{entry.title}</h2>
+          {entry.detail && <strong>{entry.detail}</strong>}
+          <p>{entry.copy}</p>
+        </div>}
+        <div className="entry-action">
+          <h1 id="sign-in-title">{sentTo ? "Check your email" : entry ? "Sign in to continue" : "Sign in"}</h1>
+          {!sentTo && <p className="mb-5 mt-1 text-sm text-slate-600">{resume
+            ? "You’re already signed in here. Resume checkout or choose another Google account."
+            : googleOnly ? "Use your Google account. Nothing is submitted automatically." : "New here? Signing in creates a free account."}</p>}
       <div className="space-y-5 wrap-anywhere">
         {resume && !busy && (
           <a className="flex min-h-12 w-full items-center justify-center rounded-full bg-navy px-4 py-3 font-semibold text-white" href={resume}>
@@ -221,6 +237,11 @@ export function SignInForm({googleOnly=false, sample=false, resume=null}: {googl
           .
         </p>
       </div>
+        </div>
+      </div>
+      <a className="entry-back" href={entry?.back ?? "https://www.hostoctopus.com/"}>
+        <span aria-hidden="true">←</span> {entry?.backLabel ?? "Back to website"}
+      </a>
     </section>
   );
 }

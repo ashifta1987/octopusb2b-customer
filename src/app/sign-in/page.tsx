@@ -1,3 +1,4 @@
+import { entryContext } from "./entry";
 import type { Metadata } from "next";
 import { getUser } from "@/lib/viewer";
 import { isSampleCheckout, verifiedSampleReturn } from "@/lib/sample-route";
@@ -17,8 +18,8 @@ export default async function SignInPage({searchParams}: {searchParams: Promise<
   const resume = selection && await getUser() ? selection : null;
   const request = typeof next === "string" && ["/rfq", "/turnkey-projects/new"].includes(next.split("?")[0]);
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-page px-4 py-6 sm:p-8">
-      <SignInForm googleOnly={sample || request || provider==="google"} sample={sample} resume={resume} />
+    <main className="flex min-h-dvh items-center justify-center entry-page bg-page px-4 py-6 sm:p-8">
+      <SignInForm entry={entryContext(next)} googleOnly={sample || request || provider==="google"} resume={resume} />
     </main>
   );
 }

@@ -118,7 +118,10 @@ test("guest, single buyer, multi-company, unauthorized selector and partial read
   };
   const Dashboard = load("app/dashboard/page.tsx", {
     "next/link": { default: "a" },
-    "@/components/shell/Shell": { Shell: ({ children }) => children },
+    "@/components/shell/Shell": { Shell: ({ children }) => children, preloadShell: () => {} },
+    "@/components/ExpandableSection": { ExpandableSection: ({ children }) => children },
+    "@/components/catalogue/Selection": { ProductLists: () => null },
+    "@/components/SampleOrders": { SampleOrders: () => null },
     "@/components/states": { NoCompanyState: () => null },
     "@/lib/viewer": { getViewer: async () => ({ ...viewer, supabase: db }) },
     "@/lib/status": load("lib/status.ts"),
