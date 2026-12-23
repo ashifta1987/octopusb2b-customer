@@ -70,6 +70,17 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
+/** Checks shared by every sign-in method once a session exists. */
+async function finish(supabase: Awaited<ReturnType<typeof createClient>>, origin: string, next: string) {
+  const {data:level,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(levelError || (level.nextLevel==="aal2" && level.currentLevel!=="aal2")){
+    return NextResponse.redirect(origin+"/verify-account?next="+encodeURIComponent(next));
+  }
+  if(!await recordBrowser())console.error("[security] Sign-in history unavailable");
+  const invitation = await ensureAccount(supabase);
+  return NextResponse.redirect(`${origin}${invitation ?? next}`);
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const origin = siteOrigin(request);
@@ -79,17 +90,16 @@ export async function GET(request: Request) {
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      const {data:level,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if(levelError || (level.nextLevel==="aal2" && level.currentLevel!=="aal2")){
-        return NextResponse.redirect(origin+"/verify-account?next="+encodeURIComponent(next));
-      }
-      if(!await recordBrowser())console.error("[security] Sign-in history unavailable");
-      const invitation = await ensureAccount(supabase);
-      return NextResponse.redirect(`${origin}${invitation ?? next}`);
-    }
+    if (!error) return finish(supabase, origin, next);
     console.error("[auth/callback] code exchange failed:", error.message);
     return NextResponse.redirect(signInRetry(origin, next, error.message));
+  }
+
+  // An emailed code is checked in the browser, which then comes here with its session. The session is verified, not assumed.
+  if (searchParams.get("verified") === "1") {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) return finish(supabase, origin, next);
   }
 
   // Supabase sends these when it refuses the request, e.g. a redirect URL that
