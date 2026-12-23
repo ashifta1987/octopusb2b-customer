@@ -152,7 +152,9 @@ export function portMatches(query: string, opts: { country?: string | null; rece
 
   if (!term) {
     const seen = new Set(recent.map((p) => p.code));
-    const rest = cc ? ports.filter((p) => inCountry(p) && !seen.has(p.code)).sort((a, b) => kindRank[a.kind] - kindRank[b.kind]) : [];
+    const rest = cc
+      ? ports.filter((p) => inCountry(p) && !seen.has(p.code)).sort((a, b) => kindRank[a.kind] - kindRank[b.kind] || Number(major.has(b.code)) - Number(major.has(a.code)) || a.name.localeCompare(b.name))
+      : [];
     return [...recent, ...rest].slice(0, limit);
   }
 
