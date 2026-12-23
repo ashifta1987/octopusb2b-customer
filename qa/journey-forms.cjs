@@ -21,6 +21,11 @@ module.exports = async (page, width, define) => {
   }).outputText);
   await page.addScriptTag({content:`
     Object.assign(modules,{
+      "@/lib/viewer":{getViewer:async()=>({user:{id:"demo"},orgIds:["fixture"],supabase:{rpc:async(name,args)=>{
+        if(name!=="my_sample_test_documents")throw Error("unexpected history RPC");
+        const ref="11111111-2222-4333-8444-555555555555";
+        return {data:args.p_ref&&args.p_ref!==ref?[]:[{ref,item:"USB-A to USB-C Braided Charging Cable, 1m, Aluminium Shell · DS-000014-01 · Colour Black, Size 1m",amount:553,mailed_at:"2026-12-23T15:12:26Z",paid_at:"2026-12-23T14:16:02Z",country:"IN",service:"Octopus Tracked Packet",qty:1,goods:88,packing:25,fee:200,shipping:240,vat:0}]};
+      }}})},
       "./gallery.module.css":{}, "./actions":{sendRfq:()=>{throw Error("Unexpected send")}},
       "@/components/SourcingSteps":{SourcingSteps:()=>null},
       "@/components/country":{CountryField:()=>h("span",null,"Country"),PortField:()=>null,Flag:()=>null},
@@ -63,6 +68,7 @@ module.exports = async (page, width, define) => {
     "@/components/PostalInput":"components/PostalInput",
     "@/components/PostalLookup":"components/PostalLookup",
     "@/components/Delivery":"components/Delivery",
+    historyView:"components/SandboxHistory",
     "./SampleInvoice":"components/catalogue/SampleInvoice",
     "./SampleDemoCard":"components/catalogue/SampleDemoCard",
     rfq:"app/rfq/client",turnkey:"app/turnkey-projects/new/EnquiryForm",drop:"components/catalogue/SampleCheckout"
@@ -187,6 +193,21 @@ module.exports = async (page, width, define) => {
     await page.emulateMedia({media:"screen"});
   }
   console.log("Sandbox receipt and invoice passed",width);
+  for (const orders of [true,false]) {
+    await page.addScriptTag({content:'modules.historyView.SandboxHistory({orders:'+orders+'}).then(view=>root.render(view))'});
+    const link=page.getByRole("link",{name:orders?"View receipt":"View invoice",exact:true});
+    await link.waitFor();
+    assert.equal(await link.getAttribute("href"),"/invoices/sandbox/11111111-2222-4333-8444-555555555555");
+    assert.match(await page.locator("main").innerText(),/5\.53/);
+    assert(await page.getByText("Confirmation email sent",{exact:true}).isVisible());
+    await fit(orders?"Orders history":"Invoices history");
+    await page.addScriptTag({content:'modules.historyView.readTestInvoices("11111111-2222-4333-8444-555555555555").then(rows=>root.render(h(modules["./SampleInvoice"].SampleInvoice,{receipt:modules.historyView.testInvoice(rows[0])})))'});
+    await receipt.getByText("Octopus Tracked Packet",{exact:true}).waitFor();
+    assert.match(await receipt.innerText(),/5\.53/);
+    assert(await receipt.getByRole("link",{name:"All invoices"}).isVisible());
+    await fit("Saved invoice");
+  }
+  console.log("Saved sample order, invoice and private link passed",width);
   await checkout("CA",true);
   const postal=page.locator('input[autocomplete="postal-code"]');
   await postal.fill("k1a0b1");

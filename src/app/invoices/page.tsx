@@ -101,6 +101,7 @@ async function Body({
   return (
     <div className="mt-4 grid workspace-split gap-4">
       <div className="min-w-0">
+        <h2 className="mb-2 text-base font-bold text-heading">Issued invoices and credit notes</h2>
         <FilterTabs
           tabs={TABS.map((t) => ({
             label: t.label,
@@ -112,8 +113,8 @@ async function Body({
         <div className="mt-4">
           {rows.length === 0 ? (
             <EmptyState
-              title={tab ? "Nothing in this list." : "No invoices yet."}
-              body="Proforma, commercial and warehouse invoices appear here as they are issued."
+              title={tab ? "Nothing in this list." : "No billing documents issued yet."}
+              body="Proforma, commercial and warehouse invoices appear here. Sandbox receipts are listed separately."
             />
           ) : (
             <Table

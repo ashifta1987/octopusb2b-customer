@@ -32,8 +32,9 @@ export async function SandboxHistory({orders=false}:{orders?:boolean}) {
           <span className="text-xs font-semibold text-emerald-800">Test payment confirmed · {d.paid_at.slice(0,10)}</span>
           <h3 className="my-1 font-semibold">{d.item}</h3>
           <p className="text-xs">Qty {d.qty} · US$ {(d.amount/100).toFixed(2)} · Ref {d.ref.slice(0,8)}</p>
+          {d.mailed_at && <p className="mt-1 text-xs text-[#425573]">Confirmation email sent</p>}
         </div>
-        <Link className="inline-flex min-h-11 items-center rounded-lg bg-navy px-4 text-white" href={"/invoices/sandbox/"+d.ref}>
+        <Link className="inline-flex min-h-12 items-center rounded-lg bg-navy px-4 text-white" href={"/invoices/sandbox/"+d.ref}>
           {orders?"View receipt":"View invoice"}
         </Link>
       </li>)}
