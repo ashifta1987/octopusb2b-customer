@@ -448,17 +448,8 @@ export function RfqForm({
           {/* ---------- Delivery ---------- */}
           <section id="rfq-delivery" tabIndex={-1} className={card}>
             <h2 className="text-[15px] font-[650] text-heading">Delivery details</h2>
-            <p className={`${help} mb-4`}>Choose a country or select a port to fill it in automatically.</p>
+            <p className={`${help} mb-4`}>Choose the country first; its seaports then appear in the port list.</p>
             <div className="grid grid-cols-1 gap-4 @min-[460px]/workspace:grid-cols-2">
-              <div>
-                <label htmlFor="city" className={label}>Port or city (optional)</label>
-                <div className="mt-1">
-                  <PortField id="city" name="city" defaultValue={draft.city} country={country} history={ports} className={input}
-                    onChange={touch}
-                    onPick={(p) => { if (p.country !== country) setCountry(p.country); touch(); }} />
-                </div>
-                <div className={`${help} mt-1`}>Seaports, airports and inland terminals worldwide. Recent ports appear first.</div>
-              </div>
               <div>
                 <label htmlFor="country" className={label}>Country</label>
                 <div className="mt-1">
@@ -466,6 +457,15 @@ export function RfqForm({
                     value={country} preferred={countries}
                     onChange={(code) => { setCountry(code); touch(); }} />
                 </div>
+              </div>
+              <div>
+                <label htmlFor="city" className={label}>Port or city (optional)</label>
+                <div className="mt-1">
+                  <PortField id="city" name="city" defaultValue={draft.city} country={country} history={ports} className={input}
+                    onChange={touch}
+                    onPick={(p) => { if (p.country !== country) setCountry(p.country); touch(); }} />
+                </div>
+                <div className={`${help} mt-1`}>Seaports first, then airports and inland terminals. Recent ports appear at the top.</div>
               </div>
               <div>
                 <label htmlFor="needed_by" className={label}>Needed by (optional)</label>
