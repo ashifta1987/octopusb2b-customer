@@ -50,7 +50,7 @@ export default async function OrderCentre({source,q,page,due}:{source:string;q:s
     <div className="portal-shortcuts my-4">{types.map(t=><Link key={t} prefetch={false} aria-current={selected===t?"page":undefined} href={url(t)}
       className="rounded-lg border border-line bg-white px-3 py-3 text-sm font-semibold aria-[current=page]:bg-navy aria-[current=page]:text-white">
       {t} · {filtered.filter(o=>t==="All"||o.type===t).length}</Link>)}</div>
-    {!rows.length?<p className="rounded-xl bg-white p-5">{failures.length?"No matches in available orders.":entries.length?"No orders match these filters.":"Your orders will appear here."} <Link href={entries.length?"/orders":"/sourcing"} className="underline">{entries.length?"Show all":"Browse products"}</Link></p>:
+    {!rows.length?<p className="rounded-xl bg-white p-5">{failures.length?"No matches in available orders.":entries.length?"No orders match these filters.":"Orders for fulfilment will appear here."} <Link href={entries.length?"/orders":"/sourcing"} className="underline">{entries.length?"Show all":"Browse products"}</Link></p>:
     <ul className="divide-y divide-slate-200 rounded-xl border border-line bg-white">{rows.slice((current-1)*20,current*20).map(o=>
       <li key={o.href}><Link prefetch={false} className="flex flex-wrap items-center gap-3 p-4 text-sm hover:bg-slate-50" href={o.href}>
         <div className="min-w-0 grow basis-56"><span className="text-xs text-slate-600">{o.type} · {formatDate(o.date)}</span>

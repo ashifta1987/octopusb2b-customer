@@ -24,7 +24,7 @@ module.exports = async (page, width, define) => {
       "@/lib/viewer":{getViewer:async()=>({user:{id:"demo"},orgIds:["fixture"],supabase:{rpc:async(name,args)=>{
         if(name!=="my_sample_test_documents")throw Error("unexpected history RPC");
         const ref="11111111-2222-4333-8444-555555555555";
-        return {data:args.p_ref&&args.p_ref!==ref?[]:[{ref,item:"USB-A to USB-C Braided Charging Cable, 1m, Aluminium Shell · DS-000014-01 · Colour Black, Size 1m",amount:553,paid_at:"2026-12-23T14:16:02Z",country:"IN",service:"Octopus Tracked Packet",qty:1,goods:88,packing:25,fee:200,shipping:240,vat:0}]};
+        return {data:args.p_ref&&args.p_ref!==ref?[]:[{ref,item:"USB-A to USB-C Braided Charging Cable, 1m, Aluminium Shell · DS-000014-01 · Colour Black, Size 1m",amount:553,mailed_at:"2026-12-23T15:12:26Z",paid_at:"2026-12-23T14:16:02Z",country:"IN",service:"Octopus Tracked Packet",qty:1,goods:88,packing:25,fee:200,shipping:240,vat:0}]};
       }}})},
       "./gallery.module.css":{}, "./actions":{sendRfq:()=>{throw Error("Unexpected send")}},
       "@/components/SourcingSteps":{SourcingSteps:()=>null},
@@ -199,6 +199,7 @@ module.exports = async (page, width, define) => {
     await link.waitFor();
     assert.equal(await link.getAttribute("href"),"/invoices/sandbox/11111111-2222-4333-8444-555555555555");
     assert.match(await page.locator("main").innerText(),/5\.53/);
+    assert(await page.getByText("Confirmation email sent",{exact:true}).isVisible());
     await fit(orders?"Orders history":"Invoices history");
     await page.addScriptTag({content:'modules.historyView.readTestInvoices("11111111-2222-4333-8444-555555555555").then(rows=>root.render(h(modules["./SampleInvoice"].SampleInvoice,{receipt:modules.historyView.testInvoice(rows[0])})))'});
     await receipt.getByText("Octopus Tracked Packet",{exact:true}).waitFor();
