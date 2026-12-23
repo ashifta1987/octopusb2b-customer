@@ -63,6 +63,7 @@ module.exports = async (page, width, define) => {
     "@/components/PostalInput":"components/PostalInput",
     "@/components/PostalLookup":"components/PostalLookup",
     "@/components/Delivery":"components/Delivery",
+    "./SampleInvoice":"components/catalogue/SampleInvoice",
     "./SampleDemoCard":"components/catalogue/SampleDemoCard",
     rfq:"app/rfq/client",turnkey:"app/turnkey-projects/new/EnquiryForm",drop:"components/catalogue/SampleCheckout"
   })) await define(id,ts.transpileModule('import * as React from "react";\n'+fs.readFileSync("src/"+path+".tsx","utf8"),{

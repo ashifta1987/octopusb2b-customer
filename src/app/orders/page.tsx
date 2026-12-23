@@ -1,3 +1,4 @@
+import { SandboxHistory } from "@/components/SandboxHistory";
 import { Suspense } from "react";
 import OrderCentre from "./OrderCentre";
 import { Shell } from "@/components/shell/Shell";
@@ -42,6 +43,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           Request a quote
         </ButtonLink>
       </div>
+      {user && orgIds.length===1 && <SandboxHistory orders />}
       {!user ? (
         <SignInState what="your orders" />
       ) : orgIds.length === 0 ? (
