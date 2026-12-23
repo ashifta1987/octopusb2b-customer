@@ -1,0 +1,109 @@
+/* The expanded desktop sidebar already has a link home. */
+aside[data-expanded="true"] ~ div .customer-header a[aria-label="Octopus B2B home"] { display:none }
+
+/* Carry the selected catalogue through the account handoff. */
+.entry-page { background:radial-gradient(ellipse at 50% 0%, #dfecff, transparent 75%),#f6f9fd }
+.entry-panel {
+  --ink:#090e36; --soft:#eef4fc;
+  width:min(100%,460px); min-width:0; background:white; border-radius:22px;
+  border:1px solid #dce5f2; box-shadow:0 16px 64px #0a265012;
+  padding:clamp(18px,4vw,32px);
+}
+.entry-panel[data-service] { width:min(100%,820px) }
+.entry-panel[data-service=sourcing] { --ink:#006e72; --soft:#eaf8f6 }
+.entry-panel[data-service=turnkey] { --ink:#4842aa; --soft:#f2f0ff }
+.entry-panel[data-service=dropshipping] { --ink:#1254bc; --soft:#edf5ff }
+.entry-brand,.entry-brand a,.entry-back,.entry-action a { display:flex; align-items:center; min-height:48px }
+.entry-brand { justify-content:space-between; gap:12px; margin-bottom:22px }
+.entry-brand a { min-width:0 }
+.entry-brand span { color:var(--ink); background:var(--soft); font-size:13px; font-weight:700; padding:5px 12px; border-radius:20px }
+.entry-panel:not([data-service]) .entry-brand { justify-content:center }
+.entry-panel:not([data-service]) .entry-action > :is(h1,p) { text-align:center }
+.entry-body { display:grid; align-items:center; gap:22px }
+.entry-action { min-width:0 }
+.entry-action h1,.entry-context h2 { color:var(--color-navy); font-size:clamp(22px,3vw,27px); line-height:1.18; font-weight:750; letter-spacing:-.035em }
+.entry-action a:not([class*="bg-navy"]) { display:inline-flex; justify-content:center; min-width:48px }
+.entry-action button { min-height:48px }
+.entry-action button:not(:disabled):hover { border-color:var(--ink) }
+.entry-context { background:var(--soft); border-radius:16px; padding:24px; color:var(--ink) }
+.entry-icon { display:grid; place-items:center; background:var(--ink); color:white; width:48px; height:48px; border-radius:14px; margin-bottom:18px }
+.entry-context h2 { color:var(--ink) }
+.entry-context strong { display:block; margin-top:8px; font-size:15px }
+.entry-context p { margin-top:10px; color:#40526a; font-size:15px; line-height:1.5 }
+.entry-back { gap:8px; width:fit-content; margin:18px 0 -10px; color:var(--ink); font-size:14px; font-weight:650 }
+.entry-back:hover { text-decoration:underline }
+@media(min-width:740px) {
+  .entry-panel[data-service] .entry-body { grid-template-columns:1fr 1.05fr; gap:36px }
+  .entry-context { align-self:stretch; display:flex; flex-direction:column; justify-content:center }
+}
+@media(max-width:739px) {
+  .entry-panel[data-service] { max-width:460px }
+  .entry-context { padding:16px }
+  .entry-icon { float:left; width:34px; height:34px; margin:0 12px 6px 0; border-radius:10px }
+  .entry-icon svg { width:20px }
+  .entry-context h2 { font-size:19px; min-height:34px; display:flex; align-items:center }
+  .entry-context strong,.entry-context p { clear:both; margin-top:6px; font-size:14px }
+  .entry-brand span { padding:4px 8px; font-size:12px }
+  .entry-brand { margin-bottom:14px }
+  .entry-back { margin-top:4px }
+}
+
+/* Catalogue entry and buying tasks inside the app. */
+.finder-search { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:8px; margin-bottom:16px; border-radius:16px; background:#f3f7fc; border:1px solid var(--color-line) }
+.finder-search [role=group] { display:flex; grid-column:1/-1; flex-wrap:wrap; gap:4px }
+.finder-search [role=group] button { flex:1; min-height:44px; color:#475569; font-size:14px; font-weight:650; border-radius:10px }
+.finder-search [aria-pressed=true],.finder-search button[type=submit] { background:var(--catalogue-title) }
+.finder-search [role=group] [aria-pressed=true] { color:white }
+.finder-search input { border:1px solid #cbd8e8 }
+.finder-search [aria-pressed=false]:hover { background:white }
+.finder-search button[type=submit]:hover { filter:brightness(.9) }
+.customer-content .portal-task:last-child:nth-child(odd) { grid-column:1/-1 }
+@container workspace (min-width:760px) {
+  .customer-content .portal-task:last-child:nth-child(odd) { grid-column:auto }
+  .finder-search [role=group] { max-width:480px }
+}
+@container workspace (max-width:360px) {
+  .finder-search [role=group] button { font-size:12px; letter-spacing:-.015em }
+  .finder-search button[type=submit] { padding-inline:12px }
+}
+.customer-content:has(.sourcing-rfq,.brief-choice,#send-rfq,.sample-pricing,#checkout-summary,[name="catalogue_project"]) { max-width:1232px }
+.customer-content:has(.sourcing-steps) { --journey:#006e72; --wash:#eaf8f6 }
+.customer-content :is(.commerce-steps,.sourcing-steps) {
+  align-items:stretch; padding:4px; gap:3px; border-radius:13px; background:white;
+}
+.customer-content :is(.commerce-steps,.sourcing-steps) li { min-width:0; line-height:1.3; border-radius:9px; font-weight:600; color:#52637a }
+.customer-content :is(.commerce-steps,.sourcing-steps) li[aria-current] { color:white; background:var(--journey); font-weight:700 }
+.customer-content :is(.commerce-steps,.sourcing-steps) li[aria-current] span { color:var(--journey); background:white }
+.customer-content :is(.commerce-steps,.sourcing-steps) li:has(~ [aria-current]) span { background:var(--wash); color:var(--journey) }
+@container workspace (max-width:480px) {
+  .customer-content :is(.commerce-steps,.sourcing-steps) li { flex-direction:column; justify-content:center; font-size:12px; padding:6px 0; gap:3px }
+}
+.brief-choice { max-width:760px; margin:clamp(12px,6vh,60px) auto; padding:clamp(16px,4vw,32px); border-radius:18px; border:1px solid var(--color-line); background:white }
+.brief-choice button { display:grid; align-content:start; padding:16px; gap:6px; background:#fff; text-align:left; border:1px solid var(--color-line); border-radius:12px; font-size:14px; overflow-wrap:anywhere; color:#425571 }
+.brief-choice button:first-child,.brief-choice button:hover { background:var(--wash); border-color:var(--journey) }
+.brief-choice strong { color:var(--journey); font-size:16px }
+.request-links,.checkout-jump { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; color:var(--journey); font-size:14px; font-weight:700 }
+.request-links a,.checkout-jump a { min-height:46px; display:flex; align-items:center; justify-content:center; padding:6px 10px; border-radius:9px }
+.request-links { margin-block:-6px; justify-content:flex-start }
+.request-links a:last-child { margin-inline-start:auto; background:var(--wash) }
+.request-links a:hover,.checkout-jump a:hover { text-decoration:underline }
+#rfq-summary,#rfq-delivery,#delivery-service,#checkout-summary,.delivery-card input { scroll-margin-top:90px }
+.customer-content .checkout-jump { position:sticky; top:6px; z-index:9; background:white; padding:5px; border:1px solid #c9d9ec; border-radius:14px; box-shadow:0 4px 12px #112d5112; margin-bottom:12px; font-variant-numeric:tabular-nums }
+.checkout-jump a:first-child { color:white; background:var(--journey) }
+@container workspace (max-width:360px) {
+  .request-links a,.checkout-jump a { padding-inline:5px; font-size:12px }
+}
+@container workspace (min-width:880px) {
+  .customer-content .checkout-jump { display:none }
+}
+.service-total { text-align:right; color:var(--color-heading); font-size:15px; font-weight:750; font-variant-numeric:tabular-nums }
+.service-total small { display:block; font-size:12px; color:#52637a; font-weight:500 }
+.delivery-card [aria-invalid=true] { border-color:#b91c1c; background:#fff9f9 }
+.customer-content :is(.delivery-card,#delivery-service,#checkout-summary,#sample-total,#send-rfq) :is(button,a) { min-height:44px }
+.customer-content :is(#checkout-summary,#sample-total) { background:white; border:1px solid #c4d7ef; box-shadow:0 5px 18px #0d30500a; border-radius:16px }
+.customer-content :is(#checkout-summary,#sample-total) dl { font-size:14px; line-height:1.7 }
+.customer-content :is(#checkout-summary,#sample-total) dl > div:last-child { background:var(--wash); color:var(--journey); padding:12px; border:none; border-radius:10px; align-items:center }
+.customer-content :is(#checkout-summary,#sample-total) dl > div:last-child dd { color:var(--journey); font-size:19px }
+.customer-content :is(#checkout-summary,#sample-total) .bg-primary { min-height:48px; height:auto; padding-block:10px }
+.customer-content[data-area=cart] :is(input,select,button) { min-height:44px }
+.customer-content [data-product-summary] { margin-block:12px }

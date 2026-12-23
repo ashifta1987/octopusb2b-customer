@@ -34,17 +34,19 @@ for (const items of [NAV[0].items, PINNED])
 
 const Finder = component("src/app/octo/Finder.tsx", {
   "next/link": { default: "a" },
+  "@/components/OctoBanner": { OctoBanner: () => null },
   react: { useState: () => [mode, () => {}] },
 }).default;
 let mode = 0;
 const finder = () => renderToStaticMarkup(React.createElement(Finder, { guest: false }, "Draft message"));
-assert.match(finder(), /aria-pressed="true"[^>]*>Ask Octo/);
-for (const path of ["/products", "/dropship-catalogue", "/turnkey"]) {
-  mode++;
+for (const [index, path] of ["/sourcing", "/dropshipping", "/turnkey"].entries()) {
+  mode = index;
   const markup = finder();
   assert.ok(markup.includes('action="' + path + '"'));
   assert.match(markup, /name="q"/);
-  assert.match(markup, /hidden="">Draft message/);
+  assert.equal(markup.match(/aria-pressed="true"/g)?.length, 1);
+  assert.ok(markup.includes('aria-pressed="true">' + path[1].toUpperCase() + path.slice(2) + '</button>'));
+  assert.match(markup, /Draft message/);
 }
 assert.match(readFileSync("next.config.ts", "utf8"), /source: "\/", destination: "\/octo"/);
 const callback = readFileSync("src/app/auth/callback/route.ts", "utf8");

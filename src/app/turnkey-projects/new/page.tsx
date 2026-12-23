@@ -7,7 +7,7 @@ import { Field, area, field } from "@/components/forms";
 import { gateState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
 import { publicMediaUrl } from "@/lib/media";
-import { EnquiryForm, ProjectPicker } from "./EnquiryForm";
+import { EnquiryForm, ProjectDetails, ProjectPicker } from "./EnquiryForm";
 import { codes, tomorrow } from "./options";
 
 export const dynamic = "force-dynamic";
@@ -71,11 +71,11 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                     ...rest, image: publicMediaUrl(hero_image_path),
                   }))} />
               </div>
-              <Field label="City">
-                <input autoComplete="address-level2" name="city" maxLength={120} required className={field} />
-              </Field>
               <Field label="Country">
                 <CountryField name="country" label="Country" codes={codes} required />
+              </Field>
+              <Field label="City">
+                <input autoComplete="address-level2" name="city" maxLength={120} required className={field} />
               </Field>
               <Field label="Target opening date">
                 <input name="open_on" type="date" min={tomorrow()} required className={field} />
@@ -84,8 +84,8 @@ export default async function TurnkeyNewPage({ searchParams }: { searchParams: P
                 <input name="budget" type="number" min="0.01" step="0.01" inputMode="decimal" required className={field} />
               </Field>
               <div className="sm:col-span-2">
-                <Field label="What you want included" help="Required, 20 to 3,500 characters">
-                  <textarea name="plan" required minLength={20} maxLength={3500} rows={3} className={area} placeholder="Machines, layout, payment system, installation…" />
+                <Field label="What you want included">
+                  <ProjectDetails className={area} />
                 </Field>
               </div>
             </div>

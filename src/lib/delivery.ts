@@ -18,7 +18,10 @@ export function complete(a:Delivery) {
 }
 export function initialDelivery(book:Book,country="",postalCode="",city=""):Delivery {
   const matches=book.entries.filter(a=>(!country || country===a.country) && (!city || a.city.toLowerCase()===city.toLowerCase()));
-  return matches.find(a=>postalCode && a.postalCode===postalCode) ?? (book.personal && postalCode ? undefined : matches[0]) ??
+  // A destination selected at checkout takes precedence over a different saved address.
+  const postalKey = (value:string) => value.replace(/\s/g,"").toUpperCase();
+  const saved = postalCode ? matches.find(a=>postalKey(a.postalCode)===postalKey(postalCode)) : matches[0];
+  return saved ??
     {name:book.name,phone:book.phone,country,postalCode,city,line1:"",line2:"",region:""};
 }
 export function readDelivery(form:FormData) {

@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as shipping from "../src/lib/shipping-parcel.ts";
 
+import { publicPolicy } from "../src/components/destination-guide.ts";
+
 const product = {weightG:350, billedWeightG:500, hasBattery:false, hasLiquid:false, hasPowder:false, hasMagnet:false};
 const box = {l:"24", w:10.5, h:9.8};
 const parcel = {country:"US", weightG:350, lengthCm:24, widthCm:11, heightCm:10, battery:false, liquid:false};
@@ -41,6 +43,7 @@ test("only valid customer parcels consume tickets and only live USD service pric
   let user=null,tickets=0,issued="valid",options=[],calls=0;
   const supabase={rpc:async name=>{assert.equal(name,"issue_shipping_trial");tickets++;return {data:issued}}};
   new Function("exports","require",code)(route,k=>({
+    "@/components/destination-guide":{publicPolicy},
     "@/lib/shipping-parcel":shipping,"@/lib/viewer":{getUser:async()=>user},
     "@/lib/supabase/server":{createClient:async()=>supabase},
     "@/lib/hosts":{appUrl:()=> "https://hq.example/quote"}

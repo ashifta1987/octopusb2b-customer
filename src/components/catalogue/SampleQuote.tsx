@@ -68,6 +68,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
   }, [body, variant, blocked, retry]);
 
   const q = state.quote?.country===country && state.quote.qty===qty && state.quote.variant.id===variant && (state.quote.postcode ?? "")===(postcode ?? "") ? state.quote : undefined;
+  const lowest = q && q.options.length > 1 ? Math.min(...q.options.map(option => option.total)) : null;
   const amount=variants.find(v=>v.id===variant)?.unit;
   const chosen = q?.options.find((o) => o.serviceCode === picked) ?? q?.options[0] ?? null;
   const field = "h-10 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
@@ -102,7 +103,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
       <section className="rounded-card border border-line bg-white">
         <div className="border-b border-line px-4 py-3">
           <h2 className="text-[15px] font-bold text-heading">Delivery options · live prices</h2>
-          <p className="text-[12px] text-[#6B7280]">Choose a service to see the full cost breakdown.</p>
+          <p className="text-[12px] text-[#6B7280]">Compare order totals including delivery. Select a service to review the costs.</p>
           {chosen && checkoutHref && <a href="#sample-total" className="mt-2 flex items-center justify-between gap-2 text-sm font-semibold text-primary @min-[840px]/workspace:hidden">Review total <span>{usd(chosen.total)} ↓</span></a>}
         </div>
         <div className="p-4">
@@ -114,7 +115,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
           {state.phase === "ready" && q && q.options.length === 0 && <p className="text-[13px] text-[#6B7280]">No carrier service currently prices this parcel to {countryLabel}. <Link className="font-semibold text-primary" href={`/support/new?sample=${productId}`}>Ask us to quote it</Link>.</p>}
           {state.phase === "ready" && q && q.options.length > 0 && (
             <div role="radiogroup" aria-label="Delivery service" className="grid gap-2">
-              {q.options.map((o, i) => {
+              {q.options.map((o) => {
                 const on = (chosen?.serviceCode ?? "") === o.serviceCode;
                 const d = dutyLabel(o.dutyTerms);
                 return (
@@ -124,7 +125,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-heading">
                         {o.serviceName}
-                        {i === 0 && q.options.length > 1 && <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">Cheapest</span>}
+                        {o.total === lowest && <span className="rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#047857]">Lowest total</span>}
                         <span title={d.long} className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${DUTY_CHIP[d.tone]}`}>{d.short}</span>
                       </span>
                       <span className="mt-0.5 block text-[12px] text-[#6B7280]">
@@ -133,7 +134,7 @@ export function SampleQuote({ scope, productId, title, variants, country, countr
                     </span>
                     <span className="text-right">
                       <span className="block text-[17px] font-bold tabular-nums text-heading">{usd(o.total)}</span>
-                      <span className="block text-[11px] text-[#6B7280]">delivered, {q.qty} pc</span>
+                      <span className="block text-[11px] text-[#6B7280]">Total · Qty {q.qty}</span>
                     </span>
                   </label>
                 );

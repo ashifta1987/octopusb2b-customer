@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./catalogue.css";
+@import "./journey.css";
 
 @theme {
   --font-sans: var(--portal-figtree, Figtree), system-ui, -apple-system, "Segoe UI", sans-serif;

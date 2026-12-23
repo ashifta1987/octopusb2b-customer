@@ -56,21 +56,25 @@ test("sandbox checkout requires a shipping address before card review and keeps 
       postcode:"04567-000", variant:"variant", qty:2, service:"test", book:{entries:[],name:"",phone:""}, wallet:{available:null}}));
   };
   const next = () => render().find(n => n.type === "button" && String(n.props.children).includes("Continue to Airwallex"));
+  const jump=()=>render().find(n=>n.props.className==="checkout-jump").props.children[0].props.href;
   const delivery=()=>render().find(n=>n.type==="delivery").props;
   const enter=changes=>delivery().change({...delivery().a,...changes});
   render();
   await Promise.resolve();
   assert.ok(render().some(n => n.type === "input" && n.props.checked));
   assert.equal(next().props.disabled,true);
+  assert.equal(jump(),"#delivery-address");
   enter({name:"Test Recipient",phone:"+5511987654321",line1:"Example Street",city:"Test City"});
   assert.equal(next().props.disabled,true);
   delivery().confirm(true);
   assert.equal(next().props.disabled,false);
+  assert.equal(jump(),"#checkout-summary");
   next().props.onClick();
   const card = render().find(n => n.type === "test-card");
   assert.deepEqual(Object.keys(card.props.basket).sort(), ["attempt","country","postcode","qty","quoteId","service","total","variant"]);
   assert.doesNotMatch(JSON.stringify(card.props), /Test Recipient|Example Street|Test City|987654321/);
   enter({line1:"Changed Street"});
+  assert.equal(jump(),"#delivery-address");
   assert.equal(next().props.disabled,true);
   delivery().confirm(true);
   assert.equal(next().props.disabled,false);
@@ -90,4 +94,81 @@ test("saved delivery is scoped to the user’s one account and matching destinat
   assert.equal(await personalDelivery(db,["one","two"]),null);
   assert.equal(await personalDelivery(db,["one"]),d);
   assert.equal(await personalDelivery({rpc:async()=>({error:true,data:d})},["one"]),null);
+});
+
+test("website delivery destination takes precedence over a different saved postcode", () => {
+  const {initialDelivery} = load("lib/delivery.ts");
+  const saved = {name:"Buyer",phone:"",country:"GB",city:"Manchester",postalCode:"M1 1AE",line1:"1 Test Street"};
+  for (const personal of [true,false]) {
+    const book={entries:[saved],personal,name:"Buyer",phone:""};
+    assert.equal(initialDelivery(book,"GB"),saved);
+    assert.equal(initialDelivery(book,"GB","m11ae"),saved);
+    const changed=initialDelivery(book,"GB","SW1A 1AA");
+    assert.equal(changed.postalCode,"SW1A 1AA");
+    assert.equal(changed.line1,"");
+    assert.equal(changed.city,"");
+  }
+});
+
+test("website sign-in describes the task and only links back with validated selection details", () => {
+  const {entryContext} = load("app/sign-in/entry.ts", {
+    "../../lib/sample-route":load("lib/sample-route.ts"),
+    "../../lib/guest-website":load("lib/guest-website.ts"),
+  });
+  const product="11111111-1111-4111-8111-111111111111", variant="22222222-2222-4222-8222-222222222222";
+  const sample="/dropshipping/"+product+"/sample/checkout?variant="+variant+"&country=gb&qty=";
+  const extra="&price=123&token=private&postcode=M11AE&notes=private&title=private&service=OCT-A0";
+  const entry=entryContext(sample+"2"+extra);
+  assert.equal(entry.detail,"2 samples · Ship to GB");
+  const back=new URL(entry.back);
+  assert.equal(back.origin,"https://www.hostoctopus.com");
+  assert.equal(back.pathname,"/catalogue/dropshipping/"+product);
+  assert.deepEqual(Object.fromEntries(back.searchParams),{country:"GB",qty:"2",variant});
+  assert.equal(entryContext(sample+"99").detail,"");
+  assert.equal(entryContext("/rfq?qty=500&country=AE"+extra).detail,"Qty 500 · Ship to AE");
+  assert.doesNotMatch(JSON.stringify(entryContext("/rfq?qty=0&country=bad"+extra)), /private|123|M11AE/);
+  assert.equal(entryContext("/cart").kind,"sourcing");
+  assert.equal(entryContext("/sample?product="+product).title,"Request a sample");
+  assert.equal(entryContext("/support/new?sample="+product).kind,"sourcing");
+  assert.equal(entryContext("/dropshipping/"+product+"?access=trade").kind,"dropshipping");
+  assert.equal(entryContext("/turnkey-projects/new?project_id=1-robotic-cafe").back,"https://www.hostoctopus.com/catalogue/turnkey/1-robotic-cafe");
+  assert.equal(entryContext("/turnkey-projects/new?project_id=../foo").back,"https://www.hostoctopus.com/catalogue/turnkey");
+  assert.equal(entryContext("/turnkey-projects/new").kind,"turnkey");
+  for (const value of ["//external.invalid/rfq","/account","/rfq/../","https://external.invalid/rfq",null,["/rfq"]]) {
+    assert.equal(entryContext(value),null);
+  }
+});
+
+test("sourcing samples keep the product reference and attachment without showing issue triage", async () => {
+  const {renderToStaticMarkup}=require("react-dom/server");
+  const React=require("react");
+  const wrap=({children})=>children;
+  const {default:page}=load("app/support/new/page.tsx",{
+    "react/jsx-runtime":require("react/jsx-runtime"),
+    "@/components/shell/Shell":{Shell:wrap},
+    "@/components/detail":{PageHead:({title})=>title,Breadcrumb:()=>null,Card:wrap,TwoCol:wrap},
+    "@/components/states":{gateState:()=>null},
+    "@/components/forms":{Field:({label,children})=>React.createElement("label",null,label,children)},
+    "@/components/catalogue/parts":{firstParam:v=>v,ButtonLink:wrap},
+    "@/components/catalogue/ProductSummary":{ProductSummary:({title})=>title},
+    "@/lib/product-previews":{requestPreview:async (_,id)=>id?{title:"Test speaker"}:null},
+    "@/lib/viewer":{getViewer:async()=>({user:{},orgIds:["test"]})},
+    "@/lib/tickets":load("lib/tickets.ts"),
+    "../SupportForm":{SupportForm:({children,submit})=>React.createElement("form",null,children,submit)},
+    "../actions":{openTicket:()=>assert.fail("No submission expected")},
+  });
+  const render=async params=>renderToStaticMarkup(await page({searchParams:Promise.resolve(params)}));
+  const sample=await render({sample:"test-product"});
+  assert.match(sample,/Request a sample/);
+  assert.match(sample,/Test speaker/);
+  assert.match(sample,/name="category" value="sourcing"/);
+  assert.match(sample,/name="priority" value="normal"/);
+  assert.match(sample,/Product ID: test-product/);
+  assert.match(sample,/name="attachment"/);
+  assert.match(sample,/Send sample request/);
+  assert.doesNotMatch(sample,/What happened|How urgent|New ticket/);
+  const normal=await render({});
+  assert.match(normal,/What happened/);
+  assert.match(normal,/How urgent/);
+  assert.match(normal,/New ticket/);
 });

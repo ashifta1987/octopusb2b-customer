@@ -6,6 +6,23 @@ import ui from "./gallery.module.css";
 import { useRef, useState, useActionState, startTransition } from "react";
 import { submitEnquiry } from "./actions";
 
+export function ProjectDetails({className}: {className:string}) {
+  const [length, setLength] = useState(0);
+  return <>
+    <textarea name="plan" required minLength={20} maxLength={3500} rows={3} className={className}
+      aria-describedby="plan-length" placeholder="Machines, layout, payment system, installation…"
+      onChange={event => {
+        const field = event.currentTarget;
+        const count = field.value.trim().length;
+        field.setCustomValidity(count < 20 ? "Enter at least 20 characters of project details." : "");
+        setLength(count);
+      }} />
+    <span id="plan-length" className="mt-1 block text-xs text-slate-600">
+      {length < 20 ? (length ? (20 - length) + " more characters needed" : "Required · 20 to 3,500 characters") : length.toLocaleString("en-US") + " / 3,500 characters"}
+    </span>
+  </>;
+}
+
 export function EnquiryForm({children}: {children: React.ReactNode}) {
   const [state, send, pending] = useActionState(submitEnquiry, null);
   return <form action={send} onSubmit={event => {
