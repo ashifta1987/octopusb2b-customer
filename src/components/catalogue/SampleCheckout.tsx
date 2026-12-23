@@ -51,6 +51,15 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
   const [done, setDone] = useState<{ orderNumber: string; total: number; balance: number | null } | null>(null);
   const [payMode, setPayMode] = useState<PayMode | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [receipt, setReceipt] = useState<{
+    ref: string; total: number; destination: string; service: string; lines: [string, number][];
+  } | null>(null);
+  const receiptHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!receipt) return;
+    receiptHeading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [receipt]);
   const [testing,setTesting] = useState(false);
   const locked=useRef(false);
   const postal=formatPostal(country,addr.postalCode);
@@ -222,6 +231,41 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
     finally { locked.current=false; setPaying(false); }
   };
 
+  if (receipt) {
+    return (
+      <section aria-labelledby="receipt-heading" className="mx-auto w-full max-w-xl rounded-2xl border border-line bg-white p-5 text-navy shadow-sm sm:p-8 print:shadow-none">
+        <p className="text-xs font-bold uppercase tracking-widest text-[#425573]">OctopusB2B · Airwallex sandbox</p>
+        <h2 id="receipt-heading" tabIndex={-1} ref={receiptHeading} className="mt-3 text-2xl font-bold text-emerald-800 outline-none">
+          Test payment confirmed
+        </h2>
+        <p className="mt-1 text-sm">Your sample checkout test is complete. No money was collected and no order will ship.</p>
+        <div className="my-5 rounded-xl bg-[#F2F7FF] p-4">
+          <div className="text-xs font-semibold">Verified total</div>
+          <strong className="text-3xl tabular-nums">{usd(receipt.total)}</strong>
+          <p className="mt-3 text-xs">Test receipt number</p>
+          <p className="break-all font-mono text-sm">{receipt.ref}</p>
+        </div>
+        <h3 className="font-bold">Sample receipt</h3>
+        <p className="mb-3 break-words text-sm">{receipt.service} · {receipt.destination}</p>
+        <dl className="space-y-2 text-sm">
+          {receipt.lines.map(([label, cents]) => (
+            <div key={label} className="flex justify-between gap-2">
+              <dt>{label}</dt><dd className="shrink-0 tabular-nums">{usd(cents)}</dd>
+            </div>
+          ))}
+          <div className="flex justify-between border-t border-line pt-3 font-bold">
+            <dt>Total</dt><dd>{usd(receipt.total)}</dd>
+          </div>
+        </dl>
+        <p className="mt-5 text-xs text-[#425573]">Keep this receipt number for support. This test receipt is not a tax invoice.</p>
+        <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold print:hidden">
+          <button type="button" onClick={() => window.print()} className="rounded-lg bg-navy px-4 py-3 text-white">Print or save PDF</button>
+          <Link href={productHref} className="rounded-lg border border-line px-4 py-3">Back to product</Link>
+        </div>
+      </section>
+    );
+  }
+
   if (done) {
     return (
       <section className="rounded-card border border-[#A7F3D0] bg-[#ECFDF5] p-5">
@@ -349,6 +393,14 @@ export function SampleCheckout({ scope, productId, country: initialCountry, coun
           !sandbox ? <p className="mt-3 text-sm font-semibold text-navy">Payment testing is unavailable for this account.</p>
           : ready && q?.quoteId && chosen && reviewed === storageKey
             ? <SampleDemoCard key={storageKey} storageKey={storageKey} onBusy={setTesting}
+                onVerified={ref => setReceipt({
+                  ref, total: chosen.total, destination: countryLabel, service: chosen.serviceName,
+                  lines: [
+                    [`Goods · Qty ${q.qty}`, q.goods], ["Pick & pack", q.processing],
+                    ["Sample fee", q.sampleFee], ["Shipping", chosen.shipping],
+                    ...(chosen.vat > 0 ? [["VAT", chosen.vat] as [string, number]] : []),
+                  ],
+                })}
                 basket={{attempt:idem,quoteId:q.quoteId,variant,qty,country,postcode:postal,service:chosen.serviceCode,total:chosen.total}} />
             : <button type="button" disabled={!ready} onClick={() => setReviewed(storageKey)}
                 className="mt-4 min-h-12 w-full rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary disabled:opacity-50">
