@@ -48,7 +48,7 @@ const FAQ: { id: string; q: string; a: React.ReactNode }[] = [
   {
     id: "cancel",
     q: "Can I cancel an order?",
-    a: "Until the factory starts. Once production has begun the cancel option disappears from the order.",
+    a: "You can ask from the order page until the goods are delivered. The factory may already have bought materials or started production, so we check with them and tell you what is possible and what it costs. Nothing is cancelled until we confirm it.",
   },
   {
     id: "company",

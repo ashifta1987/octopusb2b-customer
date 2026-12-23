@@ -1,5 +1,6 @@
 import {SeaFreight} from "@/components/SeaFreight";
 import {orderFreightStage} from "@/lib/sea-freight";
+import { canRequestCancellation } from "@/lib/status";
 import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { orderPreview } from "@/lib/product-previews";
@@ -87,7 +88,9 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
         chips={<Chip tone={st.tone}>{st.label}</Chip>}
         actions={
           <>
-            <ButtonLink href={`/orders/${encodeURIComponent(order.code)}/cancel`}>Cancel order</ButtonLink>
+            {canRequestCancellation(order.status) && (
+              <ButtonLink href={`/orders/${encodeURIComponent(order.code)}/cancel`}>Cancel order</ButtonLink>
+            )}
             {owed > 0 && (
               <ButtonLink href={`/support/new?payment=${encodeURIComponent(order.code)}`} primary>
                 Request payment instructions
