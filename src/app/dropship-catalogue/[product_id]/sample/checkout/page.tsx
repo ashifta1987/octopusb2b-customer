@@ -86,6 +86,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
 
   return (
     <Shell>
+      <div id="sample-checkout-intro">
       <Breadcrumb items={[
         { label: "Dropship catalogue", href: `/dropshipping?country=${country}` },
         { label: "Product", href: `${productHref}?country=${country}` },
@@ -110,6 +111,7 @@ export default async function SampleCheckoutPage({ params, searchParams }: { par
           {!sandbox && " Only approved testers can open the Airwallex sandbox."}
         </p>
       )}
+      </div>
       <div className="mt-4">
         {orgIds.length !== 1 || !p || !v ? (
           <p className="rounded-card border border-line bg-white p-4 text-[13px] text-[#6B7280]">

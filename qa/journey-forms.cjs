@@ -31,6 +31,11 @@ module.exports = async (page, width, define) => {
       "@/lib/sample-mode":{sampleSandboxOnly:true},
       "@/lib/quality":{record:()=>{},afterPaint:()=>{}}
     });
+    // about:blank has no origin storage. Supply just the test checkout attempt.
+    Object.defineProperty(window,"sessionStorage",{configurable:true,value:{
+      getItem:key=>key.startsWith('["sample-sandbox-v3"')?"fixture-attempt":null,
+      setItem(){},removeItem(){}
+    }});
     window.fetch=async (url,opts)=>{
       if(url.startsWith("/api/locations?"))return {ok:true,json:async()=>({regions:["Kerala","Goa"],cities:[["Thrissur","Kerala","Trichur"],["Panaji","Goa","Panjim"]]})};
       if(url.startsWith("/api/postal?")){
@@ -40,10 +45,12 @@ module.exports = async (page, width, define) => {
           code==="680001"?[{city:"Thrissur",state:"Kerala"},{city:"Locality",state:"Kerala"}]:[];
         return {ok:true,json:async()=>({places,area:code==="K1A 0B1"})};
       }
+      if(url==="/api/sample-demo/resume" && JSON.parse(opts.body).attempt==="fixture-attempt")
+        return {ok:true,json:async()=>({confirmed:true,ref:"11111111-2222-4333-8444-555555555555",amount:1421})};
       if(url!=="/api/dropship-sample/quote")throw Error("Unexpected network request");
       const {variant,country,qty,postcode}=JSON.parse(opts.body);
       const shipping=postcode==="10001" ? 1176 : 976;
-      return {ok:true,json:async()=>({country,qty,postcode,variant:{id:variant},quoteId:"fixture",
+      return {ok:true,json:async()=>({country,qty,postcode,title:"Sample cable",variant:{id:variant,label:"Black"},quoteId:"fixture",
         processing:25,goods:20,sampleFee:200,options:[{serviceName:"Saver",serviceCode:"OCT-AA",
         shipping,vat:0,subtotal:245+shipping,total:245+shipping}]})};
     };
@@ -56,6 +63,7 @@ module.exports = async (page, width, define) => {
     "@/components/PostalInput":"components/PostalInput",
     "@/components/PostalLookup":"components/PostalLookup",
     "@/components/Delivery":"components/Delivery",
+    "./SampleDemoCard":"components/catalogue/SampleDemoCard",
     rfq:"app/rfq/client",turnkey:"app/turnkey-projects/new/EnquiryForm",drop:"components/catalogue/SampleCheckout"
   })) await define(id,ts.transpileModule('import * as React from "react";\n'+fs.readFileSync("src/"+path+".tsx","utf8"),{
     compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}
@@ -112,7 +120,7 @@ module.exports = async (page, width, define) => {
     productHref:"/dropshipping/demo",service:"",scope:"test",wallet:{available:null},book:{entries:country==="US"?[{country,name:"Test Buyer",phone:"+12125550123",line1:"10 Test St",line2:"",city:"New York",region:"NY",postalCode:"10282"}]:[],name:"",phone:""},email:null,onlinePayments:false,sandbox,verified:true
   })+')');
   await checkout("AE",true);
-  const pay=page.getByRole("button",{name:/Continue to Airwallex sandbox/});
+  const pay=page.getByRole("button",{name:/Enter test card details/});
   await page.getByRole("radiogroup",{name:"Delivery service"}).getByText("Saver").waitFor();
   assert(await pay.isDisabled());
   const confirm=page.getByRole("button",{name:"Confirm delivery address"});
@@ -160,6 +168,24 @@ module.exports = async (page, width, define) => {
   await page.getByRole("radiogroup").waitFor();
   assert(await pay.isEnabled());
   assert.match(await pay.innerText(),/14\.21/);
+  await pay.click();
+  const receipt=page.locator("#sample-receipt");
+  await receipt.getByRole("heading",{name:"Test payment confirmed"}).waitFor();
+  const invoice=await receipt.innerText();
+  for(const field of ["11111111-2222-4333-8444-555555555555","14.21","Sanford China","Hong Kong","Sample cable","Black","Thank you","Terms and conditions"])
+    assert(invoice.includes(field),field);
+  assert.equal(await page.locator("#octo-sample-card").count(),0);
+  assert.equal(await receipt.locator("img").getAttribute("src"),"/octopus-b2b-logo.jpg");
+  const print=receipt.getByRole("button",{name:"Print or save PDF"});
+  assert(await print.isVisible());
+  await fit("Sample receipt");
+  if(page.context().browser()?.browserType().name()==="chromium"){
+    await page.emulateMedia({media:"print"});
+    assert(await print.isHidden());
+    assert(await receipt.isVisible());
+    await page.emulateMedia({media:"screen"});
+  }
+  console.log("Sandbox receipt and invoice passed",width);
   await checkout("CA",true);
   const postal=page.locator('input[autocomplete="postal-code"]');
   await postal.fill("k1a0b1");

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 type Basket = {quoteId:string;variant:string;country:string;qty:number;service:string;postcode:string;total:number;attempt:string};
-type Session = { confirmed:boolean; retry:boolean; cancelled:boolean; ref:string; intent_id: string; client_secret: string; proof: string };
+type Session = { amount:number; confirmed:boolean; retry:boolean; cancelled:boolean; ref:string; intent_id: string; client_secret: string; proof: string };
 type Phase = "loading" | "ready" | "paying" | "verify" | "pending" | "done" | "failed" | "cancelled" | "unverified";
 
 async function request(action: "start" | "verify" | "resume", body:object) {
@@ -19,7 +19,7 @@ async function request(action: "start" | "verify" | "resume", body:object) {
   return res.json();
 }
 
-export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;storageKey:string;onBusy:(v:boolean)=>void}) {
+export function SampleDemoCard({basket, storageKey, onBusy, onVerified}:{onVerified:(ref:string)=>void;basket:Basket;storageKey:string;onBusy:(v:boolean)=>void}) {
   const amount = "US$ " + (basket.total/100).toFixed(2);
   const [receipt,setReceipt]=useState("");
   const [phase,setPhase] = useState<Phase>("loading");
@@ -31,6 +31,10 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
   const submitted = useRef(false);
   const locked = useRef(false);
   const busy = phase === "paying" || phase === "verify";
+
+  useEffect(() => {
+    if (phase === "done" && receipt) onVerified(receipt);
+  }, [phase, receipt, onVerified]);
 
   useEffect(() => {
     let disposed = false;
@@ -47,7 +51,8 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
         try {
           const r=await request("resume",JSON.parse(current));
           if (disposed) return;
-          if (r.confirmed) { setReceipt(r.ref); setPhase("done"); return; }
+          if (r.confirmed === true && r.ref && r.amount === basket.total) { setReceipt(r.ref); setPhase("done"); return; }
+          if (r.confirmed) throw Error("Mismatch");
           if (r.cancelled) { setPhase("cancelled"); return; }
           if (r.found && !r.retry) { setPhase("pending"); return; }
         } catch {
@@ -88,7 +93,7 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
     }
     mount().catch(() => { if (!disposed) { reset(); setPhase("failed"); } });
     return () => { disposed = true; window.clearTimeout(timeout); confirm.current = null; cleanup(); };
-  },[attempt,current,currentKey,storageKey]);
+  },[attempt,current,currentKey,storageKey,basket.total]);
 
   async function pay() {
     if (locked.current || !confirm.current || phase!=="ready") return;
@@ -99,14 +104,15 @@ export function SampleDemoCard({basket, storageKey, onBusy}:{basket:Basket;stora
       submitted.current=true;
       try { sessionStorage.setItem(storageKey,currentKey); } catch {}
       const s: Session = await request("start",{...JSON.parse(current),deliveryConfirmed:true});
-      if (s.confirmed) { setReceipt(s.ref); setPhase("done"); return; }
+      if (!s.ref || s.amount !== basket.total) throw Error("Mismatch");
+      if (s.confirmed === true) { setReceipt(s.ref); setPhase("done"); return; }
       if (s.cancelled) { setPhase("cancelled"); return; }
       if (!s.retry) { setPhase("pending"); return; }
       try { await confirm.current(s); } catch { /* A browser error is not a payment outcome. */ }
       setPhase("verify");
       const result = await request("verify",{proof:s.proof,total:basket.total});
       if(result.amount!==basket.total || result.ref!==s.ref) throw Error("Mismatch");
-      if (result.confirmed) { setReceipt(result.ref); setPhase("done"); }
+      if (result.confirmed === true) { setReceipt(result.ref); setPhase("done"); }
       else if (result.cancelled) setPhase("cancelled");
       else if (result.retry) {
         setMessage("Payment incomplete. Check your sandbox card details and try again.");
