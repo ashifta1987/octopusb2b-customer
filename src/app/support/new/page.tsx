@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 type Search = { [key: string]: string | string[] | undefined };
 
 /** Pre-fill from the page that sent the customer here (shipment, quote, trip…). */
-function context(sp: Search) {
+function context(sp: Search): {subject:string; body:string; category:string; sampleRequest?:boolean} {
   if(firstParam(sp.topic)==="shipping-check"){
     const parcel=(firstParam(sp.parcel)??"").slice(0,240).replace(/[\r\n]/g," ");
     return {subject:"Shipping service request",category:"order",body:"Please confirm service availability, final price and any additional fees before booking.\nParcel details: "+parcel+"\nDelivery postcode: "};
@@ -25,8 +25,8 @@ function context(sp: Search) {
   if(brand && /^MB-\d+$/.test(brand))return {subject:"Brand project "+brand,body:(firstParam(sp.revision)?"Artwork revision request for ":"Question about ")+brand+"\n\n",category:"sourcing"};
   const sample=firstParam(sp.sample);
   const variant=firstParam(sp.variant);
-  if(sample && variant) return {subject:"Dropship sample · "+(firstParam(sp.item)||sample).slice(0,80),body:["Please confirm price and delivery before placing this sample order.","Product "+sample,"Variant "+variant,"Quantity "+firstParam(sp.qty),"Destination "+firstParam(sp.market)+(firstParam(sp.postcode)?" · postcode "+firstParam(sp.postcode):""),"Service "+firstParam(sp.method),"Duties "+firstParam(sp.terms),...(firstParam(sp.price)?["Live quoted price "+firstParam(sp.price)]:[])].join("\n"),category:"dropship"};
-  if(sample) return {subject:"Sample request · "+(firstParam(sp.item)||sample).slice(0,70),body:"Please confirm sample cost, availability and shipping before placing an order.\nProduct ID: "+sample+"\nQuantity: 1\nDestination: ", category:"sourcing"};
+  if(sample && variant) return {sampleRequest:true,subject:"Dropship sample · "+(firstParam(sp.item)||sample).slice(0,80),body:["Please confirm price and delivery before placing this sample order.","Product "+sample,"Variant "+variant,"Quantity "+firstParam(sp.qty),"Destination "+firstParam(sp.market)+(firstParam(sp.postcode)?" · postcode "+firstParam(sp.postcode):""),"Service "+firstParam(sp.method),"Duties "+firstParam(sp.terms),...(firstParam(sp.price)?["Live quoted price "+firstParam(sp.price)]:[])].join("\n"),category:"dropship"};
+  if(sample) return {sampleRequest:true,subject:"Sample request · "+(firstParam(sp.item)||sample).slice(0,70),body:"Please confirm sample cost, availability and shipping before placing an order.\nProduct ID: "+sample+"\nQuantity: 1\nDestination: ", category:"sourcing"};
   const document=firstParam(sp.document);
   if(document) return {subject:"PDF request · "+document,body:"Please send me an authorized PDF copy of "+document+".",category:"payment"};
   const payment=firstParam(sp.payment);
@@ -64,31 +64,36 @@ function context(sp: Search) {
 export default async function NewTicketPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const { user, orgIds, supabase } = await getViewer();
-  const crumbs = [{ label: "Support", href: "/support" }, { label: "New ticket" }];
+  const pre = context(sp);
+  const sampleRequest = pre.sampleRequest === true;
+  const title = sampleRequest ? "Request a sample" : "New ticket";
+  const crumbs = [{ label: "Support", href: "/support" }, { label: title }];
   const gate = gateState(user, orgIds, "the support form", "Support tickets");
   if (gate)
     return (
       <Shell>
         <Breadcrumb items={crumbs} />
-        <PageHead title="New ticket" />
+        <PageHead title={title} />
         {gate}
       </Shell>
     );
-  const pre = context(sp);
   const paymentRequest = Boolean(firstParam(sp.payment)) && pre.category === "payment" && !firstParam(sp.document);
   const product = await requestPreview(supabase, firstParam(sp.sample) || firstParam(sp.product));
 
   return (
     <Shell>
       <Breadcrumb items={crumbs} />
-      <PageHead sourcing={paymentRequest} title={paymentRequest ? "Request payment instructions" : "New ticket"} actions={<ButtonLink href="/support">Back</ButtonLink>} />
+      <PageHead sourcing={paymentRequest || (sampleRequest && pre.category === "sourcing")} title={paymentRequest ? "Request payment instructions" : title} actions={<ButtonLink href="/support">{sampleRequest ? "Support" : "Back"}</ButtonLink>} />
       {paymentRequest && <>
         <SourcingSteps current="Payment" />
         <p className="mb-4 text-sm">This sends a support request. No payment will be taken. Leave card and bank details out of your message.</p>
       </>}
       <TwoCol
         aside={
-          <Card title="Before you open a ticket">
+          sampleRequest ? <Card title="What happens next?">
+            <p className="text-sm leading-6 text-slate-700">We’ll check availability and reply with the sample cost and shipping options. You can decide whether to order after you review the price.</p>
+            <div className="mt-3"><ButtonLink href="/support">View replies</ButtonLink></div>
+          </Card> : <Card title="Before you open a ticket">
             <p className="text-[12px] leading-5 text-[#6B7280]">
               Order status, invoices and shipping documents are on the order itself, and the common questions are
               answered in Help.
@@ -102,34 +107,40 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
       >
         <Card>
           {product && <div className="mb-3"><ProductSummary {...product} /></div>}
-          {firstParam(sp.sample) && <p className="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">Request sample pricing and delivery. No order is placed or charged here.</p>}
-              <SupportForm action={openTicket} submit={firstParam(sp.sample) ? "Send sample request" : "Open ticket"}>
+          {sampleRequest && <p className="journey-note mb-4 text-sm">Check the quantity and add your delivery destination. Sending this request won’t place an order or take payment.</p>}
+          <SupportForm action={openTicket} submit={sampleRequest ? "Send sample request" : "Open ticket"}>
             <div className="grid max-w-[760px] grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <Field label="Subject">
-                  <input name="subject" maxLength={200} required defaultValue={pre.subject} className={field} />
+              {sampleRequest ? <>
+                <input type="hidden" name="subject" value={pre.subject} />
+                <input type="hidden" name="category" value={pre.category} />
+                <input type="hidden" name="priority" value="normal" />
+              </> : <>
+                <div className="sm:col-span-2">
+                  <Field label="Subject">
+                    <input name="subject" maxLength={200} required defaultValue={pre.subject} className={field} />
+                  </Field>
+                </div>
+                <Field label="About">
+                  <select name="category" defaultValue={pre.category} className={field}>
+                    {TICKET_CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
-              </div>
-              <Field label="About">
-                <select name="category" defaultValue={pre.category} className={field}>
-                  {TICKET_CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="How urgent" help="Sets the response time">
-                <select name="priority" defaultValue="normal" className={field}>
-                  {TICKET_PRIORITIES.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label} ({p.sla})
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                <Field label="How urgent" help="Sets the response time">
+                  <select name="priority" defaultValue="normal" className={field}>
+                    {TICKET_PRIORITIES.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label} ({p.sla})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </>}
               <div className="sm:col-span-2">
-                <Field label="What happened" help="Include the reference, impact and outcome you need.">
+                <Field label={sampleRequest ? "Sample details" : "What happened"} help={sampleRequest ? "Include your city, country and postcode if you have one." : "Include the reference, impact and outcome you need."}>
                   <textarea name="body" maxLength={8000} required rows={6} defaultValue={pre.body} className={area} />
                 </Field>
               </div>

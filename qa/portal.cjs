@@ -42,6 +42,7 @@ const assert = require('node:assert/strict');
       const id='11111111-1111-4111-8111-111111111111';
       const entries = new Map([
         ['/rfq?qty=500&country=AE','Qty 500 · Ship to AE'],
+        ['/sample?product='+id,'Request a sample'],
         ['/turnkey-projects/new','Plan your project'],
         ['/dropshipping/'+id+'/sample/checkout?variant='+id+'&qty=2&country=GB','2 samples · Ship to GB']
       ]);

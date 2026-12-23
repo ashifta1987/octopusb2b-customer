@@ -128,8 +128,47 @@ test("website sign-in describes the task and only links back with validated sele
   assert.equal(entryContext("/rfq?qty=500&country=AE"+extra).detail,"Qty 500 · Ship to AE");
   assert.doesNotMatch(JSON.stringify(entryContext("/rfq?qty=0&country=bad"+extra)), /private|123|M11AE/);
   assert.equal(entryContext("/cart").kind,"sourcing");
+  assert.equal(entryContext("/sample?product="+product).title,"Request a sample");
+  assert.equal(entryContext("/support/new?sample="+product).kind,"sourcing");
+  assert.equal(entryContext("/dropshipping/"+product+"?access=trade").kind,"dropshipping");
+  assert.equal(entryContext("/turnkey-projects/new?project_id=1-robotic-cafe").back,"https://www.hostoctopus.com/catalogue/turnkey/1-robotic-cafe");
+  assert.equal(entryContext("/turnkey-projects/new?project_id=../foo").back,"https://www.hostoctopus.com/catalogue/turnkey");
   assert.equal(entryContext("/turnkey-projects/new").kind,"turnkey");
   for (const value of ["//external.invalid/rfq","/account","/rfq/../","https://external.invalid/rfq",null,["/rfq"]]) {
     assert.equal(entryContext(value),null);
   }
+});
+
+test("sourcing samples keep the product reference and attachment without showing issue triage", async () => {
+  const {renderToStaticMarkup}=require("react-dom/server");
+  const React=require("react");
+  const wrap=({children})=>children;
+  const {default:page}=load("app/support/new/page.tsx",{
+    "react/jsx-runtime":require("react/jsx-runtime"),
+    "@/components/shell/Shell":{Shell:wrap},
+    "@/components/detail":{PageHead:({title})=>title,Breadcrumb:()=>null,Card:wrap,TwoCol:wrap},
+    "@/components/states":{gateState:()=>null},
+    "@/components/forms":{Field:({label,children})=>React.createElement("label",null,label,children)},
+    "@/components/catalogue/parts":{firstParam:v=>v,ButtonLink:wrap},
+    "@/components/catalogue/ProductSummary":{ProductSummary:({title})=>title},
+    "@/lib/product-previews":{requestPreview:async (_,id)=>id?{title:"Test speaker"}:null},
+    "@/lib/viewer":{getViewer:async()=>({user:{},orgIds:["test"]})},
+    "@/lib/tickets":load("lib/tickets.ts"),
+    "../SupportForm":{SupportForm:({children,submit})=>React.createElement("form",null,children,submit)},
+    "../actions":{openTicket:()=>assert.fail("No submission expected")},
+  });
+  const render=async params=>renderToStaticMarkup(await page({searchParams:Promise.resolve(params)}));
+  const sample=await render({sample:"test-product"});
+  assert.match(sample,/Request a sample/);
+  assert.match(sample,/Test speaker/);
+  assert.match(sample,/name="category" value="sourcing"/);
+  assert.match(sample,/name="priority" value="normal"/);
+  assert.match(sample,/Product ID: test-product/);
+  assert.match(sample,/name="attachment"/);
+  assert.match(sample,/Send sample request/);
+  assert.doesNotMatch(sample,/What happened|How urgent|New ticket/);
+  const normal=await render({});
+  assert.match(normal,/What happened/);
+  assert.match(normal,/How urgent/);
+  assert.match(normal,/New ticket/);
 });

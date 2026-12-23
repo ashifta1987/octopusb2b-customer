@@ -1,5 +1,4 @@
-import { isSampleCheckout, verifiedSampleReturn } from "../../lib/sample-route";
-
+import { isSampleCheckout, verifiedSampleReturn, sampleId } from "../../lib/sample-route";
 import { guestHome, guestWebsite } from "../../lib/guest-website";
 
 const catalogues = guestHome + "catalogue/";
@@ -23,6 +22,21 @@ export function entryContext(next: unknown) {
       back: back ?? catalogues + "dropshipping", backLabel: back ? "Back to product" : "Browse dropshipping",
     };
   }
+  const product = path.split("/")[2];
+  if (path === "/dropshipping/" + product && sampleId.test(product)) {
+    return {
+      kind: "dropshipping", label: "Dropshipping", title: "Review this product", detail: "",
+      copy: "Check availability and shipping before adding the product to your store.",
+      back: catalogues + "dropshipping/" + product, backLabel: "Back to product",
+    };
+  }
+  if ((path === "/sample" && params.has("product")) || (path === "/support/new" && params.has("sample") && !params.has("variant"))) {
+    return {
+      kind: "sourcing", label: "Sourcing", title: "Request a sample", detail: "",
+      copy: "Ask about availability, sample pricing and delivery. You can review the cost before ordering.",
+      back: catalogues + "sourcing", backLabel: "Browse sourcing",
+    };
+  }
   if (path === "/rfq" || path === "/cart") {
     const quantity = params.get("qty") ?? "";
     const country = params.get("country")?.toUpperCase() ?? "";
@@ -35,10 +49,12 @@ export function entryContext(next: unknown) {
     };
   }
   if (path === "/turnkey-projects/new") {
+    const project = params.get("project_id") ?? "";
+    const knownFormat = /^[a-z0-9][a-z0-9-]{0,127}$/.test(project);
     return {
       kind: "turnkey", label: "Turnkey", title: "Plan your project", detail: "",
       copy: "Tell us about your location, budget and opening date. No payment is due when you enquire.",
-      back: catalogues + "turnkey", backLabel: "Browse projects",
+      back: catalogues + "turnkey" + (knownFormat ? "/" + project : ""), backLabel: knownFormat ? "Back to project" : "Browse projects",
     };
   }
   return null;
