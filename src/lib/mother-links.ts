@@ -52,6 +52,8 @@ export function portalHref(href: string | null | undefined): string | null {
     return project ? "/brand?project=" + encodeURIComponent(project) : "/brand";
   }
   if (/^(orders|quotes|pools|shipments|documents|dropship\/orders)\/[a-zA-Z0-9_-]+$/.test(key)) return "/" + key;
+  const request = /^(?:sourcing|rfqs|requests)\/([a-zA-Z0-9_-]+)$/.exec(key);
+  if (request) return "/requests/" + request[1];
   const project = /^turnkey\/(TKP-\d+)$/.exec(key);
   if (project) return "/turnkey-projects?project=" + project[1];
   if (key.startsWith("dropship/orders/")) return "/dropship#orders";

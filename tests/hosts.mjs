@@ -56,6 +56,8 @@ for (const path of ["/account/invitations", "/shopify/authorise", "/auth/callbac
 }
 // Links carried by notifications must open the record, not a list.
 for (const [from, to] of [
+  ["/account/sourcing/0f3a0000-0000-4000-8000-000000000001", "/requests/0f3a0000-0000-4000-8000-000000000001"],
+  ["/account/requests/RFQ-1012", "/requests/RFQ-1012"], ["/account/rfqs", "/requests"],
   ["/account/turnkey/TKP-10001", "/turnkey-projects?project=TKP-10001"], ["/account/turnkey", "/turnkey-projects"],
   ["/shop/pools/POOL-1008", "/pools/POOL-1008"], ["/shop/turnkey/gym", "/turnkey"],
 ]) assert.equal(portalHref(from), to);
