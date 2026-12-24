@@ -365,6 +365,9 @@ Still open: `store_orders.shipping_address` keys (not covered by §3c); the per-
 - Saving uses `ds_store_get` and `ds_store_save` (mother app migration `20261224120000_dropship_stores.sql`). `ds_store_publish` and
   `ds_store_unpublish` still exist in the database, but this portal no longer calls them.
 - **The message is a copy.** Later price or stock changes do not reach the merchant's store.
-- **Orders do not come back.** A store built this way has no link to Octopus orders or tracking yet.
+- **AI-built stores: orders do not come back.** They have no link to Octopus orders or tracking. Shopify stores do.
+- **Sell on Shopify** reuses the import list, listing and push queue (`ds_import_add`, `ds_listing_save`, `ds_push_enqueue`), always as
+  drafts and only for one connected store. Products already in Shopify are skipped, because sending one again as a draft unpublishes it.
+- **This portal cannot wake the Shopify app** after queuing. The queue waits for the app's next run.
 - **Options are not included.** Colours and sizes in `variants` are untyped, so each product has one price and no choice.
 - Try it locally with `node qa/store-builder-local.cjs`.

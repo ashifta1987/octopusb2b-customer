@@ -27,6 +27,8 @@ if (process.env.STORE_BUILDER_HOOK) {
   ];
   const rates = { [cable + "AE"]: ["OCT-SAV", 484, 5, 25], [cable + "GB"]: ["OCT-LGT", 295, 6, 15], [soap + "AE"]: ["OCT-STD", 832, null, null] };
   const stock = { [soap]: 5, [cable]: 50 };
+  let shopify = true;
+  const imported = new Set(), linked = new Set();
   const answers = {
     user: () => user, my_org_ids: () => [uid], is_staff: () => false, issue_shipping_trial: () => "local",
     customer_lists_v1: () => ({ saved: [], recent: [], revision: 0 }),
@@ -34,6 +36,16 @@ if (process.env.STORE_BUILDER_HOOK) {
     org_members: () => [{ member_role: "owner" }],
     customer_catalogue_v1: a => ({ rows: a.p_page > 1 ? [] : rows, total: rows.length, page: 1, categories: [] }),
     public_offer_statuses: a => a.p_ids.filter(id => id in stock).map(id => ({ product_id: id, own_units: stock[id], qc_passed: null, ready_to_ship: true, samples_available: true })),
+    // A stand-in Shopify store in AED. Open /shopify-off or /shopify-on on the stand-in's port to disconnect or connect it.
+    ds_channels_page: () => ({ connections: shopify ? [{ id: uid, platform: "shopify", shop: "izzan-mart-test.myshopify.com", status: "active" }] : [] }),
+    ds_pricing_get: () => ({ currency: "AED", currency_exponent: 2, fx: { rate: 3.6725 } }),
+    ds_import_add: a => { a.p_product_ids.forEach(id => imported.add(id)); return { ok: true, added: a.p_product_ids.length }; },
+    ds_listing_get: a => imported.has(a.p_product_id) ? { title: "x", image_urls: [], link: linked.has(a.p_product_id) ? { id: uid } : null, variants: [{ variant_id: uid, include: true, stock_status: "in_stock" }] } : null,
+    ds_listing_save: a => { console.log("[stand-in] listing", a.p_product_id, a.p_listing.publish_as, a.p_listing.variants[0].price_minor); return { ok: true }; },
+    ds_push_enqueue: a => {
+      const sent = a.p_product_ids.filter(id => id !== soap); sent.forEach(id => linked.add(id));
+      return { ok: true, queued: sent.length, already_queued: 0, blocked: a.p_product_ids.includes(soap) ? [{ product_id: soap, code: "BELOW_MIN" }] : [] };
+    },
     rates: a => ({ results: a.parcels.map(({ id, parcel }) => {
       const r = rates[id + parcel.country];
       return { id, status: r ? 200 : 404, options: r ? [{ serviceCode: r[0], priceMinor: r[1], currency: "USD", source: "live", daysMin: r[2], daysMax: r[3] }] : [] };
@@ -49,6 +61,7 @@ if (process.env.STORE_BUILDER_HOOK) {
       res.writeHead(302, { "Set-Cookie": "sb-127-auth-token=" + session + "; Path=/; SameSite=Lax", Location: "http://localhost:" + PORTAL + "/dropship/store-builder?country=AE" });
       return res.end();
     }
+    if (key === "shopify-on" || key === "shopify-off") { shopify = key === "shopify-on"; return res.end(key); }
     if (key.startsWith("ds_store_")) {
       const r = await fetch(STORES + key, { method: "POST", body }).catch(() => null);
       res.writeHead(r?.status ?? 503, { "Content-Type": "application/json" });
