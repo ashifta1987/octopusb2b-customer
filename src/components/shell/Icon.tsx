@@ -55,7 +55,7 @@ export function Icon({
   size?: number;
   color?: string;
 }) {
-  const aliases:Record<string,string> = {"Product sourcing":"Sourcing","Account verification":"KYC","Group buying":"MOQ pools","Quote requests":"Requests","Build your brand":"Make My Brand","My setup projects":"My turnkey projects","Business setup":"My turnkey projects","Support requests":"Support",Products:"Sourcing",RFQs:"Requests",Samples:"Sourcing catalogue",Dropshipping:"Dropship","Shopify":"My channels","Private label":"Make My Brand","Brand projects":"My projects","Turnkey projects":"My turnkey projects",Warehouse:"My stock","Request shipment":"My shipments",Shipping:"My shipments",Subscription:"Plan",Tickets:"Support",Documents:"Requests"};
+  const aliases:Record<string,string> = {"Product sourcing":"Sourcing","Account verification":"KYC","Group buying":"MOQ pools","Quote requests":"Requests","Build your brand":"Make My Brand","My setup projects":"My turnkey projects","Business setup":"My turnkey projects","Support requests":"Support",Products:"Sourcing",RFQs:"Requests",Samples:"Sourcing catalogue",Dropshipping:"Dropship","Build my store with AI":"My store","Shopify":"My channels","Private label":"Make My Brand","Brand projects":"My projects","Turnkey projects":"My turnkey projects",Warehouse:"My stock","Request shipment":"My shipments",Shipping:"My shipments",Subscription:"Plan",Tickets:"Support",Documents:"Requests"};
   name=aliases[name]??name;
   const d = P[name] ?? P.Dashboard;
   const c = CIRCLE[name];

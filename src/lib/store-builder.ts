@@ -75,6 +75,18 @@ export function priceProduct(p: StoreProduct, draft: Pick<Draft, "prices" | "fee
   return { ...base, fee, profit, marginBp, state: profit <= 0 ? "loss" : marginBp < MIN_MARGIN_BP ? "low" : "ok" };
 }
 
+/** Gives each chosen product without a price the suggested one. A price the merchant set is never changed. */
+export function fillPrices(products: StoreProduct[], draft: Draft, shipping: ShippingMap): Draft["prices"] | null {
+  const prices = { ...draft.prices };
+  let added = false;
+  for (const p of products) {
+    if (!draft.productIds.includes(p.id)) continue;
+    const { state, suggested } = priceProduct(p, draft, shipping);
+    if (state === "no_price" && suggested != null) { prices[p.id] = suggested; added = true; }
+  }
+  return added ? prices : null;
+}
+
 const HELD = {
   no_delivery: "The delivery cost to this country is not known.",
   no_price: "No selling price yet.",
