@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { EMPTY_DRAFT, priceProduct, publishStore, readDraft, readStore, readyToDropship, reviewStore, sameStore, storeBuilderEnabled, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
+import { EMPTY_DRAFT, priceProduct, publishStore, readDraft, readStore, readyToDropship, reviewStore, sameStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
 
 const product = (id, goodsCents) => ({ id, title: "Item " + id, description: "", category: "", image: null, minQty: 1, goodsCents, handlingCents: 25 });
 const cable = product("cable", 88), soap = product("soap", 20);
@@ -53,14 +53,12 @@ test("shoppers never receive costs, margins or stock", () => {
   assert.deepEqual(Object.keys(s.store.products[0]).sort(), ["category", "description", "id", "image", "minQty", "priceCents", "title"]);
   assert.doesNotMatch(JSON.stringify(s.store), /goods|handling|margin|profit|fee|stock/i);
 });
-test("damaged saved drafts are repaired and production is closed", () => {
+test("damaged saved drafts are repaired", () => {
   for (const bad of [null, "x", 5]) assert.deepEqual(readDraft(bad), EMPTY_DRAFT);
   assert.deepEqual(readDraft({ theme: "constructor", prices: { a: -1, b: 5 }, feeBp: 9999, productIds: [1, "b"], country: "AEX" }), { ...EMPTY_DRAFT, prices: { b: 5 }, productIds: ["b"] });
   const d = draft({ country: "AE" });
   assert.deepEqual(readDraft(JSON.parse(JSON.stringify(d))), d);
   assert.equal(readStore({ name: "x", theme: "nope", products: [] }), null);
-  process.env.VERCEL_ENV = "production"; assert.equal(storeBuilderEnabled(), false);
-  delete process.env.VERCEL_ENV; assert.equal(storeBuilderEnabled(), true);
 });
 test("unpublished changes are found whatever order the database returns keys in", () => {
   const { store } = publishStore(all, draft(), ship, "AE", false);

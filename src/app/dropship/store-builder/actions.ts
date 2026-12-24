@@ -1,14 +1,14 @@
 "use server";
 
 import { getViewer } from "@/lib/viewer";
-import { readStore, storeBuilderEnabled, storeError, type Draft, type PublicStore } from "@/lib/store-builder";
+import { readStore, storeError, type Draft, type PublicStore } from "@/lib/store-builder";
 
 type Failed = { ok: false; message: string; conflict: boolean };
 
 /** The ds_store_* functions find the company, role and stock themselves, so nothing about them is sent from the browser. */
 async function call(name: "ds_store_save" | "ds_store_publish" | "ds_store_unpublish", args: object, fallback: string): Promise<{ ok: true; data: Record<string, unknown> } | Failed> {
   const { supabase, user } = await getViewer();
-  if (!user || !storeBuilderEnabled()) return { ok: false, conflict: false, message: "Sign in again to continue." };
+  if (!user) return { ok: false, conflict: false, message: "Sign in again to continue." };
   const client = supabase as unknown as { rpc(name: string, args: object): PromiseLike<{ data: Record<string, unknown> | null; error: { message: string } | null }> };
   const { data, error } = await client.rpc(name, args);
   if (!error && data) return { ok: true, data };

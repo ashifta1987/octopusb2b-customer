@@ -1,5 +1,4 @@
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { PageHead } from "@/components/detail";
 import { ButtonLink, EmptyState, LoadFailed, firstParam } from "@/components/catalogue/parts";
@@ -14,7 +13,7 @@ import { COUNTRY_COOKIE, POSTCODE_COOKIE, resolveDestination, scopedPostcode } f
 import { imageUrl, unitPriceCents } from "@/lib/dropship";
 import { samplePostcode } from "@/lib/sample-postcodes";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
-import { readDraft, readStore, readyToDropship, storeBuilderEnabled, type StoreProduct } from "@/lib/store-builder";
+import { readDraft, readStore, readyToDropship, type StoreProduct } from "@/lib/store-builder";
 import { getViewer } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +48,6 @@ function countryName(code: string) {
 }
 
 export default async function StoreBuilderPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (!storeBuilderEnabled()) notFound();
   preloadShell();
   const sp = await searchParams;
   const { supabase, user, orgIds } = await getViewer();

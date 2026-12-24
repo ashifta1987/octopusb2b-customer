@@ -5,7 +5,6 @@ import { Shell, preloadShell } from "@/components/shell/Shell";
 import { ButtonLink, Chip, EmptyState, LoadFailed } from "@/components/catalogue/parts";
 import { Card, PageHead, Stat, Table, TwoCol, formatDate } from "@/components/detail";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
-import { storeBuilderEnabled } from "@/lib/store-builder";
 import { getViewer } from "@/lib/viewer";
 import { rpc } from "@/lib/rpc";
 import { humanise, money } from "@/lib/status";
@@ -34,7 +33,7 @@ export default async function DropshipStorePage() {
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
           <ButtonLink href="/integrations">Manage stores</ButtonLink>
-          {storeBuilderEnabled() && <ButtonLink href="/dropship/store-builder">Store builder</ButtonLink>}
+          <ButtonLink href="/dropship/store-builder">Store builder</ButtonLink>
           <ButtonLink href="/dropshipping" primary>
             Find products
           </ButtonLink>

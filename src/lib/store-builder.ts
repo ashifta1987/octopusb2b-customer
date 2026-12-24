@@ -153,6 +153,3 @@ export function sameStore(a: PublicStore, b: PublicStore) {
 /** Refusals written for the merchant arrive as "CODE: sentence". Anything else stays private. */
 const SAID = /^(?:STORE_CHANGED|NO_PRODUCTS|INVALID_NAME|INVALID_EMAIL|TEXT_CHECK|NO_FEES|NOT_DROPSHIP|PRODUCT_TEXT|PRICE_TOO_LOW|DROPSHIP_PAUSED|ROLE_FORBIDDEN|FEATURE_OFF): (.+)$/;
 export const storeError = (message: string, fallback: string) => SAID.exec(message)?.[1] ?? fallback;
-
-/** Shoppers cannot open a store or check out yet (GAPS.md), so production never offers this page. */
-export const storeBuilderEnabled = () => process.env.VERCEL_ENV !== "production";
