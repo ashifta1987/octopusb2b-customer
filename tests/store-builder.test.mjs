@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { EMPTY_DRAFT, aiBrief, priceForMargin, priceProduct, readDraft, readyToDropship, reviewStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
+import { listingFor, shopMoney, shopPrice, shopifyProblem } from "../src/lib/store-shopify.ts";
 
 const product = (id, goodsCents) => ({ id, title: "Item " + id, description: "", category: "", image: null, minQty: 1, goodsCents, handlingCents: 25 });
 const cable = product("cable", 88), soap = product("soap", 20);
@@ -69,6 +70,24 @@ test("merchants see refusals written for them, never raw database errors", () =>
   for (const raw of ["INVALID_INPUT", 'relation "dropship_stores" does not exist', "permission denied for function ds_store_save"]) assert.equal(storeError(raw, "No"), "No");
 });
 test("the store lives in the account, not in the browser", () => {
-  for (const f of ["StoreBuilder"])
+  for (const f of ["StoreBuilder", "ShopifyPanel"])
     assert.doesNotMatch(fs.readFileSync(new URL("../src/components/store-builder/" + f + ".tsx", import.meta.url), "utf8"), /localStorage|sessionStorage/);
+});
+
+test("Shopify prices are in the shop's currency and never round down", () => {
+  assert.equal(shopPrice(1999, 1, 2), 1999);
+  assert.equal(shopPrice(1000, 3.6725, 2), 3673);
+  assert.equal(shopPrice(1000, 0.3075, 3), 3075);
+  assert.equal(shopPrice(1000, 150, 0), 1500);
+  for (const [c, r] of [[0, 1], [100, 0], [100, NaN]]) assert.equal(shopPrice(c, r, 2), null);
+  assert.equal(shopMoney(3075, "KWD", 3), "KWD 3.075");
+});
+test("sending to Shopify changes only the price and stays a draft", () => {
+  const state = { listing_saved: true, title: "Mine", description: "D", image_urls: ["a"], publish_as: "active", sync_stock: false, tags: ["t"],
+    variants: [{ variant_id: "1", include: true, stock_status: "low", store_sku: "MY-1", model_no: "DS-1" }, { variant_id: "2", include: false, stock_status: "in_stock", store_sku: "DS-2", model_no: "DS-2" }, { variant_id: "3", include: false, stock_status: "out" }] };
+  const l = listingFor(state, 3673);
+  assert.deepEqual([l.title, l.publish_as, l.sync_stock, l.price_mode, l.tags], ["Mine", "draft", false, "manual", ["t"]]);
+  assert.deepEqual(l.variants.map(v => [v.variant_id, v.include, v.store_sku, v.price_minor]), [["1", true, "MY-1", 3673], ["2", false, null, 3673]]);
+  assert.deepEqual(listingFor({ ...state, listing_saved: false }, 1).variants.map(v => v.include), [true, true, true]);
+  assert.doesNotMatch(shopifyProblem("TEXT_CHECK: DS-001924 AcmeFactory"), /DS-|Acme/);
 });

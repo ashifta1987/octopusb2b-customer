@@ -8,11 +8,12 @@ import { DestinationPicker, type DestinationOption } from "@/components/catalogu
 import { LiveRatesProvider, RatesContext, type LiveItem } from "@/components/catalogue/LiveRates";
 import { hundredths } from "@/components/catalogue/margin";
 import { Photo } from "@/components/catalogue/Photo";
+import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
 import { cardTitle } from "@/lib/catalogue-copy";
 import { usd } from "@/lib/dropship";
 import { aiBrief, priceForMargin, priceProduct, reviewStore, type Draft, type Shipping, type ShippingMap, type StoreProduct } from "@/lib/store-builder";
 
-const STEPS = ["Choose products", "Set margin and price", "Build with AI"];
+const STEPS = ["Choose products", "Set margin and price", "Build your store"];
 const ASSISTANTS = [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"], ["Grok", "https://grok.com/"]];
 /** A margin the merchant typed, in basis points. NaN when it is not from 1 to 90%. */
 const marginOf = (s: string) => { const n = hundredths(s); return n >= 100 && n <= 9000 ? n : NaN; };
@@ -170,6 +171,7 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState("");
+  const [route, setRoute] = useState<"ai" | "shopify">("ai");
   const setPrice = (id: string, cents: number | null) => {
     const prices = { ...draft.prices };
     if (cents == null) delete prices[id]; else prices[id] = cents;
@@ -280,6 +282,14 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
             </Card>
             {review.held.length > 0 && <Card title={"Left out (" + review.held.length + ")"} id="left-out"><ul className="divide-y divide-line">{review.held.map(h => <li key={h.id} className="py-3 text-sm"><strong className="block">{h.title}</strong>{h.reason}</li>)}</ul></Card>}
           </div>
+          <div className="flex min-w-0 flex-col gap-4">
+          <div role="group" aria-label="How to build your store" className="grid gap-3 @min-[520px]/workspace:grid-cols-2">
+            {([["ai", "Build with AI", "Give your products to ChatGPT, Claude, Gemini or Grok."], ["shopify", "Sell on Shopify", "Send your products to your Shopify store. Orders come to Octopus."]] as const).map(([id, name, text]) =>
+              <button key={id} type="button" aria-pressed={route === id} onClick={() => setRoute(id)}
+                className={"rounded-card border p-4 text-start " + (route === id ? "border-primary bg-[#edf4ff] ring-1 ring-primary" : "border-line bg-white")}>
+                <strong className="block text-[15px]">{name}</strong><span className="mt-1 block text-[13px] text-slate-600">{text}</span></button>)}
+          </div>
+          {route === "shopify" ? <ShopifyPanel products={review.live} countryLabel={countryLabel} flush={flush} /> :
           <Card title="Build your store with AI"><div className="flex flex-col gap-4">
             <Field label="Store name"><input className={INPUT} maxLength={60} value={draft.name} onChange={e => { setCopied(""); set({ name: e.target.value }); }} /></Field>
             <Field label="Message for your AI" hint="It has your products, prices and selling country. Your costs and margins are not in it.">
@@ -289,7 +299,8 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
             <div><p className="mb-2 text-[13px] font-semibold">Then paste it into your AI</p><div className="flex flex-wrap gap-2">
               {ASSISTANTS.map(([name, href]) => <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={secondary}>{name}</a>)}
             </div></div>
-          </div></Card>
+          </div></Card>}
+          </div>
         </div>)}
       </fieldset>
     </div>
