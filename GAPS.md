@@ -357,3 +357,14 @@ Still open: `store_orders.shipping_address` keys (not covered by §3c); the per-
 > `disputed`). The Wallet page labels it "Committed" and shows the sum as is. When the escrow path
 > goes, that sum should change too, or the number will silently include holds that no longer
 > belong to the wallet model.
+
+## Store builder (`/dropship/store-builder`) — live for merchants, no shoppers yet
+
+- Stores save through `ds_store_get`, `ds_store_save`, `ds_store_publish` and `ds_store_unpublish` (mother app migration
+  `20261224120000_dropship_stores.sql`, applied to staging and live on 24 Dec 2026).
+- **No public store page.** A published store is visible to the merchant's own team only.
+- **No checkout or orders.** The store's Checkout button is disabled. No payment provider or order handover is connected.
+- **The database cannot check delivery prices.** They come live from carriers, so publishing checks goods, handling and payment
+  fee there, and delivery in the browser only. Checkout must check delivery, stock and price again before taking money.
+- **Options are not selectable.** Colours and sizes in `variants` are untyped, so each product has one price and no choice.
+- Try it locally with `node qa/store-builder-local.cjs`.
