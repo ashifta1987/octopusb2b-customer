@@ -17,7 +17,8 @@ import {
   type ShipmentRow,
 } from "@/lib/types";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { refColumn } from "@/lib/record-ref";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   const { data, error } = await supabase
     .from("orders")
     .select(ORDER_COLUMNS+", quote_id, rfq_id, pool_id")
-    .eq("code", code)
+    .eq(refColumn(code, "code"), code)
     .limit(1)
     .returns<(OrderRow & {quote_id:string|null;rfq_id:string|null;pool_id:string|null})[]>();
 
@@ -60,6 +61,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
 
   const order = data?.[0];
   if (!order) notFound();
+  if (order.code !== code) redirect("/orders/" + encodeURIComponent(order.code));
 
   const [docs, shipments,history] = await Promise.all([
     documentRows(supabase,order.id),

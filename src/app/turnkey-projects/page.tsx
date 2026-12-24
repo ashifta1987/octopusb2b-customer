@@ -73,7 +73,7 @@ export default async function TurnkeyProjectsPage({searchParams}:{searchParams:P
 
   const list = projects.data ?? [];
   const stageBy = new Map((stages.data ?? []).map((s) => [s.code, s]));
-  const current = list.find(p=>p.id===sp.project) ?? (sp.project ? undefined : list[0]);
+  const current = list.find(p=>p.id===sp.project||p.code===sp.project) ?? (sp.project ? undefined : list[0]);
 
   let quote: ClientQuote | null = null;
   let lines: QuoteLine[] = [];
