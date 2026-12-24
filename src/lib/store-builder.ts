@@ -5,8 +5,8 @@
  * readyToDropship() drops anything that cannot ship now. A product ID that is not in that list (a sourcing product, or one
  * that has since sold out) is held back by reviewStore(), whatever the saved draft says.
  *
- * publicStore() copies safe fields only, for the preview and to spot unpublished changes. The published store itself is
- * built by the database (ds_store_publish), which checks every product again. Money is in US cents and percentages in basis points.
+ * The merchant's store itself is built elsewhere, by the AI they choose. aiBrief() writes what that AI needs: the saved products
+ * and selling prices, never a cost, fee or margin. Money is in US cents and percentages in basis points.
  */
 export type StoreProduct = {
   id: string; title: string; description: string; category: string; image: string | null;
@@ -16,13 +16,9 @@ export type Shipping = { cents: number; daysMin: number | null; daysMax: number 
 /** Cheapest live delivery price for one piece, by product. Missing = not known. */
 export type ShippingMap = ReadonlyMap<string, Shipping>;
 
-export const THEMES = {
-  rose: { label: "Rose", accent: "#ffbdd1", ink: "#3a0a1c" },
-  sea: { label: "Sea", accent: "#bfe6f7", ink: "#07304a" },
-  lime: { label: "Lime", accent: "#dcef8b", ink: "#263009" },
-  clay: { label: "Clay", accent: "#f4c6a3", ink: "#43200a" },
-} as const;
-export type Theme = keyof typeof THEMES;
+/** Kept in saved stores because the database asks for one. Merchants no longer choose it here. */
+const THEMES = ["rose", "sea", "lime", "clay"] as const;
+export type Theme = typeof THEMES[number];
 
 export type Draft = {
   productIds: string[];
@@ -34,11 +30,6 @@ export type Draft = {
   country: string;
 };
 export const EMPTY_DRAFT: Draft = { productIds: [], prices: {}, feeBp: 300, name: "", headline: "", theme: "sea", email: "", returns: "", country: "" };
-
-export type PublicStore = {
-  name: string; headline: string; theme: Theme; country: string; email: string | null; returns: string | null;
-  products: { id: string; title: string; description: string; category: string; image: string | null; minQty: number; priceCents: number }[];
-};
 
 export const MIN_MARGIN_BP = 1500;
 
@@ -55,6 +46,16 @@ export function readyToDropship(
 
 /** Delivered cost × 2.5, rounded up to end in .99. */
 export const suggestedPrice = (cost: number) => Math.ceil((cost * 2.5 + 1) / 100) * 100 - 1;
+
+/** Lowest price that keeps this margin after every cost and the payment fee. Null when the margin and fee leave nothing. */
+export function priceForMargin(cost: number, feeBp: number, marginBp: number): number | null {
+  const left = 10000 - feeBp - marginBp;
+  if (!(marginBp > 0) || left < 500) return null;
+  let price = Math.ceil((cost * 10000) / left);
+  // The fee is rounded up to a cent, so the exact answer can be a few cents short.
+  while ((price - cost - Math.ceil((price * feeBp) / 10000)) * 10000 < marginBp * price) price++;
+  return price;
+}
 
 export type Pricing = {
   state: "no_delivery" | "no_price" | "loss" | "low" | "ok";
@@ -79,16 +80,13 @@ const HELD = {
   no_price: "No selling price yet.",
   loss: "The price would lose money.",
 } as const;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
 export type Review = {
   live: StoreProduct[]; low: StoreProduct[];
   held: { id: string; title: string; reason: string }[];
-  blockers: string[];
 };
 export function reviewStore(products: StoreProduct[], draft: Draft, shipping: ShippingMap): Review {
   const byId = new Map(products.map(p => [p.id, p]));
-  const out: Review = { live: [], low: [], held: [], blockers: [] };
+  const out: Review = { live: [], low: [], held: [] };
   for (const id of new Set(draft.productIds)) {
     const p = byId.get(id);
     if (!p) { out.held.push({ id, title: "Product no longer listed", reason: "It is not available for dropshipping." }); continue; }
@@ -98,32 +96,44 @@ export function reviewStore(products: StoreProduct[], draft: Draft, shipping: Sh
       if (state === "low") out.low.push(p);
     } else out.held.push({ id, title: p.title, reason: HELD[state] });
   }
-  if (!out.live.length) out.blockers.push("Set a profitable selling price on at least one product.");
-  if (!/[\p{L}\p{N}]/u.test(draft.name)) out.blockers.push("Give your store a name.");
-  if (/octopus/i.test([draft.name, draft.headline, draft.returns].join(" "))) out.blockers.push("Remove the word Octopus from your store text. Shoppers see only your brand.");
-  if (draft.email.trim() && !EMAIL.test(draft.email.trim())) out.blockers.push("Check the support email address.");
   return out;
 }
 
-export function publicStore(live: StoreProduct[], draft: Draft, country: string): PublicStore {
-  return {
-    name: draft.name.trim(), headline: draft.headline.trim(), theme: draft.theme, country,
-    email: draft.email.trim() || null, returns: draft.returns.trim() || null,
-    products: live.map(p => ({
-      id: p.id, title: p.title, description: p.description, category: p.category, image: p.image, minQty: p.minQty, priceCents: draft.prices[p.id],
-    })),
-  };
-}
-export function publishStore(products: StoreProduct[], draft: Draft, shipping: ShippingMap, country: string, acceptLow: boolean):
-  { ok: true; store: PublicStore } | { ok: false; message: string } {
-  const review = reviewStore(products, draft, shipping);
-  if (review.blockers.length) return { ok: false, message: review.blockers[0] };
-  if (review.low.length && !acceptLow) return { ok: false, message: "Confirm the low-margin prices first." };
-  return { ok: true, store: publicStore(review.live, draft, country) };
+const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+/** The message the merchant gives to ChatGPT, Claude, Gemini or Grok. It holds what a shopper may see, and nothing else. */
+export function aiBrief(live: StoreProduct[], draft: Pick<Draft, "name" | "prices">, countryLabel: string): string {
+  const name = oneLine(draft.name);
+  return [
+    `Build me an online store${name ? ` called "${name}"` : ""}.`,
+    "",
+    `Sell only to: ${countryLabel}`,
+    "Currency: US dollars. The prices below are final and include delivery.",
+    "",
+    `Products (${live.length}). Use these products only, with these exact prices:`,
+    ...live.flatMap((p, i) => [
+      "",
+      `${i + 1}. ${oneLine(p.title)}`,
+      `   Price: US$${(draft.prices[p.id] / 100).toFixed(2)}`,
+      ...(p.minQty > 1 ? [`   Smallest order: ${p.minQty}`] : []),
+      ...(p.category ? [`   Category: ${oneLine(p.category)}`] : []),
+      ...(p.description ? [`   Description: ${oneLine(p.description)}`] : []),
+      ...(p.image ? [`   Photo: ${p.image}`] : []),
+      `   Product reference (keep it in the store's data, do not show it): ${p.id}`,
+    ]),
+    "",
+    "What the store needs:",
+    "- A home page, a page for each product, a cart, and delivery, returns and contact pages.",
+    "- A design that works well on phones.",
+    "- Do not invent reviews, discounts, stock numbers, delivery times or product details.",
+    "- Do not mention Octopus or any supplier anywhere on the store.",
+    "- Leave checkout off until I connect my own payment account.",
+    "",
+    `First ask me for ${name ? "" : "my store name, "}my style, contact email and returns policy. Show me a preview, and do not publish it until I say yes.`,
+  ].join("\n");
 }
 
 const text = (x: unknown, max: number) => (typeof x === "string" ? x.slice(0, max) : "");
-const isTheme = (x: unknown): x is Theme => typeof x === "string" && Object.hasOwn(THEMES, x);
+const isTheme = (x: unknown): x is Theme => THEMES.includes(x as Theme);
 
 /** The saved draft as the database returns it. Keep only values of the right shape. */
 export function readDraft(raw: unknown): Draft {
@@ -139,17 +149,6 @@ export function readDraft(raw: unknown): Draft {
     country: /^[A-Z]{2}$/.test(text(v.country, 3)) ? text(v.country, 2) : "",
   };
 }
-export function readStore(raw: unknown): PublicStore | null {
-  const v = raw as PublicStore | null;
-  return v && typeof v === "object" && typeof v.name === "string" && Array.isArray(v.products) && isTheme(v.theme) ? v : null;
-}
-/** Does the published store already say what the draft says? The database orders keys its own way and picks the photo. */
-export function sameStore(a: PublicStore, b: PublicStore) {
-  const flat = (s: PublicStore) => JSON.stringify([s.name, s.headline, s.theme, s.country, s.email, s.returns,
-    s.products.map(p => [p.id, p.title, p.description, p.category, p.minQty, p.priceCents])]);
-  return flat(a) === flat(b);
-}
-
 /** Refusals written for the merchant arrive as "CODE: sentence". Anything else stays private. */
 const SAID = /^(?:STORE_CHANGED|NO_PRODUCTS|INVALID_NAME|INVALID_EMAIL|TEXT_CHECK|NO_FEES|NOT_DROPSHIP|PRODUCT_TEXT|PRICE_TOO_LOW|DROPSHIP_PAUSED|ROLE_FORBIDDEN|FEATURE_OFF): (.+)$/;
 export const storeError = (message: string, fallback: string) => SAID.exec(message)?.[1] ?? fallback;

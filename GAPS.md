@@ -358,13 +358,13 @@ Still open: `store_orders.shipping_address` keys (not covered by §3c); the per-
 > goes, that sum should change too, or the number will silently include holds that no longer
 > belong to the wallet model.
 
-## Store builder (`/dropship/store-builder`) — live for merchants, no shoppers yet
+## Store builder (`/dropship/store-builder`)
 
-- Stores save through `ds_store_get`, `ds_store_save`, `ds_store_publish` and `ds_store_unpublish` (mother app migration
-  `20261224120000_dropship_stores.sql`, applied to staging and live on 24 Dec 2026).
-- **No public store page.** A published store is visible to the merchant's own team only.
-- **No checkout or orders.** The store's Checkout button is disabled. No payment provider or order handover is connected.
-- **The database cannot check delivery prices.** They come live from carriers, so publishing checks goods, handling and payment
-  fee there, and delivery in the browser only. Checkout must check delivery, stock and price again before taking money.
-- **Options are not selectable.** Colours and sizes in `variants` are untyped, so each product has one price and no choice.
+- Merchants choose dropshipping products and a selling country, set margin and price, save, then copy a message that ChatGPT, Claude,
+  Gemini or Grok builds their store from. The store lives wherever the merchant chooses. We do not host it.
+- Saving uses `ds_store_get` and `ds_store_save` (mother app migration `20261224120000_dropship_stores.sql`). `ds_store_publish` and
+  `ds_store_unpublish` still exist in the database, but this portal no longer calls them.
+- **The message is a copy.** Later price or stock changes do not reach the merchant's store.
+- **Orders do not come back.** A store built this way has no link to Octopus orders or tracking yet.
+- **Options are not included.** Colours and sizes in `variants` are untyped, so each product has one price and no choice.
 - Try it locally with `node qa/store-builder-local.cjs`.
