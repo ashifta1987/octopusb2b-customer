@@ -11,15 +11,16 @@ import { Photo } from "@/components/catalogue/Photo";
 import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
 import { cardTitle } from "@/lib/catalogue-copy";
 import { usd } from "@/lib/dropship";
-import { aiBrief, priceForMargin, priceProduct, reviewStore, type Draft, type Shipping, type ShippingMap, type StoreProduct } from "@/lib/store-builder";
+import { aiBrief, fillPrices, priceForMargin, priceProduct, reviewStore, type Draft, type Shipping, type ShippingMap, type StoreProduct } from "@/lib/store-builder";
 
-const STEPS = ["Choose products", "Set margin and price", "Build your store"];
+const STEPS = ["Choose products", "Build with AI"];
 const ASSISTANTS = [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"], ["Grok", "https://grok.com/"]];
 /** A margin the merchant typed, in basis points. NaN when it is not from 1 to 90%. */
 const marginOf = (s: string) => { const n = hundredths(s); return n >= 100 && n <= 9000 ? n : NaN; };
 const INPUT = "mt-1 min-h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-3 text-[15px]";
 const disabled = " disabled:cursor-not-allowed disabled:opacity-50";
 const primary = buttonClass.primary + " min-h-11" + disabled;
+const link = "min-h-11 text-start text-[13px] font-semibold text-[#275dab] underline underline-offset-4";
 const secondary = buttonClass.secondary + " min-h-11" + disabled;
 
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | false; children: React.ReactNode }) {
@@ -168,9 +169,9 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
   const [fee, setFee] = useState(String(draft.feeBp / 100));
   const [allMargin, setAllMargin] = useState("");
   const [applied, setApplied] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [showMessage, setShowMessage] = useState(false);
   const [route, setRoute] = useState<"ai" | "shopify">("ai");
   const setPrice = (id: string, cents: number | null) => {
     const prices = { ...draft.prices };
@@ -181,7 +182,7 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
   const review = reviewStore(products, draft, shipping);
   const brief = aiBrief(review.live, draft, countryLabel);
   const feeBad = !(hundredths(fee) >= 0 && hundredths(fee) <= 2000);
-  const goTo = (i: number) => { setStep(i); setProblem(""); setCopied(""); window.scrollTo({ top: 0 }); };
+  const goTo = (i: number) => { setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
   const allBad = allMargin.trim() !== "" && !marginOf(allMargin);
   const applyMargin = () => {
     const prices = { ...draft.prices };
@@ -192,21 +193,28 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
     }
     set({ prices }); setApplied(n => n + 1);
   };
-  const saveAndContinue = async () => {
-    setBusy(true);
-    const ok = !canEdit || await flush().catch(() => false);
-    setBusy(false);
-    if (ok) goTo(2); else setProblem("Your prices are not saved yet. Try again.");
-  };
+  // Products without a price get the suggested one, so the merchant can go straight to their AI.
+  useEffect(() => {
+    if (step !== 1 || checking || !canEdit) return;
+    const prices = fillPrices(products, draft, shipping);
+    if (prices) { set({ prices }); setApplied(n => n + 1); }
+  }, [step, checking]); // eslint-disable-line react-hooks/exhaustive-deps
   const copy = async () => {
-    try { await navigator.clipboard.writeText(brief); setCopied("Copied. Paste it into your AI."); }
-    catch { setCopied("Copying is blocked in this browser. Select the text and copy it."); }
+    try { await navigator.clipboard.writeText(brief); setCopied("Message copied. Paste it into your AI."); return true; }
+    catch { setShowMessage(true); setCopied("Copying is blocked in this browser. Select the message below and copy it."); return false; }
+  };
+  /** Copies first, because the browser refuses to copy once the new tab has the focus. */
+  const openAi = async (name: string, href: string) => {
+    if (!await copy()) return;
+    const tab = window.open(href, "_blank");
+    if (tab) tab.opener = null;
+    setCopied(tab ? "Message copied. Paste it into " + name + "." : "Message copied. Open " + name + " and paste it.");
   };
 
   return (
     <div data-testid="store-builder" className="mt-1 flex flex-col gap-4">
       <nav aria-label="Store builder steps">
-        <ol className="grid grid-cols-1 gap-1 rounded-card border border-line bg-white p-1 @min-[760px]/workspace:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-1 rounded-card border border-line bg-white p-1 @min-[520px]/workspace:grid-cols-2">
           {STEPS.map((label, i) => <li key={label}>
             <button type="button" aria-current={i === step ? "step" : undefined} onClick={() => goTo(i)}
               className={"flex min-h-12 w-full items-center gap-2.5 rounded-control px-3 text-start text-sm font-semibold " + (i === step ? "bg-navy text-white" : "text-[#44536B] hover:bg-blue-50")}>
@@ -215,7 +223,7 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
           </li>)}
         </ol>
       </nav>
-      <fieldset disabled={!canEdit || busy} className="flex min-w-0 flex-col gap-4">
+      <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 
       {step === 0 && <>
         <Card title="Where will you sell?">
@@ -226,7 +234,6 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
             limited: "Too many price checks. Wait a minute, then reload.", error: "Delivery prices are unavailable right now. Reload to try again.",
           }[phase]}</p>
         </Card>
-        <p className="text-[14px]"><strong>{products.length}</strong> {products.length === 1 ? "product" : "products"} available for dropshipping. Sourcing products are not included.</p>
         <div className="cc-drop-grid">
           {products.map(p => {
             const on = draft.productIds.includes(p.id);
@@ -238,10 +245,7 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
                 <span className="cc-category">{p.category || "Dropshipping"}</span>
                 <h3 title={p.title}>{cardTitle(p.title)}</h3>
                 <div className="grow" />
-                <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-t border-line pt-2.5 text-[13px] [&_dt]:text-slate-600">
-                  <dt>Product</dt><dd>{usd(p.goodsCents)}</dd>
-                  <dt>With delivery</dt><dd className="font-bold">{cost != null ? usd(cost) : checking ? "Checking…" : "Not known"}</dd>
-                </dl>
+                <p className="mt-3 border-t border-line pt-2.5 text-[13px] text-slate-600"><strong className="block text-[15px] text-heading">{cost != null ? usd(cost) : checking ? "Checking…" : "Not known"}</strong>Your cost with delivery</p>
                 {ship?.daysMin != null && ship.daysMax != null && <p className="mt-1 text-[12px] text-slate-600">{ship.daysMin}–{ship.daysMax} days</p>}
                 <button type="button" aria-pressed={on} aria-label={(on ? "Remove " : "Add ") + p.title} className={"mt-3 w-full " + (on ? secondary : primary)}
                   onClick={() => { set({ productIds: on ? draft.productIds.filter(x => x !== p.id) : [...draft.productIds, p.id] }); }}>{on ? "Remove" : "Add to my store"}</button>
@@ -249,59 +253,55 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
             </article>;
           })}
         </div>
-        <div><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Set margin and price ({chosen.length})</button></div>
+        <div><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Continue ({chosen.length})</button></div>
       </>}
 
-      {step === 1 && (!chosen.length
-        ? <Card title="No products yet"><p className="mb-3 text-sm">Add products first, then set their selling prices here.</p><button type="button" className={primary} onClick={() => goTo(0)}>Choose products</button></Card>
+      {step === 1 && (!draft.productIds.length
+        ? <Card title="No products yet"><p className="mb-3 text-sm">Add at least one product first.</p><button type="button" className={primary} onClick={() => goTo(0)}>Choose products</button></Card>
+        : checking ? <Card title="Checking live delivery prices…"><p role="status" className="text-sm">Your products appear here in a moment.</p></Card>
         : <>
-          <Card title="Margin and payment fee"><div className="grid max-w-[760px] gap-5 @min-[760px]/workspace:grid-cols-2">
-            <Field label="Fee your payment provider takes (%)" hint="3% is an estimate. Replace it with your provider's rate." error={feeBad && "Enter a fee from 0 to 20."}>
-              <input className={INPUT} inputMode="decimal" value={fee} aria-invalid={feeBad} onChange={e => { setFee(e.target.value); const n = hundredths(e.target.value); if (n >= 0 && n <= 2000) { set({ feeBp: n }); } }} />
-            </Field>
-            <div>
-              <Field label="Margin for all products (%)" hint="Your profit as a share of the selling price, after every cost." error={allBad && "Enter a margin from 1 to 90."}>
-                <input className={INPUT} inputMode="decimal" value={allMargin} aria-invalid={allBad} onChange={e => setAllMargin(e.target.value)} />
+          {review.live.length > 0 && <Card title={"Your products (" + review.live.length + ")"} id="saved-products">
+            <p className="text-sm">Selling to {countryLabel}. Prices include delivery.</p>
+            <ul className="divide-y divide-line">{review.live.map(p => <li key={p.id} className="flex items-center gap-3 py-3 text-sm">
+              <Thumb p={p} size="h-12 w-12" /><strong className="min-w-0 flex-1">{p.title}</strong>
+              <span className="shrink-0 text-end tabular-nums"><strong className="block">{usd(draft.prices[p.id])}</strong><span className="text-[13px] text-slate-600">You earn {usd(priceProduct(p, draft, shipping).profit!)}</span></span></li>)}</ul>
+            <p className="text-[13px] text-slate-600">What you earn is after product, delivery and a {draft.feeBp / 100}% payment fee.</p>
+          </Card>}
+          {review.held.length > 0 && <Card title={"Left out (" + review.held.length + ")"} id="left-out"><ul className="divide-y divide-line">{review.held.map(h => <li key={h.id} className="py-3 text-sm"><strong className="block">{h.title}</strong>{h.reason}</li>)}</ul></Card>}
+          {chosen.length > 0 && <div><button type="button" className={secondary} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Hide prices" : "Change prices"}</button></div>}
+          {editing && <>
+            <Card title="Margin and payment fee"><div className="grid max-w-[760px] gap-5 @min-[760px]/workspace:grid-cols-2">
+              <Field label="Fee your payment provider takes (%)" hint="3% is an estimate. Replace it with your provider's rate." error={feeBad && "Enter a fee from 0 to 20."}>
+                <input className={INPUT} inputMode="decimal" value={fee} aria-invalid={feeBad} onChange={e => { setFee(e.target.value); const n = hundredths(e.target.value); if (n >= 0 && n <= 2000) { set({ feeBp: n }); } }} />
               </Field>
-              <button type="button" className={"mt-2 " + secondary} disabled={checking || !marginOf(allMargin)} onClick={applyMargin}>Apply to all products</button>
+              <div>
+                <Field label="Margin for all products (%)" hint="Your profit as a share of the selling price, after every cost." error={allBad && "Enter a margin from 1 to 90."}>
+                  <input className={INPUT} inputMode="decimal" value={allMargin} aria-invalid={allBad} onChange={e => setAllMargin(e.target.value)} />
+                </Field>
+                <button type="button" className={"mt-2 " + secondary} disabled={!marginOf(allMargin)} onClick={applyMargin}>Apply to all products</button>
+              </div>
+            </div></Card>
+            {chosen.map(p => <PriceCard key={p.id + applied} p={p} draft={draft} shipping={shipping} checking={checking} countryLabel={countryLabel} set={c => setPrice(p.id, c)} />)}
+          </>}
+          {review.live.length > 0 && (route === "shopify" ? <ShopifyPanel products={review.live} countryLabel={countryLabel} flush={flush} /> :
+          <Card title="Build your store"><div className="flex flex-col gap-4">
+            <div className="max-w-[460px]"><Field label="Store name"><input className={INPUT} maxLength={60} value={draft.name} onChange={e => { setCopied(""); set({ name: e.target.value }); }} /></Field></div>
+            <div><p className="text-[15px] font-semibold">Choose your AI</p>
+              <p className="mb-3 mt-1 text-[13px] text-slate-600">We copy a message with your products and prices, then open the AI. Paste the message there and send it.</p>
+              <div className="grid max-w-[620px] grid-cols-2 gap-2 @min-[520px]/workspace:grid-cols-4">
+                {ASSISTANTS.map(([name, href]) => <button key={name} type="button" className={primary} onClick={() => void openAi(name, href)}>{name}</button>)}
+              </div>
+              <p role="status" className="mt-3 min-h-5 text-sm font-semibold">{copied}</p></div>
+            <div className="flex flex-wrap gap-x-5">
+              <button type="button" className={link} aria-expanded={showMessage} onClick={() => setShowMessage(!showMessage)}>{showMessage ? "Hide message" : "See the message"}</button>
+              <button type="button" className={link} onClick={() => void copy()}>Copy message only</button>
             </div>
-          </div></Card>
-          {chosen.map(p => <PriceCard key={p.id + applied} p={p} draft={draft} shipping={shipping} checking={checking} countryLabel={countryLabel} set={c => setPrice(p.id, c)} />)}
-          {problem && <p role="alert" className="rounded-card border border-red-300 bg-red-50 p-4 text-sm">{problem}</p>}
-          <div><button type="button" className={primary} disabled={checking || !review.live.length} onClick={() => void saveAndContinue()}>{busy ? "Saving…" : canEdit ? "Save and continue" : "Continue"}</button></div>
-        </>)}
-
-      {step === 2 && (!review.live.length
-        ? <Card title={checking ? "Checking live delivery prices…" : "No products are ready"}><p className="mb-3 text-sm">{checking ? "Your saved products appear here in a moment." : "Set a profitable price on at least one product first."}</p>{!checking && <button type="button" className={primary} onClick={() => goTo(1)}>Set margin and price</button>}</Card>
-        : <div className="grid items-start gap-4 @min-[860px]/workspace:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="flex flex-col gap-4">
-            <Card title={"Saved products (" + review.live.length + ")"} id="saved-products">
-              <p className="text-sm">Selling to {countryLabel}</p>
-              <ul className="divide-y divide-line">{review.live.map(p => <li key={p.id} className="flex items-center gap-3 py-3 text-sm">
-                <Thumb p={p} size="h-12 w-12" /><strong className="min-w-0 flex-1">{p.title}</strong><span className="shrink-0 tabular-nums">{usd(draft.prices[p.id])}</span></li>)}</ul>
-            </Card>
-            {review.held.length > 0 && <Card title={"Left out (" + review.held.length + ")"} id="left-out"><ul className="divide-y divide-line">{review.held.map(h => <li key={h.id} className="py-3 text-sm"><strong className="block">{h.title}</strong>{h.reason}</li>)}</ul></Card>}
-          </div>
-          <div className="flex min-w-0 flex-col gap-4">
-          <div role="group" aria-label="How to build your store" className="grid gap-3 @min-[520px]/workspace:grid-cols-2">
-            {([["ai", "Build with AI", "Give your products to ChatGPT, Claude, Gemini or Grok."], ["shopify", "Sell on Shopify", "Send your products to your Shopify store. Orders come to Octopus."]] as const).map(([id, name, text]) =>
-              <button key={id} type="button" aria-pressed={route === id} onClick={() => setRoute(id)}
-                className={"rounded-card border p-4 text-start " + (route === id ? "border-primary bg-[#edf4ff] ring-1 ring-primary" : "border-line bg-white")}>
-                <strong className="block text-[15px]">{name}</strong><span className="mt-1 block text-[13px] text-slate-600">{text}</span></button>)}
-          </div>
-          {route === "shopify" ? <ShopifyPanel products={review.live} countryLabel={countryLabel} flush={flush} /> :
-          <Card title="Build your store with AI"><div className="flex flex-col gap-4">
-            <Field label="Store name"><input className={INPUT} maxLength={60} value={draft.name} onChange={e => { setCopied(""); set({ name: e.target.value }); }} /></Field>
-            <Field label="Message for your AI" hint="It has your products, prices and selling country. Your costs and margins are not in it.">
+            {showMessage && <Field label="Message for your AI" hint="Your costs and margins are not in it.">
               <textarea readOnly rows={12} className={INPUT + " py-2 font-normal"} value={brief} onFocus={e => e.target.select()} />
-            </Field>
-            <div className="flex flex-wrap items-center gap-3"><button type="button" className={primary} onClick={() => void copy()}>Copy message</button><span role="status" className="text-sm">{copied}</span></div>
-            <div><p className="mb-2 text-[13px] font-semibold">Then paste it into your AI</p><div className="flex flex-wrap gap-2">
-              {ASSISTANTS.map(([name, href]) => <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={secondary}>{name}</a>)}
-            </div></div>
-          </div></Card>}
-          </div>
-        </div>)}
+            </Field>}
+          </div></Card>)}
+          {review.live.length > 0 && <div><button type="button" className={link} onClick={() => { setCopied(""); setRoute(route === "ai" ? "shopify" : "ai"); }}>{route === "ai" ? "Have a Shopify store? Send your products there" : "Build with AI instead"}</button></div>}
+        </>)}
       </fieldset>
     </div>
   );

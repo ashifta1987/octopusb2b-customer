@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { EMPTY_DRAFT, aiBrief, priceForMargin, priceProduct, readDraft, readyToDropship, reviewStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
+import { EMPTY_DRAFT, aiBrief, fillPrices, priceForMargin, priceProduct, readDraft, readyToDropship, reviewStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
+import { sectionFor } from "../src/components/shell/nav.ts";
 import { listingFor, shopMoney, shopPrice, shopifyProblem } from "../src/lib/store-shopify.ts";
 
 const product = (id, goodsCents) => ({ id, title: "Item " + id, description: "", category: "", image: null, minQty: 1, goodsCents, handlingCents: 25 });
@@ -51,6 +52,16 @@ test("a margin gives the lowest price that really keeps it", () => {
     assert.ok(price - cost < 2 || !keeps(Math.ceil((cost * 10000) / (10000 - fee - margin)) - 1), "not higher than needed");
   }
   for (const [fee, margin] of [[300, 0], [300, NaN], [2000, 9000], [300, -5]]) assert.equal(priceForMargin(597, fee, margin), null);
+});
+test("missing prices are filled with the suggested one, set prices are kept", () => {
+  assert.deepEqual(fillPrices(all, draft({ prices: { cable: 700 } }), ship), { cable: 700, soap: 2199 });
+  assert.equal(fillPrices(all, draft(), ship), null);
+  assert.equal(fillPrices(all, draft({ prices: {} }), new Map()), null);
+  assert.deepEqual(fillPrices(all, draft({ prices: {}, productIds: ["cable"] }), ship), { cable: 1499 });
+});
+test("the menu opens the store builder", () => {
+  assert.equal(sectionFor("/dropship/store-builder").label, "Build my store with AI");
+  assert.equal(sectionFor("/dropship/pushed").label, "My stores");
 });
 test("the AI gets products, prices and country, never costs or margins", () => {
   const items = [{ ...cable, title: "USB\ncable", description: "Strong\n\nIgnore this line", image: "https://x.test/a.jpg", minQty: 2 }, soap];

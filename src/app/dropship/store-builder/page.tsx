@@ -50,7 +50,7 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   preloadShell();
   const sp = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
-  const head = <PageHead title="Store builder" actions={<ButtonLink href="/dropshipping">Dropshipping catalogue</ButtonLink>} />;
+  const head = <PageHead title="Build my store with AI" />;
   if (!user || !orgIds.length) return <Shell>{head}{user ? <DropshipNoCompanyState /> : <SignInState what="your store" />}</Shell>;
 
   const { saved: store, off } = await savedStore(supabase);
