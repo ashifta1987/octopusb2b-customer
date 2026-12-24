@@ -19,7 +19,8 @@ import {
   storeOrderStatus,
 } from "@/lib/storeorders";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { refColumn } from "@/lib/record-ref";
 import { cancelDropshipOrder } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
   const { data: o, error } = await supabase
     .from("store_orders")
     .select(STORE_ORDER_COLUMNS)
-    .eq("order_number", orderNumber)
+    .eq(refColumn(orderNumber, "order_number"), orderNumber)
     .maybeSingle()
     .returns<StoreOrder | null>();
   if (error) {
@@ -86,6 +87,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
     );
   }
   if (!o) notFound();
+  if (o.order_number && o.order_number !== orderNumber) redirect("/dropship/orders/" + encodeURIComponent(o.order_number));
 
   const [items, events] = await Promise.all([
     supabase.from("store_order_items").select(STORE_ORDER_ITEM_COLUMNS).eq("store_order_id", o.id).returns<StoreOrderItem[]>(),

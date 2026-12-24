@@ -142,7 +142,7 @@ async function List({
         sent: r.created_at,
         status: st,
         who: st.who,
-        href: withParams("/quotes", { rfq: r.code }),
+        href: r.status === "quoted" ? withParams("/quotes", { rfq: r.code }) : "/requests/" + encodeURIComponent(r.code),
         cta: r.status === "quoted" ? "Review quote" : "Open",
       };
     }),
