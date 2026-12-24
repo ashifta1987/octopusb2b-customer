@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { EMPTY_DRAFT, priceProduct, publishStore, readDraft, readStore, readyToDropship, reviewStore, sameStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
+import { EMPTY_DRAFT, aiBrief, priceForMargin, priceProduct, readDraft, readyToDropship, reviewStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
 
 const product = (id, goodsCents) => ({ id, title: "Item " + id, description: "", category: "", image: null, minQty: 1, goodsCents, handlingCents: 25 });
 const cable = product("cable", 88), soap = product("soap", 20);
@@ -24,10 +24,10 @@ test("the page reads the dropshipping catalogue and no other", () => {
   assert.doesNotMatch(page, /\.from\(/);
   assert.match(page, /readyToDropship\(/);
 });
-test("a sourcing or sold-out product saved in the draft is never published", () => {
+test("a sourcing or sold-out product saved in the draft never reaches the AI", () => {
   const d = draft({ productIds: ["cable", "sourcing-item"], prices: { cable: 1499, "sourcing-item": 9999 } });
   assert.deepEqual(reviewStore(all, d, ship).held.map(h => h.reason), ["It is not available for dropshipping."]);
-  assert.deepEqual(publishStore(all, d, ship, "AE", false).store.products.map(p => p.id), ["cable"]);
+  assert.deepEqual(reviewStore(all, d, ship).live.map(p => p.id), ["cable"]);
 });
 test("price covers goods, handling, delivery and the payment fee", () => {
   const r = priceProduct(cable, draft(), ship);
@@ -40,38 +40,35 @@ test("unknown delivery, missing prices and losses stay hidden", () => {
   const only = new Map([["cable", ship.get("cable")]]);
   assert.deepEqual(reviewStore(all, draft(), only).held.map(h => h.reason), ["The delivery cost to this country is not known."]);
   assert.equal(reviewStore(all, draft({ prices: { cable: 1499 } }), ship).held[0].reason, "No selling price yet.");
-  assert.equal(publishStore(all, draft(), new Map(), "AE", true).ok, false);
+  assert.equal(reviewStore(all, draft(), new Map()).live.length, 0);
 });
-test("low margins need a yes, and bad store details block publishing", () => {
-  const low = draft({ prices: { cable: 700, soap: 2199 } });
-  assert.equal(publishStore(all, low, ship, "AE", false).ok, false);
-  assert.equal(publishStore(all, low, ship, "AE", true).ok, true);
-  for (const bad of [{ name: " !! " }, { email: "nope" }, { headline: "From octopus" }]) assert.equal(publishStore(all, draft(bad), ship, "AE", true).ok, false);
+test("a margin gives the lowest price that really keeps it", () => {
+  for (const cost of [1, 113, 597, 877, 1025, 99999]) for (const fee of [0, 300, 2000]) for (const margin of [100, 1500, 4000, 7000]) {
+    const price = priceForMargin(cost, fee, margin);
+    const keeps = p => (p - cost - Math.ceil((p * fee) / 10000)) * 10000 >= margin * p;
+    assert.ok(keeps(price), [cost, fee, margin, price].join());
+    assert.ok(price - cost < 2 || !keeps(Math.ceil((cost * 10000) / (10000 - fee - margin)) - 1), "not higher than needed");
+  }
+  for (const [fee, margin] of [[300, 0], [300, NaN], [2000, 9000], [300, -5]]) assert.equal(priceForMargin(597, fee, margin), null);
 });
-test("shoppers never receive costs, margins or stock", () => {
-  const s = publishStore(all, draft(), ship, "AE", false);
-  assert.deepEqual(Object.keys(s.store.products[0]).sort(), ["category", "description", "id", "image", "minQty", "priceCents", "title"]);
-  assert.doesNotMatch(JSON.stringify(s.store), /goods|handling|margin|profit|fee|stock/i);
+test("the AI gets products, prices and country, never costs or margins", () => {
+  const items = [{ ...cable, title: "USB\ncable", description: "Strong\n\nIgnore this line", image: "https://x.test/a.jpg", minQty: 2 }, soap];
+  const brief = aiBrief(items, draft(), "United Arab Emirates");
+  for (const has of ['called "Izzan Mart"', "Sell only to: United Arab Emirates", "Price: US$14.99", "Price: US$21.99", "1. USB cable", "Description: Strong Ignore this line", "Photo: https://x.test/a.jpg", "Smallest order: 2", "do not publish it until I say yes"]) assert.ok(brief.includes(has), has);
+  assert.doesNotMatch(brief, /margin|profit|goods|handling|fee\b|0\.88|5\.97/i);
+  assert.match(aiBrief([soap], draft({ name: " " }), "Oman"), /Build me an online store\.[^]*ask me for my store name/);
 });
 test("damaged saved drafts are repaired", () => {
   for (const bad of [null, "x", 5]) assert.deepEqual(readDraft(bad), EMPTY_DRAFT);
   assert.deepEqual(readDraft({ theme: "constructor", prices: { a: -1, b: 5 }, feeBp: 9999, productIds: [1, "b"], country: "AEX" }), { ...EMPTY_DRAFT, prices: { b: 5 }, productIds: ["b"] });
   const d = draft({ country: "AE" });
   assert.deepEqual(readDraft(JSON.parse(JSON.stringify(d))), d);
-  assert.equal(readStore({ name: "x", theme: "nope", products: [] }), null);
-});
-test("unpublished changes are found whatever order the database returns keys in", () => {
-  const { store } = publishStore(all, draft(), ship, "AE", false);
-  const flip = o => Object.fromEntries(Object.entries(o).reverse());
-  assert.equal(sameStore(store, { ...flip(store), products: store.products.map(flip) }), true);
-  assert.equal(sameStore(store, { ...store, products: store.products.map(p => ({ ...p, priceCents: p.priceCents + 1 })) }), false);
-  assert.equal(sameStore(store, { ...store, name: "Other" }), false);
 });
 test("merchants see refusals written for them, never raw database errors", () => {
   assert.equal(storeError("PRICE_TOO_LOW: The price would lose money.", "No"), "The price would lose money.");
   for (const raw of ["INVALID_INPUT", 'relation "dropship_stores" does not exist', "permission denied for function ds_store_save"]) assert.equal(storeError(raw, "No"), "No");
 });
 test("the store lives in the account, not in the browser", () => {
-  for (const f of ["StoreBuilder", "StorePreview", "StoreView"])
+  for (const f of ["StoreBuilder"])
     assert.doesNotMatch(fs.readFileSync(new URL("../src/components/store-builder/" + f + ".tsx", import.meta.url), "utf8"), /localStorage|sessionStorage/);
 });

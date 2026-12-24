@@ -6,21 +6,20 @@ import { type LiveItem } from "@/components/catalogue/LiveRates";
 import { productStock } from "@/components/catalogue/HqFacts";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
 import { StoreBuilder } from "@/components/store-builder/StoreBuilder";
-import { StorePreview } from "@/components/store-builder/StorePreview";
 import { PRODUCT_PAGE, productPage } from "@/lib/catalogue-page";
 import { type BrowserProduct } from "@/lib/customer-products";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, resolveDestination, scopedPostcode } from "@/lib/destination-memory";
 import { imageUrl, unitPriceCents } from "@/lib/dropship";
 import { samplePostcode } from "@/lib/sample-postcodes";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
-import { readDraft, readStore, readyToDropship, type StoreProduct } from "@/lib/store-builder";
+import { readDraft, readyToDropship, type StoreProduct } from "@/lib/store-builder";
 import { getViewer } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 
 const MAX_PAGES = 5;
 type Result = { rows: BrowserProduct[]; total: number; page: number };
-type Saved = { draft: unknown; revision: number; published: unknown; can_edit: boolean };
+type Saved = { draft: unknown; revision: number; can_edit: boolean };
 
 /** This company's saved store. The database picks the company from the session. */
 async function savedStore(supabase: { rpc: unknown }) {
@@ -57,10 +56,6 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   const { saved: store, off } = await savedStore(supabase);
   if (off) return <Shell>{head}<EmptyState title="Dropshipping is not switched on for your company." body="Contact support to switch it on, then build your store here." /></Shell>;
   if (!store) return <Shell>{head}<LoadFailed what="Your store" /></Shell>;
-  if (firstParam(sp.view) === "store") {
-    const published = readStore(store.published);
-    return <StorePreview store={published} countryLabel={published ? countryName(published.country) : ""} />;
-  }
   const draft = readDraft(store.draft);
 
   const rows = await dropshippingRows(supabase);
@@ -97,7 +92,7 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
       {head}
       {products.length === 0
         ? <EmptyState title="No products are ready for dropshipping." body="Products appear here when they are in stock and ready to ship." />
-        : <StoreBuilder key={user.id + [...orgIds].sort().join(".")} initial={{ draft: { ...draft, country: draft.country || country }, revision: store.revision, published: readStore(store.published), canEdit: store.can_edit }}
+        : <StoreBuilder key={user.id + [...orgIds].sort().join(".")} initial={{ draft: { ...draft, country: draft.country || country }, revision: store.revision, canEdit: store.can_edit }}
             memoryScope={memory} products={products} items={items} country={country} countryLabel={countryName(country)} postcode={saved} ratesKey={country + postcode} options={options} />}
     </Shell>
   );
