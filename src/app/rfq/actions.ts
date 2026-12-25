@@ -2,6 +2,7 @@
 
 import { estimateRequest } from "@/lib/sea-freight";
 import { quantity, priceCents } from "./numbers";
+import { draftTiming, neededBy } from "./timing";
 import { draftScope,readFields } from "./drafts";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -39,12 +40,18 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
       return { ok: false, field: "reference", message: "Use an HTTPS link without login details." };
     }
   }
-  const spec = [String(form.get("spec") ?? "").trim(), reference && `Reference: ${reference}`, form.get("sea_estimate")==="yes" && estimateRequest].filter(Boolean).join("\n");
+  // Pages opened before the timing choices existed send only a date.
+  const customDate = String(form.get("needed_by") ?? "").trim();
+  const timing = draftTiming(form.has("needed_timing") ? String(form.get("needed_timing")) : undefined, customDate);
+  const needed = neededBy(timing, customDate);
+  if ("error" in needed) return { ok: false, field: "needed_by", message: needed.error };
+  const spec = [String(form.get("spec") ?? "").trim(), reference && `Reference: ${reference}`, form.get("sea_estimate")==="yes" && estimateRequest,
+    // Catalogue requests carry the choice in their notes; custom ones store only a date.
+    !product && needed.text && timing !== "custom" && `Needed by: ${needed.text}`].filter(Boolean).join("\n");
   if (spec.length > 4000) return { ok: false, field: "spec", message: "Shorten the description so the reference and shipping request fit within 4,000 characters." };
   const country = String(form.get("country") ?? "").trim();
   const city = String(form.get("city") ?? "").trim();
   const incoterm = String(form.get("incoterm") ?? "").trim();
-  const neededBy = String(form.get("needed_by") ?? "").trim();
   const idem = String(form.get("idem") ?? "") || randomUUID();
 
   if (!product && !title) return { ok: false, message: "Say what you need.", field: "title" };
@@ -75,7 +82,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
   // The database commits the files and RFQ together, including any existing RFQ fee.
   const { error } = uploads.length
     ? await (supabase as unknown as {rpc(name:string,args:object):Promise<{error:{message:string}|null}>})
-        .rpc("customer_rfq_with_files",{p_form:{product,title,qty,country,city,incoterm,target:target||null,spec,neededBy,idem},p_files:uploads})
+        .rpc("customer_rfq_with_files",{p_form:{product,title,qty,country,city,incoterm,target:target||null,spec,neededBy:product ? needed.text : needed.date,idem},p_files:uploads})
     : product
     ? await rpc(supabase, "shop_submit_rfq", {
         p_product: product,
@@ -86,7 +93,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
         ...(incoterm ? { p_incoterm: incoterm } : {}),
         ...(target ? { p_target_price_cents: target } : {}),
         ...(spec ? { p_customisation: [spec] } : {}),
-        ...(neededBy ? { p_notes: `Needed by: ${neededBy}` } : {}),
+        ...(needed.text ? { p_notes: `Needed by: ${needed.text}` } : {}),
       })
     : await rpc(supabase, "submit_rfq", {
         p_title: title,
@@ -97,7 +104,7 @@ export async function sendRfq(_prev: ActionState, form: FormData): Promise<Actio
         ...(city ? { p_destination_city: city } : {}),
         ...(incoterm ? { p_incoterm: incoterm } : {}),
         ...(target ? { p_target_price_cents: target } : {}),
-        ...(neededBy ? { p_needed_by: neededBy } : {}),
+        ...(needed.date ? { p_needed_by: needed.date } : {}),
       });
 
   if (error) {
