@@ -12,6 +12,7 @@ module.exports = async (page, width, define) => {
     "@/lib/address-policy":"lib/address-policy.ts",
     "@/lib/postal-memory": "lib/postal-memory.ts",
     "./numbers": "app/rfq/numbers.ts",
+    "./timing": "app/rfq/timing.ts",
     "./projects": "app/turnkey-projects/new/projects.ts",
     "@/lib/sample-route": "lib/sample-route.ts",
     "@/lib/sample-quote-handoff": "lib/sample-quote-handoff.ts",
@@ -85,6 +86,13 @@ module.exports = async (page, width, define) => {
   assert(!await page.locator("#spec").isVisible());
   await page.locator("summary").filter({hasText:"Customisation"}).click();
   assert(await page.locator("#spec").isVisible());
+  const timing = page.locator("#needed_timing");
+  assert.equal(await page.locator("#needed_by").count(),0);
+  await timing.selectOption({label:"Custom date"});
+  assert.equal(await page.locator("#needed_by").evaluate(e=>e.required),true);
+  await fit("RFQ custom date");
+  await timing.selectOption({label:"Immediate"});
+  assert.equal(await page.locator("#needed_by").count(),0);
   await fit("RFQ");
   // This form is mounted locally with a stub action. No files leave the browser.
   const upload = page.locator("#rfq-files");
