@@ -7,7 +7,7 @@ registerHooks({resolve(specifier, context, nextResolve) {
   }
   return nextResolve(specifier, context);
 }});
-const { EMPTY_DRAFT } = await import("../src/lib/store-builder.ts");
+const { EMPTY_DRAFT, readyToDropship } = await import("../src/lib/store-builder.ts");
 const { prepareStore, canApply, previewStore, suggestedConcept, validateConcept } = await import("../src/lib/store-agent.ts");
 
 const id=(n)=>"10000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -86,4 +86,18 @@ test("manual user prices below requested margin are not kept",()=>{
   const r=prepareStore({...input,current:{...current,productIds:[id(1)],prices:{[id(1)]:500}}});
   assert.ok(r.draft.prices[id(1)]>500);
   assert.ok(r.lines[0].marginBp>=2500);
+});
+
+test("catalogue eligibility excludes extended and unknown inventory",()=>{
+  const ready={ready_to_ship:true,qc_passed:true};
+  assert.equal(readyToDropship({stock_status:"extended"},ready),false);
+  assert.equal(readyToDropship({stock_status:"in_stock"},undefined),false);
+  assert.equal(readyToDropship({stock_status:"low"},{ready_to_ship:true,qc_passed:false}),false);
+  assert.equal(readyToDropship({stock_status:"in_stock"},ready),true);
+});
+test("empty eligible catalogue creates no applicable proposal",()=>{
+  const proposal=prepareStore({...input,products:[],preferences:{...preferences,focus:""}});
+  assert.equal(canApply(proposal,proposal),false);
+  assert.deepEqual(proposal.draft.productIds,[]);
+  assert.equal(previewStore(proposal).checkoutEnabled,false);
 });
