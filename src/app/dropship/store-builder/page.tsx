@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_PAGES = 5;
 type Result = { rows: BrowserProduct[]; total: number; page: number };
-type Saved = { draft: unknown; revision: number; can_edit: boolean };
+type Saved = { draft: unknown; revision: number; can_edit: boolean; published?: unknown };
 
 /** This company's saved store. The database picks the company from the session. */
 async function savedStore(supabase: { rpc: unknown }) {
@@ -90,10 +90,11 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   return (
     <Shell>
       {head}
-      {products.length === 0
+      {products.length === 0 && !store.published
         ? <EmptyState title="No products are ready for dropshipping." body="Products appear here when they are in stock and ready to ship." />
         : <StoreBuilder key={user.id + [...orgIds].sort().join(".")} initial={{ draft: { ...draft, country: draft.country || country }, revision: store.revision, canEdit: store.can_edit }}
             memoryScope={memory} products={products} items={items} country={country} countryLabel={countryName(country)} postcode={saved} ratesKey={country + postcode} options={options} />}
     </Shell>
   );
 }
+
