@@ -9,6 +9,7 @@ import { LiveRatesProvider, RatesContext, type LiveItem } from "@/components/cat
 import { hundredths } from "@/components/catalogue/margin";
 import { Photo } from "@/components/catalogue/Photo";
 import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
+import { StoreAgentPanel } from "@/components/store-builder/StoreAgentPanel";
 import { cardTitle } from "@/lib/catalogue-copy";
 import { usd } from "@/lib/dropship";
 import { aiBrief, fillPrices, priceForMargin, priceProduct, reviewStore, type Draft, type Shipping, type ShippingMap, type StoreProduct } from "@/lib/store-builder";
@@ -234,6 +235,13 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
             limited: "Too many price checks. Wait a minute, then reload.", error: "Delivery prices are unavailable right now. Reload to try again.",
           }[phase]}</p>
         </Card>
+        <StoreAgentPanel draft={draft} products={products} shipping={shipping} phase={phase} country={country} countryLabel={countryLabel}
+          canEdit={canEdit} onApply={async next => {
+            set(next); setFee(String(next.feeBp / 100)); setApplied(n => n + 1);
+            const saved = await flush();
+            if (saved) goTo(1);
+            return saved;
+          }} />
         <div className="cc-drop-grid">
           {products.map(p => {
             const on = draft.productIds.includes(p.id);
