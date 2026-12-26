@@ -7,7 +7,7 @@ const str=(v:unknown,max:number)=>typeof v==="string"?v.slice(0,max):"";
 const email=(v:unknown)=>{const s=str(v,200);return /^[^\s@<>?&#%]+@[^\s@<>?&#%]+\.[^\s@<>?&#%]+$/.test(s)?s:"";};
 const image=(v:unknown):string|null=>{
   if(typeof v!=="string"||v.length>1500)return null;
-  try { const u=new URL(v);return u.protocol==="https:" && ["qrawnqpxvtjmgncxmffu.supabase.co","ydbxqrizjxpduqbgnwxg.supabase.co"].includes(u.hostname) && /^\/storage\/v1\/object\/public\//.test(u.pathname) && !u.username && !u.password && !u.search && !u.hash ?u.href:null; } catch {return null;}
+  try { const u=new URL(v);return u.protocol==="https:" && ["qrawnqpxvtjmgncxmffu.supabase.co","ydbxqrizjxpduqbgnwxg.supabase.co"].includes(u.hostname) && /^\/storage\/v1\/object\/public\/dropship-media\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|avif)$/.test(u.pathname) && !u.username && !u.password && !u.search && !u.hash ?u.href:null; } catch {return null;}
 };
 export function readHostedStore(value:unknown):HostedStore|null{
   if(!value||typeof value!=="object")return null;

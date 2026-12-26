@@ -4,7 +4,7 @@ import { currentKyc } from "@/lib/current-kyc";
 import { adminLink } from "@/lib/shopify-links";
 import { readDsChannels } from "@/lib/untyped";
 import { getViewer } from "@/lib/viewer";
-import { readDraft, storeError, type Draft } from "@/lib/store-builder";
+import { readDraft, selectedOffers, storeError, type Draft } from "@/lib/store-builder";
 import { listingFor, shopPrice, shopifyProblem } from "@/lib/store-shopify";
 
 type Failed = { ok: false; message: string; conflict: boolean };
@@ -49,6 +49,8 @@ async function shopifyStore(ids: string[]) {
   if (!adminUrl) return { review: { state: "other" } as ShopReview };
   if (currentKyc(company.data) !== "verified") return { review: { state: "unverified" } as ShopReview };
 
+  const picks = selectedOffers(saved.data.my_products);
+  if (ids.some(id => !picks.has(id))) return { review: { state: "failed" } as ShopReview };
   const draft = readDraft(saved.data.draft);
   const currency = String(pricing.data.currency ?? ""), exponent = Number(pricing.data.currency_exponent), rate = Number((pricing.data.fx as Obj | null)?.rate);
   if (!currency || !Number.isInteger(exponent) || !(rate > 0)) return { review: { state: "no-rate" } as ShopReview };
@@ -83,8 +85,6 @@ export async function sendToShopify(seen: { shop: string; currency: string; item
     return { ok: false, message: shopifyProblem(message) };
   };
 
-  const added = await db.rpc("ds_import_add", { p_product_ids: fresh.map(i => i.id) });
-  if (added.error) return refuse(added.error.message);
   const blocked: { id: string; reason: string }[] = [], ready: string[] = [];
   for (const { id, priceMinor } of fresh) {
     const state = await db.rpc("ds_listing_get", { p_product_id: id });

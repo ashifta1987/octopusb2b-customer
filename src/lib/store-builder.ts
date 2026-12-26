@@ -1,7 +1,7 @@
 /**
  * Store builder rules, as pure functions.
  *
- * Only products available for dropshipping can be used. The page reads the dropshipping catalogue and nothing else, and
+ * Only inventory-backed My Products offers intersected with the dropshipping catalogue are eligible. Then
  * readyToDropship() drops anything that cannot ship now. A product ID that is not in that list (a sourcing product, or one
  * that has since sold out) is held back by reviewStore(), whatever the saved draft says.
  *
@@ -12,6 +12,20 @@ export type StoreProduct = {
   id: string; title: string; description: string; category: string; image: string | null;
   minQty: number; goodsCents: number; handlingCents: number;
 };
+type Offer = {id:string; goods:number; title:string; description:string; image:string; minQty:number};
+/** Database-produced eligibility snapshot. A missing or obsolete feed never means all products. */
+export function selectedOffers(raw: unknown): Map<string,Offer> {
+  const result = new Map<string,Offer>();
+  if (!Array.isArray(raw)) return result;
+  for (const o of raw) {
+    if (!o || typeof o.id !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(o.id)
+      || typeof o.title !== "string" || !o.title.trim() || typeof o.description !== "string"
+      || !Number.isSafeInteger(o.goods) || o.goods <= 0 || o.minQty !== 1
+      || typeof o.image !== "string" || !/^https:\/\/(qrawnqpxvtjmgncxmffu|ydbxqrizjxpduqbgnwxg)\.supabase\.co\/storage\/v1\/object\/public\/dropship-media\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|avif)$/.test(o.image)) continue;
+    result.set(o.id, o);
+  }
+  return result;
+}
 export type Shipping = { cents: number; daysMin: number | null; daysMax: number | null };
 /** Cheapest live delivery price for one piece, by product. Missing = not known. */
 export type ShippingMap = ReadonlyMap<string, Shipping>;
@@ -64,8 +78,10 @@ export type Pricing = {
 };
 export function priceProduct(p: StoreProduct, draft: Pick<Draft, "prices" | "feeBp">, shipping: ShippingMap): Pricing {
   const ship = shipping.get(p.id);
-  const price = draft.prices[p.id] > 0 ? draft.prices[p.id] : null;
-  const cost = ship ? p.goodsCents + p.handlingCents + ship.cents : null;
+  const valid = (n:number) => Number.isSafeInteger(n) && n >= 0 && n <= 999999999;
+  const price = valid(draft.prices[p.id]) && draft.prices[p.id] > 0 ? draft.prices[p.id] : null;
+  const cost = ship && valid(ship.cents) && valid(p.goodsCents) && valid(p.handlingCents)
+    && valid(draft.feeBp) && draft.feeBp <= 2000 ? p.goodsCents + p.handlingCents + ship.cents : null;
   const base = { cost, suggested: cost == null ? null : suggestedPrice(cost), price, fee: null, profit: null, marginBp: null };
   if (cost == null) return { ...base, state: "no_delivery" };
   if (price == null) return { ...base, state: "no_price" };
@@ -91,6 +107,7 @@ const HELD = {
   no_delivery: "The delivery cost to this country is not known.",
   no_price: "No selling price yet.",
   loss: "The price would lose money.",
+  low: "The selling price must leave at least 15% after delivery and payment fees.",
 } as const;
 export type Review = {
   live: StoreProduct[]; low: StoreProduct[];
@@ -103,10 +120,11 @@ export function reviewStore(products: StoreProduct[], draft: Draft, shipping: Sh
     const p = byId.get(id);
     if (!p) { out.held.push({ id, title: "Product no longer listed", reason: "It is not available for dropshipping." }); continue; }
     const { state } = priceProduct(p, draft, shipping);
-    if (state === "ok" || state === "low") {
-      out.live.push(p);
+    if (state === "ok") out.live.push(p);
+    else {
       if (state === "low") out.low.push(p);
-    } else out.held.push({ id, title: p.title, reason: HELD[state] });
+      out.held.push({ id, title: p.title, reason: HELD[state] });
+    }
   }
   return out;
 }

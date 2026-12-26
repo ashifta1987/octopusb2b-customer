@@ -102,3 +102,35 @@ test("sending to Shopify changes only the price and stays a draft", () => {
   assert.deepEqual(listingFor({ ...state, listing_saved: false }, 1).variants.map(v => v.include), [true, true, true]);
   assert.doesNotMatch(shopifyProblem("TEXT_CHECK: DS-001924 AcmeFactory"), /DS-|Acme/);
 });
+
+test("My Products offer snapshot fails closed on removed products, other media and invalid costs", async () => {
+  const { selectedOffers } = await import("../src/lib/store-builder.ts");
+  const pick = { id:"652ac5a5-272d-48ec-be57-e8c40b98fa54", title:"Dish soap dispenser", goods:20, minQty:1,
+    description:"Press the top tray.", image:"https://qrawnqpxvtjmgncxmffu.supabase.co/storage/v1/object/public/dropship-media/d1fc1408-d835-4b8b-9e94-849fcf190b56.png" };
+  for (const invalid of [undefined, {}, [], [null], [{...pick,goods:-1}], [{...pick,minQty:5}],
+    [{...pick,image:pick.image.replace("dropship-media","product-media")}], [{...pick,image:pick.image+"?token=hidden"}]]) {
+    assert.equal(selectedOffers(invalid).size,0);
+  }
+  assert.deepEqual([...selectedOffers([pick,pick]).values()], [pick]);
+  const page = fs.readFileSync("src/app/dropship/store-builder/page.tsx","utf8");
+  assert.match(page,/selectedOffers\(store.my_products\)/);
+  assert.match(page,/picks.has\(r.product_id\)/);
+  assert.doesNotMatch(fs.readFileSync("src/app/dropship/store-builder/actions.ts","utf8"), /ds_import_add/);
+});
+
+test("low margin and invalid quotes are withheld from the store and the AI brief", () => {
+  const d = draft({prices:{cable:700,soap:2199}});
+  const r = reviewStore(all,d,ship);
+  assert.deepEqual(r.live.map(x=>x.id),["soap"]);
+  assert.deepEqual(r.held.map(x=>x.id),["cable"]);
+  assert.doesNotMatch(aiBrief(r.live,d,"UK"),/cable|7\.00/);
+  for (const cents of [-1,NaN,0.1,Infinity]) assert.equal(priceProduct(cable,d,new Map([["cable",{cents}]])).state,"no_delivery");
+});
+
+test("a sourcing item initiates a request only and the form passes the source ID",()=>{
+  const page = fs.readFileSync("src/app/dropship/new/page.tsx","utf8");
+  const action = fs.readFileSync("src/app/dropship/new/actions.ts","utf8");
+  assert.match(page,/name="source_id" value=\{productId\}/);
+  assert.match(action,/rpc\("ds_request_stock", \{ \.\.\.common, p_source: source \}/);
+  assert.doesNotMatch(action,/ds_import_add|publish_dropship_product|import_dropship_from_sourcing/);
+});
