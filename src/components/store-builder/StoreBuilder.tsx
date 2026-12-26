@@ -235,8 +235,13 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
             limited: "Too many price checks. Wait a minute, then reload.", error: "Delivery prices are unavailable right now. Reload to try again.",
           }[phase]}</p>
         </Card>
-        {process.env.NEXT_PUBLIC_PORTAL_ENV !== "production" && <StoreAgentPanel draft={draft} products={products} shipping={shipping} phase={phase} country={country} countryLabel={countryLabel}
-          canEdit={canEdit} onApply={next => { set(next); setFee(String(next.feeBp / 100)); goTo(1); }} />}
+        <StoreAgentPanel draft={draft} products={products} shipping={shipping} phase={phase} country={country} countryLabel={countryLabel}
+          canEdit={canEdit} onApply={async next => {
+            set(next); setFee(String(next.feeBp / 100)); setApplied(n => n + 1);
+            const saved = await flush();
+            if (saved) goTo(1);
+            return saved;
+          }} />
         <div className="cc-drop-grid">
           {products.map(p => {
             const on = draft.productIds.includes(p.id);
