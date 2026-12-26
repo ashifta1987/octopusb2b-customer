@@ -20,13 +20,14 @@ const styles: {value:Theme; label:string}[] = [
 type Props = {
   draft: Draft; products: StoreProduct[]; shipping: ShippingMap;
   phase: string; country: string; countryLabel: string; canEdit: boolean;
-  onApply: (draft: Draft) => void;
+  onApply: (draft: Draft) => Promise<boolean>;
 };
 
 export function StoreAgentPanel({ draft, products, shipping, phase, country, countryLabel, canEdit, onApply }: Props) {
   const [prefs, setPrefs] = useState<Preferences>({ name: draft.name, focus: "", count: 5, marginBp: 2500, theme: draft.theme });
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [message, setMessage] = useState("");
+  const [applying, setApplying] = useState(false);
   const categories = [...new Set(products.map(x => x.category.trim().replace(/\s+/g, " ")).filter(Boolean))].sort();
   const edit = (patch: Partial<Preferences>) => { setPrefs(p => ({...p,...patch})); setProposal(null); setMessage(""); };
   const compute = () => prepareStore({ products, shipping, phase, current: draft, country, preferences: prefs });
@@ -34,12 +35,18 @@ export function StoreAgentPanel({ draft, products, shipping, phase, country, cou
     setProposal(null); setMessage("");
     try { setProposal(compute()); } catch (e) { setMessage(e instanceof Error ? e.message : "Could not prepare your store."); }
   };
-  const apply = () => {
-    if (!canEdit || !proposal) return;
+  const apply = async () => {
+    if (!canEdit || !proposal || applying) return;
     try {
       if (!canApply(proposal, compute())) { setProposal(null); setMessage("Your draft or product quotes changed. Review a fresh proposal."); return; }
-      onApply(proposal.draft);
-    } catch { setProposal(null); setMessage("Fresh delivery quotes are required. Nothing was applied."); }
+    } catch { setProposal(null); setMessage("Fresh delivery quotes are required. Nothing was applied."); return; }
+    setApplying(true);
+    try {
+      const saved = await onApply(proposal.draft);
+      if (!saved) { setProposal(null); setMessage("The draft was not saved. Check the save status above before continuing."); }
+    } catch {
+      setProposal(null); setMessage("The draft save could not be verified. Check the save status above before continuing.");
+    } finally { setApplying(false); }
   };
   const preview = proposal && previewStore(proposal);
   return <Card title="Store Agent — guided pilot">
@@ -60,7 +67,7 @@ export function StoreAgentPanel({ draft, products, shipping, phase, country, cou
       <label className="text-sm font-semibold">Visual style
         <select className={input} value={prefs.theme} onChange={e=>edit({theme:e.target.value as Theme})}>{styles.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select>
       </label>
-      <div className="self-end"><button type="button" className={primary} disabled={!canEdit || phase!=="ready"} onClick={prepare}>Prepare store proposal</button></div>
+      <div className="self-end"><button type="button" className={primary} disabled={applying || !canEdit || phase!=="ready"} onClick={prepare}>Prepare store proposal</button></div>
     </div>
     {phase!=="ready" && <p className="mt-3 text-sm text-slate-600" role="status">Waiting for verified delivery quotes. Estimates and missing quotes cannot be used by this pilot.</p>}
     {message && <p role="alert" className="mt-3 text-sm text-red-800">{message}</p>}
@@ -84,7 +91,7 @@ export function StoreAgentPanel({ draft, products, shipping, phase, country, cou
         <ul className="mt-2 divide-y divide-line">{proposal.lines.map(p=><li key={p.id} className="flex justify-between gap-3 py-2"><span>{p.title}</span><span className="shrink-0 text-end tabular-nums"><strong>{usd(p.price)}</strong><br/><span className="text-slate-600">{(p.marginBp/100).toFixed(1)}% margin</span></span></li>)}</ul>
         {proposal.excluded.length>0 && <details className="mt-2"><summary>{proposal.excluded.length} products excluded</summary><ul className="mt-1">{proposal.excluded.map((p,i)=><li key={i}>{p.title}: {p.reason}</li>)}</ul></details>}
       </div>
-      <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={!proposal.lines.length || !canEdit || phase!=="ready"} onClick={apply}>Apply and save draft</button><button type="button" className={secondary} onClick={()=>setProposal(null)}>Discard proposal</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={applying || !proposal.lines.length || !canEdit || phase!=="ready"} onClick={apply}>{applying ? "Saving draft…" : "Apply and save draft"}</button><button type="button" className={secondary} disabled={applying} onClick={()=>setProposal(null)}>Discard proposal</button></div>
       <p className="text-xs text-slate-600">No website is published, no payment account is connected, and no order is placed. Existing Shopify draft workflow remains available.</p>
     </div>}
   </Card>;
