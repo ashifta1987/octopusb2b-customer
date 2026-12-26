@@ -13,9 +13,14 @@ function page(title:string, body:string,status=200){
   <title>OctopusB2B · ChatGPT</title><style>body{font:17px/1.55 system-ui;background:#eff3f8;color:#142c40;margin:7vh auto;max-width:32rem;padding:16px}
   main{padding:2rem;border-radius:18px;background:white}h1{font-size:1.55rem}button,a{font:inherit;display:inline-block;border:0;background:#10374a;color:white;padding:12px 16px;border-radius:8px;cursor:pointer;margin:6px 4px 0 0}
   button+button{background:#edf3f8;color:#142c40}</style><main><strong>OctopusB2B · My Products</strong><h1>${title}</h1>${body}</main></html>`,
-    {status,headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
+    // no-referrer on the form itself makes the browser send Origin: null.
+    // Send only the origin on the POST. Keep the callback redirect no-referrer.
+    {status,headers:{...headers,"Referrer-Policy":"strict-origin","Content-Type":"text/html; charset=utf-8"}});
 }
-const invalid=()=>page("Connection request expired","Start again in ChatGPT.",400);
+const invalid=(stage:"request"|"origin"|"form"|"binding"="request")=>{
+  console.warn("store-mcp consent rejected",stage);
+  return page("Connection request expired","Start again in ChatGPT.",400);
+};
 const digest=(url:string,nonce:string)=>createHash("sha256").update(url+"\n"+nonce).digest("hex");
 export async function GET(req:Request){
   if(!live(req))return new Response(null,{status:404});
@@ -36,11 +41,12 @@ export async function GET(req:Request){
     ${form}<button name="action" value="approve">Allow read-only access</button><button name="action" value="deny">Cancel</button></form>`);
 }
 export async function POST(req:Request){
-  if(!live(req)||req.headers.get("origin")!==issuer||req.headers.get("content-type")?.split(";")[0]!=="application/x-www-form-urlencoded")return invalid();
+  if(!live(req)||req.headers.get("origin")!==issuer)return invalid("origin");
+  if(req.headers.get("content-type")?.split(";")[0]!=="application/x-www-form-urlencoded")return invalid("form");
   const jar=await cookies();
   const form=new URLSearchParams(await req.text());
   const nonce=form.get("nonce")??"";
-  if(!/^[a-f0-9]{64}$/.test(nonce)||jar.get(key)?.value!==digest(req.url,nonce))return invalid();
+  if(!/^[a-f0-9]{64}$/.test(nonce)||jar.get(key)?.value!==digest(req.url,nonce))return invalid("binding");
   jar.set(key,"",{path:"/",secure:true,httpOnly:true,maxAge:0});
   const action=form.get("action"), url=new URL(req.url), p=url.searchParams;
   if(!url.search && action==="revoke")return (await consent("revoke"))?.revoked

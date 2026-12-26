@@ -18,6 +18,13 @@ async function respond(req:Request){
   let body:unknown;
   try{body=JSON.parse(raw);}catch{return json({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Parse error"}},400);}
   const message=reply(body,data);
+  // Only fixed operation names. Never log credentials, product data or arguments.
+  const op=body as {method?:unknown;params?:{name?:unknown}} | null;
+  if(op?.method==="tools/list") console.info("store-mcp discovery");
+  if(op?.method==="tools/call" && typeof op.params?.name==="string" && ["whoami","search_products","get_product","preview_store"].includes(op.params.name)){
+    console.info("store-mcp call",op.params.name, message && "result" in message &&
+      message.result && typeof message.result==="object" && "structuredContent" in message.result ? "ok" : "rejected");
+  }
   return message?json(message):new Response(null,{status:202});
 }
 export {respond as GET, respond as POST};
