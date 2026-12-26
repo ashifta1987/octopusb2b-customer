@@ -1,0 +1,61 @@
+"use server";
+
+import { getViewer } from "@/lib/viewer";
+import { appUrl } from "@/lib/hosts";
+import { validateConcept, draftKey, type StoreConcept } from "@/lib/store-agent";
+import { readDraft, storeError, type Draft, type Theme } from "@/lib/store-builder";
+import { validHandle } from "@/lib/hosted-store";
+
+type Obj = Record<string, unknown>;
+type Result = { ok: true; handle: string | null } | { ok: false; message: string };
+type Db = { rpc(name: string, args?: object): PromiseLike<{ data: Obj | null; error: {message: string} | null }> };
+const safeError = (message: string, fallback: string) => /^(?:KYC_REQUIRED|INVALID_INPUT): (.{1,200})$/.exec(message)?.[1] ?? storeError(message,fallback);
+
+export async function generateStoreConcept(input: {name:string;focus:string;country:string;theme:Theme}): Promise<{ok:true;concept:StoreConcept}|{ok:false;message:string}> {
+  const {supabase,user,orgIds} = await getViewer();
+  if (!user || orgIds.length !== 1) return {ok:false,message:"Sign in with your merchant account first."};
+  const {data} = await supabase.auth.getSession();
+  if (!data.session?.access_token || data.session.user.id !== user.id) return {ok:false,message:"Sign in again."};
+  try {
+    const response = await fetch(appUrl("hq","/api/v1/store-agent/concept"),{
+      method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
+      body:JSON.stringify(input),cache:"no-store",signal:AbortSignal.timeout(38000),
+    });
+    const body = await response.json();
+    if (!response.ok || body.source !== "openai") return {ok:false,message: typeof body.error === "string" ? body.error.slice(0,160) : "GPT is unavailable. Try the guided option."};
+    return {ok:true,concept:validateConcept(body.concept)};
+  } catch {
+    return {ok:false,message:"GPT is temporarily unavailable. Try the guided option."};
+  }
+}
+
+export async function hostedStoreStatus(): Promise<Result> {
+  const {supabase,user,orgIds} = await getViewer();
+  if (!user || orgIds.length !== 1) return {ok:false,message:"Sign in with your merchant account."};
+  const db = supabase as unknown as Db;
+  const {data,error} = await db.rpc("ds_hosted_store_status");
+  if (error || !data) return {ok:false,message:"Hosted storefronts are not available right now."};
+  return {ok:true,handle:validHandle(data.handle)?data.handle:null};
+}
+
+/** Exact saved revision must match the reviewed draft. Database rechecks merchant, KYC, stock and product text. */
+export async function publishHostedStore(reviewed: Draft): Promise<Result> {
+  const {supabase,user,orgIds} = await getViewer();
+  if (!user || orgIds.length !== 1) return {ok:false,message:"Sign in with your merchant account."};
+  const db = supabase as unknown as Db;
+  const saved = await db.rpc("ds_store_get");
+  if (saved.error || saved.data?.can_edit !== true) return {ok:false,message:"Store editing permission is required."};
+  const draft = readDraft(saved.data.draft);
+  if (!reviewed || draftKey(draft) !== draftKey(readDraft(reviewed))) return {ok:false,message:"Your saved draft changed. Review it again."};
+  if (!draft.productIds.length || draft.productIds.length > 20 || !draft.email || !draft.returns) return {ok:false,message:"Select 1 to 20 products and enter your contact and returns policy."};
+  const r = await db.rpc("ds_hosted_store_publish",{p_revision:saved.data.revision,p_products:draft.productIds});
+  if (r.error || !validHandle(r.data?.handle)) return {ok:false,message:safeError(r.error?.message??"","Your store could not be published. Check the review.")};
+  return {ok:true,handle:r.data!.handle as string};
+}
+
+export async function unpublishHostedStore(): Promise<Result> {
+  const {supabase,user,orgIds} = await getViewer();
+  if (!user || orgIds.length !== 1) return {ok:false,message:"Sign in with your merchant account."};
+  const r = await (supabase as unknown as Db).rpc("ds_store_unpublish");
+  return r.error ? {ok:false,message:safeError(r.error.message,"The storefront could not be unpublished.")} : {ok:true,handle:null};
+}

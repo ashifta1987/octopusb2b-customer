@@ -9,6 +9,7 @@ import { LiveRatesProvider, RatesContext, type LiveItem } from "@/components/cat
 import { hundredths } from "@/components/catalogue/margin";
 import { Photo } from "@/components/catalogue/Photo";
 import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
+import { HostedStorePanel } from "@/components/store-builder/HostedStorePanel";
 import { StoreAgentPanel } from "@/components/store-builder/StoreAgentPanel";
 import { cardTitle } from "@/lib/catalogue-copy";
 import { usd } from "@/lib/dropship";
@@ -310,6 +311,7 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
           </div></Card>)}
           {review.live.length > 0 && <div><button type="button" className={link} onClick={() => { setCopied(""); setRoute(route === "ai" ? "shopify" : "ai"); }}>{route === "ai" ? "Have a Shopify store? Send your products there" : "Build with AI instead"}</button></div>}
         </>)}
+      {step === 1 && route === "ai" && <HostedStorePanel draft={draft} set={set} flush={flush} review={review} phase={phase} canEdit={canEdit} />}
       </fieldset>
     </div>
   );

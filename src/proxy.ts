@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isHostedStorePath } from "@/lib/hosted-store";
 import { guestWebsite } from "@/lib/guest-website";
 import { destination } from "@/lib/account-security";
 import { checkoutReturn, isSampleCheckout } from "@/lib/sample-route";
@@ -16,6 +17,8 @@ import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
  * Verified factors require a second step before portal access. */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // Public merchant sites are read-only and use an anonymous database projection.
+  if (["GET","HEAD"].includes(request.method) && isHostedStorePath(pathname)) return NextResponse.next();
   if (request.method === "GET" || request.method === "HEAD") {
     const canonical=pathname.replace(/^\/products(?=\/|$)/,"/sourcing").replace(/^\/dropship-catalogue(?=\/|$)/,"/dropshipping");
     if(canonical!==pathname){
@@ -143,3 +146,4 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|shopify-guide\\.mp4$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };
+
