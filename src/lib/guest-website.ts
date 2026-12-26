@@ -1,4 +1,6 @@
-const website = "https://www.hostoctopus.com";
+const stagingHQ = "https://octopus-b2b-git-staging-dropship-6b10-sanford1.vercel.app";
+const website = process.env.VERCEL_ENV === "preview" && process.env.NEXT_PUBLIC_MOTHER_URL === stagingHQ
+  ? stagingHQ : "https://www.hostoctopus.com";
 export const guestHome = website + "/";
 const publicPages = new Set([
   "/auth", "/verify-account", "/account/invitations", "/integrations/shopify", "/integrations/shopify/start",
@@ -42,4 +44,15 @@ export function guestWebsite(path: string, params: URLSearchParams, method: stri
     if (/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(variant)) url.searchParams.set("variant",variant);
   }
   return url.href;
+}
+
+// Keep private preview routes in this deployment. Carry only the selected sourcing ID.
+export function previewSignIn(path: string, params: URLSearchParams, origin: string) {
+  if (!["/dropship/store-builder", "/dropship/new", "/dropship/pushed", "/dropship"].includes(path)) return null;
+  const login = new URL("/sign-in", origin);
+  const source = params.get("product") ?? "";
+  const keep = path === "/dropship/new" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(source);
+  login.searchParams.set("from", "website");
+  login.searchParams.set("next", keep ? path + "?product=" + source : path);
+  return login;
 }

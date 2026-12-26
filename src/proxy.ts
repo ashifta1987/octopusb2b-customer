@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isHostedStorePath } from "@/lib/hosted-store";
-import { guestWebsite } from "@/lib/guest-website";
+import { guestWebsite, previewSignIn } from "@/lib/guest-website";
 import { destination } from "@/lib/account-security";
 import { checkoutReturn, isSampleCheckout } from "@/lib/sample-route";
 import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
@@ -61,7 +61,8 @@ export async function proxy(request: NextRequest) {
   const query = request.nextUrl.searchParams;
   const guest = !user && guestWebsite(path, query, request.method);
   if (guest) {
-    const redirect = NextResponse.redirect(guest, 307);
+    const login = process.env.VERCEL_ENV === "preview" ? previewSignIn(path, query, request.url) : null;
+    const redirect = NextResponse.redirect(login ?? guest, 307);
     redirect.headers.set("Cache-Control", "private, no-store");
     redirect.headers.set("Referrer-Policy", "no-referrer");
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);

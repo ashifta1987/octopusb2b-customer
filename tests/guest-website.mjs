@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { verifiedSampleReturn } from "../src/lib/sample-route.ts";
-import { guestWebsite, guestHome } from "../src/lib/guest-website.ts";
+import { guestWebsite, guestHome, previewSignIn } from "../src/lib/guest-website.ts";
 
 function guest(path,method="GET") {
   const u=new URL(path,"https://app.octopusb2b.com");
@@ -34,4 +34,16 @@ test("verification resumes the selected sample without carrying delivery or pric
     "/orders?country=GB",safe.replace("qty=2","qty=6"),safe+"#redirect",null,[safe]]) {
     assert.equal(verifiedSampleReturn(path),null);
   }
+});
+
+test("private preview sign-in stays on the current app and keeps only a valid request product",()=>{
+  const origin="https://preview.example";
+  const id="652ac5a5-272d-48ec-be57-e8c40b98fa54";
+  const query=new URLSearchParams({product:id,next:"//other.example",secret:"discard"});
+  const url=previewSignIn("/dropship/new",query,origin);
+  assert.equal(url.origin,origin);
+  assert.equal(url.pathname,"/sign-in");
+  assert.equal(url.searchParams.get("next"),"/dropship/new?product="+id);
+  assert.equal(previewSignIn("/dropship/store-builder",query,origin).searchParams.get("next"),"/dropship/store-builder");
+  assert.equal(previewSignIn("/sign-in",query,origin),null);
 });

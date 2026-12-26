@@ -19,7 +19,7 @@ export function appOrigin(id: AppId, env: string | undefined = deployment): stri
   if (env === "production") return "https://" + HOSTS[id].production;
   const hq = process.env.NEXT_PUBLIC_MOTHER_URL?.replace(/\/+$/, "");
   const shopify = process.env.NEXT_PUBLIC_SHOPIFY_APP_URL?.replace(/\/+$/, "");
-  if (id === "hq" && hq === "https://staging.hostoctopus.com") return hq;
+  if (id === "hq" && (hq === "https://staging.hostoctopus.com" || hq === "https://octopus-b2b-git-staging-dropship-6b10-sanford1.vercel.app")) return hq;
   if (id === "shopify" && shopify === "https://octopus-dropship-staging.vercel.app") return shopify;
   return "https://" + HOSTS[id].staging;
 }
