@@ -58,7 +58,7 @@ export function StoreAgentPanel({ draft, products, shipping, phase, country, cou
   };
   const preview = proposal && previewStore(proposal);
   return <Card title="Store Agent">
-    <p className="mb-4 text-sm text-slate-600">Prepare a store from eligible dropshipping products and verified delivery quotes to {countryLabel}. GPT generates your brand concept; verified rules choose products and calculate prices. Review before saving.</p>
+    <p className="mb-4 text-sm text-slate-600">Build from the dropshipping items you selected in My Products. Prices include verified delivery to {countryLabel}. Review the proposed store before saving.</p>
     <div className="grid gap-4 @min-[760px]/workspace:grid-cols-2">
       <label className="text-sm font-semibold">Your brand name
         <input className={input} value={prefs.name} maxLength={60} placeholder="Or leave blank for a suggestion" onChange={e=>edit({name:e.target.value})}/>

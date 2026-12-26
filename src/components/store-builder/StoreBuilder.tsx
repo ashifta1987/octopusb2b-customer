@@ -137,7 +137,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   };
 
   // The prices belong to a country, so choosing another one is a change to the store.
-  useEffect(() => { if (latest.current.country !== country) set({ country }); }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (latest.current.country !== country) set({ country, prices: {} }); }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current || running.current) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);

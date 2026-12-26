@@ -9,17 +9,16 @@ import { StoreBuilder } from "@/components/store-builder/StoreBuilder";
 import { PRODUCT_PAGE, productPage } from "@/lib/catalogue-page";
 import { type BrowserProduct } from "@/lib/customer-products";
 import { COUNTRY_COOKIE, POSTCODE_COOKIE, resolveDestination, scopedPostcode } from "@/lib/destination-memory";
-import { imageUrl, unitPriceCents } from "@/lib/dropship";
 import { samplePostcode } from "@/lib/sample-postcodes";
 import { destinations, needsPostcode, productParcel, validPostcode } from "@/lib/shipping-parcel";
-import { readDraft, readyToDropship, type StoreProduct } from "@/lib/store-builder";
+import { readDraft, readyToDropship, selectedOffers, type StoreProduct } from "@/lib/store-builder";
 import { getViewer } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 
 const MAX_PAGES = 5;
 type Result = { rows: BrowserProduct[]; total: number; page: number };
-type Saved = { draft: unknown; revision: number; can_edit: boolean; published?: unknown };
+type Saved = { my_products: unknown; draft: unknown; revision: number; can_edit: boolean; published?: unknown };
 
 /** This company's saved store. The database picks the company from the session. */
 async function savedStore(supabase: { rpc: unknown }) {
@@ -50,7 +49,7 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   preloadShell();
   const sp = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
-  const head = <PageHead title="Build my store with AI" />;
+  const head = <PageHead title="Build my store with AI" actions={<ButtonLink href="/dropship/pushed?tab=import">My Products</ButtonLink>} />;
   if (!user || !orgIds.length) return <Shell>{head}{user ? <DropshipNoCompanyState /> : <SignInState what="your store" />}</Shell>;
 
   const { saved: store, off } = await savedStore(supabase);
@@ -58,7 +57,10 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   if (!store) return <Shell>{head}<LoadFailed what="Your store" /></Shell>;
   const draft = readDraft(store.draft);
 
-  const rows = await dropshippingRows(supabase);
+  if (!Array.isArray(store.my_products)) return <Shell>{head}<LoadFailed what="My Products" /></Shell>;
+  const picks = selectedOffers(store.my_products);
+  const catalogue = picks.size ? await dropshippingRows(supabase) : [];
+  const rows = catalogue?.filter(r => picks.has(r.product_id));
   if (!rows) return <Shell>{head}<LoadFailed what="The dropshipping catalogue" /></Shell>;
   const stock = await productStock(rows.filter(r => !r.only_for_you).map(r => r.product_id));
   const ready = rows.filter(r => readyToDropship(r, stock.get(r.product_id)));
@@ -72,11 +74,11 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   const products: StoreProduct[] = [];
   const items: LiveItem[] = [];
   for (const r of ready) {
-    const goods = r.goods_cents ?? unitPriceCents(r);
-    if (goods == null || r.processing_cents == null) continue; // No full cost, so it cannot be priced.
+    const offer = picks.get(r.product_id);
+    if (!offer || !r.images?.includes(offer.image) || r.processing_cents == null) continue;
     products.push({
-      id: r.product_id, title: r.title, description: r.description ?? "", category: r.category ?? "", image: imageUrl(r),
-      minQty: Math.max(1, r.min_order_qty ?? 1), goodsCents: goods, handlingCents: r.processing_cents,
+      id: r.product_id, title: offer.title, description: offer.description, category: r.category ?? "", image: offer.image,
+      minQty: offer.minQty, goodsCents: offer.goods, handlingCents: r.processing_cents,
     });
     const flags = (r.restricted_flags && typeof r.restricted_flags === "object" && !Array.isArray(r.restricted_flags) ? r.restricted_flags : {}) as Record<string, unknown>;
     const trial = productParcel({
@@ -91,7 +93,7 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
     <Shell>
       {head}
       {products.length === 0 && !store.published
-        ? <EmptyState title="No products are ready for dropshipping." body="Products appear here when they are in stock and ready to ship." />
+        ? <EmptyState title="No selected products are ready." body="Choose dropshipping products in My Products. Only single-unit listings with an approved photo and available warehouse stock appear here." />
         : <StoreBuilder key={user.id + [...orgIds].sort().join(".")} initial={{ draft: { ...draft, country: draft.country || country }, revision: store.revision, canEdit: store.can_edit }}
             memoryScope={memory} products={products} items={items} country={country} countryLabel={countryName(country)} postcode={saved} ratesKey={country + postcode} options={options} />}
     </Shell>

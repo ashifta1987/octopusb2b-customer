@@ -34,7 +34,7 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
 
   let product: { title: string; image_url: string | null; description: string | null } | null = null;
   if (UUID.test(productId)) {
-    const { data } = await supabase.from("products").select("title, image_url, description").eq("id", productId).maybeSingle().returns<{ title: string; image_url: string | null; description: string | null } | null>();
+    const { data } = await supabase.from("products").select("title, image_url, description").eq("id", productId).eq("status","live").is("archived_at",null).maybeSingle().returns<{ title: string; image_url: string | null; description: string | null } | null>();
     product = data;
   }
 
@@ -69,6 +69,7 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
         <Card>
           <ActionForm requireVerification action={requestDropship} submit="Send request">
             <input type="hidden" name="idem" value={randomUUID()} />
+            {product && <input type="hidden" name="source_id" value={productId} />}
             <fieldset>
               <legend className="mb-2 text-[14px] font-[650] text-heading">Which kind</legend>
               <p className="mb-2 text-[12px] text-[#6B7280]">
@@ -79,7 +80,7 @@ export default async function DropshipNewPage({ searchParams }: { searchParams: 
                   <input type="radio" name="kind" value="octopus" defaultChecked={!isPrivate} className="mt-1" />
                   <span>
                     <span className="font-semibold text-heading">Octopus stock</span>
-                    <span className="block text-[12px] text-[#6B7280]">We own it. No capital tied up; price per unit is higher.</span>
+                    <span className="block text-[12px] text-[#6B7280]">Ask Octopus to buy and receive stock. You can select it in My Products after a new dropshipping listing is approved.</span>
                   </span>
                 </label>
                 <label className="flex items-start gap-2 rounded-control border border-line p-3">

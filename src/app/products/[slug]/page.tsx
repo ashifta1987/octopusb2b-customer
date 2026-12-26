@@ -282,9 +282,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     sub: "Store your own stock in our warehouse.",
                   },
                   {
-                    title: "Dropshipping",
+                    title: "Request dropshipping",
                     href: `/dropship/new?product=${product.id}`,
-                    sub: "Sell from stock we hold in China.",
+                    sub: "Ask Octopus to buy and stock this item for a new dropshipping listing.",
                   },
                 ].map(({ title, href, sub }) => (
                   <Link key={href} href={href} className="block">
