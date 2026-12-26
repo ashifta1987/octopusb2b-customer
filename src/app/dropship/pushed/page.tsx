@@ -1,3 +1,4 @@
+import {builderRows,savedStore} from "@/lib/builder-catalogue";
 import {snapshot,retryPush,retryTarget} from "@/lib/channel-snapshot";
 import {adminLink} from "@/lib/shopify-links";
 import {readDsChannels} from "@/lib/untyped";
@@ -49,27 +50,44 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
   const tab = requested === "import" || requested === "linked" || requested === "pricing" ? requested : "issues";
   if (!user) redirect("/sign-in?next=" + encodeURIComponent(path + "?tab=" + tab));
   const imports=tab==="import";
-  const [listing,channels]=await Promise.all([tab==="issues"?snapshot(supabase):tab==="pricing"?rpc(supabase,"ds_pricing_get"):imports?rpc(supabase,"ds_import_list"):rpc(supabase,"ds_pushed_list"),
-    imports?rpc(supabase,"ds_channels_page"):null]);
+  const [listing,channels,builder]=await Promise.all([tab==="issues"?snapshot(supabase):tab==="pricing"?rpc(supabase,"ds_pricing_get"):imports?rpc(supabase,"ds_import_list"):rpc(supabase,"ds_pushed_list"),
+    imports?rpc(supabase,"ds_channels_page"):null, imports?savedStore(supabase).catch(()=>null):null]);
   const {data,error}=listing;
   const shops=channels&&!channels.error?readDsChannels(channels.data).connections.filter(c=>adminLink(c)):[];
   const shopUrl=shops.length===1?adminLink(shops[0]):null;
   const info=isObj(data)?data:{};
   const list=rows(tab==="issues"?info.issues:info.rows);
+  const selected=new Set(list.map(j=>str(j.product_id)).filter(Boolean));
+  const checked=imports&&builder?.saved&&!error&&selected.size
+    ? await builderRows(supabase,builder.saved,selected).catch(()=>null) : null;
+  const byProduct=new Map(checked?.map(item=>[item.row.product_id,item] as const));
   const rules=isObj(info.rules)?info.rules:null;
   const store=isObj(info.store)?str(info.store.shop_domain):"";
+  function builderInfo(id:string) {
+    const item=byProduct.get(id);
+    const stock=item?.stock;
+    const label=item?.status.label ?? (checked?"Unavailable in the current catalogue":"Status unavailable");
+    return <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <span className={item?.status.eligible?"rounded-md bg-emerald-50 px-3 py-2 text-emerald-900":"rounded-md bg-amber-50 px-3 py-2 text-amber-950"}>
+        <strong>AI Store Builder</strong> · {label}
+      </span>
+      {stock?.own_units!=null&&<span>{stock.own_units} available in warehouse</span>}
+      {stock&&<span>{stock.qc_passed===null?"QC pending verification":stock.qc_passed?"QC passed":"QC failed"}</span>}
+    </div>;
+  }
   return <Shell>
     <Link className="text-sm text-primary" href="/dropship">← My dropship store</Link>
-    <h1 className="my-3 text-xl font-bold text-heading">Store listings</h1>
+    <h1 className="my-3 text-xl font-bold text-heading">{imports?"My Products":"Store listings"}</h1>
     {info.limited === true && <p role="status" className="mb-3 rounded-md bg-blue-50 p-3 text-sm">Read-only review. Retry and per-store diagnostics are unavailable here.</p>}
     {store && <p className="mb-3 break-all text-sm">{store}</p>}
     <nav aria-label="Store listings" className="mb-4 flex flex-wrap gap-2">
-      {[["issues","Failed pushes"],["linked","Linked products"],["import","Import list"],["pricing","Pricing rules"]].map(([id,name])=><Link key={id} href={path+"?tab="+id} aria-current={id===tab?"page":undefined} className={"rounded-md border border-blue-300 px-4 py-2 text-sm font-semibold "+(id===tab?"bg-blue-900 text-white":"bg-white text-blue-900")}>{name}</Link>)}
+      {[["issues","Failed pushes"],["linked","Linked products"],["import","My Products"],["pricing","Pricing rules"]].map(([id,name])=><Link key={id} href={path+"?tab="+id} aria-current={id===tab?"page":undefined} className={"rounded-md border border-blue-300 px-4 py-2 text-sm font-semibold "+(id===tab?"bg-blue-900 text-white":"bg-white text-blue-900")}>{name}</Link>)}
       <Link href="/integrations" className="p-2 text-primary">Shopify</Link>
     </nav>
     {imports&&<section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4 text-sm">
-      <div className="min-w-0 grow basis-56"><h2 className="font-bold">Prepare your store listing</h2>
-        <p>Review variants and pricing, then confirm publication in Shopify. Choose Draft to keep a new product hidden.</p></div>
+      <div className="min-w-0 grow basis-56"><h2 className="font-bold">Selected dropshipping products</h2>
+        <p>AI Store Builder checks stock, photos and pricing separately from Shopify. Delivery and margin are checked for your selling country.</p></div>
+      <Link href="/dropship/store-builder" className="rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white">Build my store with AI</Link>
       <Link href="/dropshipping" className="underline">Find products</Link>
       {shopUrl&&(!store||store===shops[0].shop)?<a href={shopUrl} rel="noopener noreferrer" target="_blank" className="rounded-lg bg-navy px-4 py-3 text-white">Review in Shopify ↗</a>:<Link href="/integrations" className="underline">Check store connection</Link>}
     </section>}
@@ -79,7 +97,8 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     tab==="pricing" ? (rules?<Pricing data={info} rules={rules}/>:<p>Pricing settings unavailable.</p>) : !list.length?<p className="rounded border bg-white p-4">{tab==="issues"?"No unresolved failed pushes.":"No products in this list."}</p>:
     <div className="space-y-3">{tab==="issues" && <p className="text-sm text-slate-700">{list.length} listing {list.length===1?"issue":"issues"} across stores</p>}{list.map((j,i)=><article key={str(j.id)||i} className="rounded-md border border-blue-200 bg-white p-4">
       <h2 className="font-semibold text-heading">{str(j.title)||str(j.model_no)||"Product"}</h2>{str(j.shop)&&<p className="break-all text-sm">{str(j.shop)}</p>}
-      <p className="my-1 text-sm">{str(j.model_no)} · {str(j.status)||str(j.store_status)||(j.ready===true?"Ready":"Review needed")} {str(j.sync_state)}</p>
+      <p className="my-1 text-sm">{str(j.model_no)} · {imports?"Shopify listing · ":""}{str(j.status)||str(j.store_status)||(j.ready===true?"Ready":"Review needed")} {str(j.sync_state)}</p>
+      {imports&&builderInfo(str(j.product_id))}
       {imports&&<p className="my-2 text-sm">{Number(j.variants_included??0)} of {Number(j.variants_total??0)} variants selected · {j.linked===true?"Already linked":j.ready===true?"Ready for review":"Check the listing before publishing"}</p>}
       <p className="break-words text-sm text-red-800">{str(j.error_code)} {str(j.error_message)||str(j.sync_message)}</p>
       {Array.isArray(j.problems) && <p className="text-sm">{j.problems.map(p=>isObj(p)?str(p.message)||str(p.code):str(p)).filter(Boolean).join(" · ")}</p>}

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { EMPTY_DRAFT, aiBrief, fillPrices, priceForMargin, priceProduct, readDraft, readyToDropship, reviewStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
+import { EMPTY_DRAFT, builderStatus, aiBrief, fillPrices, priceForMargin, priceProduct, readDraft, readyToDropship, reviewStore, storeError, suggestedPrice } from "../src/lib/store-builder.ts";
 import { sectionFor } from "../src/components/shell/nav.ts";
 import { listingFor, shopMoney, shopPrice, shopifyProblem } from "../src/lib/store-shopify.ts";
 
@@ -21,10 +21,15 @@ test("only products that can be dropshipped now are offered", () => {
     assert.equal(readyToDropship({ stock_status: status }, s), false, status + JSON.stringify(s));
 });
 test("the page reads the dropshipping catalogue and no other", () => {
-  const page = fs.readFileSync(new URL("../src/app/dropship/store-builder/page.tsx", import.meta.url), "utf8");
+  const page = fs.readFileSync(new URL("../src/lib/builder-catalogue.ts", import.meta.url), "utf8");
   assert.deepEqual([...page.matchAll(/rpc\("([^"]+)"/g)].map(m => m[1]), ["ds_store_get", "customer_catalogue_v1"]);
   assert.doesNotMatch(page, /\.from\(/);
-  assert.match(page, /readyToDropship\(/);
+  assert.match(page, /builderStatus\(/);
+  for (const name of ["store-builder","pushed"]) {
+    const view=fs.readFileSync(new URL("../src/app/dropship/"+name+"/page.tsx",import.meta.url),"utf8");
+    assert.match(view,/builderRows\(supabase/);
+    assert.doesNotMatch(view,/\.from\(/);
+  }
 });
 test("a sourcing or sold-out product saved in the draft never reaches the AI", () => {
   const d = draft({ productIds: ["cable", "sourcing-item"], prices: { cable: 1499, "sourcing-item": 9999 } });
@@ -112,7 +117,7 @@ test("My Products offer snapshot fails closed on removed products, other media a
     assert.equal(selectedOffers(invalid).size,0);
   }
   assert.deepEqual([...selectedOffers([pick,pick]).values()], [pick]);
-  const page = fs.readFileSync("src/app/dropship/store-builder/page.tsx","utf8");
+  const page = fs.readFileSync("src/lib/builder-catalogue.ts","utf8");
   assert.match(page,/selectedOffers\(store.my_products\)/);
   assert.match(page,/picks.has\(r.product_id\)/);
   assert.doesNotMatch(fs.readFileSync("src/app/dropship/store-builder/actions.ts","utf8"), /ds_import_add/);
@@ -133,4 +138,22 @@ test("a sourcing item initiates a request only and the form passes the source ID
   assert.match(page,/name="source_id" value=\{productId\}/);
   assert.match(action,/rpc\("ds_request_stock", \{ \.\.\.common, p_source: source \}/);
   assert.doesNotMatch(action,/ds_import_add|publish_dropship_product|import_dropship_from_sourcing/);
+});
+
+test("My Products distinguishes available units, photo holds and QC from Shopify readiness",()=>{
+  const row={product_id:"cable",images:[],stock_status:"in_stock",processing_cents:25,min_order_qty:1};
+  const stock={ready_to_ship:true,own_units:50,qc_passed:null};
+  const offer={id:"cable",image:"approved.jpg",minQty:1,goods:88};
+  const held=builderStatus(row,stock,undefined);
+  assert.equal(held.eligible,false);
+  assert.match(held.label,/photo/);
+  const complete={...row,images:[offer.image]};
+  assert.equal(builderStatus(complete,stock,offer).eligible,true);
+  for(const [changed,updated,selected] of [
+    [complete,stock,undefined], [complete,stock,{...offer,id:"elsewhere"}],
+    [complete,stock,{...offer,image:"wrong.jpg"}], [complete,{...stock,qc_passed:false},offer],
+    [complete,{...stock,own_units:0},offer], [complete,undefined,offer],
+    [{...complete,min_order_qty:2},stock,offer], [{...complete,processing_cents:null},stock,offer],
+    [{...complete,stock_status:"out"},stock,offer],
+  ]) assert.equal(builderStatus(changed,updated,selected).eligible,false);
 });

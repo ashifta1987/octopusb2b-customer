@@ -58,6 +58,24 @@ export function readyToDropship(
   return !!stock && stock.ready_to_ship && stock.qc_passed !== false;
 }
 
+/** Product eligibility only. Market delivery and margin checks still run separately. */
+export function builderStatus(
+  row: { product_id: string; stock_status: string | null; only_for_you?: boolean | null; images: string[] | null; processing_cents: number | null; min_order_qty?: number | null },
+  stock: { ready_to_ship: boolean; qc_passed: boolean | null; own_units?: number | null } | undefined,
+  offer: Offer | undefined,
+) {
+  const hold = (label: string) => ({eligible:false,label});
+  if (stock?.qc_passed === false) return hold("Warehouse inspection failed");
+  if (!row.images?.length) return hold("Needs a separate dropshipping photo from HQ");
+  if (stock?.own_units === 0 || ["out","out_of_stock"].includes(row.stock_status ?? "")) return hold("Out of stock");
+  if ((row.min_order_qty ?? 1) > 1) return hold("Requires a single-unit listing");
+  if (!offer || offer.id !== row.product_id) return hold("Listing or selected variants need review");
+  if (!row.images.includes(offer.image)) return hold("Photo changed. Reload to check it again.");
+  if (!readyToDropship(row,stock)) return hold(stock ? "Not ready to ship" : "Stock check unavailable");
+  if (row.processing_cents == null) return hold("Handling fee unavailable");
+  return {eligible:true,label:"Eligible for preview"};
+}
+
 /** Delivered cost × 2.5, rounded up to end in .99. */
 export const suggestedPrice = (cost: number) => Math.ceil((cost * 2.5 + 1) / 100) * 100 - 1;
 
