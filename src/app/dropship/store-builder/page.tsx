@@ -1,3 +1,5 @@
+import { consent } from "@/lib/store-mcp-server";
+import { productId, sku } from "@/lib/store-mcp";
 import { cookies } from "next/headers";
 import { Shell, preloadShell } from "@/components/shell/Shell";
 import { PageHead } from "@/components/detail";
@@ -31,11 +33,16 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   const draft = readDraft(store.draft);
 
   if (!Array.isArray(store.my_products)) return <Shell>{head}<LoadFailed what="My Products" /></Shell>;
-  const rows = await builderRows(supabase,store);
+  const privatePreview = sp.mcp !== undefined;
+  if (privatePreview && (sp.mcp !== sku || process.env.VERCEL_ENV !== "production" ||
+      !store.can_edit || draft.country !== "GB" || (await consent("review"))?.product?.sku !== sku)) {
+    return <Shell>{head}<EmptyState title="Preview unavailable" body="Check your account, My Products and available stock." /></Shell>;
+  }
+  const rows = await builderRows(supabase,store,privatePreview ? new Set([productId]) : undefined);
   if (!rows) return <Shell>{head}<LoadFailed what="The dropshipping catalogue" /></Shell>;
 
   const jar = await cookies();
-  const country = resolveDestination({ param: firstParam(sp.country), cookie: draft.country || jar.get(COUNTRY_COOKIE)?.value, allowed: destinations }) ?? "GB";
+  const country = resolveDestination({ param: privatePreview ? "GB" : firstParam(sp.country), cookie: draft.country || jar.get(COUNTRY_COOKIE)?.value, allowed: destinations }) ?? "GB";
   const memory = orgIds.length === 1 ? user.id + ":" + orgIds[0] : "";
   const saved = scopedPostcode(jar.get(POSTCODE_COOKIE)?.value, memory, country);
   const postcode = saved && validPostcode(country, saved) ? saved : needsPostcode(country) ? samplePostcode(country)?.postcode ?? "" : "";
@@ -60,9 +67,9 @@ export default async function StoreBuilderPage({ searchParams }: { searchParams:
   return (
     <Shell>
       {head}
-      {products.length === 0 && !store.published
+      {products.length === 0 && (!store.published || privatePreview)
         ? <EmptyState title="No selected products are ready." body="Choose dropshipping products in My Products. Only single-unit listings with an approved photo and available warehouse stock appear here." />
-        : <StoreBuilder key={user.id + [...orgIds].sort().join(".")} initial={{ draft: { ...draft, country: draft.country || country }, revision: store.revision, canEdit: store.can_edit }}
+        : <StoreBuilder privatePreview={privatePreview} key={String(privatePreview) + user.id + [...orgIds].sort().join(".")} initial={{ draft: privatePreview ? { ...draft, productIds: [productId], prices: { [productId]: draft.prices[productId] }, email: "", returns: "" } : { ...draft, country: draft.country || country }, revision: store.revision, canEdit: store.can_edit }}
             memoryScope={memory} products={products} items={items} country={country} countryLabel={countryName(country)} postcode={saved} ratesKey={country + postcode} options={options} />}
     </Shell>
   );

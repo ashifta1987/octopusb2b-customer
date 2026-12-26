@@ -87,6 +87,7 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
 
 type SaveState = { state: "saved" | "saving" | "failed" | "conflict"; message?: string };
 type Props = {
+  privatePreview?: boolean;
   initial: { draft: Draft; revision: number; canEdit: boolean };
   memoryScope: string; products: StoreProduct[]; items: LiveItem[]; country: string; countryLabel: string; postcode: string; ratesKey: string; options: DestinationOption[];
 };
@@ -126,7 +127,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
     return running.current;
   };
   const set = (patch: Partial<Draft>) => {
-    if (!initial.canEdit) return;
+    if (rest.privatePreview || !initial.canEdit) return;
     latest.current = { ...latest.current, ...patch };
     dirty.current = true;
     setDraft(latest.current);
@@ -146,18 +147,18 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
 
   return (
     <LiveRatesProvider key={ratesKey} items={items}>
-      <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
+      {!rest.privatePreview && <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
         {!initial.canEdit ? "You can look at this store. Ask the account owner if you need to change it."
           : save.state === "saving" ? "Saving…" : save.state === "saved" ? (revision.current ? "Saved to your account." : "Your changes save to your account as you work.")
           : <><span className="text-red-700">{save.message}</span>
               <button type="button" className="min-h-11 font-semibold text-[#275dab] underline underline-offset-4" onClick={() => { if (save.state === "conflict") { dirty.current = false; location.reload(); } else void flush(); }}>{save.state === "conflict" ? "Reload" : "Try again"}</button></>}
-      </p>
+      </p>}
       <Steps {...rest} canEdit={initial.canEdit} draft={draft} set={set} flush={flush} />
     </LiveRatesProvider>
   );
 }
 
-function Steps({ draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
+function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
   draft: Draft; set: (patch: Partial<Draft>) => void; flush: () => Promise<boolean>; canEdit: boolean;
 }) {
   const { phase, results } = useContext(RatesContext);
@@ -213,6 +214,12 @@ function Steps({ draft, set, flush, canEdit, memoryScope, products, country, cou
     setCopied(tab ? "Message copied. Paste it into " + name + "." : "Message copied. Open " + name + " and paste it.");
   };
 
+  if (privatePreview) return <div className="mt-4 space-y-4">
+    <p>ChatGPT · Private preview only. Your saved store will stay unchanged.</p>
+    <StoreAgentPanel previewOnly draft={draft} products={products} shipping={shipping} phase={phase}
+      country={country} countryLabel={countryLabel} canEdit={canEdit} onApply={async () => false} />
+    <a className="underline" href="/api/store-mcp/authorize">Manage ChatGPT access</a>
+  </div>;
   return (
     <div data-testid="store-builder" className="mt-1 flex flex-col gap-4">
       <nav aria-label="Store builder steps">

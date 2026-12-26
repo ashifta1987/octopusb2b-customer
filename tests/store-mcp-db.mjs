@@ -1,0 +1,72 @@
+// Standalone in-memory integration test. Uses the same PGlite runner as customer-device-alerts.
+import {PGlite} from '@electric-sql/pglite';
+import {createHash,randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+const user=randomUUID(),org=randomUUID(),sid=randomUUID(),variant=randomUUID(),id="652ac5a5-272d-48ec-be57-e8c40b98fa54";
+await db.exec(`
+create role anon; create role authenticated;create schema auth;
+create table auth.users(id uuid primary key,deleted_at timestamptz,banned_until timestamptz);
+create table auth.sessions(id uuid,user_id uuid,not_after timestamptz,aal text);
+create table auth.mfa_factors(user_id uuid,status text);
+create table public.organizations(id uuid primary key,buyer_code text,kyc_status text,archived_at timestamptz,kyc_valid_until date);
+create table org_members(org_id uuid,user_id uuid,member_role text);
+create table user_roles(user_id uuid,role_code text);
+create table suppliers(user_id uuid);
+create table company_services(org_id uuid,service text,status text);
+create table dropship_products(id uuid,model_no text,stock_status text,source_type text,fulfilment_type text,division_id int,sourced_from_rfq_id uuid,visible_to_org_id uuid,status text,is_test boolean);
+create table dropship_stores(org_id uuid,draft jsonb);
+create table dropship_variants(id uuid,product_id uuid,model_no text,pool_kind text,private_owner_id uuid,stock_status text);
+create table dropship_import_list(org_id uuid,division_id int,product_id uuid,variant_id uuid);
+create table dropship_listings(id uuid,org_id uuid,product_id uuid);
+create table dropship_listing_variants(listing_id uuid,org_id uuid,variant_id uuid,include boolean);
+create function auth.uid() returns uuid language sql as $$select '${user}'::uuid$$;
+create function auth.jwt() returns jsonb language sql as $$select '{"session_id":"${sid}"}'::jsonb$$;
+create function my_org_ids() returns setof uuid language sql as $$select '${org}'::uuid$$;
+create function assert_dropship_new_activity() returns uuid language sql as $$select '${org}'::uuid$$;
+create function ds_team_role(uuid,uuid) returns text language sql as $$select 'owner'$$;
+create function user_is_staff(uuid) returns boolean language sql as $$select false$$;
+create function division_id_of(text) returns int language sql as $$select 1$$;
+create function ds_variant_sellable_qty(uuid) returns int language sql as $$select 5$$;
+create function ds_store_offer(uuid,uuid) returns jsonb language sql as $$select '{"minQty":1,"image":"https://qrawnqpxvtjmgncxmffu.supabase.co/storage/v1/object/public/dropship-media/test.png","goods":20,"title":"Dispenser"}'::jsonb$$;
+insert into auth.users(id) values('${user}');
+insert into auth.sessions values('${sid}','${user}',null,'aal1');
+insert into organizations values('${org}','BUYER-1123','verified',null,null);
+insert into org_members values('${org}','${user}','owner');
+insert into company_services values('${org}','dropship','on');
+insert into dropship_products values('${id}','DS-000056','in_stock','own_warehouse','fast_ship',1,null,null,'active',false);
+insert into dropship_stores values('${org}','{"country":"GB","productIds":["${id}"],"prices":{"${id}":2599}}');
+insert into dropship_variants values('${variant}','${id}','DS-000056-01','public',null,'in_stock');
+insert into dropship_import_list values('${org}',1,'${id}','${variant}');
+`);
+await db.exec(readFileSync('supabase/migrations/20261227000100_store_mcp_reader.sql','utf8'));
+const read=async (s,...args)=>(await db.query('select '+s+' as r',args)).rows[0].r;
+const verifier="a".repeat(50),challenge=createHash("sha256").update(verifier).digest("base64url");
+await db.exec('set role anon');
+await assert.rejects(read("store_mcp_consent('approve',$1)",challenge),/permission denied/);
+await assert.rejects(db.query('select * from store_mcp.grants'),/permission denied/);
+await db.exec('set role authenticated');
+const {code}=await read("store_mcp_consent('approve',$1)",challenge);
+await db.exec('set role anon');
+const exchange=v=>read("store_mcp_exchange($1,$2)",code,v);
+assert.equal(await exchange("b".repeat(50)),null);
+const token=await exchange(verifier);
+assert.equal(token.length,64);
+assert.equal(await exchange(verifier),null);
+assert.equal(await read('store_mcp_read($1)',code),null);
+const view=()=>read("store_mcp_read($1)",token);
+const data=await view();
+assert.equal(data.product.retail_cents,2599);
+assert.equal(data.product.sellable,5);
+assert(!('goods' in data.product));
+await db.exec('reset role');
+for(const sql of ["delete from dropship_import_list","update dropship_import_list set org_id=gen_random_uuid()","update dropship_import_list set variant_id=gen_random_uuid()","update dropship_products set sourced_from_rfq_id=gen_random_uuid()","update dropship_products set is_test=true","update dropship_variants set stock_status='out'","update dropship_stores set draft='{}'",`insert into dropship_listings values ('${variant}','${org}','${id}'); insert into dropship_listing_variants values ('${variant}','${org}','${variant}',false)`]){
+  await db.exec("begin;"+sql);assert.equal((await view()).product,null,sql);await db.exec("rollback");
+}
+for(const sql of ["delete from auth.sessions","update organizations set kyc_status='pending'","update organizations set buyer_code='other'","update company_services set status='paused'","update org_members set member_role='viewer'","update store_mcp.grants set expires=now()","insert into auth.mfa_factors select id,'verified' from auth.users"]){
+  await db.exec("begin;"+sql);assert.equal(await view(),null,sql);await db.exec("rollback");
+}
+await read("store_mcp_consent('revoke')");
+assert.equal(await view(),null);
+await db.close();

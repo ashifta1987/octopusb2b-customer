@@ -86,6 +86,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     </nav>
     {imports&&<section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4 text-sm">
       <div className="min-w-0 grow basis-56"><h2 className="font-bold">Selected dropshipping products</h2>
+        {process.env.VERCEL_ENV==="production" && <a className="underline" href="/api/store-mcp/authorize">Manage ChatGPT access</a>}
         <p>AI Store Builder checks stock, photos and pricing separately from Shopify. Delivery and margin are checked for your selling country.</p></div>
       <Link href="/dropship/store-builder" className="rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white">Build my store with AI</Link>
       <Link href="/dropshipping" className="underline">Find products</Link>

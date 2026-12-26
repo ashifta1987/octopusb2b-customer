@@ -19,13 +19,14 @@ const styles: {value:Theme; label:string}[] = [
 ];
 
 type Props = {
+  previewOnly?: boolean;
   draft: Draft; products: StoreProduct[]; shipping: ShippingMap;
   phase: string; country: string; countryLabel: string; canEdit: boolean;
   onApply: (draft: Draft) => Promise<boolean>;
 };
 
-export function StoreAgentPanel({ draft, products, shipping, phase, country, countryLabel, canEdit, onApply }: Props) {
-  const [prefs, setPrefs] = useState<Preferences>({ name: draft.name, focus: "", count: 5, marginBp: 2500, theme: draft.theme });
+export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase, country, countryLabel, canEdit, onApply }: Props) {
+  const [prefs, setPrefs] = useState<Preferences>({ name: draft.name, focus: previewOnly ? products[0]?.category ?? "" : "", count: previewOnly ? 1 : 5, marginBp: 2500, theme: draft.theme });
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [message, setMessage] = useState("");
   const [applying, setApplying] = useState(false);
@@ -44,7 +45,7 @@ export function StoreAgentPanel({ draft, products, shipping, phase, country, cou
     try { setProposal(compute()); } catch (e) { setMessage(e instanceof Error ? e.message : "Could not prepare your store."); }
   };
   const apply = async () => {
-    if (!canEdit || !proposal || applying) return;
+    if (previewOnly || !canEdit || !proposal || applying) return;
     try {
       if (!canApply(proposal, compute(proposal.source==="model-assisted"?proposal.concept:undefined))) { setProposal(null); setMessage("Your draft or product quotes changed. Review a fresh proposal."); return; }
     } catch { setProposal(null); setMessage("Fresh delivery quotes are required. Nothing was applied."); return; }
@@ -67,7 +68,7 @@ export function StoreAgentPanel({ draft, products, shipping, phase, country, cou
         <select className={input} value={prefs.focus} onChange={e=>edit({focus:e.target.value})}><option value="">All available categories</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select>
       </label>
       <label className="text-sm font-semibold">Number of products
-        <input className={input} type="number" min={1} max={20} value={prefs.count} onChange={e=>edit({count:Number(e.target.value)})}/>
+        <input disabled={previewOnly} className={input} type="number" min={1} max={20} value={prefs.count} onChange={e=>edit({count:Number(e.target.value)})}/>
       </label>
       <label className="text-sm font-semibold">Minimum margin (%)
         <input className={input} type="number" min={15} max={70} step={1} value={prefs.marginBp/100} onChange={e=>edit({marginBp:Math.round(Number(e.target.value)*100)})}/>
@@ -95,13 +96,13 @@ export function StoreAgentPanel({ draft, products, shipping, phase, country, cou
       </section>
       <div className="text-sm">
         <p className="text-xs text-slate-600">{proposal.source==="model-assisted"?"GPT-generated brand concept":"Rule-based store concept"}</p>
-        <h3 className="font-semibold">Review changes to your saved store draft</h3>
-        <p className="mt-1 text-slate-600">Proposes {proposal.lines.length} of {proposal.requestedCount} products. Applying replaces the selected products, selling prices, brand, headline and style; existing contact, returns and payment fee stay unchanged.</p>
+        <h3 className="font-semibold">{previewOnly ? "Private price review" : "Review changes to your saved store draft"}</h3>
+        <p className="mt-1 text-slate-600">Proposes {proposal.lines.length} of {proposal.requestedCount} products. {!previewOnly && "Applying replaces the selected products, selling prices, brand, headline and style; existing contact, returns and payment fee stay unchanged."}</p>
         <ul className="mt-2 divide-y divide-line">{proposal.lines.map(p=><li key={p.id} className="flex justify-between gap-3 py-2"><span>{p.title}</span><span className="shrink-0 text-end tabular-nums"><strong>{usd(p.price)}</strong><br/><span className="text-slate-600">{(p.marginBp/100).toFixed(1)}% margin</span></span></li>)}</ul>
         {proposal.excluded.length>0 && <details className="mt-2"><summary>{proposal.excluded.length} products excluded</summary><ul className="mt-1">{proposal.excluded.map((p,i)=><li key={i}>{p.title}: {p.reason}</li>)}</ul></details>}
       </div>
-      <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={generating || applying || !proposal.lines.length || !canEdit || phase!=="ready"} onClick={apply}>{applying ? "Saving draft…" : "Apply and save draft"}</button><button type="button" className={secondary} disabled={applying} onClick={()=>setProposal(null)}>Discard proposal</button></div>
-      <p className="text-xs text-slate-600">No website is published at this step. You can publish a hosted catalogue after reviewing the saved draft. Checkout remains off; Shopify draft workflow remains available.</p>
+      <div className="flex flex-wrap gap-2">{!previewOnly && <button type="button" className={primary} disabled={generating || applying || !proposal.lines.length || !canEdit || phase!=="ready"} onClick={apply}>{applying ? "Saving draft…" : "Apply and save draft"}</button>}<button type="button" className={secondary} disabled={applying} onClick={()=>setProposal(null)}>Discard proposal</button></div>
+      {!previewOnly && <p className="text-xs text-slate-600">No website is published at this step. You can publish a hosted catalogue after reviewing the saved draft. Checkout remains off; Shopify draft workflow remains available.</p>}
     </div>}
   </Card>;
 }
