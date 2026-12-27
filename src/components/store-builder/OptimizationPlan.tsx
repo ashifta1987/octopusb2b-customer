@@ -12,6 +12,7 @@ import {
   type Area,
   type Plan,
 } from "@/lib/store-optimization";
+import { OptimizationReview } from "./OptimizationReview";
 import css from "./OptimizationPlan.module.css";
 
 function Comparison({ stats }: { stats: Stats }) {
@@ -227,6 +228,19 @@ export function OptimizationPlan({
           </div>
         </div>
         <div className={css.actions}>
+          <OptimizationReview
+            title={product.title}
+            tactic={
+              area === "homepage"
+                ? (plan ?? picks).layout
+                : area === "product"
+                  ? (plan ?? picks).description
+                  : (plan ?? picks).channel
+            }
+            usage={usage}
+            check={check}
+            disabled={waiting}
+          />
           <button type="button" onClick={copy}>
             Copy experiment
           </button>
@@ -253,8 +267,8 @@ export function OptimizationPlan({
         )}
       </article>
       <p>
-        Review only. Nothing is saved, published or sent to a social channel.
-        Copy the brief before refreshing or changing the period.
+        Preview each change before approving a private save. Nothing publishes
+        or posts automatically.
       </p>
       <Comparison stats={stats} />
     </section>

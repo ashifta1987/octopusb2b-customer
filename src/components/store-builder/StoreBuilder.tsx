@@ -11,6 +11,7 @@ import { hundredths } from "@/components/catalogue/margin";
 import { Photo } from "@/components/catalogue/Photo";
 import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
 import { Studio } from "@/components/store-builder/Studio";
+import { OptimizationContext } from "./OptimizationContext";
 import { StoreInsights } from "@/components/store-builder/StoreInsights";
 import { HostedStorePanel } from "@/components/store-builder/HostedStorePanel";
 import { StoreAgentPanel } from "@/components/store-builder/StoreAgentPanel";
@@ -159,7 +160,20 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
       </p>}
       {!rest.privatePreview && initial.canEdit && revision.current>0 &&
         <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>{save.state==="saved"?"Design history · Compare & restore":"Save changes to view design history"}</a>}
-      <Steps {...rest} canEdit={initial.canEdit} draft={draft} set={set} flush={flush} />
+      <OptimizationContext.Provider value={{
+        scope:rest.memoryScope, revision:revision.current,
+        ready:!rest.privatePreview && initial.canEdit && save.state==="saved" && revision.current>0,
+        accept:(expected,next)=>{
+          if (dirty.current || running.current || stopped.current || revision.current!==expected) return false;
+          revision.current=expected+1;
+          latest.current=next;
+          setDraft(next);
+          setSave({state:"saved"});
+          return true;
+        }
+      }}>
+        <Steps {...rest} canEdit={initial.canEdit} draft={draft} set={set} flush={flush} />
+      </OptimizationContext.Provider>
     </LiveRatesProvider>
   );
 }
