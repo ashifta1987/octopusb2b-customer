@@ -147,3 +147,28 @@ export async function suggestPages(
       "Could not prepare page suggestions. Try again or write the pages manually.",
   };
 }
+
+export async function interpretMessage(
+  message: string,
+  current: string,
+): Promise<{ plan: unknown } | { error: string }> {
+  try {
+    if (
+      !plain(message, 360) ||
+      message.trim().length < 3 ||
+      !plain(current, 200)
+    )
+      throw Error();
+    const result = await editor(
+      JSON.stringify({ message, current }),
+      "application/json",
+    );
+    if (result.source === "openai" && result.plan) return { plan: result.plan };
+    return {
+      error:
+        result.error || "AI could not prepare this proposal. Try guided mode.",
+    };
+  } catch {
+    return { error: "The AI service is unavailable. Try guided mode." };
+  }
+}

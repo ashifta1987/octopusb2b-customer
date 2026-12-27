@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { StoreConversation } from "./StoreConversation";
 import { Card } from "@/components/detail";
 import { buttonClass } from "@/components/catalogue/parts";
 import { Photo } from "@/components/catalogue/Photo";
@@ -59,6 +60,7 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
   };
   const preview = proposal && previewStore(proposal);
   return <Card title="Store Agent">
+    {!previewOnly && <StoreConversation draft={draft} products={products} shipping={shipping} phase={phase} countryLabel={countryLabel} canEdit={canEdit&&!generating&&!applying} onApply={async next=>{setProposal(null);return onApply(next)}}/>}
     <p className="mb-4 text-sm text-slate-600">Build from the dropshipping items you selected in My Products. Prices include verified delivery to {countryLabel}. Review the proposed store before saving.</p>
     <div className="grid gap-4 @min-[760px]/workspace:grid-cols-2">
       <label className="text-sm font-semibold">Your brand name

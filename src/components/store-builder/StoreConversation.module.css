@@ -1,0 +1,186 @@
+.chat {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 22px;
+  border-radius: 16px;
+  border: 1px solid #cfddf1;
+  background: linear-gradient(145deg, #f1f6ff, white 56%);
+  padding: clamp(14px, 2vw, 24px);
+  color: #192f51;
+  overflow-wrap: anywhere;
+}
+.chat > header,
+.modes,
+.buttons,
+.examples {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chat > header {
+  justify-content: space-between;
+}
+.chat h3,
+.review h4 {
+  font-weight: 700;
+  font-size: 18px;
+}
+.chat > header > strong {
+  color: #195747;
+  background: #e0f4ec;
+  border-radius: 24px;
+  padding: 5px 11px;
+  font-size: 12px;
+}
+.chat > p,
+.chat > header p,
+.review > p,
+.chat details,
+.modes span {
+  font-size: 13px;
+  color: #405474;
+  line-height: 1.55;
+}
+.chat summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.chat button:not(:where(.viewport *)) {
+  border: 1px solid #ccdaed;
+  padding: 8px 13px;
+  min-height: 42px;
+  border-radius: 10px;
+  font-weight: 600;
+  background: white;
+  font-size: 14px;
+  cursor: pointer;
+  color: #193e73;
+}
+.chat button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.chat button:not(:where(.viewport *)):enabled:hover {
+  border-color: #285fad;
+}
+.chat .examples button {
+  min-height: 36px;
+  border-radius: 20px;
+  font-size: 12px;
+  padding: 5px 12px;
+}
+.chat .modes button[aria-pressed="true"] {
+  background: #dfeaff;
+  color: #184490;
+  border-color: #a4bee6;
+}
+.chat button.primary {
+  color: white;
+  background: #184fae;
+  border-color: #184fae;
+}
+.chat > textarea {
+  display: block;
+  background: white;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #b6c7e0;
+  font-size: 16px;
+  resize: vertical;
+}
+.thread {
+  border-top: 1px solid #dce5ef;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.thread > div {
+  display: grid;
+  gap: 8px;
+  margin-block: 10px;
+  font-size: 14px;
+}
+.thread > div > p,
+.thread > div > div {
+  max-width: 92%;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.thread > div > p {
+  background: #204580;
+  color: white;
+  justify-self: end;
+}
+.thread > div > div {
+  background: #ecf3fb;
+  justify-self: start;
+}
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border-top: 1px solid #d8e4f1;
+  padding-top: 14px;
+}
+.lines > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-block-end: 1px solid #dce6f2;
+  font-size: 14px;
+  padding-block: 10px;
+}
+.lines > div span:first-child {
+  flex: 1 1 240px;
+}
+.lines del {
+  color: #657790;
+  font-weight: 400;
+}
+.review > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.review > label input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #184fae;
+}
+.viewport {
+  max-height: 70dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dae3f0;
+  border-radius: 10px;
+}
+.chat .error {
+  padding: 10px;
+  border-radius: 8px;
+  background: #fff0eb;
+  color: #922f10;
+}
+@media (max-width: 480px) {
+  .modes span {
+    order: 4;
+    width: 100%;
+  }
+  .buttons > button {
+    flex: 1 1 auto;
+  }
+  .chat .examples button {
+    font-size: 12px;
+  }
+  .chat {
+    gap: 10px;
+  }
+}

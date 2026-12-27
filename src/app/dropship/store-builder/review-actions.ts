@@ -132,3 +132,57 @@ export async function shopperProducts(
     return { error: "Could not check stock. Please try again." };
   }
 }
+
+/** Recheck against merchant-scoped offers, including the initial selection before a first draft exists. */
+export async function checkStoreConversation(input: Draft, ids: string[]) {
+  try {
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 20 ||
+      new Set(ids).size !== ids.length
+    )
+      return null;
+    const { user, orgIds, supabase } = await getViewer();
+    if (!user || orgIds.length !== 1) return null;
+    const { saved, off } = await savedStore(supabase);
+    if (off || saved?.can_edit !== true) return null;
+    const draft = { ...readDraft(saved.draft) };
+    // A first-time builder resolves its market from the selected destination before the first save.
+    if (
+      !draft.country &&
+      !draft.productIds.length &&
+      /^[A-Z]{2}$/.test(input.country)
+    )
+      draft.country = input.country;
+    if (
+      draftKey(draft) !== draftKey(readDraft(input)) ||
+      (draft.productIds.length &&
+        JSON.stringify(ids) !== JSON.stringify(draft.productIds))
+    )
+      return null;
+    const rows = await builderRows(supabase, saved, new Set(ids));
+    const picks = selectedOffers(saved.my_products);
+    const checked = ids.map((id) => {
+      const row = rows?.find(
+        (x) => x.row.product_id === id && x.status.eligible,
+      )?.row;
+      const p = picks.get(id);
+      if (!row || !p || row.processing_cents == null) return null;
+      return {
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        category: row.category ?? "",
+        image: p.image,
+        minQty: p.minQty,
+        goodsCents: p.goods,
+        handlingCents: row.processing_cents,
+      };
+    });
+    if (checked.some((p) => !p)) return null;
+    return checked;
+  } catch {
+    return null;
+  }
+}

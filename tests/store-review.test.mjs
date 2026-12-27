@@ -304,3 +304,36 @@ test("launch review shows promotion text, layout and product without IDs", () =>
   );
   assert.ok(!JSON.stringify(edits).includes(id));
 });
+
+const { checkStoreConversation } =
+  await import("../src/app/dropship/store-builder/review-actions.ts");
+test("conversation rechecks saved order, edit rights, costs, stock and My Products", async () => {
+  globalThis.reviewFixture = {
+    can_edit: false,
+    draft,
+    my_products: [product, { ...product, id: other }],
+  };
+  globalThis.reviewRows = [
+    {
+      status: { eligible: true },
+      row: { product_id: id, processing_cents: 95 },
+    },
+  ];
+  assert.equal(await checkStoreConversation(draft, [id]), null);
+  globalThis.reviewFixture.can_edit = true;
+  assert.equal(await checkStoreConversation(draft, [other]), null);
+  assert.equal(
+    await checkStoreConversation({ ...draft, name: "Changed" }, [id]),
+    null,
+  );
+  assert.equal(await checkStoreConversation(draft, [id, id]), null);
+  assert.equal(
+    (await checkStoreConversation(draft, [id]))[0].handlingCents,
+    95,
+  );
+  globalThis.reviewRows[0].status.eligible = false;
+  assert.equal(await checkStoreConversation(draft, [id]), null);
+  globalThis.reviewRows[0].status.eligible = true;
+  globalThis.reviewFixture.my_products = [];
+  assert.equal(await checkStoreConversation(draft, [id]), null);
+});
