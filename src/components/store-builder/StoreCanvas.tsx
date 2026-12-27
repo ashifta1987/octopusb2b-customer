@@ -57,6 +57,8 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
     );
   const contact = handle ? <a href="#contact">Contact</a> : <button type="button" onClick={()=>contactArea.current?.scrollIntoView({block:"nearest"})}>Contact</button>;
   const groups=[...new Set(store.products.flatMap(p=>p.collections??[]))];
+  const promo=store.studio?.promo;
+  const featured=promo&&"slot" in promo?store.products.find(p=>p.index===promo.slot&&p.available&&p.image&&p.priceCents>0):undefined;
   const sections:Record<Block,ReactNode>=focus?{hero:null,banner:null,story:null,products:null,collections:null}:{
     hero: d.showHero && first && (
               <section className={css.hero}>
@@ -71,7 +73,18 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
                 </div>
               </section>
             ),
-    banner:store.studio?.banner&&<div className={css.banner}><img alt="" src={assetUrl(store.studio.banner,handle)}/></div>,
+    banner:<>
+      {promo&&featured&&<section className={css.promotion} aria-label="Featured product" data-style={promo.style}>
+        <div className={css.pitch}>
+          {promo.label&&<p className={css.label}>{promo.label}</p>}
+          <h2>{promo.heading}</h2>
+          <p className={css.promotedName}>{featured.title}</p>
+          <div>{link(featured.index,"View details ↗",css.promoLink)}<strong>{money(featured.priceCents)}</strong></div>
+        </div>
+        <div className={css.promoPhoto}>{photo(featured)}</div>
+      </section>}
+      {store.studio?.banner&&<div className={css.banner}><img alt="" src={assetUrl(store.studio.banner,handle)}/></div>}
+    </>,
     story:store.studio?.story&&<section className={css.story}><p>{store.studio.story}</p></section>,
     collections:groups.length>0&&<section className={css.groups}><h2>Collections</h2>
       {groups.map(group=><div key={group}><h3>{group}</h3><div className={css.groupRow}>

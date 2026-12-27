@@ -5,7 +5,7 @@ import {
   type HostedStore,
 } from "./hosted-store.ts";
 import { selectedOffers, type Draft, type Review } from "./store-builder.ts";
-import { assetUrl, blocks } from "./studio-content.ts";
+import { assetUrl, blocks, projectPromo } from "./studio-content.ts";
 import { themes } from "./store-design.ts";
 
 export function launchChecks(d: Draft, review: Review, phase: string) {
@@ -93,7 +93,15 @@ export function candidate(
     country: d.country,
     theme: d.theme,
     design: d.design,
-    studio: d.studio,
+    studio: d.studio
+      ? {
+          ...d.studio,
+          promo: projectPromo(
+            d.studio.promo,
+            d.productIds.map((id) => ({ id })),
+          ),
+        }
+      : undefined,
     products,
     checkoutEnabled: false,
   });
@@ -142,6 +150,12 @@ function fields(s: HostedStore, handle?: string) {
   }
   if (c?.logo) image("Logo", assetUrl(c.logo, handle));
   if (c?.banner) image("Banner", assetUrl(c.banner, handle));
+  if (c?.promo && "slot" in c.promo) {
+    add("Promotion style", c.promo.style);
+    add("Promotion label", c.promo.label);
+    add("Promotion headline", c.promo.heading);
+    add("Featured product", s.products[c.promo.slot - 1]?.title);
+  }
   add("Section order", (c?.order ?? blocks).join(" → "));
   add("Our story", c?.story);
   const menu = c?.pages?.filter((p) => p.enabled) ?? [];

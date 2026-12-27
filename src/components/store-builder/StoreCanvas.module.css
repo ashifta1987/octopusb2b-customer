@@ -477,3 +477,29 @@
  .nav{column-gap:12px}
  .canvas .logo{flex:1 1 38%}
 }
+
+.promotion{display:grid;grid-template-columns:1.18fr 1fr;align-items:center;gap:4cqw;padding:4cqw;margin-block:var(--space);border-radius:var(--curve);background:var(--accent);color:var(--contrast);overflow:hidden}
+.promotion>*{min-width:0}
+.promotion .pitch h2{font-size:clamp(26px,4.3cqw,72px);line-height:1.06;margin:0.34em 0}
+.promotion .promotedName{font-size:clamp(14px,1.3cqw,20px);max-width:46ch;line-height:1.45}
+.pitch>div{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:clamp(14px,2cqw,30px)}
+.canvas .promotion .promoLink{display:inline-flex;background:var(--contrast);color:var(--accent);padding:12px 18px;min-height:44px;align-items:center;font-size:15px;font-weight:600;border-radius:var(--curve)}
+.promoPhoto{background:white;border-radius:var(--curve);overflow:hidden}
+.promoPhoto img{display:block;object-fit:contain;width:100%;height:clamp(220px,28cqw,420px)}
+.promotion[data-style=editorial]{background:var(--tint);color:var(--ink);grid-template-columns:1fr 1.12fr;padding:2.6cqw;gap:5cqw}
+.promotion[data-style=editorial] .pitch{padding-right:3cqw}
+.promotion[data-style=editorial] .promoPhoto{order:-1}
+.canvas .promotion[data-style=editorial] .promoLink{background:var(--ink);color:var(--paper)}
+.promotion[data-style=ribbon]{grid-template-columns:1fr minmax(125px,17%);padding:2cqw 3cqw;gap:2cqw}
+.promotion[data-style=ribbon] .pitch h2{font-size:clamp(22px,2.6cqw,40px)}
+.promotion[data-style=ribbon] img{height:clamp(120px,14cqw,200px)}
+.promotion[data-style=ribbon] .pitch>div{margin-top:12px}
+@container(max-width:600px){
+ .canvas .promotion[data-style]{grid-template-columns:1fr;padding:5cqw;gap:5cqw}
+ .promotion .promoPhoto{order:-1}
+ .canvas .promotion[data-style=ribbon]{grid-template-columns:minmax(0,1fr) 24%;gap:3cqw;padding:4cqw}
+ .promotion[data-style=ribbon] .promoPhoto{order:1}
+ .promotion[data-style=ribbon] .pitch>div{gap:9px}
+ .promotion[data-style=ribbon] .promoLink{padding:9px;font-size:13px}
+ .promotion[data-style=ribbon] img{height:24cqw}
+}

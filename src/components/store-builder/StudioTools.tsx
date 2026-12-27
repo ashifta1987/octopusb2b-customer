@@ -31,7 +31,7 @@ type Props = {
 };
 const labels: Record<Block, string> = {
   hero: "Hero",
-  banner: "Banner",
+  banner: "Banner & promotion",
   story: "Our story",
   collections: "Collections",
   products: "Product grid",
@@ -122,7 +122,7 @@ function Pages(props: Props) {
   const [over, setOver] = useState<Block | null>(null);
   const enabled: Record<Block, boolean> = {
     hero,
-    banner: !!v.banner,
+    banner: !!v.banner||!!v.promo,
     story: !!v.story.trim(),
     collections: v.groups.some((g) => g.ids.length > 0),
     products: true,

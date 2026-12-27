@@ -2,8 +2,9 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { WebsitePages } from "./WebsitePages";
 import { readPages,type Slug } from "@/lib/store-pages";
+import { Promotion } from "./Promotion";
 import { StudioTools } from "./StudioTools";
-import {freshContent,readStudio,type StudioContent} from "@/lib/studio-content";
+import {projectPromo,freshContent,readStudio,type StudioContent} from "@/lib/studio-content";
 import { ShopperPreview } from "./ShopperPreview";
 import { StoreCanvas } from "./StoreCanvas";
 import {
@@ -31,7 +32,7 @@ type Props = {
   apply: (next: Partial<Draft>) => Promise<boolean>;
 };
 const moodOptions = [...new Set(themes.map((t) => t.mood))];
-const controls = ["Themes", "Customize", "Ask AI","Content","Products","Pages","History"] as const;
+const controls = ["Themes", "Customize", "Ask AI","Promote","Content","Products","Pages","History"] as const;
 const initial = (draft: Draft): Changes => ({
   name: draft.name,
   headline: draft.headline,
@@ -56,12 +57,12 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
   const [mobile, setMobile] = useState(false),
     [detail, setDetail] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
-  const [pending, setPending] = useState<{look:Look;before:boolean} | null>(null);
+  const [pending, setPending] = useState<{look:Look;before:boolean;studio?:StudioContent} | null>(null);
   const [busy, setBusy] = useState<"ai" | "save" | "tools" | null>(null),
     [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const { now, past, future } = history;
-  const active = pending ? { ...now, design: pending.look.design, headline: pending.look.headline } : now;
+  const active = pending ? { ...now, studio:pending.studio??now.studio, design: pending.look.design, headline: pending.look.headline } : now;
   const d = active.design,
     t = themes.find((t) => t.id === d.preset)!;
   const items: (HostedItem & {id:string})[] = draft.productIds
@@ -85,6 +86,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     .map((p, i) => ({ ...p, index: i + 1 }));
   const store: HostedStore & { design: Design; studio:StudioContent } = {
     ...active,
+    studio:{...active.studio,promo:projectPromo(active.studio.promo,items)},
     theme: draft.theme,
     name: active.name.trim() || "Your store",
     country: draft.country,
@@ -248,7 +250,15 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                   <WebsitePages visible={tab==="Pages"} pages={now.studio.pages} show={showPage} lock={on=>setBusy(on?"tools":null)} change={pages=>edit({studio:{...now.studio,pages}})}/>
                 </fieldset>
                 <fieldset key={tab} hidden={tab==="Pages"} disabled={!!busy} className={css.scroll}>
-                  {tab==="Pages"?null:tab==="Content"||tab==="Products"||tab==="History" ?
+                  {tab==="Pages"?null:tab==="Promote"?
+                    <Promotion now={now} draft={draft} items={items} ready={previewReady}
+                      lock={on=>setBusy(on?"tools":null)}
+                      preview={(change,before)=>{
+                        view(0);
+                        setPending(change?{look:{design:change.design,headline:now.headline},studio:change.studio,before}:null);
+                      }}
+                      apply={change=>{edit(change);view(0);setTab("Content");}}
+                    />:tab==="Content"||tab==="Products"||tab==="History" ?
                     <StudioTools tab={tab} value={now.studio} hero={d.showHero} name={now.name} headline={now.headline} restored={now.restored}
                       items={items.map(({id,title})=>({id,title,description:products.find(p=>p.id===id)?.description??""}))}
                       view={view} lock={on=>setBusy(on?"tools":null)}
@@ -492,7 +502,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                 </div>
                 <div ref={scroll} className={css.viewport}>
                   <div className={css.browser} data-mobile={mobile}>
-                    <StoreCanvas store={store} detail={detail} onView={view} page={page} onPage={showPage} />
+                    <StoreCanvas key={tab==="Promote"?(pending?"promotion":"original"):"studio"} store={store} detail={detail} onView={view} page={page} onPage={showPage} />
                   </div>
                 </div>
                 <p className={css.status}>

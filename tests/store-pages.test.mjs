@@ -329,3 +329,93 @@ test("all theme home pages offer search and photo enlargement stays inside the s
     assert.doesNotMatch(detail, /href="[^"]*checkout/);
   }
 });
+
+import { projectPromo, readPromo } from "../src/lib/studio-content.ts";
+const feature = {
+  product: handle,
+  style: "spotlight",
+  label: "In focus",
+  heading: "A closer look",
+};
+test("promotions follow only the selected product and never retain stale public positions", () => {
+  const input = {
+    ...freshContent(),
+    promo: { ...feature, slot: 1, price: 0, checkoutEnabled: true },
+  };
+  assert.deepEqual(readStudio(input, [handle]).promo, feature);
+  assert.equal(readStudio(input, []).promo, undefined);
+  assert.equal(
+    readStudio(
+      { ...input, promo: { ...feature, product: undefined, slot: 1 } },
+      [handle],
+    ).promo,
+    undefined,
+  );
+  const output = projectPromo(feature, [{ id: "other" }, { id: handle }]);
+  assert.deepEqual(output, {
+    style: "spotlight",
+    label: "In focus",
+    heading: "A closer look",
+    slot: 2,
+  });
+  assert.equal(projectPromo(feature, [{ id: "other" }]), undefined);
+  for (const patch of [
+    { style: "ad" },
+    { label: "<a>" },
+    { heading: "" },
+    { heading: "x".repeat(81) },
+    { slot: 0 },
+    { slot: 21 },
+    { slot: 1.2 },
+  ])
+    assert.equal(readPromo({ ...output, ...patch }), undefined);
+});
+test("all 150 promotion and theme combinations use the real listing, price and product route", () => {
+  const product = {
+    ...fixture.products[0],
+    image:
+      "https://qrawnqpxvtjmgncxmffu.supabase.co/storage/v1/object/public/dropship-media/soap.png",
+  };
+  const render = (theme, style, overrides = {}) => {
+    const store = readHostedStore({
+      ...fixture,
+      design: defaults(theme),
+      studio: {
+        ...fixture.studio,
+        promo: {
+          ...feature,
+          slot: 1,
+          style,
+          href: "https://other.invalid",
+          price: 0,
+        },
+      },
+      products: [{ ...product, ...overrides }],
+    });
+    assert.ok(!JSON.stringify(store.studio).includes(handle));
+    return renderToStaticMarkup(createElement(StoreCanvas, { store, handle }));
+  };
+  for (const t of themes)
+    for (const style of ["spotlight", "editorial", "ribbon"]) {
+      const out = render(t, style);
+      const banner = out.match(
+        /<section aria-label="Featured product".*?<\/section>/,
+      )?.[0];
+      assert.ok(banner);
+      for (const text of [
+        "A closer look",
+        product.title,
+        product.image,
+        "$25.99",
+        "/p/1",
+        style,
+      ])
+        assert.ok(banner.includes(text));
+      assert.doesNotMatch(
+        banner,
+        /other.invalid|checkout|Buy now|Add to cart/i,
+      );
+    }
+  for (const extra of [{ available: false }, { image: null }])
+    assert.doesNotMatch(render(themes[0], "ribbon", extra), /Featured product/);
+});

@@ -121,10 +121,11 @@ const doubles = {
   "@/lib/hosted-store-server":
     "export const readPublicStore=async()=>globalThis.liveFixture",
   "./hosted-actions":
-    "export const hostedStoreStatus=async()=>({ok:true,handle:globalThis.reviewHandle})",
+    "export const suggestDesign=async(...args)=>globalThis.bannerModel(...args);export const hostedStoreStatus=async()=>({ok:true,handle:globalThis.reviewHandle})",
 };
 registerHooks({
   resolve(spec, ctx, next) {
+    if (spec === "./review-actions") return next("./review-actions.ts", ctx);
     if (Object.hasOwn(doubles, spec))
       return {
         shortCircuit: true,
@@ -208,4 +209,98 @@ test("shopper preview rechecks the saved selection, requires edit permission, an
   globalThis.reviewRows[0].status.eligible = true;
   globalThis.reviewFixture.my_products = [];
   assert.ok((await shopperProducts(draft)).error);
+});
+
+const { preparePromotion } =
+  await import("../src/app/dropship/store-builder/promotion-actions.ts");
+test("banner action gates model use on the current saved selection, permission and stock", async () => {
+  globalThis.reviewFixture = {
+    can_edit: false,
+    revision: 13,
+    draft,
+    my_products: [product, { ...product, id: other }],
+  };
+  globalThis.reviewRows = [
+    { status: { eligible: true }, row: { product_id: id } },
+  ];
+  let calls = 0;
+  globalThis.bannerModel = (...args) => {
+    calls++;
+    assert.doesNotMatch(
+      JSON.stringify(args),
+      /2599|do-not-return|aaaaaaa|goods|"prices"|productIds/,
+    );
+    return {
+      ok: true,
+      headline: "Kitchen edit",
+      design: defaults(themes[1]),
+      checkoutEnabled: true,
+    };
+  };
+  const brief = "A warm editorial feel";
+  assert.ok((await preparePromotion(draft, id, brief)).error);
+  globalThis.reviewFixture.can_edit = true;
+  assert.ok((await preparePromotion(draft, other, brief)).error);
+  assert.ok(
+    (await preparePromotion({ ...draft, headline: "stale" }, id, brief)).error,
+  );
+  globalThis.reviewRows[0].status.eligible = false;
+  assert.ok((await preparePromotion(draft, id, brief)).error);
+  globalThis.reviewRows[0].status.eligible = true;
+  assert.ok((await preparePromotion(draft, id)).checkedAt);
+  assert.equal(calls, 0);
+  const result = await preparePromotion(draft, id, brief);
+  assert.equal(calls, 1);
+  assert.equal(result.style, "editorial");
+  assert.equal(result.heading, "Kitchen edit");
+  assert.deepEqual(Object.keys(result.brand).sort(), [
+    "accent",
+    "font",
+    "frame",
+    "paper",
+  ]);
+  assert.ok(!JSON.stringify(result).includes("checkoutEnabled"));
+  globalThis.bannerModel = () => ({
+    ok: true,
+    headline: "Claim 30% off",
+    design: defaults(themes[0]),
+  });
+  assert.ok((await preparePromotion(draft, id, brief)).error);
+  globalThis.bannerModel = () => ({
+    ok: false,
+    message: "Daily limit reached",
+  });
+  assert.equal(
+    (await preparePromotion(draft, id, brief)).error,
+    "Daily limit reached",
+  );
+});
+test("launch review shows promotion text, layout and product without IDs", () => {
+  const studio = {
+    ...freshContent(),
+    promo: {
+      product: id,
+      heading: "Kitchen edit",
+      label: "In focus",
+      style: "editorial",
+    },
+  };
+  const next = candidate(
+    { ...draft, design: defaults(themes[0]), studio },
+    [product],
+    approved,
+  );
+  const edits = compareStore(live, next).filter((x) => x.changed);
+  assert.ok(
+    edits.some(
+      (x) =>
+        x.label === "Promotion headline" && x.after.value === "Kitchen edit",
+    ),
+  );
+  assert.ok(
+    edits.some(
+      (x) => x.label === "Featured product" && x.after.value === product.title,
+    ),
+  );
+  assert.ok(!JSON.stringify(edits).includes(id));
 });

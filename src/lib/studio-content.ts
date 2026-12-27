@@ -7,7 +7,51 @@ export const blocks = [
   "products",
 ] as const;
 export type Block = (typeof blocks)[number];
+export const styles = ["spotlight", "editorial", "ribbon"] as const;
+export type Promo = {
+  style: (typeof styles)[number];
+  heading: string;
+  label: string;
+} & ({ product: string } | { slot: number });
+export function readPromo(
+  value: unknown,
+  selected?: string[],
+): Promo | undefined {
+  if (!value || typeof value !== "object") return;
+  const v = value as Record<string, unknown>;
+  if (
+    !styles.some((x) => x === v.style) ||
+    !plain(v.heading, 80) ||
+    !v.heading.trim() ||
+    !plain(v.label, 36)
+  )
+    return;
+  const base = {
+    style: v.style as Promo["style"],
+    heading: v.heading,
+    label: v.label,
+  };
+  if (selected)
+    return validId(v.product) && selected.includes(v.product)
+      ? { ...base, product: v.product }
+      : undefined;
+  return typeof v.slot === "number" &&
+    Number.isInteger(v.slot) &&
+    v.slot >= 1 &&
+    v.slot <= 20
+    ? { ...base, slot: v.slot }
+    : undefined;
+}
+export function projectPromo(
+  value: Promo | undefined,
+  items: readonly { id: string }[],
+): Promo | undefined {
+  if (!value || !("product" in value)) return;
+  const slot = items.findIndex((p) => p.id === value.product) + 1;
+  return readPromo({ ...value, slot });
+}
 export type Content = {
+  promo?: Promo;
   pages?: StorePage[];
   order: Block[];
   logo: string;
@@ -37,7 +81,10 @@ export const validId = (v: unknown): v is string =>
   /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v);
 export const plain = (x: unknown, max: number): x is string =>
   typeof x === "string" && x.length <= max && !/[<>\x00-\x1f\x7f]/.test(x);
-export function readContent(x: unknown): Content | undefined {
+export function readContent(
+  x: unknown,
+  selected?: string[],
+): Content | undefined {
   if (!x || typeof x !== "object") return;
   const c = x as Content;
   const pages = readPages(c.pages);
@@ -53,7 +100,9 @@ export function readContent(x: unknown): Content | undefined {
     ![c.logo, c.banner].every((i) => i === "" || validId(i))
   )
     return;
+  const promo = readPromo(c.promo, selected);
   return {
+    ...(promo ? { promo } : {}),
     ...(pages ? { pages } : {}),
     order: c.order,
     logo: c.logo,
@@ -68,7 +117,7 @@ export function readStudio(
   x: unknown,
   selected: string[],
 ): StudioContent | undefined {
-  const c = readContent(x);
+  const c = readContent(x, selected);
   if (!c) return;
   const s = x as StudioContent;
   if (
