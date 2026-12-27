@@ -1,4 +1,5 @@
 "use server";
+import { matchesListing } from "@/lib/store-marketing";
 import { shopperProducts } from "./review-actions";
 import { suggestDesign } from "./hosted-actions";
 import { readDraft, type Draft } from "@/lib/store-builder";
@@ -10,6 +11,7 @@ export async function preparePromotion(
   input: Draft,
   product: string,
   brief?: string,
+  seen?: { image: string | null; priceCents: number; title: string },
 ): Promise<
   | { error: string }
   | { checkedAt: string }
@@ -30,6 +32,11 @@ export async function preparePromotion(
     return {
       error: "Select an available item with an approved photo.",
     } as const;
+  if (seen && !matchesListing(item, seen))
+    return {
+      error:
+        "Your listing changed. Reload Store Builder to check the current photo and price.",
+    };
   if (brief === undefined) return { checkedAt: current.checkedAt } as const;
   if (!plain(brief, 130) || brief.trim().length < 3)
     return { error: "Describe the banner in 3–130 characters." } as const;
@@ -51,6 +58,13 @@ export async function preparePromotion(
     return {
       error: "Please try another direction without sales or delivery claims.",
     } as const;
+  const after = await shopperProducts(input);
+  if ("error" in after) return after;
+  const verified = after.products[draft.productIds.indexOf(product)];
+  if (!verified || !matchesListing(verified, item))
+    return {
+      error: "Your listing changed during generation. Recheck My Products.",
+    };
   const { accent, paper, font, frame, preset } = r.design;
   const layout = themes.find((t) => t.id === preset)?.layout;
   const style =
@@ -60,7 +74,7 @@ export async function preparePromotion(
         ? "editorial"
         : "spotlight";
   return {
-    checkedAt: current.checkedAt,
+    checkedAt: after.checkedAt,
     heading: r.headline,
     style,
     brand: { accent, paper, font, frame },

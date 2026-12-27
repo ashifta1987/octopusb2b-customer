@@ -249,7 +249,17 @@ test("banner action gates model use on the current saved selection, permission a
   globalThis.reviewRows[0].status.eligible = true;
   assert.ok((await preparePromotion(draft, id)).checkedAt);
   assert.equal(calls, 0);
-  const result = await preparePromotion(draft, id, brief);
+  const seen = { title: product.title, image: product.image, priceCents: 2599 };
+  for (const patch of [
+    { priceCents: 2999 },
+    { title: "Replacement" },
+    { image: product.image + "2" },
+  ])
+    assert.ok(
+      (await preparePromotion(draft, id, brief, { ...seen, ...patch })).error,
+    );
+  assert.equal(calls, 0);
+  const result = await preparePromotion(draft, id, brief, seen);
   assert.equal(calls, 1);
   assert.equal(result.style, "editorial");
   assert.equal(result.heading, "Kitchen edit");
@@ -260,6 +270,16 @@ test("banner action gates model use on the current saved selection, permission a
     "paper",
   ]);
   assert.ok(!JSON.stringify(result).includes("checkoutEnabled"));
+  globalThis.bannerModel = () => {
+    globalThis.reviewRows[0].status.eligible = false;
+    return {
+      ok: true,
+      headline: "Home essentials",
+      design: defaults(themes[0]),
+    };
+  };
+  assert.ok((await preparePromotion(draft, id, brief, seen)).error);
+  globalThis.reviewRows[0].status.eligible = true;
   globalThis.bannerModel = () => ({
     ok: true,
     headline: "Claim 30% off",

@@ -2,6 +2,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { WebsitePages } from "./WebsitePages";
 import { readPages,type Slug } from "@/lib/store-pages";
+import { ThemePicks } from "./ThemePicks";
 import { Promotion } from "./Promotion";
 import { StudioTools } from "./StudioTools";
 import {projectPromo,freshContent,readStudio,type StudioContent} from "@/lib/studio-content";
@@ -170,7 +171,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
           <p>
             {saved
               ? "Design saved to your draft. Review it below before publishing."
-              : "50 themes, AI pages, navigation, brand images, product descriptions, collections and design history."}
+              : "50 themes with product recommendations, AI banners, branded marketing images, pages and design history."}
           </p>
         </div>
         <button type="button" disabled={!canEdit || !items.length} className={css.primary} onClick={start}>
@@ -269,6 +270,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                       }}/>
                     :tab === "Themes" ? (
                     <>
+                      {previewReady && !query && filter==="All" && <ThemePicks items={items} ids={draft.productIds} current={t.id} select={select}/>}
                       <div className={css.search}>
                         <input
                           type="search"

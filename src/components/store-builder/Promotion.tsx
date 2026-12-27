@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState, useLayoutEffect, useRef } from "react";
+import { MarketingArt } from "./MarketingArt";
+import { ideas } from "@/lib/store-marketing";
 import { preparePromotion } from "@/app/dropship/store-builder/promotion-actions";
 import { pageAllowance } from "@/app/dropship/store-builder/content-actions";
 import {
@@ -18,7 +20,7 @@ type Change = { design: Design; studio: StudioContent };
 type Brand = Pick<Design, "accent" | "paper" | "frame" | "font">;
 type Props = {
   draft: Draft;
-  now: Change;
+  now: Change & { name: string };
   items: (HostedItem & { id: string })[];
   ready: boolean;
   lock: (busy: boolean) => void;
@@ -44,7 +46,9 @@ export function Promotion({
     saved && "product" in saved ? saved.product : items[0]?.id || "",
   );
   const item = items.find((x) => x.id === product);
-  const [heading, setHeading] = useState(saved?.heading || "A closer look");
+  const [heading, setHeading] = useState(
+    saved?.heading || (item ? ideas(item).headline : "A closer look"),
+  );
   const [label, setLabel] = useState(saved?.label ?? "In focus");
   const [style, setStyle] = useState<Promo["style"]>(
     saved?.style ?? "spotlight",
@@ -91,7 +95,31 @@ export function Promotion({
       original,
     );
   };
+  const verify = async () => {
+    if (!item || !ready) return false;
+    lock(true);
+    setError("");
+    try {
+      const result = await preparePromotion(draft, product, undefined, {
+        image: item.image,
+        title: item.title,
+        priceCents: item.priceCents,
+      });
+      if ("error" in result) {
+        setError(result.error);
+        return false;
+      }
+      setChecked(new Date(result.checkedAt).toLocaleTimeString());
+      return true;
+    } catch {
+      setError("Unable to verify this listing. Try again.");
+      return false;
+    } finally {
+      lock(false);
+    }
+  };
   const propose = async (ai: boolean) => {
+    if (!item || !ready || busy) return;
     setError("");
     setBusy(true);
     lock(true);
@@ -99,7 +127,8 @@ export function Promotion({
       const result = await preparePromotion(
         draft,
         product,
-        ai ? brief : undefined,
+        ai ? brief.trim() || ideas(item).brief : undefined,
+        { image: item.image, title: item.title, priceCents: item.priceCents },
       );
       if ("error" in result) {
         setError(result.error);
@@ -214,11 +243,29 @@ export function Promotion({
               </p>
             </>
           )}
+          {offer.studio.promo && !before && (
+            <MarketingArt
+              item={item}
+              brand={now.name.trim() || draft.name}
+              logo={offer.studio.logo}
+              design={offer.design}
+              promo={offer.studio.promo}
+              market={draft.country}
+              verify={verify}
+            />
+          )}
+          {error && (
+            <p role="alert" className={css.error}>
+              {error}
+            </p>
+          )}
           <button
             type="button"
             className={css.primary}
-            disabled={before}
-            onClick={() => apply(offer)}
+            disabled={before || (!!offer.studio.promo && !allowed)}
+            onClick={async () => {
+              if (!offer.studio.promo || (await verify())) apply(offer);
+            }}
           >
             {offer.studio.promo ? "Apply promotion" : "Confirm removal"}
           </button>
@@ -253,6 +300,10 @@ export function Promotion({
       ) : (
         <>
           <h3>Homepage promotion</h3>
+          <p className={css.help}>
+            Preview a banner or generate one with AI. Get matching website,
+            square and story images before applying the design.
+          </p>
           <label>
             Featured product
             <select
@@ -261,7 +312,11 @@ export function Promotion({
                 setProduct(e.target.value);
                 setBrand(undefined);
                 setInclude(false);
-                setHeading("A closer look");
+                const selected = items.find((x) => x.id === e.target.value);
+                setHeading(
+                  selected ? ideas(selected).headline : "A closer look",
+                );
+                setBrief("");
                 setLabel("In focus");
                 setError("");
               }}
@@ -339,8 +394,12 @@ export function Promotion({
           <p className={css.help}>
             AI suggests a headline, layout and brand styling from your brief,
             saved store name, market and selected category. The photo and price
-            come from your listing.
+            come from your listing. Leave the direction blank to use the
+            suggested brief.
           </p>
+          <button type="button" onClick={() => setBrief(ideas(item).brief)}>
+            Suggest a brief for this product
+          </button>
           <label>
             Brand direction
             <textarea
@@ -348,7 +407,7 @@ export function Promotion({
               maxLength={130}
               value={brief}
               onChange={(e) => setBrief(e.target.value.replace(/\s/g, " "))}
-              placeholder="Warm ivory, deep green and a calm editorial feel."
+              placeholder={ideas(item).brief}
             />
           </label>
           <button
@@ -356,7 +415,7 @@ export function Promotion({
             disabled={
               !allowed ||
               busy ||
-              brief.trim().length < 3 ||
+              (!!brief.trim() && brief.trim().length < 3) ||
               usage === undefined ||
               !!usage?.retryAt
             }
