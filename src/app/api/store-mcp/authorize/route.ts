@@ -36,7 +36,7 @@ export async function GET(req:Request){
   const form=`<form method="post"><input type="hidden" name="nonce" value="${nonce}">`;
   if(manage)return page("Manage ChatGPT access",`Disconnect all live Store Builder links authorized by your signed-in account. Saved products and drafts stay unchanged.${form}<button name="action" value="revoke">Disconnect live links</button></form>`);
   return page("Allow ChatGPT to read one product?",`<p>BUYER-1123 · Dish soap dispenser · DS-000056-01</p>
-    <p>For one hour, ChatGPT can read your merchant code, the selected product’s photo, description, UK retail price and current stock. It can open a private Store Builder preview.</p>
+    <p>For one hour, ChatGPT can read your merchant code, the selected product’s photo, description, UK retail price and current stock. It can propose a design, banner, starter pages and a pricing rule in a private Store Agent preview. Costs and margin calculations stay in your signed-in account.</p>
     <p>No orders, payments, publishing or editing. Sign out or disconnect from My Products to stop access.</p>
     ${form}<button name="action" value="approve">Allow read-only access</button><button name="action" value="deny">Cancel</button></form>`);
 }

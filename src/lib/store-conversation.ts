@@ -204,62 +204,12 @@ export function revise({
   const rule = checkMessage(message);
   const items = chosenItems(base, products);
   const ids = items.map((x) => x.id);
-  const v = plan as Record<string, unknown>;
-  if (
-    !v ||
-    typeof v !== "object" ||
-    typeof v.pages !== "boolean" ||
-    !plain(v.question, 170)
-  )
-    throw Error("No valid store suggestion arrived.");
-  if (v.question) throw Error(v.question);
-  const safe = (x: unknown, n: number) => {
-    if (
-      !plain(x, n) ||
-      /@|https?:|www\.|[%$£€]|\b(?:octopus|sanford|supplier|wholesale|sale|discount|checkout|free|guaranteed|shipping|delivery|stock|order now|payment)\b/i.test(
-        x,
-      )
-    )
-      throw Error("Check the requested brand or promotional text.");
-    return x.trim();
-  };
-  const name = safe(v.name, 60) || current.name || "Everyday Edit";
-  const headline = safe(v.headline, 80) || current.headline;
-  const preset = themes.find((t) => t.id === v.theme);
-  if (!preset && v.theme !== "keep") throw Error("Unknown theme.");
-  const start = lookFor(current);
-  const exact = guided
-    ? exactDesign({ design: start, headline }, message)
-    : undefined;
-  const design = readDesign(
-    exact?.design ?? {
-      ...(preset ? restyle(preset, start) : start),
-      ...(v.accent ? { accent: v.accent } : {}),
-      ...(v.paper ? { paper: v.paper } : {}),
-      ...(v.font !== "keep" ? { font: v.font } : {}),
-    },
+  const { name, headline, design, studio } = proposeAppearance(
+    current,
+    ids,
+    plan,
+    guided ? message : undefined,
   );
-  if (!design) throw Error("Invalid design settings.");
-  const studio = { ...(current.studio || freshContent()) };
-  if (v.pages) {
-    const old = studio.pages || [];
-    studio.pages = [
-      ...old,
-      ...starterPages().filter((p) => !old.some((x) => x.slug === p.slug)),
-    ];
-  }
-  if (v.banner === "remove") delete studio.promo;
-  else if (v.banner !== "keep") {
-    const style = styles.find((x) => x === v.banner);
-    if (!style) throw Error("Unknown banner layout.");
-    studio.promo = {
-      style,
-      heading: safe(v.bannerTitle, 80) || "A closer look",
-      label: "In focus",
-      product: ids[0],
-    };
-    studio.order = ["banner", ...studio.order.filter((x) => x !== "banner")];
-  }
   const prices = {
     ...(rule?.kind === "original" ? base.prices : current.prices),
   };
@@ -331,4 +281,71 @@ export function previewOf(d: Draft, products: StoreProduct[]) {
   });
   if (!store?.design || store.products.some((p) => !p.image)) return;
   return { ...store, email: d.email, design: store.design };
+}
+
+/** Shared creative step. No pricing, catalogue access, persistence or publication. */
+export function proposeAppearance(
+  current: Draft,
+  ids: string[],
+  plan: unknown,
+  message?: string,
+) {
+  if (!ids.length || ids.length > 20) throw Error("Choose a store selection.");
+  const v = plan as Record<string, unknown>;
+  if (
+    !v ||
+    typeof v !== "object" ||
+    typeof v.pages !== "boolean" ||
+    !plain(v.question, 170)
+  )
+    throw Error("No valid store suggestion arrived.");
+  if (v.question) throw Error(v.question);
+  const safe = (x: unknown, n: number) => {
+    if (
+      !plain(x, n) ||
+      /@|https?:|www\.|[%$£€]|\b(?:octopus|sanford|supplier|wholesale|sale|discount|checkout|free|guaranteed|shipping|delivery|stock|order now|payment)\b/i.test(
+        x,
+      )
+    )
+      throw Error("Check the requested brand or promotional text.");
+    return x.trim();
+  };
+  const name = safe(v.name, 60) || current.name || "Everyday Edit";
+  const headline = safe(v.headline, 80) || current.headline;
+  const preset = themes.find((t) => t.id === v.theme);
+  if (!preset && v.theme !== "keep") throw Error("Unknown theme.");
+  const start = lookFor(current);
+  const exact = message
+    ? exactDesign({ design: start, headline }, message)
+    : undefined;
+  const design = readDesign(
+    exact?.design ?? {
+      ...(preset ? restyle(preset, start) : start),
+      ...(v.accent ? { accent: v.accent } : {}),
+      ...(v.paper ? { paper: v.paper } : {}),
+      ...(v.font !== "keep" ? { font: v.font } : {}),
+    },
+  );
+  if (!design) throw Error("Invalid design settings.");
+  const studio = { ...(current.studio || freshContent()) };
+  if (v.pages) {
+    const old = studio.pages || [];
+    studio.pages = [
+      ...old,
+      ...starterPages().filter((p) => !old.some((x) => x.slug === p.slug)),
+    ];
+  }
+  if (v.banner === "remove") delete studio.promo;
+  else if (v.banner !== "keep") {
+    const style = styles.find((x) => x === v.banner);
+    if (!style) throw Error("Unknown banner layout.");
+    studio.promo = {
+      style,
+      heading: safe(v.bannerTitle, 80) || "A closer look",
+      label: "In focus",
+      product: ids[0],
+    };
+    studio.order = ["banner", ...studio.order.filter((x) => x !== "banner")];
+  }
+  return { name, headline, design, studio };
 }
