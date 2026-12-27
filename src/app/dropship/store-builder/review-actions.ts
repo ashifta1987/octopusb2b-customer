@@ -5,8 +5,10 @@ import { savedStore, builderRows } from "@/lib/builder-catalogue";
 import { readPublicStore } from "@/lib/hosted-store-server";
 import { hostedStoreStatus } from "./hosted-actions";
 import { candidate, compareStore, type Difference } from "@/lib/store-review";
-import { readDraft, type Draft } from "@/lib/store-builder";
+import { readDraft, selectedOffers, type Draft } from "@/lib/store-builder";
 import { draftKey } from "@/lib/store-agent";
+
+import type { HostedItem } from "@/lib/hosted-store";
 
 type Outcome =
   | {
@@ -76,5 +78,57 @@ export async function reviewWebsite(input: Draft): Promise<Outcome> {
     };
   } catch {
     return { ok: false, message: "Could not complete this review. Try again." };
+  }
+}
+
+// Check saved selection and fresh eligibility only. The editor keeps unsaved styling
+// and proposed page text in the browser. There is no public preview handle.
+export async function shopperProducts(
+  input: Draft,
+): Promise<{ products: HostedItem[]; checkedAt: string } | { error: string }> {
+  try {
+    const { user, orgIds, supabase } = await getViewer();
+    if (!user || orgIds.length !== 1)
+      return { error: "Sign in with one merchant account." };
+    const { saved, off } = await savedStore(supabase);
+    if (off || saved?.can_edit !== true)
+      return { error: "Store editing permission is required." };
+    const draft = readDraft(saved.draft);
+    if (!input || draftKey(readDraft(input)) !== draftKey(draft))
+      return {
+        error:
+          "Wait for your draft to save, then retry. Reload if it changed in another window.",
+      };
+    const ids = draft.productIds;
+    if (ids.length < 1 || ids.length > 20 || new Set(ids).size !== ids.length)
+      return { error: "Select 1–20 different products." };
+    const rows = await builderRows(supabase, saved, new Set(ids));
+    const eligible = new Set(
+      rows?.filter((r) => r.status.eligible).map((r) => r.row.product_id),
+    );
+    const picks = selectedOffers(saved.my_products);
+    const products: HostedItem[] = [];
+    for (const id of ids) {
+      const item = picks.get(id);
+      const priceCents = draft.prices[id];
+      if (!item || !eligible.has(id) || !priceCents || priceCents > 999999999)
+        return {
+          error:
+            "A selected product needs review. Check My Products, stock, photos and prices before previewing.",
+        };
+      const category = (item as { category?: unknown }).category;
+      products.push({
+        index: products.length + 1,
+        title: item.title,
+        description: item.description,
+        category: typeof category === "string" ? category : "",
+        image: item.image,
+        priceCents,
+        available: true,
+      });
+    }
+    return { products, checkedAt: new Date().toISOString() };
+  } catch {
+    return { error: "Could not check stock. Please try again." };
   }
 }

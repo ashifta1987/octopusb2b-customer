@@ -139,7 +139,7 @@ registerHooks({
     return next(spec, ctx);
   },
 });
-const { reviewWebsite } =
+const { reviewWebsite, shopperProducts } =
   await import("../src/app/dropship/store-builder/review-actions.ts");
 test("review checks merchant permission, current saved revision, missing website and stale eligibility", async () => {
   globalThis.reviewFixture = {
@@ -170,4 +170,42 @@ test("review checks merchant permission, current saved revision, missing website
   assert.equal((await reviewWebsite(draft)).published, false);
   globalThis.reviewRows = [];
   assert.equal((await reviewWebsite(draft)).ok, false);
+});
+
+test("shopper preview rechecks the saved selection, requires edit permission, and exposes only retail fields", async () => {
+  globalThis.reviewFixture = {
+    can_edit: false,
+    revision: 13,
+    draft,
+    my_products: [product, { ...product, id: other, title: "Other product" }],
+  };
+  globalThis.reviewRows = [
+    { status: { eligible: true }, row: { product_id: id } },
+  ];
+  assert.ok((await shopperProducts(draft)).error);
+  globalThis.reviewFixture.can_edit = true;
+  assert.ok((await shopperProducts({ ...draft, productIds: [other] })).error);
+  assert.ok((await shopperProducts({ ...draft, prices: { [id]: 1 } })).error);
+  const result = await shopperProducts(draft);
+  assert.equal(result.products.length, 1);
+  assert.equal(result.products[0].priceCents, 2599);
+  assert.equal(result.products[0].title, "Dish soap dispenser");
+  for (const text of [
+    "goods",
+    "handling",
+    "internal",
+    id,
+    other,
+    "Other product",
+    "checkout",
+    "draft",
+    "email",
+    "private",
+  ])
+    assert.ok(!JSON.stringify(result).includes(text));
+  globalThis.reviewRows[0].status.eligible = false;
+  assert.ok((await shopperProducts(draft)).error);
+  globalThis.reviewRows[0].status.eligible = true;
+  globalThis.reviewFixture.my_products = [];
+  assert.ok((await shopperProducts(draft)).error);
 });

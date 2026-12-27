@@ -1,3 +1,6 @@
+"use client";
+import {useRef,useState} from "react";
+import {browse,initialFilters,type Filters} from "@/lib/store-discovery";
 import {pageLink,faqEntry,type Slug} from "@/lib/store-pages";
 import {Fragment} from 'react';
 import {assetUrl,blocks,type Block} from '@/lib/studio-content';
@@ -21,6 +24,15 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
     first = focus ?? store.products[0];
   const menu=store.studio?.pages?.filter(p=>p.enabled)??[];
   const info=menu.find(p=>p.slug===page);
+  const [filters,setFilters]=useState<Filters>(initialFilters);
+  const [searching,setSearching]=useState(false);
+  const [zoom,setZoom]=useState(false);
+  const viewer=useRef<HTMLDialogElement>(null);
+  const contactArea=useRef<HTMLElement>(null);
+  const categories=d.showCategories?[...new Set(store.products.map(p=>p.category).filter(Boolean))]:[];
+  const update=(patch:Partial<Filters>)=>setFilters(old=>({...old,...patch}));
+  const results=searching?browse(store.products,filters,d.showCategories):store.products;
+  const toggle=()=>{if(searching)setFilters(initialFilters);setSearching(!searching)};
   const root = "/s/" + handle;
   const photo = (p: HostedItem) =>
     p.image ? (
@@ -43,7 +55,7 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
         {children}
       </button>
     );
-  const contact = handle ? <a href="#contact">Contact</a> : <span>Contact</span>;
+  const contact = handle ? <a href="#contact">Contact</a> : <button type="button" onClick={()=>contactArea.current?.scrollIntoView({block:"nearest"})}>Contact</button>;
   const groups=[...new Set(store.products.flatMap(p=>p.collections??[]))];
   const sections:Record<Block,ReactNode>=focus?{hero:null,banner:null,story:null,products:null,collections:null}:{
     hero: d.showHero && first && (
@@ -68,16 +80,16 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
        </div>)}
       </div></div>)}
     </section>,
-    products: <section className={css.collection}>
+    products: <section className={css.collection} aria-label="Catalogue products">
                 <div className={css.heading}>
                   <h2>{d.collection || "All products"}</h2>
                   <span className={css.label}>
-                    {store.products.length} {store.products.length === 1 ? "item" : "items"}
+                    {results.length} {results.length === 1 ? "item" : "items"}
                   </span>
                 </div>
                 {d.intro && <p className={css.intro}>{d.intro}</p>}
-                <div className={css.grid} data-single={store.products.length === 1 || undefined}>
-                  {store.products.map((p) => (
+                <div className={css.grid} data-single={results.length === 1 || undefined}>
+                  {results.map((p) => (
                     <div key={p.index}>
                       {link(
                         p.index,
@@ -112,6 +124,10 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
             css.logo,
           )}
           <span>{focus ? link(0, "All products") : market}</span>
+          {!focus&&!info&&<button type="button" className={css.find} aria-expanded={searching} onClick={toggle}>
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            {searching?"Close search":"Search"}
+          </button>}
           {!menu.some(p=>p.slug==='contact')&&contact}
         </header>
         {!!menu.length&&<nav className={css.menu} aria-label="Store navigation">
@@ -131,7 +147,18 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
           {link(0,"Browse products",css.cta)}
         </article>:focus ? (
           <article className={css.detail}>
-            <div className={css.image}>{photo(focus)}</div>
+            {focus.image?<div>
+              <button type="button" className={css.zoomPhoto} aria-label="Enlarge product photo" onClick={()=>{setZoom(false);viewer.current?.showModal()}}>
+                <span className={css.image}>{photo(focus)}</span><span>Enlarge photo ↗</span>
+              </button>
+              <dialog className={css.lightbox} aria-label="Product photo" ref={viewer}>
+                <div className={css.photoBar}>
+                  <button type="button" aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?"Fit photo":"Zoom in"}</button>
+                  <button type="button" onClick={()=>viewer.current?.close()}>Close photo</button>
+                </div>
+                <div className={css.photoScroll} data-zoomed={zoom} tabIndex={0}>{photo(focus)}</div>
+              </dialog>
+            </div>:<div className={css.image}>{photo(focus)}</div>}
             <div>
               {d.showCategories && <p className={css.label}>{focus.category}</p>}
               <h1>{focus.title}</h1>
@@ -142,7 +169,7 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
                 {market} · {focus.available ? "Available to enquire" : "Currently unavailable"}
               </p>
               <p className={css.copy}>{focus.description}</p>
-              {handle ? (
+              {focus.available&&(handle ? (
                 <a
                   className={css.cta}
                   href={"mailto:" + store.email + "?subject=" + encodeURIComponent(focus.title)}
@@ -150,17 +177,33 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
                   Contact store ↗
                 </a>
               ) : (
-                <span className={css.cta}>Contact store ↗</span>
-              )}
+                <button type="button" className={css.cta} onClick={()=>contactArea.current?.scrollIntoView({block:"nearest"})}>Contact store ↘</button>
+              ))}
             </div>
           </article>
         ) : (
-          <>
+          searching ? <section className={css.searchPanel} aria-label="Search this store">
+             <div className={css.findControls}>
+               <label>Search products<input type="search" autoFocus maxLength={100} placeholder="Search this store" value={filters.query} onChange={e=>update({query:e.target.value})}/></label>
+               {categories.length>1&&<label>Category<select value={filters.category} onChange={e=>update({category:e.target.value})}>
+                 <option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}
+               </select></label>}
+               {groups.length>0&&<label>Collection<select value={filters.collection} onChange={e=>update({collection:e.target.value})}>
+                 <option value="">All collections</option>{groups.map(g=><option key={g}>{g}</option>)}
+               </select></label>}
+               {store.products.length>1&&<label>Sort by<select value={filters.sort} onChange={e=>update({sort:e.target.value as Filters["sort"]})}>
+                <option value="featured">Featured</option><option value="price-up">Price, low to high</option><option value="price-down">Price, high to low</option><option value="title">Name, A–Z</option>
+               </select></label>}
+             </div>
+             <div className={css.matchRow}><span role="status">{results.length?results.length+" of "+store.products.length+(store.products.length===1?" product":" products"):"No matching products. Try another search."}</span>
+             <button type="button" onClick={()=>setFilters(initialFilters)}>Clear filters</button></div>
+             {results.length>0&&sections.products}
+          </section> : <>
             {(store.studio?.order??blocks).map(b=><Fragment key={b}>{sections[b]}</Fragment>)}
           </>
         )}
         {
-          <footer className={css.footer} id={handle ? "contact" : undefined}>
+          <footer ref={contactArea} className={css.footer} id={handle ? "contact" : undefined}>
             <div>
               <strong>Contact</strong>
               {handle ? (

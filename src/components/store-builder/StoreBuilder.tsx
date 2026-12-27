@@ -280,7 +280,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
         ? <Card title="No products yet"><p className="mb-3 text-sm">Add at least one product first.</p><button type="button" className={primary} onClick={() => goTo(0)}>Choose products</button></Card>
         : checking ? <Card title="Checking live delivery prices…"><p role="status" className="text-sm">Your products appear here in a moment.</p></Card>
         : <>
-          {route==="ai" && chosen.length>0 && <Studio draft={draft} products={chosen} canEdit={canEdit} apply={async changes=>{set(changes);return flush()}}/>}
+          {route==="ai" && chosen.length>0 && <Studio draft={draft} previewReady={phase==="ready" && review.live.length===draft.productIds.length && !review.held.length && review.live.length<=20} products={chosen} canEdit={canEdit} apply={async changes=>{set(changes);return flush()}}/>}
           {review.live.length > 0 && <Card title={"Your products (" + review.live.length + ")"} id="saved-products">
             <p className="text-sm">Selling to {countryLabel}. Prices include delivery.</p>
             <ul className="divide-y divide-line">{review.live.map(p => <li key={p.id} className="flex items-center gap-3 py-3 text-sm">

@@ -1,3 +1,4 @@
+import { browse, initialFilters } from "../src/lib/store-discovery.ts";
 import { starterPages } from "../src/lib/store-pages.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -241,4 +242,90 @@ test("quota projection keeps account details private and rejects malformed data"
     readUsage({ ...usage, remaining: 4, sharedBusy: true }).remaining,
     4,
   );
+});
+
+test("shopper search uses only the supplied catalogue and preserves original product links", () => {
+  const rows = [
+    {
+      index: 1,
+      title: "Dish soap dispenser",
+      priceCents: 2599,
+      category: "Kitchen",
+      description: "Sponge tray",
+      collections: ["Essentials"],
+      available: true,
+    },
+    {
+      index: 2,
+      title: "Café cup",
+      priceCents: 1299,
+      category: "Kitchen",
+      description: "Glazed",
+      collections: ["Coffee"],
+      available: true,
+    },
+    {
+      index: 3,
+      title: "Basket",
+      priceCents: 1299,
+      category: "Home",
+      description: "Woven",
+      collections: ["Essentials"],
+      available: true,
+    },
+    {
+      index: 4,
+      title: "Hidden",
+      priceCents: 199,
+      category: "Kitchen",
+      description: "Dish",
+      available: false,
+    },
+  ];
+  const indices = (patch, show = true) =>
+    browse(rows, { ...initialFilters, ...patch }, show).map((p) => p.index);
+  assert.deepEqual(indices({ query: "  tray  DISH " }), [1]);
+  assert.deepEqual(indices({ query: "cafe" }), [2]);
+  assert.deepEqual(indices({ query: "Kitchen" }, false), []);
+  assert.deepEqual(
+    indices({ category: "Kitchen", collection: "Essentials" }),
+    [1],
+  );
+  assert.deepEqual(indices({ sort: "price-up" }), [2, 3, 1]);
+  assert.deepEqual(indices({ sort: "price-down" }), [1, 2, 3]);
+  assert.deepEqual(indices({ sort: "title" }), [3, 2, 1]);
+  assert.deepEqual(indices({ query: "no such product" }), []);
+  assert.deepEqual(indices({ query: "Hidden" }), []);
+  assert.deepEqual(indices({}), [1, 2, 3]);
+  assert.deepEqual(browse([], initialFilters), []);
+  assert.deepEqual(
+    rows.map((p) => p.index),
+    [1, 2, 3, 4],
+  );
+});
+test("all theme home pages offer search and photo enlargement stays inside the store", () => {
+  for (const t of themes) {
+    const store = readHostedStore({
+      ...fixture,
+      design: defaults(t),
+      products: [
+        {
+          ...fixture.products[0],
+          image:
+            "https://qrawnqpxvtjmgncxmffu.supabase.co/storage/v1/object/public/dropship-media/soap.png",
+        },
+      ],
+    });
+    const main = renderToStaticMarkup(
+      createElement(StoreCanvas, { store, handle }),
+    );
+    const detail = renderToStaticMarkup(
+      createElement(StoreCanvas, { store, handle, detail: 1 }),
+    );
+    assert.match(main, /Search<\/button>/);
+    assert.ok(main.includes("/s/" + handle + "/p/1"));
+    assert.match(detail, /Enlarge product photo/);
+    assert.match(detail, /Zoom in/);
+    assert.doesNotMatch(detail, /href="[^"]*checkout/);
+  }
 });

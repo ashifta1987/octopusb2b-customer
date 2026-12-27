@@ -444,3 +444,30 @@
 .infoPage summary{font-weight:600;cursor:pointer}
 .canvas .infoPage details p{margin-top:12px}
 .infoPage .cta,.infoPage .email{justify-self:start}
+
+.canvas .find{display:inline-flex;gap:6px;align-items:center;min-height:40px;flex:none}
+.canvas .nav{flex-wrap:wrap}
+.canvas .nav .logo{min-width:0;max-width:100%}
+.searchPanel{min-height:45cqw;padding-top:var(--space)}
+.findControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:14px}
+.findControls label{display:grid;gap:6px;font-size:14px;font-weight:600;min-width:0}
+.findControls :is(input,select){width:100%;min-width:0;max-width:100%;border:1px solid color-mix(in srgb,var(--ink) 45%,transparent);border-radius:min(14px,var(--curve));padding:10px 12px;min-height:46px;background:var(--paper);color:var(--ink);font:400 16px/1.4 Arial,sans-serif}
+.findControls input::placeholder{color:var(--ink);opacity:.7}
+.findControls :is(input,select):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.matchRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 var(--space);font-size:14px}
+.canvas .matchRow button{text-decoration:underline;text-underline-offset:4px;min-height:40px}
+.canvas .zoomPhoto{position:relative;display:block;width:100%;cursor:zoom-in}
+.zoomPhoto>span:last-child{position:absolute;bottom:10px;right:10px;display:inline-flex;align-items:center;min-height:38px;padding:6px 14px;background:var(--ink);color:var(--paper);border-radius:var(--curve);font-size:13px;font-weight:600}
+.lightbox{margin:auto;position:fixed;inset:0;background:white;color:#132337;width:min(96vw,1200px);height:92dvh;max-width:none;max-height:none;border:none;border-radius:14px;overflow:hidden;padding:0}
+.lightbox::backdrop{background:rgb(10 18 33 / .8)}
+.photoBar{display:flex;justify-content:space-between;align-items:center;height:58px;padding-inline:12px;background:#f3f6f9;font-size:14px}
+.canvas .photoBar button{padding:8px 14px;min-height:42px;border:1px solid #c9d3e1;border-radius:9px;background:white;font-weight:600}
+.photoScroll{width:100%;height:calc(100% - 58px);overflow:auto;overscroll-behavior:contain}
+.photoScroll img{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+.photoScroll[data-zoomed=true] img{width:max(200%,1000px);height:auto}
+@container (max-width:460px){
+ .canvas .find{gap:4px}
+ .findControls{grid-template-columns:minmax(0,1fr)}
+ .nav{column-gap:12px}
+ .canvas .logo{flex:1 1 38%}
+}

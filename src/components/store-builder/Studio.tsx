@@ -4,6 +4,7 @@ import { WebsitePages } from "./WebsitePages";
 import { readPages,type Slug } from "@/lib/store-pages";
 import { StudioTools } from "./StudioTools";
 import {freshContent,readStudio,type StudioContent} from "@/lib/studio-content";
+import { ShopperPreview } from "./ShopperPreview";
 import { StoreCanvas } from "./StoreCanvas";
 import {
   defaults,
@@ -24,6 +25,7 @@ type History = { now: Changes; past: Changes[]; future: Changes[] };
 type Props = {
   draft: Draft;
   products: StoreProduct[];
+  previewReady:boolean;
   canEdit: boolean;
   apply: (next: Partial<Draft>) => Promise<boolean>;
 };
@@ -43,7 +45,7 @@ const initial = (draft: Draft): Changes => ({
     ),
 });
 
-export function Studio({ draft, products, canEdit, apply }: Props) {
+export function Studio({ draft, products, canEdit, apply, previewReady }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<History>({ now: initial(draft), past: [], future: [] });
@@ -81,7 +83,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
     })
     .slice(0, 20)
     .map((p, i) => ({ ...p, index: i + 1 }));
-  const store: HostedStore & { design: Design } = {
+  const store: HostedStore & { design: Design; studio:StudioContent } = {
     ...active,
     theme: draft.theme,
     name: active.name.trim() || "Your store",
@@ -213,7 +215,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
-        onClose={() => setOpen(false)}
+        onClose={(event) => {if(event.target===event.currentTarget)setOpen(false)}}
       >
         {open && (
           <div className={css.work}>
@@ -551,6 +553,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
                     Product
                   </button>
                   <div className={css.spacer} />
+                  <ShopperPreview draft={draft} store={store} ready={previewReady} disabled={!!busy} classic={!!now.classic}/>
                   <button type="button" onClick={() => setMobile(!mobile)} aria-pressed={mobile}>
                     {mobile ? "Full width" : "Mobile"}
                   </button>
