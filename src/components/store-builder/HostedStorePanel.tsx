@@ -1,5 +1,7 @@
 "use client";
 import { useEffect,useState } from "react";
+import { LaunchReview } from "./LaunchReview";
+import { launchChecks } from "@/lib/store-review";
 import { Card } from "@/components/detail";
 import { buttonClass } from "@/components/catalogue/parts";
 import { hostedStoreStatus,publishHostedStore,unpublishHostedStore } from "@/app/dropship/store-builder/hosted-actions";
@@ -9,7 +11,7 @@ export function HostedStorePanel({draft,set,flush,review,phase,canEdit}:{draft:D
   const [handle,setHandle]=useState<string|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("Checking hosted storefront…"),[loaded,setLoaded]=useState(false);
   useEffect(()=>{let active=true;hostedStoreStatus().then(r=>{if(!active)return;if(r.ok){setHandle(r.handle);setLoaded(true);setMessage("");}else setMessage(r.message);}).catch(()=>{if(active)setMessage("Could not check hosted storefront.");});return()=>{active=false;};},[]);
   useEffect(()=>setConfirmed(false),[draft,phase,review.live.length,review.low.length,review.held.length]);
-  const ready=loaded&&canEdit&&phase==="ready"&&draft.name.trim()!==""&&draft.email.trim()!==""&&draft.returns.trim()!==""&&review.live.length>0&&review.live.length===draft.productIds.length&&review.live.length<=20&&!review.held.length&&!review.low.length;
+  const ready=loaded&&canEdit&&launchChecks(draft,review,phase).every(c=>c.ok);
   const publish=async()=>{if(!ready||!confirmed||busy)return;setBusy(true);setMessage("");try{
     if(!await flush()){setMessage("Save the draft before publishing.");return;}
     const r=await publishHostedStore(draft);
@@ -23,7 +25,7 @@ export function HostedStorePanel({draft,set,flush,review,phase,canEdit}:{draft:D
     <label className="text-sm font-semibold">Store name<input className={field} value={draft.name} maxLength={60} disabled={busy} onChange={e=>set({name:e.target.value})}/></label>
     <label className="text-sm font-semibold">Public support email<input type="email" className={field} value={draft.email} maxLength={200} disabled={busy} onChange={e=>set({email:e.target.value})}/></label>
     <label className="text-sm font-semibold">Public returns policy<textarea className={field+" py-2"} rows={4} value={draft.returns} maxLength={1000} disabled={busy} onChange={e=>set({returns:e.target.value})}/></label>
-    {!ready&&<p className="text-sm text-slate-600">A saved brand, contact, returns policy and 1–20 eligible products with verified delivery quotes and at least 15% margin are required.</p>}
+    <LaunchReview key={JSON.stringify([draft,handle,phase,review.live.map(p=>p.id)])} draft={draft} review={review} phase={phase} enabled={loaded&&canEdit&&!busy} />
     {draft.studio?.searchable&&<p className="text-sm font-semibold">This publication allows search engines to index your public store.</p>}
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} disabled={!ready||busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I approve publishing my design, uploaded artwork, descriptions, collections, search settings, headline, store name, support email, returns policy, selected product photos and selling prices as a public catalogue. Checkout remains disabled.</span></label>
     <button type="button" className={buttonClass.primary+" min-h-11 disabled:opacity-50"} disabled={!ready||!confirmed||busy} onClick={publish}>{busy?"Working…":handle?"Update public website":"Generate and publish website"}</button>

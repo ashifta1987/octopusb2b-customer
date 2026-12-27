@@ -1,0 +1,185 @@
+import {
+  money,
+  countryLabel,
+  readHostedStore,
+  type HostedStore,
+} from "./hosted-store.ts";
+import { selectedOffers, type Draft, type Review } from "./store-builder.ts";
+import { assetUrl, blocks } from "./studio-content.ts";
+import { themes } from "./store-design.ts";
+
+export function launchChecks(d: Draft, review: Review, phase: string) {
+  const selected = d.productIds.length;
+  const priced =
+    selected > 0 &&
+    selected <= 20 &&
+    new Set(d.productIds).size === selected &&
+    review.live.length === selected &&
+    review.live.every((p, i) => d.productIds[i] === p.id && !!d.prices[p.id]) &&
+    !review.held.length &&
+    !review.low.length;
+  const contact = /^[^\s@<>?&#%]+@[^\s@<>?&#%]+\.[^\s@<>?&#%]+$/.test(
+    d.email.trim(),
+  );
+  return [
+    {
+      label: "Store name",
+      ok: /[\p{L}\p{N}]/u.test(d.name),
+      fix: "Enter a store name using letters or numbers.",
+    },
+    {
+      label: "Support and returns",
+      ok: contact && !!d.returns.trim(),
+      fix: !contact
+        ? "Enter a valid public support email."
+        : "Add a public returns policy.",
+    },
+    {
+      label: "Selling destination",
+      ok: /^[A-Z]{2}$/.test(d.country),
+      fix: "Choose a selling country and save the draft.",
+    },
+    {
+      label: "Products and pricing",
+      ok: phase === "ready" && priced,
+      fix:
+        !selected || selected > 20
+          ? "Select 1–20 eligible items in My Products."
+          : phase !== "ready"
+            ? "Wait for delivery quotes or retry the rate check."
+            : "Review held items, delivery and the 15% minimum margin.",
+    },
+  ];
+}
+
+// Rebuild in the saved order, using freshly rechecked My Products rows only.
+// Never substitute another product when a selection disappears.
+export function candidate(
+  d: Draft,
+  offers: unknown,
+  eligible: ReadonlySet<string>,
+): HostedStore | null {
+  const picks = selectedOffers(offers);
+  if (
+    !d.productIds.length ||
+    d.productIds.length > 20 ||
+    new Set(d.productIds).size !== d.productIds.length
+  )
+    return null;
+  const products = [];
+  for (const id of d.productIds) {
+    const p = picks.get(id);
+    if (!p || !eligible.has(id)) return null;
+    const category = (p as { category?: unknown }).category;
+    products.push({
+      index: products.length + 1,
+      title: p.title,
+      description: d.studio?.copy[id] || p.description,
+      collections:
+        d.studio?.groups
+          .filter((g) => g.ids.includes(id))
+          .map((g) => g.title) ?? [],
+      image: p.image,
+      category,
+      available: true,
+      priceCents: d.prices[id],
+    });
+  }
+  const result = readHostedStore({
+    name: d.name.trim(),
+    headline: d.headline.trim(),
+    email: d.email.trim(),
+    returns: d.returns.trim(),
+    country: d.country,
+    theme: d.theme,
+    design: d.design,
+    studio: d.studio,
+    products,
+    checkoutEnabled: false,
+  });
+  return result?.products.every((p) => !!p.image) ? result : null;
+}
+
+type Field = { value: string; image?: string };
+export type Difference = {
+  label: string;
+  before?: Field;
+  after?: Field;
+  changed: boolean;
+};
+function fields(s: HostedStore, handle?: string) {
+  const output = new Map<string, Field>();
+  function add(k: string, v?: string) {
+    output.set(k, { value: v ?? "" });
+  }
+  function image(k: string, url?: string) {
+    if (url) output.set(k, { value: k, image: url });
+  }
+  add("Store name", s.name);
+  add("Headline", s.headline);
+  add("Destination", countryLabel(s.country) + " · USD");
+  add("Support email", s.email);
+  add("Returns", s.returns);
+  const d = s.design,
+    c = s.studio;
+  add(
+    "Theme",
+    d ? themes.find((t) => t.id === d.preset)?.name : "Classic · " + s.theme,
+  );
+  if (d) {
+    add("Colours", [d.paper, d.accent].join(" / "));
+    add(
+      "Typography and layout",
+      [d.font, d.frame, d.columns + " columns"].join(" · "),
+    );
+    add("Brand initials", d.mark);
+    add("Hero", d.showHero ? "Shown" : "Hidden");
+    add("Hero label", d.eyebrow);
+    add("Collection heading", d.collection);
+    add("Introduction", d.intro);
+    add("Product categories", d.showCategories ? "Shown" : "Hidden");
+    add("Description excerpts", d.showDetails ? "Shown" : "Hidden");
+  }
+  if (c?.logo) image("Logo", assetUrl(c.logo, handle));
+  if (c?.banner) image("Banner", assetUrl(c.banner, handle));
+  add("Section order", (c?.order ?? blocks).join(" → "));
+  add("Our story", c?.story);
+  add("Search indexing", c?.searchable ? "Allowed" : "Off");
+  add("Search title", c?.seoTitle.trim() || s.name);
+  add(
+    "Search description",
+    (c?.summary.trim() || s.headline || s.name)
+      .replace(/\s+/g, " ")
+      .slice(0, 160),
+  );
+  for (const p of s.products) {
+    const slot = "Product " + p.index + " · ";
+    add(slot + "Listing", p.title);
+    add(slot + "Retail price", money(p.priceCents));
+    image(slot + "Photo", p.image ?? undefined);
+    add(slot + "Category", p.category);
+    add(slot + "Description", p.description);
+    add(slot + "Collections", p.collections?.join(" · "));
+  }
+  return output;
+}
+export function compareStore(
+  live: HostedStore | null,
+  next: HostedStore,
+  handle?: string,
+): Difference[] {
+  const before = live ? fields(live, handle) : new Map<string, Field>();
+  const after = fields(next);
+  const rows: Difference[] = [];
+  for (const label of new Set([...after.keys(), ...before.keys()])) {
+    const a = before.get(label),
+      b = after.get(label);
+    if (!a?.value && !b?.value) continue;
+    const changed =
+      a?.value !== b?.value ||
+      a?.image?.split("/").pop() !== b?.image?.split("/").pop() ||
+      (label.endsWith(" · Photo") && a?.image !== b?.image);
+    rows.push({ label, before: a, after: b, changed });
+  }
+  return rows;
+}
