@@ -1,5 +1,14 @@
 "use client";
 import { useEffect, useState, useLayoutEffect, useRef } from "react";
+import { CampaignMark, CampaignKit, SocialCaption } from "./CampaignKit";
+import {
+  loadKits,
+  attachLogo,
+} from "@/app/dropship/store-builder/brand-actions";
+import { prepareCampaign } from "@/app/dropship/store-builder/campaign-actions";
+import { png } from "@/lib/brand-png";
+import { applyBrand, usable, type Entry } from "@/lib/brand-kit";
+import { motifs, type Campaign, type Motif } from "@/lib/store-campaign";
 import { MarketingArt } from "./MarketingArt";
 import { ideas } from "@/lib/store-marketing";
 import { preparePromotion } from "@/app/dropship/store-builder/promotion-actions";
@@ -24,7 +33,11 @@ type Props = {
   items: (HostedItem & { id: string })[];
   ready: boolean;
   lock: (busy: boolean) => void;
-  preview: (change: Change | null, before: boolean) => void;
+  preview: (
+    change: Change | null,
+    before: boolean,
+    mark?: React.ReactNode,
+  ) => void;
   apply: (change: Change) => void;
 };
 const names = {
@@ -66,6 +79,45 @@ export function Promotion({
   const [usage, setUsage] = useState<PageUsage | null>();
   const [attempt, setAttempt] = useState(0);
   const [checked, setChecked] = useState("");
+  const [library, setLibrary] = useState<{ owner: string; entries: Entry[] }>();
+  const [problem, setProblem] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [slot, setSlot] = useState(0);
+  const [caption, setCaption] = useState("");
+  const [motif, setMotif] = useState<Motif>("halo");
+  const entry = library?.entries.find((e) => e.slot === slot);
+  const kit = entry?.recipe;
+  const selection =
+    entry && library
+      ? { slot: entry.slot, version: entry.version, owner: library.owner }
+      : undefined;
+  const resetKit = (n: number) => {
+    setSlot(n);
+    setCaption("");
+    setBrand(undefined);
+    setInclude(false);
+    setError("");
+  };
+  useEffect(() => {
+    let active = true;
+    if (!ready) return;
+    setProblem("");
+    loadKits(draft)
+      .then((r) => {
+        if (!active) return;
+        if (!r.entries) {
+          setProblem(r.error || "Could not load kits.");
+          return;
+        }
+        setLibrary({ entries: r.entries, owner: r.owner });
+      })
+      .catch(() => {
+        if (active) setProblem("Could not load saved kits.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [draft, ready, refresh]);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
@@ -93,23 +145,42 @@ export function Promotion({
           : change
         : null,
       original,
+      change?.studio.promo && !original && kit ? (
+        <CampaignMark kit={kit} />
+      ) : undefined,
     );
   };
-  const verify = async () => {
+  const verify = async (applying = false) => {
     if (!item || !ready) return false;
     lock(true);
     setError("");
     try {
-      const result = await preparePromotion(draft, product, undefined, {
+      const seen = {
         image: item.image,
         title: item.title,
         priceCents: item.priceCents,
-      });
+      };
+      if (slot && !selection) throw Error();
+      const result: Awaited<
+        ReturnType<typeof prepareCampaign> | ReturnType<typeof preparePromotion>
+      > = selection
+        ? await prepareCampaign(draft, product, seen, selection)
+        : await preparePromotion(draft, product, undefined, seen);
       if ("error" in result) {
         setError(result.error);
         return false;
       }
       setChecked(new Date(result.checkedAt).toLocaleTimeString());
+      if (applying && offer) {
+        if (kit) {
+          const logo = await attachLogo(draft, await png(kit));
+          if ("error" in logo) {
+            setError(logo.error);
+            return false;
+          }
+          apply({ ...offer, studio: { ...offer.studio, logo: logo.asset } });
+        } else apply(offer);
+      }
       return true;
     } catch {
       setError("Unable to verify this listing. Try again.");
@@ -124,22 +195,54 @@ export function Promotion({
     setBusy(true);
     lock(true);
     try {
-      const result = await preparePromotion(
-        draft,
-        product,
-        ai ? brief.trim() || ideas(item).brief : undefined,
-        { image: item.image, title: item.title, priceCents: item.priceCents },
-      );
-      if ("error" in result) {
-        setError(result.error);
-        return;
+      const seen = {
+        image: item.image,
+        title: item.title,
+        priceCents: item.priceCents,
+      };
+      if (slot && !selection) throw Error();
+      let checkedAt: string,
+        campaign: Campaign | undefined,
+        generated:
+          { heading: string; style: Promo["style"]; brand: Brand } | undefined;
+      if (selection) {
+        const result = await prepareCampaign(
+          draft,
+          product,
+          seen,
+          selection,
+          ai
+            ? brief.trim() ||
+                "Create a concise product feature in the saved brand style."
+            : undefined,
+        );
+        if ("error" in result) {
+          setError(result.error);
+          return;
+        }
+        checkedAt = result.checkedAt;
+        campaign = result.campaign;
+      } else {
+        const result = await preparePromotion(
+          draft,
+          product,
+          ai ? brief.trim() || ideas(item).brief : undefined,
+          seen,
+        );
+        if ("error" in result) {
+          setError(result.error);
+          return;
+        }
+        checkedAt = result.checkedAt;
+        if ("brand" in result) generated = result;
       }
-      const generated = "brand" in result;
+      if (ai && selection && !campaign) throw Error();
       const next = {
         product,
-        style: generated ? result.style : style,
-        heading: generated ? result.heading : heading.trim(),
-        label: label.trim(),
+        style: campaign?.style ?? (generated ? generated.style : style),
+        heading:
+          campaign?.heading ?? (generated ? generated.heading : heading.trim()),
+        label: campaign?.label ?? label.trim(),
       };
       const promo = readPromo(
         next,
@@ -149,23 +252,32 @@ export function Promotion({
         setError("Use plain text for the label and headline.");
         return;
       }
-      if (generated) {
-        setBrand(result.brand);
-        setInclude(true);
-        setHeading(result.heading);
-        setStyle(result.style);
+      if (campaign) {
+        setCaption(campaign.caption);
+        setLabel(campaign.label);
+        setStyle(campaign.style);
+        setHeading(campaign.heading);
+        setMotif(campaign.motif);
       }
-      const design = {
-        ...now.design,
-        ...(generated ? result.brand : include ? brand : {}),
-      };
+      if (generated) {
+        setBrand(generated.brand);
+        setInclude(true);
+        setHeading(generated.heading);
+        setStyle(generated.style);
+      }
+      const design = kit
+        ? applyBrand(now.design, kit)
+        : {
+            ...now.design,
+            ...(generated ? generated.brand : include ? brand : {}),
+          };
       const studio = { ...now.studio, promo };
       if (first)
         studio.order = [
           "banner",
           ...studio.order.filter((k) => k !== "banner"),
         ];
-      setChecked(new Date(result.checkedAt).toLocaleTimeString());
+      setChecked(new Date(checkedAt).toLocaleTimeString());
       show({ design, studio });
     } catch {
       setError("Could not verify the banner. Try again.");
@@ -176,7 +288,12 @@ export function Promotion({
     }
   };
   if (!item) return <p>Select an item from My Products.</p>;
-  const allowed = ready && !!item.image && !!item.priceCents && item.available;
+  const allowed =
+    ready &&
+    (!slot || (!!kit && usable(kit))) &&
+    !!item.image &&
+    !!item.priceCents &&
+    item.available;
   return (
     <div className={css.section} ref={root}>
       {offer ? (
@@ -186,7 +303,7 @@ export function Promotion({
           </h3>
           <p role="status" className={css.help}>
             {offer.studio.promo
-              ? (brand ? "AI-assisted" : "Manual") +
+              ? (brand || caption ? "AI-assisted" : "Manual") +
                 " · Stock checked " +
                 checked
               : "The product stays in your catalogue."}
@@ -209,6 +326,13 @@ export function Promotion({
               <p className={css.help}>
                 {names[style]} · {item.title} · {money(item.priceCents)}
               </p>
+              {kit && (
+                <p className={css.help}>
+                  <strong>{kit.name}</strong> · {motifs[motif]} graphics.
+                  Applying sets the store logo, colours and heading font.
+                  Downloading alone leaves your store unchanged.
+                </p>
+              )}
               {brand && (
                 <>
                   <label className={css.check}>
@@ -246,12 +370,22 @@ export function Promotion({
           {offer.studio.promo && !before && (
             <MarketingArt
               item={item}
+              kit={kit}
+              motif={motif}
               brand={now.name.trim() || draft.name}
               logo={offer.studio.logo}
               design={offer.design}
               promo={offer.studio.promo}
               market={draft.country}
               verify={verify}
+            />
+          )}
+          {!!offer.studio.promo && !before && kit && (
+            <SocialCaption
+              caption={
+                caption ||
+                [offer.studio.promo.heading, now.name.trim()].join(" · ")
+              }
             />
           )}
           {error && (
@@ -264,7 +398,8 @@ export function Promotion({
             className={css.primary}
             disabled={before || (!!offer.studio.promo && !allowed)}
             onClick={async () => {
-              if (!offer.studio.promo || (await verify())) apply(offer);
+              if (!offer.studio.promo) apply(offer);
+              else await verify(true);
             }}
           >
             {offer.studio.promo ? "Apply promotion" : "Confirm removal"}
@@ -288,6 +423,8 @@ export function Promotion({
               setInclude(false);
               setFirst(!saved || now.studio.order[0] === "banner");
               setBrief("");
+              resetKit(0);
+              setMotif("halo");
             }}
           >
             Discard proposal
@@ -301,15 +438,29 @@ export function Promotion({
         <>
           <h3>Homepage promotion</h3>
           <p className={css.help}>
-            Preview a banner or generate one with AI. Get matching website,
-            square and story images before applying the design.
+            Create a website banner, square post, portrait and story from one
+            selected product. Preview or download before applying.
           </p>
+          {ready && (
+            <CampaignKit
+              entries={library?.entries}
+              slot={slot}
+              change={resetKit}
+              problem={problem}
+              reload={() => {
+                resetKit(0);
+                setLibrary(undefined);
+                setRefresh((n) => n + 1);
+              }}
+            />
+          )}
           <label>
             Featured product
             <select
               value={product}
               onChange={(e) => {
                 setProduct(e.target.value);
+                setCaption("");
                 setBrand(undefined);
                 setInclude(false);
                 const selected = items.find((x) => x.id === e.target.value);
@@ -353,6 +504,21 @@ export function Promotion({
               ))}
             </select>
           </label>
+          {kit && (
+            <label>
+              Graphic motif
+              <select
+                value={motif}
+                onChange={(e) => setMotif(e.target.value as Motif)}
+              >
+                {(Object.keys(motifs) as Motif[]).map((m) => (
+                  <option key={m} value={m}>
+                    {motifs[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Short label
             <input
@@ -392,12 +558,20 @@ export function Promotion({
           )}
           <h3>Generate with AI</h3>
           <p className={css.help}>
-            AI suggests a headline, layout and brand styling from your brief,
-            saved store name, market and selected category. The photo and price
-            come from your listing. Leave the direction blank to use the
-            suggested brief.
+            {kit
+              ? "One AI request creates a headline, label, layout, motif and social caption. Your saved kit and approved product photo stay fixed. Check the wording before sharing."
+              : "AI suggests a headline, layout and styling using your saved store name, market and selected category. The photo and price come from My Products."}
           </p>
-          <button type="button" onClick={() => setBrief(ideas(item).brief)}>
+          <button
+            type="button"
+            onClick={() =>
+              setBrief(
+                kit
+                  ? "Show how this product fits into a daily routine. Keep the tone inviting and the headline short."
+                  : ideas(item).brief,
+              )
+            }
+          >
             Suggest a brief for this product
           </button>
           <label>
@@ -407,7 +581,11 @@ export function Promotion({
               maxLength={130}
               value={brief}
               onChange={(e) => setBrief(e.target.value.replace(/\s/g, " "))}
-              placeholder={ideas(item).brief}
+              placeholder={
+                kit
+                  ? "A calm, product-led campaign for everyday use"
+                  : ideas(item).brief
+              }
             />
           </label>
           <button
@@ -421,7 +599,7 @@ export function Promotion({
             }
             onClick={() => propose(true)}
           >
-            Generate banner with AI
+            {kit ? "Generate campaign with AI" : "Generate banner with AI"}
           </button>
           <p className={css.help}>
             {usage === undefined

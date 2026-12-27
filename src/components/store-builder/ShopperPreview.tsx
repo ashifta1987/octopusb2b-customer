@@ -12,6 +12,7 @@ import css from "./Studio.module.css";
 const sizes = { Desktop: 1440, Tablet: 768, Phone: 390 };
 type Screen = keyof typeof sizes;
 type Props = {
+  previewMark?:React.ReactNode;
   draft: Draft;
   store: HostedStore & { design: Design; studio: StudioContent };
   ready: boolean;
@@ -19,7 +20,7 @@ type Props = {
   classic: boolean;
 };
 export function ShopperPreview({
-  draft,
+  draft,previewMark,
   store,
   ready,
   disabled,
@@ -146,7 +147,7 @@ export function ShopperPreview({
                 data-device={size}
                 style={{ width: sizes[size] }}
               >
-                <StoreCanvas
+                <StoreCanvas previewMark={previewMark}
                   key={key}
                   store={{ ...store, products, checkoutEnabled: false }}
                   detail={typeof position === "number" ? position : undefined}

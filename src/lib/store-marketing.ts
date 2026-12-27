@@ -127,6 +127,7 @@ export function picks(selected: string[], items: Listing[]) {
 export const formats = {
   banner: { label: "Website", width: 1920, height: 800 },
   square: { label: "Square", width: 1080, height: 1080 },
+  portrait: { label: "Portrait", width: 1080, height: 1350 },
   story: { label: "Story", width: 1080, height: 1920 },
 } as const;
 export type Format = keyof typeof formats;

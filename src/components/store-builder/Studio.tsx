@@ -59,7 +59,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
   const [mobile, setMobile] = useState(false),
     [detail, setDetail] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
-  const [pending, setPending] = useState<{look:Look;before:boolean;studio?:StudioContent} | null>(null);
+  const [pending, setPending] = useState<{look:Look;before:boolean;studio?:StudioContent;mark?:React.ReactNode} | null>(null);
   const [busy, setBusy] = useState<"ai" | "save" | "tools" | null>(null),
     [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -257,9 +257,9 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                   :tab==="Promote"?
                     <Promotion now={now} draft={draft} items={items} ready={previewReady}
                       lock={on=>setBusy(on?"tools":null)}
-                      preview={(change,before)=>{
+                      preview={(change,before,mark)=>{
                         view(0);
-                        setPending(change?{look:{design:change.design,headline:now.headline},studio:change.studio,before}:null);
+                        setPending(change?{look:{design:change.design,headline:now.headline},studio:change.studio,before,mark}:null);
                       }}
                       apply={change=>{edit(change);view(0);setTab("Content");}}
                     />:tab==="Content"||tab==="Products"||tab==="History" ?
@@ -500,14 +500,14 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                     Product
                   </button>
                   <div className={css.spacer} />
-                  <ShopperPreview draft={draft} store={store} ready={previewReady} disabled={!!busy} classic={!!now.classic&&(!pending||pending.before)}/>
+                  <ShopperPreview previewMark={pending?.mark} draft={draft} store={store} ready={previewReady} disabled={!!busy} classic={!!now.classic&&(!pending||pending.before)}/>
                   <button type="button" onClick={() => setMobile(!mobile)} aria-pressed={mobile}>
                     {mobile ? "Full width" : "Mobile"}
                   </button>
                 </div>
                 <div ref={scroll} className={css.viewport}>
                   <div className={css.browser} data-mobile={mobile}>
-                    <StoreCanvas key={tab==="Promote"?(pending?"promotion":"original"):"studio"} store={store} detail={detail} onView={view} page={page} onPage={showPage} />
+                    <StoreCanvas previewMark={pending?.mark} key={tab==="Promote"?(pending?"promotion":"original"):"studio"} store={store} detail={detail} onView={view} page={page} onPage={showPage} />
                   </div>
                 </div>
                 <p className={css.status}>

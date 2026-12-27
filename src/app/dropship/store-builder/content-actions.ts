@@ -182,3 +182,12 @@ export async function interpretMessage(
     return { error: "The AI service is unavailable. Try guided mode." };
   }
 }
+
+export async function requestCampaign(product:string,slot:number,version:number,brief:string){
+ if(!validId(product)||!Number.isSafeInteger(slot)||slot<1||slot>6||!Number.isSafeInteger(version)||version<1||!plain(brief,130)||brief.trim().length<3)return {error:"Check your product, brand kit and brief."};
+ try{
+ const r=await editor(JSON.stringify({campaign:true,product,slot,version,brief:brief.trim()}),"application/json");
+ if(r.source!=="openai"||!r.campaign)return {error:r.error||"Campaign unavailable."};
+ return {campaign:r.campaign as unknown};
+ }catch{return {error:"AI unavailable. Preview your own headline instead."};}
+}

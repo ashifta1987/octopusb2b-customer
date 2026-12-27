@@ -12,13 +12,14 @@ import css from "./StoreCanvas.module.css";
 type Props = {
   store: HostedStore & { design: Design };
   handle?: string;
+  previewMark?:ReactNode;
   privateContacts?: boolean;
   detail?: number;
   page?:Slug;
   onPage?:(slug:Slug)=>void;
   onView?: (index: number) => void;
 };
-export function StoreCanvas({ store, handle, detail, onView,page,onPage,privateContacts }: Props) {
+export function StoreCanvas({ store, handle, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
   const contactText = privateContacts ? "Contact details are hidden in this private preview." : store.email;
   const returnsText = privateContacts ? "Returns information is hidden in this private preview." : store.returns;
   const d = store.design,
@@ -134,7 +135,7 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage,privateC
           {link(
             0,
             <>
-              {store.studio?.logo ? <img className={css.brandImage} alt="" src={assetUrl(store.studio.logo,handle)}/> : d.mark && <span className={css.mark}>{d.mark}</span>}
+              {!handle && previewMark ? previewMark : store.studio?.logo ? <img className={css.brandImage} alt="" src={assetUrl(store.studio.logo,handle)}/> : d.mark && <span className={css.mark}>{d.mark}</span>}
               <strong>{store.name}</strong>
             </>,
             css.logo,

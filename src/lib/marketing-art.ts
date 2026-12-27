@@ -1,9 +1,13 @@
+import { readKit, usable, fonts, type Kit } from "./brand-kit.ts";
+import type { Motif } from "./store-campaign.ts";
 import { formats, photoAllowed, type Format } from "./store-marketing.ts";
 import { styleVars, ink, type Design } from "./store-design.ts";
 import { assetUrl, type Promo } from "./studio-content.ts";
 import { money } from "./hosted-store.ts";
 type Art = {
   format: Format;
+  kit?: Kit;
+  motif?: Motif;
   brand: string;
   logo: string;
   photo: string;
@@ -107,29 +111,35 @@ export async function paintArt(canvas: HTMLCanvasElement, art: Art) {
     !art.promo.heading.trim()
   )
     throw Error("Missing artwork");
+  const kit = readKit(art.kit);
+  if (art.kit && (!kit || !usable(kit))) throw Error("Invalid kit");
   const [photo, logo] = await Promise.all([
     imageFor(art.photo),
-    art.logo ? imageFor(assetUrl(art.logo)) : null,
+    !kit && art.logo ? imageFor(assetUrl(art.logo)) : null,
   ]);
   const { width: w, height: h } = formats[art.format];
   canvas.width = w;
   canvas.height = h;
   const c = canvas.getContext("2d");
   if (!c) throw Error("Canvas unavailable");
-  const { design: d, promo } = art;
+  const { promo } = art;
+  const d = kit
+    ? { ...art.design, accent: kit.accent, paper: kit.paper, font: kit.font }
+    : art.design;
   const wide = art.format === "banner",
     tall = art.format === "story",
+    portrait = art.format === "portrait",
     editorial = promo.style === "editorial",
     ribbon = promo.style === "ribbon";
   const bg = editorial || ribbon ? d.paper : d.accent;
   const fg = ink(bg) === "#ffffff" ? "#ffffff" : "#10161c";
   const accent = editorial || ribbon ? d.accent : d.paper;
-  const font = styleVars(d)["--headline"];
+  const font = kit ? fonts[kit.font] : styleVars(d)["--headline"];
   const m = wide ? 78 : 68,
     top = tall ? 164 : wide ? 68 : 54;
-  const size = wide ? 700 : tall ? 898 : 560;
+  const size = wide ? 700 : tall ? 898 : portrait ? 770 : 560;
   const px = wide ? (editorial ? 50 : w - size - 50) : (w - size) / 2;
-  const py = wide ? 50 : tall ? 626 : 358;
+  const py = wide ? 50 : tall ? 626 : portrait ? 400 : 358;
   const tx = wide && editorial ? px + size + 76 : m,
     tw = wide ? w - size - 50 - 76 - m : w - 2 * m;
   c.imageSmoothingQuality = "high";
@@ -141,24 +151,70 @@ export async function paintArt(canvas: HTMLCanvasElement, art: Art) {
   c.strokeStyle = accent;
   c.lineWidth = 2;
   c.globalAlpha = 0.29;
-  for (let i = 0; i < 6; i++) {
-    c.beginPath();
-    c.arc(
-      px + size * 0.53,
-      py + size * 0.49,
-      size * (0.57 + 0.023 * i),
-      0,
-      Math.PI * 2,
-    );
-    c.stroke();
-  }
+  const cx = px + size / 2,
+    cy = py + size / 2;
+  // Keep decorative strokes inside the photo band, away from the copy.
+  c.beginPath();
+  c.rect(
+    wide ? px - 48 : 0,
+    wide ? 0 : py - 27,
+    wide ? size + 96 : w,
+    wide ? h : size + 54,
+  );
+  c.clip();
+  if (art.motif === "rays") {
+    c.strokeStyle = kit?.highlight ?? accent;
+    c.lineWidth = wide ? 6 : 5;
+    c.globalAlpha = 0.85;
+    for (let i = 0; i < 72; i++) {
+      const a = (i * Math.PI) / 36;
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.lineTo(cx + Math.cos(a) * w, cy + Math.sin(a) * h);
+      c.stroke();
+    }
+  } else if (art.motif === "arch") {
+    for (let i = 1; i <= 7; i++) {
+      const radius = size / 2 + 12 * i;
+      c.beginPath();
+      c.lineWidth = i === 2 ? 10 : 3;
+      c.strokeStyle = i === 2 && kit ? kit.highlight : accent;
+      c.globalAlpha = i === 2 ? 0.95 : 0.36;
+      c.arc(cx, cy, radius, Math.PI, 2 * Math.PI);
+      c.lineTo(cx + radius, py + size + 22);
+      c.moveTo(cx - radius, cy);
+      c.lineTo(cx - radius, py + size + 22);
+      c.stroke();
+    }
+  } else
+    for (let i = 0; i < 6; i++) {
+      c.beginPath();
+      c.arc(
+        px + size * 0.53,
+        py + size * 0.49,
+        size * (0.57 + 0.023 * i),
+        0,
+        Math.PI * 2,
+      );
+      c.stroke();
+    }
   c.restore();
   const logoSize = wide ? 70 : 66;
-  if (logo) {
+  if (kit) {
+    panel(c, tx, top - 8, logoSize, logoSize, 14, kit.paper);
+    c.save();
+    c.translate(tx + 3, top - 5);
+    c.scale((logoSize - 6) / 100, (logoSize - 6) / 100);
+    c.fillStyle = kit.accent;
+    c.fill(new Path2D(kit.symbol));
+    c.fillStyle = kit.highlight;
+    c.fill(new Path2D(kit.detail));
+    c.restore();
+  } else if (logo) {
     panel(c, tx, top - 8, logoSize, logoSize, 12, "#ffffff");
     fit(c, logo, tx + 5, top - 3, logoSize - 10, logoSize - 10);
   }
-  const bx = tx + (logo ? logoSize + 18 : 0);
+  const bx = tx + (logo || kit ? logoSize + 18 : 0);
   c.fillStyle = fg;
   c.font = "bold " + (wide ? 40 : 38) + "px Arial,sans-serif";
   c.fillText(art.brand.trim(), bx, top + 6, tw - (bx - tx));
@@ -166,6 +222,11 @@ export async function paintArt(canvas: HTMLCanvasElement, art: Art) {
   c.globalAlpha = 0.35;
   c.fillRect(tx, ruleY, tw, 2);
   c.globalAlpha = 1;
+  if (kit) {
+    c.fillStyle = kit.highlight;
+    c.fillRect(tx, ruleY - 2, tw * 0.16, 6);
+    c.fillStyle = fg;
+  }
   const eyebrow = (promo.label || art.category).trim().toUpperCase();
   c.font = "bold " + (wide ? 23 : 22) + "px Arial,sans-serif";
   c.letterSpacing = "3px";
@@ -173,7 +234,7 @@ export async function paintArt(canvas: HTMLCanvasElement, art: Art) {
   c.letterSpacing = "0px";
   const fontRule = (d.font === "serif" ? "normal " : "bold ") + "SIZE " + font;
   const hy = wide ? ruleY + 140 : tall ? ruleY + 105 : ruleY + 66;
-  const hh = wide ? 294 : tall ? 232 : 129;
+  const hh = wide ? 294 : tall ? 232 : portrait ? 166 : 129;
   headline(
     c,
     promo.heading,
@@ -191,7 +252,7 @@ export async function paintArt(canvas: HTMLCanvasElement, art: Art) {
   c.clip();
   fit(c, photo, px, py, size, size);
   c.restore();
-  const footY = wide ? h - 145 : tall ? h - 303 : h - 114;
+  const footY = wide ? h - 145 : tall ? h - 303 : portrait ? h - 120 : h - 114;
   if (ribbon) {
     panel(
       c,

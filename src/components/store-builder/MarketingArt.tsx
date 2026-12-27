@@ -5,10 +5,14 @@ import { paintArt } from "@/lib/marketing-art";
 import type { Design } from "@/lib/store-design";
 import type { Promo } from "@/lib/studio-content";
 import type { HostedItem } from "@/lib/hosted-store";
+import type { Kit } from "@/lib/brand-kit";
+import type { Motif } from "@/lib/store-campaign";
 import css from "./Marketing.module.css";
 
 type Props = {
   item: HostedItem;
+  kit?: Kit;
+  motif?: Motif;
   brand: string;
   design: Design;
   logo: string;
@@ -18,6 +22,8 @@ type Props = {
 };
 export function MarketingArt({
   item,
+  kit,
+  motif,
   brand,
   design,
   logo,
@@ -39,6 +45,8 @@ export function MarketingArt({
   const dialog = useRef<HTMLDialogElement>(null);
   const key = JSON.stringify({
     format,
+    kit,
+    motif,
     price,
     mark,
     brand,
@@ -58,6 +66,8 @@ export function MarketingArt({
     const canvas = document.createElement("canvas");
     paintArt(canvas, {
       brand,
+      kit,
+      motif,
       design,
       promo,
       logo: mark ? logo : "",
@@ -96,6 +106,8 @@ export function MarketingArt({
     item.image,
     item.priceCents,
     key,
+    kit,
+    motif,
   ]);
   const downloadArt = async () => {
     if (!ready || busy) return;
@@ -119,8 +131,10 @@ export function MarketingArt({
     <section className={css.art} aria-label="Branded marketing images">
       <h3>Marketing images</h3>
       <p>
-        Use your store name, colours and approved photo. Downloads leave your
-        draft unchanged.
+        {kit
+          ? "Using " + kit.name + " · logo, colours and typography."
+          : "Using your store name, colours and approved photo."}{" "}
+        Downloading leaves your draft unchanged.
       </p>
       <div className={css.sizes} role="group" aria-label="Artwork size">
         {(Object.keys(formats) as Format[]).map((f) => (
@@ -153,7 +167,7 @@ export function MarketingArt({
         {width} × {height} px · PNG
         {ready ? " · " + Math.ceil(ready.size / 1024) + " KB" : ""}
       </span>
-      {logo && (
+      {logo && !kit && (
         <label>
           <input
             type="checkbox"
