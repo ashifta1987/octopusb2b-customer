@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   uploadBrand,
   suggestCopy,
@@ -112,7 +112,13 @@ function Artwork({
 }
 function Pages(props: Props) {
   const { value: v, change, name, headline, hero } = props;
-  const [drag, setDrag] = useState<Block | null>(null);
+  const pointer = useRef<number | null>(null);
+  function target(row: HTMLLIElement, x: number, y: number) {
+    const list = row.parentElement;
+    const hit = document.elementFromPoint(x, y)?.closest("li");
+    if (!list || !hit || hit.parentElement !== list) return null;
+    return v.order[Array.from(list.children).indexOf(hit)] ?? null;
+  }
   const [over, setOver] = useState<Block | null>(null);
   const enabled: Record<Block, boolean> = {
     hero,
@@ -123,7 +129,6 @@ function Pages(props: Props) {
   };
   const reposition = (from: Block, to: Block) => {
     change({ order: move(v.order, from, to) });
-    setDrag(null);
     setOver(null);
     props.view(0);
   };
@@ -138,29 +143,57 @@ function Pages(props: Props) {
           {v.order.map((b, i) => (
             <li
               key={b}
-              draggable
               data-over={over === b}
-              onDragStart={(e) => {
-                e.dataTransfer.setData("text/plain", b);
-                e.dataTransfer.effectAllowed = "move";
-                setDrag(b);
+              onPointerDown={(event) => {
+                const origin = event.target as HTMLElement;
+                if (
+                  !event.isPrimary ||
+                  event.button !== 0 ||
+                  origin.closest("button")
+                )
+                  return;
+                // Keep vertical scrolling available outside the grip on touch screens.
+                if (
+                  event.pointerType === "touch" &&
+                  !origin.closest("[data-grip]")
+                )
+                  return;
+                event.preventDefault();
+                pointer.current = event.pointerId;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setOver(b);
               }}
-              onDragEnd={() => {
-                setDrag(null);
+              onPointerMove={(event) => {
+                const row = event.currentTarget;
+                if (
+                  pointer.current !== event.pointerId ||
+                  !row.hasPointerCapture(event.pointerId)
+                )
+                  return;
+                setOver(target(row, event.clientX, event.clientY));
+              }}
+              onPointerUp={(event) => {
+                const row = event.currentTarget;
+                if (
+                  pointer.current !== event.pointerId ||
+                  !row.hasPointerCapture(event.pointerId)
+                )
+                  return;
+                row.releasePointerCapture(event.pointerId);
+                const to = target(row, event.clientX, event.clientY);
                 setOver(null);
+                if (to && to !== b) reposition(b, to);
               }}
-              onDragOver={(e) => {
-                if (drag) {
-                  e.preventDefault();
-                  setOver(b);
+              onLostPointerCapture={(event) => {
+                if (pointer.current === event.pointerId) {
+                  pointer.current = null;
+                  setOver(null);
                 }
               }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (drag) reposition(drag, b);
-              }}
             >
-              <span aria-hidden="true">⠿</span>
+              <span data-grip aria-hidden="true">
+                ⠿
+              </span>
               <strong>
                 {labels[b]}
                 {!enabled[b] && <small> · Hidden</small>}

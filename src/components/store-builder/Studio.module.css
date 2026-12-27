@@ -423,11 +423,11 @@
 .groupEdit label{min-width:0}
 .groupEdit input[type=checkbox]{flex-shrink:0}
 .sort{list-style:none;display:grid;gap:5px;padding:0;margin:0}
-.sort li{display:flex;align-items:center;gap:6px;border:1px solid #dce4ee;padding:5px 7px;border-radius:10px;cursor:grab;background:#fff}
+.sort li{display:flex;align-items:center;gap:6px;border:1px solid #dce4ee;padding:5px 7px;border-radius:10px;cursor:grab;user-select:none;background:#fff}
 .sort li[data-over=true]{outline:2px solid #3164af;background:#e8f2ff}
 .sort strong{flex:1;min-width:0;font-size:13px}
 .sort small{font-weight:400;color:#586880}
-.sort span{font-size:21px;color:#5c7293}
+.sort span{display:grid;place-items:center;width:32px;height:40px;touch-action:none;font-size:21px;color:#5c7293}
 .sort button{width:37px;padding:0!important;font-size:17px!important}
 .section summary{cursor:pointer;font-weight:600;color:#204d87}
 .section select{max-width:100%}
