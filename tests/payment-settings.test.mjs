@@ -32,6 +32,7 @@ function modules(viewer,summary,enabled=true){
 }
 async function render(v,summary,enabled){
   const mocks=modules(v,summary,enabled);
+  mocks['@/lib/zayad-preview']=load('../lib/zayad-preview.ts',{});
   mocks['./Rehearsal']=load('dropship/payment-settings/Rehearsal.tsx',mocks);
   mocks['./OrderQueue']=load('dropship/payment-settings/OrderQueue.tsx',mocks);
   mocks['./TestCheckout']=load('dropship/payment-settings/TestCheckout.tsx',mocks);
@@ -201,7 +202,7 @@ test('Zayad checkout through the HTTP handlers and payment history, simulated Ai
 
 test('private pre-approval drill is restricted to the sandbox branch, discards state and makes no network calls',async t=>{
   const gateway=await import('../src/lib/merchant-sandbox.ts');
-  const {rehearsalEnabled,Rehearsal}=load('dropship/payment-settings/Rehearsal.tsx',{'@/lib/merchant-sandbox':gateway});
+  const {rehearsalEnabled,Rehearsal}=load('dropship/payment-settings/Rehearsal.tsx',{'@/lib/merchant-sandbox':gateway,'@/lib/zayad-preview':load('../lib/zayad-preview.ts',{})});
   const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'sandbox-zayad-payments-6c',
     NEXT_PUBLIC_SUPABASE_URL:'https://ydbxqrizjxpduqbgnwxg.supabase.co'};
   const host='octopusb2b-customer-git-sandbox-zayad-payments-6c-sanford1.vercel.app';
@@ -212,15 +213,63 @@ test('private pre-approval drill is restricted to the sandbox branch, discards s
   const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('No external calls');});
   const rpc=t.mock.fn(async(name,args)=>{
     assert.equal(name,'ds_zayad_sandbox_units');assert.deepEqual(args,{});
-    return {data:0,error:null};
+    return {data:5,error:null};
   });
   const renderDrill=async()=>renderToStaticMarkup(await Rehearsal({db:{rpc},run:true}));
   const first=await renderDrill(),second=await renderDrill();
-  assert.match(first,/0 eligible staging units.*Checkout blocked/);
+  assert.match(first,/5 eligible staging units/);
+  assert.match(first,/Reserved 1 of 5 test units/);
+  assert.match(first,/4 available in simulation/);
+  const empty=renderToStaticMarkup(await Rehearsal({db:{rpc:async()=>({data:0})},run:true}));
+  assert.match(empty,/Checkout blocked/);assert.doesNotMatch(empty,/Run order rehearsal|Simulation complete|TEST-GB/);
   assert.match(first,/Simulation complete/);assert.match(first,/TEST-GB-/);
   assert.doesNotMatch(first,/unused|acct_drill|access_token|client_secret/);
   assert.notEqual(first,second);
   assert.equal(network.mock.callCount(),0);
   assert.equal(rpc.mock.callCount(),2);
   for(const data of [null,-1,6,'5'])assert.equal(await Rehearsal({db:{rpc:async()=>({data})},run:true}),null);
+});
+
+test('sandbox sign-in requires staging, the dedicated preview, exact origin and the enrolled demo login',async()=>{
+  const guard=load('../lib/zayad-preview.ts',{});
+  const site=guard.zayadOrigin;
+  const email='octopus-mcp-b@example.com';
+  let signedIn=false,attempts=0,enabled=true;
+  const auth={
+    getUser:async()=>({data:{user:signedIn?{email}:null}}),
+    signInWithPassword:async input=>{
+      attempts++;
+      assert.equal(input.email,email);
+      signedIn=input.password==='test-fixture';
+      return signedIn?{data:{session:{},user:{email}}}:{error:'invalid'};
+    },
+    signOut:async({scope})=>{assert.equal(scope,'local');signedIn=false;return {};}
+  };
+  const handler=load('api/merchant-sandbox/demo-session/route.ts',{
+    '@/lib/supabase/server':{createClient:async()=>({auth})},
+    '@/lib/zayad-preview':{...guard,rehearsalEnabled:(_,host)=>enabled&&guard.rehearsalEnabled({
+      VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'sandbox-zayad-payments-6c',
+      NEXT_PUBLIC_SUPABASE_URL:'https://ydbxqrizjxpduqbgnwxg.supabase.co'},host)}
+  });
+  const fields={email,password:'test-fixture'};
+  const post=(body=fields,headers={},suffix='')=>handler.POST(new NextRequest(site+'/api/merchant-sandbox/demo-session'+suffix,{
+    method:'POST',headers:{host:new URL(site).host,origin:site,...headers},body:new URLSearchParams(body)}));
+  enabled=false;assert.equal((await post()).status,404);enabled=true;
+  assert.equal((await post(fields,{origin:'https://zayad.ygasoap.com'})).status,403);
+  assert.equal((await post(fields,{host:'app.octopusb2b.com'})).status,404);
+  assert.equal((await post(fields,{},'?next=/admin')).status,403);
+  const json={accept:'application/json'};
+  assert.equal((await post({...fields,email:'other@example.com'},json)).status,401);
+  assert.equal((await post({...fields,merchant:'other'},json)).status,401);
+  assert.equal(attempts,0);
+  const invalid=await post({...fields,password:'bad'});
+  assert.match(invalid.headers.get('location'),/error=demo$/);
+  const success=await post();
+  assert.equal(success.status,303);
+  assert.equal(success.headers.get('location'),site+guard.zayadPath);
+  assert.match(success.headers.get('cache-control'),/no-store/);
+  assert.equal((await post()).status,409);
+  assert.equal((await post({logout:'local'},json)).status,200);
+  assert.equal(signedIn,false);
+  assert.deepEqual(await (await post(fields,json)).json(),{ok:true});
 });
