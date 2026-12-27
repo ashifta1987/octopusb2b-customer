@@ -170,6 +170,17 @@ test("restrict AI to the requested scope and preserve copy, hero visibility and 
 test("follow-up edits affect only checked settings and can be undone in a single step", () => {
   const before = structuredClone(current);
   const result = exactDesign(current, "Cream background and navy accent");
+  assert.deepEqual(
+    exactDesign(current, "Use a cream background and a navy accent"),
+    result,
+  );
+  assert.deepEqual(
+    exactDesign(
+      current,
+      "Please make the background cream, and set the accent to navy.",
+    ),
+    result,
+  );
   assert.equal(result.design.paper, "#fff7e6");
   const checked = compose(current, result, ["accent"]);
   const next = exactDesign(checked, "Use serif headings and square corners");

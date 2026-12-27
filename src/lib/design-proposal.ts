@@ -118,6 +118,7 @@ export function exactDesign(base: Look, request: string): Look | undefined {
   const parts = request
     .toLowerCase()
     .trim()
+    .replace(/[ \t]+/g, " ")
     .replace(/[.!]$/, "")
     .split(/\s*(?:,\s*(?:and\s+)?|;|\band\b|\n)\s*/);
   if (!parts.length || parts.length > 12) return;
@@ -125,7 +126,7 @@ export function exactDesign(base: Look, request: string): Look | undefined {
     const phrase = part
       .trim()
       .replace(
-        /^(please )?(?:(?:use|set|make|switch to|change) )?(?:the )?/,
+        /^(please )?(?:(?:use|set|make|switch to|change) )?(?:(?:the|a|an) )?/,
         "",
       );
     const colour =

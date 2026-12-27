@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { suggestDesign } from "@/app/dropship/store-builder/hosted-actions";
 import {
   changes,
@@ -50,7 +50,12 @@ export function DesignAssistant({
   const panel = useRef<HTMLDivElement>(null);
   const selected = offer ? compose(now, offer.look, offer.chosen) : now;
   const local = exactDesign(selected, brief);
-  const reveal = () => panel.current?.scrollIntoView({ block: "start" });
+  // Wait for React to mount the change list before scrolling the editor sidebar.
+  const briefBox = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    panel.current?.querySelector("h3")?.focus({ preventScroll: true });
+    panel.current?.parentElement?.scrollTo({ top: 0, behavior: "instant" });
+  }, [offer?.look]);
   const review = (next?: Offer) => {
     setOffer(next);
     setMessage("");
@@ -75,7 +80,6 @@ export function DesignAssistant({
     }
     review({ look, chosen, source, before: false });
     setBrief("");
-    reveal();
   };
   const generate = async () => {
     setMessage("");
@@ -107,7 +111,7 @@ export function DesignAssistant({
       {offer && (
         <>
           <div className={ui.summary}>
-            <h3>Review changes</h3>
+            <h3 tabIndex={-1}>Review changes</h3>
             <p role="status">
               {offer.source} proposal · {offer.chosen.length} of{" "}
               {changes(now, offer.look).length} selected
@@ -184,17 +188,19 @@ export function DesignAssistant({
             onClick={() => {
               review();
               setBrief("");
-              reveal();
             }}
           >
             Discard proposal
           </button>
         </>
       )}
-      <h3>{offer ? "Refine selected changes" : "Describe your design"}</h3>
+      <h3 tabIndex={-1}>
+        {offer ? "Refine selected changes" : "Describe your design"}
+      </h3>
       <label>
         Design brief
         <textarea
+          ref={briefBox}
           rows={3}
           maxLength={220}
           disabled={offer?.before}
@@ -264,6 +270,7 @@ export function DesignAssistant({
                 type="button"
                 onClick={() => {
                   setBrief(x);
+                  briefBox.current?.scrollIntoView({ block: "center" });
                   setMessage("");
                 }}
               >
