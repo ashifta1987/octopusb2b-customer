@@ -493,3 +493,7 @@
 .screen .browser[data-device="Tablet"]{max-width:none}
 .screen .browser[data-device="Desktop"]{min-width:1024px}
 .previewFrame{grid-template-columns:minmax(0,1fr)}
+
+.studio .tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+.studio .tabs button {min-height:32px;padding:4px 2px}
+@media(max-width:760px){.studio .workspace{grid-template-rows:49% 51%}.studio .tabs{margin-inline:8px}.studio .tabs button{min-height:30px}}

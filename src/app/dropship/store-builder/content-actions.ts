@@ -33,6 +33,14 @@ async function editor(body: BodyInit, type: string, kind?: string) {
     ? json
     : { error: plain(json.error, 180) ? json.error : "Service unavailable." };
 }
+export async function requestBrandConcept(brief:string){
+ if(!plain(brief,150)||brief.trim().length<3)return {error:"Enter a short brand direction."};
+ try{
+ const r=await editor(JSON.stringify({brandKit:true,brief:brief.trim()}),"application/json");
+ if(r.source!=="openai"||!r.kit)return {error: r.error||"Logo generation unavailable."};
+ return {kit:r.kit as unknown};
+ }catch{return {error:"Unable to generate a logo. Try a starter design."}}
+}
 export async function uploadBrand(
   data: FormData,
 ): Promise<{ asset: string } | { error: string }> {
