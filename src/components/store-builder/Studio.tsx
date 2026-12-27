@@ -17,7 +17,8 @@ import {
 } from "@/lib/store-design";
 import type { HostedItem, HostedStore } from "@/lib/hosted-store";
 import type { Draft, StoreProduct } from "@/lib/store-builder";
-import { suggestDesign } from "@/app/dropship/store-builder/hosted-actions";
+import { DesignAssistant } from "./DesignAssistant";
+import type { Look } from "@/lib/design-proposal";
 import css from "./Studio.module.css";
 
 type Changes = { name: string; headline: string; design: Design;studio:StudioContent;restored?:number;classic?:Draft["theme"] };
@@ -55,13 +56,12 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
   const [mobile, setMobile] = useState(false),
     [detail, setDetail] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
-  const [pending, setPending] = useState<Changes | null>(null),
-    [brief, setBrief] = useState("");
+  const [pending, setPending] = useState<{look:Look;before:boolean} | null>(null);
   const [busy, setBusy] = useState<"ai" | "save" | "tools" | null>(null),
     [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const { now, past, future } = history;
-  const active = pending ?? now;
+  const active = pending ? { ...now, design: pending.look.design, headline: pending.look.headline } : now;
   const d = active.design,
     t = themes.find((t) => t.id === d.preset)!;
   const items: (HostedItem & {id:string})[] = draft.productIds
@@ -105,7 +105,6 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     setHistory({ now: initial(draft), past: [], future: [] });
     setSaved(false);
     setError("");
-    setBrief("");
     setPending(null);
     setQuery("");
     setFilter("All");
@@ -150,38 +149,6 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
       } else setError("The draft is still unsaved. Check the save status in Store Builder.");
     } catch {
       setError("Could not confirm the save. Check your connection.");
-    } finally {
-      setBusy(null);
-    }
-  };
-  const generate = async () => {
-    setBusy("ai");
-    setError("");
-    setPending(null);
-    try {
-      const r = await suggestDesign(now.name, draft.country, brief);
-      if (!r.ok) {
-        setError(r.message);
-        return;
-      }
-      setPending({
-        studio:now.studio,
-        name: r.name,
-        headline: r.headline,
-        design: {
-          ...d,
-          preset: r.design.preset,
-          paper: r.design.paper,
-          accent: r.design.accent,
-          font: r.design.font,
-          columns: r.design.columns,
-          frame: r.design.frame,
-          showHero: true,
-        },
-      });
-      view(0);
-    } catch {
-      setError("Could not reach the AI editor. Try again.");
     } finally {
       setBusy(null);
     }
@@ -498,49 +465,14 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                       </div>
                     </>
                   ) : (
-                    <div className={css.section}>
-                      <h3>Describe your design</h3>
-                      <p className={css.help}>
-                        AI suggests a theme, colours, type and headline. It gets your brief, store name and
-                        market. Leave private details out.
-                      </p>
-                      <textarea
-                        aria-label="Design brief"
-                        rows={5}
-                        maxLength={320}
-                        disabled={!!pending}
-                        value={brief}
-                        onChange={(e) => setBrief(e.target.value)}
-                        placeholder="A quiet coastal shop with soft blue accents and classic serif headings."
-                      />
-                      {pending ? (
-                        <>
-                          <p role="status">Previewing {t.name}. Your products and prices are unchanged.</p>
-                          <button
-                            type="button"
-                            className={css.primary}
-                            onClick={() => {
-                              edit(pending);
-                              setTab("Customize");
-                            }}
-                          >
-                            Use suggestion
-                          </button>
-                          <button type="button" onClick={() => setPending(null)}>
-                            Discard suggestion
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className={css.primary}
-                          disabled={brief.trim().length < 3}
-                          onClick={generate}
-                        >
-                          {busy === "ai" ? "Designing…" : "Suggest a design"}
-                        </button>
-                      )}
-                    </div>
+                    <DesignAssistant now={now} country={draft.country} busy={busy==="ai"}
+                      lock={on=>setBusy(on?"ai":null)}
+                      preview={(look,before)=>{
+                        if(!pending&&look)view(0);
+                        setPending(look?{look,before}:null);
+                      }}
+                      apply={look=>{edit({design:look.design,headline:look.headline});setTab("Customize");}}
+                    />
                   )}
                 </fieldset>
               </aside>
@@ -553,7 +485,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                     Product
                   </button>
                   <div className={css.spacer} />
-                  <ShopperPreview draft={draft} store={store} ready={previewReady} disabled={!!busy} classic={!!now.classic}/>
+                  <ShopperPreview draft={draft} store={store} ready={previewReady} disabled={!!busy} classic={!!now.classic&&(!pending||pending.before)}/>
                   <button type="button" onClick={() => setMobile(!mobile)} aria-pressed={mobile}>
                     {mobile ? "Full width" : "Mobile"}
                   </button>
@@ -564,7 +496,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                   </div>
                 </div>
                 <p className={css.status}>
-                  {now.classic?"Classic approximation":t.name} · Draft preview · {items.length} of {draft.productIds.length} selected · Checkout
+                  {now.classic&&(!pending||pending.before)?"Classic approximation":t.name} · {pending?(pending.before?"Before":"After"):"Draft preview"} · {items.length} of {draft.productIds.length} selected · Checkout
                   off
                 </p>
               </section>
