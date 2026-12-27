@@ -22,8 +22,9 @@ test("only products that can be dropshipped now are offered", () => {
 });
 test("the page reads the dropshipping catalogue and no other", () => {
   const page = fs.readFileSync(new URL("../src/lib/builder-catalogue.ts", import.meta.url), "utf8");
-  assert.deepEqual([...page.matchAll(/rpc\("([^"]+)"/g)].map(m => m[1]), ["ds_store_get", "customer_catalogue_v1"]);
-  assert.doesNotMatch(page, /\.from\(/);
+  assert.deepEqual([...page.matchAll(/rpc\("([^"]+)"/g)].map(m => m[1]), ["ds_store_get"]);
+  assert.doesNotMatch(page, /\.from\(|customer_catalogue_v1/);
+  assert.match(page,/row.product_id!==selected.id/);
   assert.match(page, /builderStatus\(/);
   for (const name of ["store-builder","pushed"]) {
     const view=fs.readFileSync(new URL("../src/app/dropship/"+name+"/page.tsx",import.meta.url),"utf8");
@@ -119,7 +120,7 @@ test("My Products offer snapshot fails closed on removed products, other media a
   assert.deepEqual([...selectedOffers([pick,pick]).values()], [pick]);
   const page = fs.readFileSync("src/lib/builder-catalogue.ts","utf8");
   assert.match(page,/selectedOffers\(store.my_products\)/);
-  assert.match(page,/picks.has\(r.product_id\)/);
+  assert.match(page,/picks.has\(row.product_id\)/);
   assert.doesNotMatch(fs.readFileSync("src/app/dropship/store-builder/actions.ts","utf8"), /ds_import_add/);
 });
 

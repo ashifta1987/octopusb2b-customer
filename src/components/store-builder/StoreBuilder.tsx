@@ -9,13 +9,14 @@ import { LiveRatesProvider, RatesContext, type LiveItem } from "@/components/cat
 import { hundredths } from "@/components/catalogue/margin";
 import { Photo } from "@/components/catalogue/Photo";
 import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
+import { Studio } from "@/components/store-builder/Studio";
 import { HostedStorePanel } from "@/components/store-builder/HostedStorePanel";
 import { StoreAgentPanel } from "@/components/store-builder/StoreAgentPanel";
 import { cardTitle } from "@/lib/catalogue-copy";
 import { usd } from "@/lib/dropship";
 import { aiBrief, fillPrices, priceForMargin, priceProduct, reviewStore, type Draft, type Shipping, type ShippingMap, type StoreProduct } from "@/lib/store-builder";
 
-const STEPS = ["Choose products", "Build with AI"];
+const STEPS = ["Choose products", "Design & publish"];
 const ASSISTANTS = [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"], ["Grok", "https://grok.com/"]];
 /** A margin the merchant typed, in basis points. NaN when it is not from 1 to 90%. */
 const marginOf = (s: string) => { const n = hundredths(s); return n >= 100 && n <= 9000 ? n : NaN; };
@@ -235,6 +236,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 
       {step === 0 && <>
+        {chosen.length>0 && <button type="button" className={secondary+" self-start"} onClick={()=>goTo(1)}>Edit website · 50 themes →</button>}
         <Card title="Where will you sell?">
           <div className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
           <p className="mt-2 text-[13px] text-slate-600" aria-live="polite">{{
@@ -276,6 +278,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
         ? <Card title="No products yet"><p className="mb-3 text-sm">Add at least one product first.</p><button type="button" className={primary} onClick={() => goTo(0)}>Choose products</button></Card>
         : checking ? <Card title="Checking live delivery prices…"><p role="status" className="text-sm">Your products appear here in a moment.</p></Card>
         : <>
+          {route==="ai" && chosen.length>0 && <Studio draft={draft} products={chosen} canEdit={canEdit} apply={async changes=>{set(changes);return flush()}}/>}
           {review.live.length > 0 && <Card title={"Your products (" + review.live.length + ")"} id="saved-products">
             <p className="text-sm">Selling to {countryLabel}. Prices include delivery.</p>
             <ul className="divide-y divide-line">{review.live.map(p => <li key={p.id} className="flex items-center gap-3 py-3 text-sm">

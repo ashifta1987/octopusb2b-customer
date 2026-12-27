@@ -1,5 +1,6 @@
 "use server";
 
+import {themes,defaults,readDesign,type Design} from "@/lib/store-design";
 import { getViewer } from "@/lib/viewer";
 import { appUrl } from "@/lib/hosts";
 import { validateConcept, draftKey, type StoreConcept } from "@/lib/store-agent";
@@ -27,6 +28,28 @@ export async function generateStoreConcept(input: {name:string;focus:string;coun
   } catch {
     return {ok:false,message:"GPT is temporarily unavailable. Try the guided option."};
   }
+}
+
+/** Send only a design brief. The model has no control over inventory, prices or publication. */
+export async function suggestDesign(name:string,country:string,brief:string):Promise<
+ {ok:true;name:string;headline:string;design:Design}|{ok:false;message:string}>{
+ const {supabase,user,orgIds}=await getViewer();
+ if(!user||orgIds.length!==1)return {ok:false,message:"Sign in as a merchant to use AI."};
+ const {data}=await supabase.auth.getSession();
+ if(!data.session?.access_token||data.session.user.id!==user.id)return {ok:false,message:"Sign in again."};
+ try{
+  const response=await fetch(appUrl("hq","/api/v1/store-agent/concept"),{
+    method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
+    body:JSON.stringify({name:name.trim(),focus:"",country,theme:"sea",brief:brief.trim()}),
+    cache:"no-store",signal:AbortSignal.timeout(38000)});
+  const body=await response.json();
+  if(!response.ok||body.source!=="openai")return {ok:false,message:typeof body.error==="string"?body.error.slice(0,160):"AI design unavailable. Choose a theme below."};
+  const {name:n,headline,theme,preset,paper,accent,font,frame,columns}=body.concept;
+  const text=validateConcept({name:n,headline,theme}),t=themes.find(t=>t.id===preset);
+  const design=t&&readDesign({...defaults(t),paper,accent,font,frame,columns});
+  if(!design||!brief.trim()||(name.trim()&&name.trim()!==text.name))throw Error();
+  return {ok:true,name:text.name,headline:text.headline,design};
+ }catch{return {ok:false,message:"AI design unavailable. Pick a theme or try again."}}
 }
 
 export async function hostedStoreStatus(): Promise<Result> {

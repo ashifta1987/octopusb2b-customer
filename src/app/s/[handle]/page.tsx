@@ -1,3 +1,4 @@
+import { StoreCanvas } from "@/components/store-builder/StoreCanvas";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { readPublicStore } from "@/lib/hosted-store-server";
@@ -8,6 +9,7 @@ export const metadata = { title:"Storefront", robots:{index:false,follow:false} 
 export default async function Storefront({params}:{params:Promise<{handle:string}>}) {
   const {handle} = await params;
   const store=await readPublicStore(handle); if(!store) notFound();
+  if(store.design) return <main><StoreCanvas store={{...store,design:store.design}} handle={handle} /></main>;
   const t=storefrontThemes[store.theme];
   return <main className="min-h-screen" style={{background:t.bg,color:t.ink}}>
     <header className="border-b border-black/10"><div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6"><strong className="text-xl tracking-tight">{store.name}</strong><a href="#contact" className="text-sm font-semibold underline">Contact</a></div></header>

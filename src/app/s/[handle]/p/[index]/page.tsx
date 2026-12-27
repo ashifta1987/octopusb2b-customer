@@ -1,3 +1,4 @@
+import { StoreCanvas } from "@/components/store-builder/StoreCanvas";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { readPublicStore } from "@/lib/hosted-store-server";
@@ -9,6 +10,7 @@ export default async function ProductPage({params}:{params:Promise<{handle:strin
   if(!/^(?:[1-9]|1[0-9]|20)$/.test(index))notFound();
   const store=await readPublicStore(handle);if(!store)notFound();
   const p=store.products.find(p=>p.index===Number(index));if(!p)notFound();
+  if(store.design) return <main><StoreCanvas store={{...store,design:store.design}} handle={handle} detail={p.index}/></main>;
   const t=storefrontThemes[store.theme];
   return <main className="min-h-screen" style={{background:t.bg,color:t.ink}}>
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6"><Link className="font-bold" href={"/s/"+handle}>{store.name}</Link><Link className="text-sm underline" href={"/s/"+handle+"#products"}>All products</Link></header>

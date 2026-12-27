@@ -1,3 +1,4 @@
+import {readDesign,type Design} from "./store-design.ts";
 /**
  * Store builder rules, as pure functions.
  *
@@ -5,7 +6,7 @@
  * readyToDropship() drops anything that cannot ship now. A product ID that is not in that list (a sourcing product, or one
  * that has since sold out) is held back by reviewStore(), whatever the saved draft says.
  *
- * The merchant's store itself is built elsewhere, by the AI they choose. aiBrief() writes what that AI needs: the saved products
+ * The external AI brief is optional. aiBrief() writes what that AI needs: the saved products
  * and selling prices, never a cost, fee or margin. Money is in US cents and percentages in basis points.
  */
 export type StoreProduct = {
@@ -35,6 +36,7 @@ const THEMES = ["rose", "sea", "lime", "clay"] as const;
 export type Theme = typeof THEMES[number];
 
 export type Draft = {
+  design?:Design;
   productIds: string[];
   /** Selling prices the merchant has set, by product. */
   prices: Record<string, number>;
@@ -193,6 +195,7 @@ export function readDraft(raw: unknown): Draft {
     prices: Object.fromEntries(prices) as Record<string, number>,
     feeBp: Number.isSafeInteger(v.feeBp) && (v.feeBp as number) >= 0 && (v.feeBp as number) <= 2000 ? (v.feeBp as number) : EMPTY_DRAFT.feeBp,
     name: text(v.name, 60), headline: text(v.headline, 80), email: text(v.email, 200), returns: text(v.returns, 1000),
+    ...(readDesign(v.design) ? {design:readDesign(v.design)} : {}),
     theme: isTheme(v.theme) ? v.theme : EMPTY_DRAFT.theme,
     country: /^[A-Z]{2}$/.test(text(v.country, 3)) ? text(v.country, 2) : "",
   };
