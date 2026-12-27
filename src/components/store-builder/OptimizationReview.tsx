@@ -286,7 +286,13 @@ function Review({
       <header>
         <div>
           <small>
-            {social ? "CAMPAIGN PLANNER" : "PRIVATE DRAFT"} · V{target.revision}
+            {social ? "CAMPAIGN PLANNER" : "PRIVATE DRAFT"}
+            {(!social || s) &&
+              " · V" +
+                ((social
+                  ? (saved?.version ?? s?.version ?? 0)
+                  : (saved?.revision ?? target.revision)) +
+                  (restored ? 1 : 0))}
           </small>
           <h3>{fields[tactic]}</h3>
         </div>
