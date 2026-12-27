@@ -96,8 +96,6 @@
   border: 0;
 }
 .period button[aria-pressed="true"],
-.advice button,
-.advice button:hover:not(:disabled),
 .period button[aria-pressed="true"]:hover:not(:disabled) {
   background: #143d65;
   color: white;
@@ -119,8 +117,7 @@
   letter-spacing: -0.04em;
 }
 .chart,
-.split section,
-.advice {
+.split section {
   border: 1px solid #dce6ef;
   border-radius: 12px;
   padding: 16px;
@@ -212,19 +209,6 @@
   padding: 12px 0;
   border-bottom: 1px solid #e3ebf0;
 }
-.advice {
-  background: #f3faf9;
-  border-color: #cde6e0;
-}
-.advice div {
-  margin: 12px 0;
-}
-.advice button {
-  margin: 6px 0;
-}
-.advice [role="alert"] {
-  color: #9c251d;
-}
 @container (max-width:650px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -243,7 +227,6 @@
   }
   .chart,
   .split section,
-  .advice,
   .stats div {
     padding: 12px;
   }
@@ -268,8 +251,5 @@
   }
   .stats span {
     font-size: 12px;
-  }
-  .advice button {
-    width: 100%;
   }
 }

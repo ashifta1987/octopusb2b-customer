@@ -1,18 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
 import { loadInsights } from "@/app/dropship/store-builder/insight-actions";
-import {
-  pageAllowance,
-  storeAdvice,
-} from "@/app/dropship/store-builder/content-actions";
+import { pageAllowance } from "@/app/dropship/store-builder/content-actions";
 import {
   summarize,
   sources,
-  tip,
   type Source,
   type Stats,
 } from "@/lib/store-traffic";
 import type { PageUsage } from "@/lib/store-pages";
+import { OptimizationPlan } from "./OptimizationPlan";
 import css from "./StoreInsights.module.css";
 
 const n = (x: number) => x.toLocaleString("en-GB");
@@ -42,33 +39,10 @@ function Report({
   const peak =
     metric === "views" ? max : Math.max(1, ...series.map((d) => d[metric]));
   const [day, setDay] = useState(series.length - 1);
-  const [advice, setAdvice] = useState<string[]>([]);
-  const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState("");
   const chosen = series[day];
   const channels = (Object.keys(sources) as Source[]).sort(
     (a, b) => stats.sources[b] - stats.sources[a],
   );
-  const ask = async () => {
-    if (waiting || !sum.views || !usage?.remaining) return;
-    setWaiting(true);
-    setError("");
-    try {
-      const result = await storeAdvice(stats.days);
-      if ("error" in result)
-        setError(result.error || "Recommendations unavailable.");
-      else if (result.views !== sum.views)
-        setError(
-          "Your traffic changed. Refresh the dashboard before requesting more advice.",
-        );
-      else setAdvice(result.points);
-    } catch {
-      setError("Unable to get suggestions. Please try again.");
-    } finally {
-      setWaiting(false);
-      check();
-    }
-  };
   return (
     <>
       <div className={css.stats}>
@@ -193,42 +167,7 @@ function Report({
           </p>
         </section>
       </div>
-      <section className={css.advice}>
-        <h3>What to try next</h3>
-        <p>{tip(stats)}</p>
-        {advice.map((text, i) => (
-          <div key={i}>
-            <b>{["Homepage", "Product page", "Reach"][i]}</b>
-            <p>{text}</p>
-          </div>
-        ))}
-        <button
-          type="button"
-          disabled={
-            !sum.views ||
-            !usage?.remaining ||
-            !!usage.retryAt ||
-            waiting ||
-            !!advice.length
-          }
-          onClick={ask}
-        >
-          {waiting ? "Preparing suggestions…" : "Get AI recommendations"}
-        </button>
-        <p>
-          {usage?.retryAt
-            ? "AI available again " + new Date(usage.retryAt).toLocaleString()
-            : !sum.views
-              ? "AI suggestions need public page views."
-              : usage
-                ? usage.remaining +
-                  " AI requests left. Only aggregate counts are used."
-                : usage === null
-                  ? "AI allowance unavailable. Refresh to retry."
-                  : "Checking AI allowance…"}
-        </p>
-        {error && <p role="alert">{error}</p>}
-      </section>
+      <OptimizationPlan stats={stats} usage={usage} check={check} />
       <details>
         <summary>How the numbers work</summary>
         <p>

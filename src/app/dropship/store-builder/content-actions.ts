@@ -6,6 +6,7 @@ import {
   type Slug,
   type StorePage,
 } from "@/lib/store-pages";
+import {checkedPlan} from "@/lib/store-optimization";
 import {isSeason} from "@/lib/promotion-calendar";
 import { getViewer } from "@/lib/viewer";
 import { appUrl } from "@/lib/hosts";
@@ -214,9 +215,9 @@ export async function requestSearchText(product:string){
 export async function storeAdvice(days:number){
  if(![7,30,90].includes(days))return {error:"Select a dashboard period."};
  try{
- const r=await editor(JSON.stringify({insights:true,days}),"application/json");
- const points=[r.advice?.homepage,r.advice?.product,r.advice?.reach];
- if(r.source!=="openai"||!points.every(p=>plain(p,200)&&p.trim())||!Number.isSafeInteger(r.views)||r.views<1)return {error:r.error||"Could not verify this advice."};
- return {points:points as string[],views:Number(r.views)};
+ const r=await editor(JSON.stringify({insights:true,days,optimize:true}),"application/json");
+ const plan=checkedPlan(r.advice);
+ if(r.source!=="openai"||!plan||!r.baseline)return {error:r.error||"Could not verify this plan."};
+ return {plan,baseline:r.baseline as unknown};
  }catch{return {error:"Recommendations are unavailable. Your analytics are unchanged."};}
 }
