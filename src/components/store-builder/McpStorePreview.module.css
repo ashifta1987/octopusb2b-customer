@@ -144,3 +144,32 @@
     grid-template-columns: 1fr;
   }
 }
+
+.handoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #d8e6f5;
+  padding-top: 16px;
+}
+.handoff p {
+  font-size: 13px;
+  max-width: 60ch;
+  margin-top: 4px;
+}
+.handoff button {
+  background: #194fae;
+  color: white;
+  min-height: 46px;
+}
+.handoff button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+@media (max-width: 600px) {
+  .handoff button {
+    width: 100%;
+  }
+}

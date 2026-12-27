@@ -184,3 +184,36 @@
     gap: 10px;
   }
 }
+
+.diff {
+  display: grid;
+  font-size: 13px;
+  border: 1px solid #d7e3f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.diff > div {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1.25fr;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e6edf6;
+}
+.diff > div:first-child {
+  background: #e8f1fe;
+}
+.diff > div:last-child {
+  border-bottom: 0;
+}
+.diff span:last-child {
+  color: #13563b;
+  font-weight: 600;
+}
+@media (max-width: 500px) {
+  .diff > div {
+    padding: 9px 7px;
+    gap: 6px;
+    font-size: 12px;
+  }
+}

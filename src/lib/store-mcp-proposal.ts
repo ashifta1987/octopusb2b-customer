@@ -91,7 +91,7 @@ export function instruction(opt: PreviewOptions) {
   const [kind, percent] = opt.pricing.split(":");
   return kind === "saved" ? "Use saved prices" : percent + "% " + kind;
 }
-function appearance(opt: PreviewOptions) {
+export function appearance(opt: PreviewOptions) {
   return {
     theme: opt.theme,
     font: "keep",

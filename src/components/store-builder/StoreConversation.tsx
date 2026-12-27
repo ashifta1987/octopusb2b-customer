@@ -14,6 +14,12 @@ import {
   revise,
   lookFor,
 } from "@/lib/store-conversation";
+import {
+  differences,
+  rebuild,
+  type AccountReview,
+  type Refinement,
+} from "@/lib/store-mcp-review";
 import { draftKey } from "@/lib/store-agent";
 import { money } from "@/lib/hosted-store";
 import { themes } from "@/lib/store-design";
@@ -29,13 +35,15 @@ type Props = {
   shipping: ShippingMap;
   phase: string;
   canEdit: boolean;
-  onApply: (next: Draft) => Promise<boolean>;
+  accountReview?: AccountReview;
+  onApply: (next: Draft, turns: Refinement[]) => Promise<boolean>;
 };
 type Turn = ReturnType<typeof revise> & {
   message: string;
   mode: string;
   summary: string;
   stamp: string;
+  step?: Refinement;
 };
 const examples = [
   "Create a premium store with a 40% markup, an editorial banner and starter pages.",
@@ -51,9 +59,10 @@ export function StoreConversation({
   phase,
   canEdit,
   onApply,
+  accountReview,
 }: Props) {
   const [message, setMessage] = useState("");
-  const [history, setHistory] = useState<Turn[]>([]);
+
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [usage, setUsage] = useState<PageUsage | null>();
@@ -74,9 +83,28 @@ export function StoreConversation({
   ]);
   const live = useRef(stamp);
   live.current = stamp;
+  const [history, setHistory] = useState<Turn[]>(() => {
+    if (!accountReview) return [];
+    const seed = rebuild(accountReview);
+    return [
+      {
+        ...seed,
+        stamp,
+        mode: "ChatGPT",
+        message: "Review my ChatGPT store proposal",
+        summary: [
+          seed.draft.name,
+          lookFor(seed.draft).preset,
+          seed.draft.studio?.promo?.style || "No banner",
+          money(seed.lines[0].price) + " USD",
+        ].join(" · "),
+      },
+    ];
+  });
   const last = history.at(-1);
   const stale = !!last && last.stamp !== stamp;
   const current = last?.draft ?? draft;
+  const changes = accountReview ? differences(draft, current) : [];
   const show = last && !stale ? previewOf(current, products) : undefined;
   const ready = canEdit && phase === "ready" && !busy;
   const resetView = () => {
@@ -132,6 +160,10 @@ export function StoreConversation({
     setError("");
     setBusy("Checking My Products…");
     try {
+      if (accountReview && history.length >= 12)
+        throw Error(
+          "Undo the last request or start a new review after 11 refinements.",
+        );
       checkMessage(text);
       await verify();
       let plan: unknown;
@@ -172,7 +204,14 @@ export function StoreConversation({
       ].join(" · ");
       setHistory([
         ...history.slice(-11),
-        { ...result, message: text, mode, summary, stamp },
+        {
+          ...result,
+          message: text,
+          mode,
+          summary,
+          stamp,
+          step: { message: text, plan, guided: mode === "Guided" },
+        },
       ]);
       resetView();
       setMessage("");
@@ -185,14 +224,28 @@ export function StoreConversation({
     }
   };
   const apply = async () => {
-    if (!ready || !last || !approved || stale || !show) return;
+    if (
+      !ready ||
+      !last ||
+      !approved ||
+      stale ||
+      !show ||
+      message.trim() ||
+      (accountReview && !changes.length)
+    )
+      return;
     setBusy("Rechecking before saving…");
     setError("");
     try {
       await verify();
       if (live.current !== last.stamp)
         throw Error("The proposal changed. Start again.");
-      if (!(await onApply(last.draft)))
+      if (
+        !(await onApply(
+          last.draft,
+          history.flatMap((t) => (t.step ? [t.step] : [])),
+        ))
+      )
         throw Error(
           "Could not confirm the draft save. Check your save status.",
         );
@@ -212,15 +265,27 @@ export function StoreConversation({
     <section className={css.chat} aria-label="Store conversation">
       <header>
         <div>
-          <h3>Build in conversation</h3>
+          <h3>
+            {accountReview
+              ? "Refine your ChatGPT proposal"
+              : "Build in conversation"}
+          </h3>
           <p>{countryLabel} · USD · Checkout off</p>
         </div>
         <strong>Private</strong>
       </header>
-      <p>
-        Uses your store selection, or up to 20 eligible My Products items if
-        your store is empty. Review each proposal before saving.
-      </p>
+      {accountReview ? (
+        <p>
+          Only the selected dish soap dispenser is included. Your saved content
+          is carried over. Starter pages fill gaps and leave existing pages
+          intact.
+        </p>
+      ) : (
+        <p>
+          Uses your store selection, or up to 20 eligible My Products items if
+          your store is empty. Review each proposal before saving.
+        </p>
+      )}
       <div className={css.modes} role="group" aria-label="Assistant mode">
         <button
           type="button"
@@ -343,7 +408,9 @@ export function StoreConversation({
           <>
             <button
               type="button"
-              disabled={!!busy || stale}
+              disabled={
+                !!busy || stale || (!!accountReview && history.length === 1)
+              }
               onClick={() => {
                 setHistory(history.slice(0, -1));
                 resetView();
@@ -357,13 +424,13 @@ export function StoreConversation({
               type="button"
               disabled={!!busy}
               onClick={() => {
-                setHistory([]);
+                setHistory(accountReview ? history.slice(0, 1) : []);
                 resetView();
                 setMessage("");
                 setError("");
               }}
             >
-              Discard conversation
+              {accountReview ? "Reset refinements" : "Discard conversation"}
             </button>
           </>
         )}
@@ -377,6 +444,30 @@ export function StoreConversation({
         <div className={css.review}>
           <h4>Review your draft</h4>
           <p>{last.summary}</p>
+          {accountReview &&
+            (changes.length ? (
+              <div
+                className={css.diff}
+                aria-label="Changes to your saved draft"
+              >
+                <div>
+                  <strong>Setting</strong>
+                  <strong>Saved</strong>
+                  <strong>Proposed</strong>
+                </div>
+                {changes.map((x) => (
+                  <div key={x.label}>
+                    <strong>{x.label}</strong>
+                    <span>{x.before}</span>
+                    <span>{x.after}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p role="status">
+                This matches your saved draft. No changes to approve.
+              </p>
+            ))}
           <p>
             Markup is added to the delivered cost. Margin is calculated after
             delivery and payment fees. Prices round up to the next cent.
@@ -430,7 +521,11 @@ export function StoreConversation({
             <input
               type="checkbox"
               checked={approved}
-              disabled={!!busy || !!message.trim()}
+              disabled={
+                !!busy ||
+                !!message.trim() ||
+                (!!accountReview && !changes.length)
+              }
               onChange={(e) => setApproved(e.target.checked)}
             />
             I approve the proposed design, products and retail prices for my
@@ -439,7 +534,12 @@ export function StoreConversation({
           <button
             className={css.primary}
             type="button"
-            disabled={!approved || !ready || !!message.trim()}
+            disabled={
+              !approved ||
+              !ready ||
+              !!message.trim() ||
+              (!!accountReview && !changes.length)
+            }
             onClick={apply}
           >
             Save approved draft

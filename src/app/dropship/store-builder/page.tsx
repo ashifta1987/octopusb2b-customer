@@ -20,13 +20,8 @@ import {
   resolveDestination,
   scopedPostcode,
 } from "@/lib/destination-memory";
-import { samplePostcode } from "@/lib/sample-postcodes";
-import {
-  destinations,
-  needsPostcode,
-  productParcel,
-  validPostcode,
-} from "@/lib/shipping-parcel";
+import { builderParcel, builderPostcode } from "@/lib/store-builder-parcel";
+import { destinations } from "@/lib/shipping-parcel";
 import { savedStore, builderRows } from "@/lib/builder-catalogue";
 import { readDraft, type StoreProduct } from "@/lib/store-builder";
 import { getViewer } from "@/lib/viewer";
@@ -153,12 +148,7 @@ export default async function StoreBuilderPage({
     memory,
     country,
   );
-  const postcode =
-    saved && validPostcode(country, saved)
-      ? saved
-      : needsPostcode(country)
-        ? (samplePostcode(country)?.postcode ?? "")
-        : "";
+  const postcode = builderPostcode(country, saved);
 
   const products: StoreProduct[] = [];
   const items: LiveItem[] = [];
@@ -174,32 +164,7 @@ export default async function StoreBuilderPage({
       goodsCents: offer.goods,
       handlingCents: r.processing_cents,
     });
-    const flags = (
-      r.restricted_flags &&
-      typeof r.restricted_flags === "object" &&
-      !Array.isArray(r.restricted_flags)
-        ? r.restricted_flags
-        : {}
-    ) as Record<string, unknown>;
-    const trial = productParcel(
-      {
-        weightG: r.weight_g ?? null,
-        billedWeightG: null,
-        hasBattery: r.has_battery ?? flags.battery === true,
-        hasLiquid: flags.liquid === true,
-        hasMagnet: flags.magnet === true,
-        hasPowder: flags.powder === true,
-      },
-      r.dimensions_cm,
-      country,
-    )?.trial;
-    items.push({
-      id: r.product_id,
-      parcel:
-        trial && (postcode || !needsPostcode(country))
-          ? { ...trial, ...(postcode ? { postcode } : {}) }
-          : null,
-    });
+    items.push(builderParcel(r, country, postcode));
   }
   if (privatePreview) {
     const item = products[0];
@@ -239,6 +204,7 @@ export default async function StoreBuilderPage({
           item={item}
           parcels={items}
           options={optionsFromChat}
+          revision={store.revision}
           stock={selection.sellable}
           checked={selection.checked_at}
         />

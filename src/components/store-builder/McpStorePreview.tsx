@@ -5,6 +5,8 @@ import {
   RatesContext,
   type LiveItem,
 } from "@/components/catalogue/LiveRates";
+import { AccountReviewPanel, ReviewButton } from "./McpAccountReview";
+import type { AccountReview } from "@/lib/store-mcp-review";
 import { StoreCanvas } from "./StoreCanvas";
 import { themes } from "@/lib/store-design";
 import {
@@ -23,6 +25,7 @@ type Props = {
   parcels: LiveItem[];
   options: PreviewOptions;
   stock: number;
+  revision: number;
   checked: string;
 };
 export function McpStorePreview(props: Props) {
@@ -32,8 +35,9 @@ export function McpStorePreview(props: Props) {
     </LiveRatesProvider>
   );
 }
-function Proposal({ draft, item, options, stock, checked }: Props) {
+function Proposal({ draft, item, options, stock, checked, revision }: Props) {
   const { phase, results } = useContext(RatesContext);
+  const [account, setAccount] = useState<AccountReview | null>(null);
   const [view, setView] = useState<number | Slug>(0);
   const [spec, setSpec] = useState(options);
   const [mobile, setMobile] = useState(false);
@@ -78,6 +82,10 @@ function Proposal({ draft, item, options, stock, checked }: Props) {
       "No verified UK delivery quote. Check your destination and retry.";
   else if (phase === "idle" && !rate)
     warning = "Waiting for a UK delivery quote.";
+  if (account)
+    return (
+      <AccountReviewPanel review={account} close={() => setAccount(null)} />
+    );
   return (
     <section aria-label="ChatGPT store proposal" className={css.panel}>
       <div className={css.review}>
@@ -170,6 +178,14 @@ function Proposal({ draft, item, options, stock, checked }: Props) {
             Recheck stock and delivery
           </button>
         </div>
+        {result && (
+          <ReviewButton
+            key={JSON.stringify(spec)}
+            options={spec}
+            revision={revision}
+            open={setAccount}
+          />
+        )}
         {warning && <p role="alert">{warning}</p>}
         {!result && !warning && (
           <p role="status">Checking delivery and margin…</p>
