@@ -443,3 +443,13 @@
 .pageRow button[aria-pressed=true]{background:#e8f2ff;color:#164880;border-color:#6790c7}
 .pageRow small{color:#4d6583;font-size:11px}
 .proposal{white-space:pre-line;font-size:14px;line-height:1.6;margin:12px 0;color:#153456}
+
+.scroll[hidden]{display:none!important}
+.quota{border:1px solid #d7e2f1;border-radius:12px;background:#f6f9fe;display:grid;gap:8px;padding:12px;font-size:13px;line-height:1.45}
+.quota>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.quota [role=status]{display:grid;gap:4px}
+.quota [role=status] span:first-child{font-size:16px;font-weight:600;color:#153d74}
+.quota meter{width:100%;height:10px}
+.quota button{font-size:12px!important;min-height:34px!important;padding:4px 9px!important}
+.groupEdit details strong{font-size:12px;display:block;margin-top:12px;color:#345987}
+.groupEdit details .proposal{margin-top:3px}

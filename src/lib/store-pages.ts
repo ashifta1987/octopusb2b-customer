@@ -89,3 +89,68 @@ export function starterPages(): StorePage[] {
     body: body[slug],
   }));
 }
+
+export type PageUsage = {
+  remaining: number;
+  limit: number;
+  resetsAt: number | null;
+  retryAt: number | null;
+  sharedBusy: boolean;
+};
+export function readUsage(input: unknown): PageUsage | null {
+  if (!input || typeof input !== "object") return null;
+  const x = input as PageUsage;
+  const date = (v: unknown) =>
+    v === null ||
+    (typeof v === "number" &&
+      Number.isSafeInteger(v) &&
+      v > 0 &&
+      v < 8640000000000000);
+  if (
+    !Number.isSafeInteger(x.limit) ||
+    x.limit < 1 ||
+    !Number.isSafeInteger(x.remaining) ||
+    x.remaining < 0 ||
+    x.remaining > x.limit ||
+    !date(x.resetsAt) ||
+    !date(x.retryAt) ||
+    typeof x.sharedBusy !== "boolean" ||
+    (x.remaining === 0 || x.sharedBusy) !== (x.retryAt !== null)
+  )
+    return null;
+  return {
+    remaining: x.remaining,
+    limit: x.limit,
+    resetsAt: x.resetsAt,
+    retryAt: x.retryAt,
+    sharedBusy: x.sharedBusy,
+  };
+}
+export function pageSuggestions(
+  raw: unknown,
+  target?: Slug,
+): StorePage[] | undefined {
+  const keys = target === undefined ? slugs : [target];
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    !keys.every(isSlug) ||
+    Object.keys(raw).length !== keys.length
+  )
+    return;
+  const body = raw as Record<Slug, string>;
+  return readPages(
+    keys.map((slug) => ({
+      slug,
+      label: pageNames[slug],
+      body: body[slug],
+      enabled: true,
+    })),
+  );
+}
+export function usePageText(pages: StorePage[], suggestions: StorePage[]) {
+  return pages.map((p) => {
+    const match = suggestions.find((s) => s.slug === p.slug);
+    return match ? { ...p, body: match.body, enabled: true } : p;
+  });
+}

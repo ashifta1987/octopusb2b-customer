@@ -3,6 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   readPages,
+  readUsage,
+  pageSuggestions,
+  usePageText,
   editablePages,
   movePage,
   isSlug,
@@ -189,4 +192,53 @@ test("starter copy validates without model output, products, destinations or cre
       .every((line) => faqEntry(line)),
   );
   assert.doesNotMatch(JSON.stringify(pages), /@|https?:|DS-|United Kingdom/);
+});
+
+test("one suggestion leaves the other three pages, labels, and menu order unchanged", () => {
+  const existing = movePage(pages, 3, -1);
+  const selected = existing.find((p) => p.slug === "contact");
+  const suggestions = pageSuggestions(
+    { contact: "Email our store." },
+    "contact",
+  );
+  const next = usePageText(existing, suggestions);
+  assert.deepEqual(
+    existing.map((p) => p.slug),
+    next.map((p) => p.slug),
+  );
+  assert.notEqual(selected.body, "Email our store.");
+  assert.equal(next.find((p) => p.slug === "contact").body, "Email our store.");
+  for (let i = 0; i < existing.length; i++)
+    if (existing[i] !== selected) assert.equal(existing[i], next[i]);
+  assert.equal(
+    pageSuggestions({ about: "New", contact: "Text" }, "about"),
+    undefined,
+  );
+  assert.equal(pageSuggestions({ about: "New" }), undefined);
+  assert.equal(pageSuggestions({ checkout: "Buy" }, "checkout"), undefined);
+  assert.equal(pageSuggestions({ faq: "<script>" }, "faq"), undefined);
+  assert.equal(
+    pageSuggestions(
+      Object.fromEntries(starterPages().map((p) => [p.slug, p.body])),
+    ).length,
+    4,
+  );
+});
+test("quota projection keeps account details private and rejects malformed data", () => {
+  const usage = {
+    remaining: 0,
+    limit: 10,
+    resetsAt: Date.now() + 3600000,
+    retryAt: Date.now() + 3600000,
+    sharedBusy: false,
+  };
+  assert.deepEqual(readUsage({ ...usage, bucket: "internal" }), usage);
+  assert.equal(readUsage({ ...usage, remaining: -1 }), null);
+  assert.equal(readUsage({ ...usage, retryAt: null }), null);
+  assert.equal(readUsage({ ...usage, retryAt: Infinity }), null);
+  assert.equal(readUsage({ ...usage, remaining: 11 }), null);
+  assert.equal(
+    readUsage({ ...usage, remaining: 4, sharedBusy: true }).remaining,
+    4,
+  );
 });

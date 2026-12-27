@@ -275,8 +275,11 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
                     {error}
                   </p>
                 )}
-                <fieldset key={tab} disabled={!!busy} className={css.scroll}>
-                  {tab==="Pages"?<WebsitePages pages={now.studio.pages} show={showPage} lock={on=>setBusy(on?"tools":null)} change={pages=>edit({studio:{...now.studio,pages}})}/> :tab==="Content"||tab==="Products"||tab==="History" ?
+                <fieldset hidden={tab!=="Pages"} disabled={!!busy||tab!=="Pages"} className={css.scroll}>
+                  <WebsitePages visible={tab==="Pages"} pages={now.studio.pages} show={showPage} lock={on=>setBusy(on?"tools":null)} change={pages=>edit({studio:{...now.studio,pages}})}/>
+                </fieldset>
+                <fieldset key={tab} hidden={tab==="Pages"} disabled={!!busy} className={css.scroll}>
+                  {tab==="Pages"?null:tab==="Content"||tab==="Products"||tab==="History" ?
                     <StudioTools tab={tab} value={now.studio} hero={d.showHero} name={now.name} headline={now.headline} restored={now.restored}
                       items={items.map(({id,title})=>({id,title,description:products.find(p=>p.id===id)?.description??""}))}
                       view={view} lock={on=>setBusy(on?"tools":null)}
