@@ -479,10 +479,12 @@ function Versions({ restore, restored }: Props) {
     <div className={css.section}>
       <h3>Design history</h3>
       <p className={css.help}>
-        Review up to 12 previous designs. Restoring affects this preview first.
+        Preview recent and named designs here. Restoring affects this preview first.
         Products, prices, contact details and policies stay current. Save your
         draft and approve publication separately.
       </p>
+      <a className="inline-block py-3 font-semibold text-blue-800 underline" href="/dropship/store-builder/history" target="_blank" rel="noopener noreferrer">Compare saved designs in a new tab ↗</a>
+      <p className={css.help}>Save editor changes first to include them. Reload the builder after a rollback.</p>
       {records === undefined ? (
         <p>Loading versions…</p>
       ) : records === null ? (

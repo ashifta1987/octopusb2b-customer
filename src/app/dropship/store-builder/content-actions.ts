@@ -87,6 +87,7 @@ export async function versions() {
   ]);
   const store = saved.data as {
     can_edit?: boolean;
+    revision?: number;
     my_products?: { id: string }[];
     draft?: unknown;
   };
@@ -98,8 +99,9 @@ export async function versions() {
     !Array.isArray(store.my_products)
   )
     return null;
-  const productIds = store.my_products.map((p) => p.id);
-  return history.data.map((v) => {
+  const selected = new Set(store.my_products.map((p) => p.id));
+  const productIds = readDraft(store.draft).productIds.filter(id=>selected.has(id));
+  return history.data.filter(v=>v.revision!==store.revision).map((v) => {
     const { name, headline, theme, design, studio } = readDraft({
       ...v.snapshot,
       productIds,

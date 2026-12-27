@@ -156,6 +156,8 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
           : <><span className="text-red-700">{save.message}</span>
               <button type="button" className="min-h-11 font-semibold text-[#275dab] underline underline-offset-4" onClick={() => { if (save.state === "conflict") { dirty.current = false; location.reload(); } else void flush(); }}>{save.state === "conflict" ? "Reload" : "Try again"}</button></>}
       </p>}
+      {!rest.privatePreview && initial.canEdit && revision.current>0 &&
+        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>{save.state==="saved"?"Design history · Compare & restore":"Save changes to view design history"}</a>}
       <Steps {...rest} canEdit={initial.canEdit} draft={draft} set={set} flush={flush} />
     </LiveRatesProvider>
   );
