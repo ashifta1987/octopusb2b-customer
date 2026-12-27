@@ -279,6 +279,7 @@ test('saved orders require the exact preview and show tracking without dispatch 
     cents:2599,tracking:'TEST-GB-ZYT-123',events:[]};
   const mocks=modules(owner,null);
   let calls=0,allowed=false;
+  mocks['next/cache']={revalidatePath:()=>{}};
   mocks['@/lib/zayad-preview']={rehearsalEnabled:()=>allowed};
   mocks['next/navigation']={notFound:()=>{throw Error('not found')}};
   mocks['@/lib/viewer']={getViewer:async()=>({...owner,supabase:{rpc:async(name,args)=>{

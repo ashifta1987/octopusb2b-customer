@@ -1,3 +1,4 @@
+import {revalidatePath} from 'next/cache';
 import {randomUUID} from 'node:crypto';
 import {headers} from 'next/headers';
 import {notFound,redirect} from 'next/navigation';
@@ -34,7 +35,9 @@ async function change(form:FormData){
   const args=action==='create'?{p_action:action,p_key:form.get('key')}:
     {p_action:action,p_ref:form.get('ref'),p_stage:form.get('stage')};
   const {data,error}=await db.rpc('ds_zayad_orders',args);
-  redirect(error||!data?.saved?path+'?failed=1':path+'#'+data.saved);
+  revalidatePath(path);
+  if(error||!data?.saved)redirect(path+'?failed=1');
+  redirect(path+'?updated='+encodeURIComponent(data.saved)+'-'+action+'#'+data.saved);
 }
 const primary='rounded-lg bg-blue-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50';
 export default async function Orders({searchParams}:{searchParams:Promise<{failed?:string}>}){
