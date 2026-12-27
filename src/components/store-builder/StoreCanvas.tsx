@@ -1,3 +1,5 @@
+import {Fragment} from 'react';
+import {assetUrl,blocks,type Block} from '@/lib/studio-content';
 import type { CSSProperties, ReactNode } from "react";
 import { themes, styleVars, type Design } from "@/lib/store-design";
 import { money, countryLabel, type HostedStore, type HostedItem } from "@/lib/hosted-store";
@@ -37,6 +39,60 @@ export function StoreCanvas({ store, handle, detail, onView }: Props) {
       </button>
     );
   const contact = handle ? <a href="#contact">Contact</a> : <span>Contact</span>;
+  const groups=[...new Set(store.products.flatMap(p=>p.collections??[]))];
+  const sections:Record<Block,ReactNode>=focus?{hero:null,banner:null,story:null,products:null,collections:null}:{
+    hero: d.showHero && first && (
+              <section className={css.hero}>
+                <div className={css.text}>
+                  {d.eyebrow && <p className={css.label}>{d.eyebrow}</p>}
+                  <h1>{store.name}</h1>
+                  {store.headline && <p className={css.lead}>{store.headline}</p>}
+                  {link(first.index, "View product ↗", css.cta)}
+                </div>
+                <div className={css.stage}>
+                  <div className={css.image}>{photo(first)}</div>
+                </div>
+              </section>
+            ),
+    banner:store.studio?.banner&&<div className={css.banner}><img alt="" src={assetUrl(store.studio.banner,handle)}/></div>,
+    story:store.studio?.story&&<section className={css.story}><p>{store.studio.story}</p></section>,
+    collections:groups.length>0&&<section className={css.groups}><h2>Collections</h2>
+      {groups.map(group=><div key={group}><h3>{group}</h3><div className={css.groupRow}>
+       {store.products.filter(p=>p.collections?.includes(group)).map(p=><div key={p.index}>
+        {link(p.index,<><div className={css.image}>{photo(p)}</div><span>{p.title}</span><strong>{p.priceCents?money(p.priceCents):"Price pending"}</strong></>,css.groupLink)}
+       </div>)}
+      </div></div>)}
+    </section>,
+    products: <section className={css.collection}>
+                <div className={css.heading}>
+                  <h2>{d.collection || "All products"}</h2>
+                  <span className={css.label}>
+                    {store.products.length} {store.products.length === 1 ? "item" : "items"}
+                  </span>
+                </div>
+                {d.intro && <p className={css.intro}>{d.intro}</p>}
+                <div className={css.grid} data-single={store.products.length === 1 || undefined}>
+                  {store.products.map((p) => (
+                    <div key={p.index}>
+                      {link(
+                        p.index,
+                        <>
+                          <div className={css.image}>{photo(p)}</div>
+                          <div className={css.info}>
+                            {d.showCategories && <span className={css.label}>{p.category}</span>}
+                            <h3>{p.title}</h3>
+                            {d.showDetails && <p className={css.excerpt}>{p.description}</p>}
+                            <strong>{p.priceCents ? money(p.priceCents) : "Price pending"}</strong>
+                            <small>{p.available ? "Available to enquire" : "Currently unavailable"} ↗</small>
+                          </div>
+                        </>,
+                        css.tile,
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+  };
   const market = countryLabel(store.country) + " · USD";
   return (
     <div className={css.canvas} style={styleVars(d) as CSSProperties} data-layout={t.layout} data-art={t.art}>
@@ -45,7 +101,7 @@ export function StoreCanvas({ store, handle, detail, onView }: Props) {
           {link(
             0,
             <>
-              {d.mark && <span className={css.mark}>{d.mark}</span>}
+              {store.studio?.logo ? <img className={css.brandImage} alt="" src={assetUrl(store.studio.logo,handle)}/> : d.mark && <span className={css.mark}>{d.mark}</span>}
               <strong>{store.name}</strong>
             </>,
             css.logo,
@@ -80,50 +136,7 @@ export function StoreCanvas({ store, handle, detail, onView }: Props) {
           </article>
         ) : (
           <>
-            {d.showHero && first && (
-              <section className={css.hero}>
-                <div className={css.text}>
-                  {d.eyebrow && <p className={css.label}>{d.eyebrow}</p>}
-                  <h1>{store.name}</h1>
-                  {store.headline && <p className={css.lead}>{store.headline}</p>}
-                  {link(first.index, "View product ↗", css.cta)}
-                </div>
-                <div className={css.stage}>
-                  <div className={css.image}>{photo(first)}</div>
-                </div>
-              </section>
-            )}
-            {
-              <section className={css.collection}>
-                <div className={css.heading}>
-                  <h2>{d.collection || "All products"}</h2>
-                  <span className={css.label}>
-                    {store.products.length} {store.products.length === 1 ? "item" : "items"}
-                  </span>
-                </div>
-                {d.intro && <p className={css.intro}>{d.intro}</p>}
-                <div className={css.grid} data-single={store.products.length === 1 || undefined}>
-                  {store.products.map((p) => (
-                    <div key={p.index}>
-                      {link(
-                        p.index,
-                        <>
-                          <div className={css.image}>{photo(p)}</div>
-                          <div className={css.info}>
-                            {d.showCategories && <span className={css.label}>{p.category}</span>}
-                            <h3>{p.title}</h3>
-                            {d.showDetails && <p className={css.excerpt}>{p.description}</p>}
-                            <strong>{p.priceCents ? money(p.priceCents) : "Price pending"}</strong>
-                            <small>{p.available ? "Available to enquire" : "Currently unavailable"} ↗</small>
-                          </div>
-                        </>,
-                        css.tile,
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            }
+            {(store.studio?.order??blocks).map(b=><Fragment key={b}>{sections[b]}</Fragment>)}
           </>
         )}
         {

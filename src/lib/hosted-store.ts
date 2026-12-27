@@ -1,7 +1,8 @@
+import {readContent,plain,type Content} from "./studio-content.ts";
 import {readDesign,type Design} from "./store-design.ts";
 /** Public storefront projection. No org identity, draft, internal product IDs or supplier costs. */
-export type HostedItem = {index:number;title:string;description:string;category:string;image:string|null;priceCents:number;available:boolean};
-export type HostedStore = {design?:Design;name:string;headline:string;theme:"sea"|"rose"|"lime"|"clay";country:string;email:string;returns:string;products:HostedItem[];checkoutEnabled:false};
+export type HostedItem = {collections?:string[];index:number;title:string;description:string;category:string;image:string|null;priceCents:number;available:boolean};
+export type HostedStore = {studio?:Content;design?:Design;name:string;headline:string;theme:"sea"|"rose"|"lime"|"clay";country:string;email:string;returns:string;products:HostedItem[];checkoutEnabled:false};
 export const validHandle = (v:unknown): v is string => typeof v==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export const isHostedStorePath=(path:string)=>/^\/s\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/p\/(?:[1-9]|1[0-9]|20))?\/?$/i.test(path);
 const str=(v:unknown,max:number)=>typeof v==="string"?v.slice(0,max):"";
@@ -17,10 +18,10 @@ export function readHostedStore(value:unknown):HostedStore|null{
   const products:HostedItem[]=[];
   for(const row of v.products){
     if(!row||typeof row!=="object"||!Number.isInteger(row.index)||row.index!==products.length+1||!Number.isSafeInteger(row.priceCents)||row.priceCents<=0||row.priceCents>999999999||!str(row.title,255)||typeof row.available!=="boolean")return null;
-    products.push({index:row.index,title:str(row.title,255),description:str(row.description,20000),category:str(row.category,140),image:image(row.image),priceCents:row.priceCents,available:row.available});
+    products.push({collections:Array.isArray(row.collections)?row.collections.filter((x:unknown)=>plain(x,48)).slice(0,8):[],index:row.index,title:str(row.title,255),description:str(row.description,20000),category:str(row.category,140),image:image(row.image),priceCents:row.priceCents,available:row.available});
   }
   const contact=email(v.email);if(!contact||!str(v.returns,1000))return null;
-  return {design:readDesign(v.design),name:str(v.name,60),headline:str(v.headline,80),theme:v.theme as HostedStore["theme"],country:String(v.country),email:contact,returns:str(v.returns,1000),products,checkoutEnabled:false};
+  return {studio:readContent(v.studio),design:readDesign(v.design),name:str(v.name,60),headline:str(v.headline,80),theme:v.theme as HostedStore["theme"],country:String(v.country),email:contact,returns:str(v.returns,1000),products,checkoutEnabled:false};
 }
 export const storefrontThemes={sea:{bg:"#eef5f6",ink:"#173d4b",accent:"#235d6b"},rose:{bg:"#faf0f2",ink:"#5c2639",accent:"#8e465d"},lime:{bg:"#f2f5e9",ink:"#364a2b",accent:"#526e35"},clay:{bg:"#faf1e7",ink:"#5e3b2b",accent:"#85553e"}} as const;
 export const money=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);

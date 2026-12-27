@@ -1,5 +1,7 @@
 "use client";
 import { useRef, useState, type CSSProperties } from "react";
+import { StudioTools } from "./StudioTools";
+import {freshContent,readStudio,type StudioContent} from "@/lib/studio-content";
 import { StoreCanvas } from "./StoreCanvas";
 import {
   defaults,
@@ -15,19 +17,20 @@ import type { Draft, StoreProduct } from "@/lib/store-builder";
 import { suggestDesign } from "@/app/dropship/store-builder/hosted-actions";
 import css from "./Studio.module.css";
 
-type Changes = { name: string; headline: string; design: Design };
+type Changes = { name: string; headline: string; design: Design;studio:StudioContent;restored?:number;classic?:Draft["theme"] };
 type History = { now: Changes; past: Changes[]; future: Changes[] };
 type Props = {
   draft: Draft;
   products: StoreProduct[];
   canEdit: boolean;
-  apply: (next: Changes) => Promise<boolean>;
+  apply: (next: Partial<Draft>) => Promise<boolean>;
 };
 const moodOptions = [...new Set(themes.map((t) => t.mood))];
-const controls = ["Themes", "Customize", "Ask AI"] as const;
+const controls = ["Themes", "Customize", "Ask AI","Content","Products","History"] as const;
 const initial = (draft: Draft): Changes => ({
   name: draft.name,
   headline: draft.headline,
+  studio: draft.studio??freshContent(),
   design:
     draft.design ??
     defaults(
@@ -50,22 +53,22 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<Changes | null>(null),
     [brief, setBrief] = useState("");
-  const [busy, setBusy] = useState<"ai" | "save" | null>(null),
+  const [busy, setBusy] = useState<"ai" | "save" | "tools" | null>(null),
     [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const { now, past, future } = history;
   const active = pending ?? now;
   const d = active.design,
     t = themes.find((t) => t.id === d.preset)!;
-  const items: HostedItem[] = draft.productIds
+  const items: (HostedItem & {id:string})[] = draft.productIds
     .flatMap((id) => {
       const p = products.find((x) => x.id === id);
       return p
         ? [
             {
-              index: 0,
+              index: 0,id:p.id,collections:active.studio.groups.filter(g=>g.ids.includes(p.id)).map(g=>g.title),
               title: p.title,
-              description: p.description,
+              description: active.studio.copy[p.id]||p.description,
               category: p.category,
               image: p.image,
               priceCents: draft.prices[p.id] ?? 0,
@@ -106,7 +109,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
   const edit = (patch: Partial<Changes>) => {
     setPending(null);
     setError("");
-    setHistory({ now: { ...now, ...patch }, past: [...past.slice(-59), now], future: [] });
+    setHistory({ now: { ...now,restored:undefined,classic:undefined, ...patch }, past: [...past.slice(-59), now], future: [] });
   };
   const style = (patch: Partial<Design>) => edit({ design: { ...d, ...patch } });
   const select = (preset: Preset) => {
@@ -124,10 +127,14 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
       setError("Use plain text without angle brackets or control characters.");
       return;
     }
+    const studio=readStudio(now.studio,items.map(p=>p.id));
+    if(!studio||new Set(studio.groups.map(g=>g.title.trim().toLowerCase())).size!==studio.groups.length){
+      setError("Use plain text and give each collection a different name.");return;
+    }
     setBusy("save");
     setError("");
     try {
-      if (await apply(now)) {
+      if (await apply({name:now.name,headline:now.headline,...(now.classic?{theme:now.classic,design:undefined,studio:undefined}:{design:now.design,studio})})) {
         setSaved(true);
         dialog.current?.close();
       } else setError("The draft is still unsaved. Check the save status in Store Builder.");
@@ -148,6 +155,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
         return;
       }
       setPending({
+        studio:now.studio,
         name: r.name,
         headline: r.headline,
         design: {
@@ -183,7 +191,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
           <p>
             {saved
               ? "Design saved to your draft. Review it below before publishing."
-              : "50 themes, AI suggestions and a live preview of your selected products."}
+              : "50 themes, brand images, product descriptions, collections and design history."}
           </p>
         </div>
         <button type="button" disabled={!canEdit || !items.length} className={css.primary} onClick={start}>
@@ -259,8 +267,17 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
                     {error}
                   </p>
                 )}
-                <fieldset disabled={!!busy} className={css.scroll}>
-                  {tab === "Themes" ? (
+                <fieldset key={tab} disabled={!!busy} className={css.scroll}>
+                  {tab==="Content"||tab==="Products"||tab==="History" ?
+                    <StudioTools tab={tab} value={now.studio} hero={d.showHero} name={now.name} headline={now.headline} restored={now.restored}
+                      items={items.map(({id,title})=>({id,title,description:products.find(p=>p.id===id)?.description??""}))}
+                      view={view} lock={on=>setBusy(on?"tools":null)}
+                      change={patch=>edit({studio:{...now.studio,...patch}})}
+                      restore={v=>{
+                        const restored=initial({...draft,name:v.name,headline:v.headline,theme:v.theme,design:v.design,studio:readStudio(v.studio,items.map(p=>p.id))});
+                        edit({...restored,restored:v.revision,classic:v.design?undefined:v.theme});view(0)
+                      }}/>
+                    :tab === "Themes" ? (
                     <>
                       <div className={css.search}>
                         <input
@@ -533,7 +550,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
                   </div>
                 </div>
                 <p className={css.status}>
-                  {t.name} · Draft preview · {items.length} of {draft.productIds.length} selected · Checkout
+                  {now.classic?"Classic approximation":t.name} · Draft preview · {items.length} of {draft.productIds.length} selected · Checkout
                   off
                 </p>
               </section>

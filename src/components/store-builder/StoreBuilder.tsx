@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { readStudio } from "@/lib/studio-content";
 import { saveDraft } from "@/app/dropship/store-builder/actions";
 import { Card } from "@/components/detail";
 import { Chip, buttonClass } from "@/components/catalogue/parts";
@@ -130,6 +131,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   const set = (patch: Partial<Draft>) => {
     if (rest.privatePreview || !initial.canEdit) return;
     latest.current = { ...latest.current, ...patch };
+    if(patch.productIds && latest.current.studio)latest.current.studio=readStudio(latest.current.studio,patch.productIds);
     dirty.current = true;
     setDraft(latest.current);
     if (stopped.current) return;

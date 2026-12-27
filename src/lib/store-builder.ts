@@ -1,3 +1,4 @@
+import {readStudio,type StudioContent} from "./studio-content.ts";
 import {readDesign,type Design} from "./store-design.ts";
 /**
  * Store builder rules, as pure functions.
@@ -37,6 +38,7 @@ export type Theme = typeof THEMES[number];
 
 export type Draft = {
   design?:Design;
+  studio?:StudioContent;
   productIds: string[];
   /** Selling prices the merchant has set, by product. */
   prices: Record<string, number>;
@@ -189,12 +191,14 @@ const isTheme = (x: unknown): x is Theme => THEMES.includes(x as Theme);
 export function readDraft(raw: unknown): Draft {
   if (!raw || typeof raw !== "object") return EMPTY_DRAFT;
   const v = raw as Partial<Record<keyof Draft, unknown>>;
+  const studio=readStudio(v.studio,Array.isArray(v.productIds)?v.productIds:[]);
   const prices = v.prices && typeof v.prices === "object" ? Object.entries(v.prices).filter(([, n]) => Number.isSafeInteger(n) && (n as number) > 0) : [];
   return {
     productIds: Array.isArray(v.productIds) ? v.productIds.filter((x): x is string => typeof x === "string") : [],
     prices: Object.fromEntries(prices) as Record<string, number>,
     feeBp: Number.isSafeInteger(v.feeBp) && (v.feeBp as number) >= 0 && (v.feeBp as number) <= 2000 ? (v.feeBp as number) : EMPTY_DRAFT.feeBp,
     name: text(v.name, 60), headline: text(v.headline, 80), email: text(v.email, 200), returns: text(v.returns, 1000),
+    ...(studio?{studio}:{}),
     ...(readDesign(v.design) ? {design:readDesign(v.design)} : {}),
     theme: isTheme(v.theme) ? v.theme : EMPTY_DRAFT.theme,
     country: /^[A-Z]{2}$/.test(text(v.country, 3)) ? text(v.country, 2) : "",

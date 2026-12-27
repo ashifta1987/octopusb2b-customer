@@ -1,11 +1,11 @@
 import { StoreCanvas } from "@/components/store-builder/StoreCanvas";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { readPublicStore } from "@/lib/hosted-store-server";
+import { readPublicStore, storefrontMeta } from "@/lib/hosted-store-server";
 import { countryLabel, money, storefrontThemes } from "@/lib/hosted-store";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title:"Storefront", robots:{index:false,follow:false} };
+export async function generateMetadata({params}:{params:Promise<{handle:string}>}){const p=await params;return storefrontMeta(p.handle);}
 export default async function Storefront({params}:{params:Promise<{handle:string}>}) {
   const {handle} = await params;
   const store=await readPublicStore(handle); if(!store) notFound();

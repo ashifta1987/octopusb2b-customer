@@ -1,10 +1,10 @@
 import { StoreCanvas } from "@/components/store-builder/StoreCanvas";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { readPublicStore } from "@/lib/hosted-store-server";
+import { readPublicStore, storefrontMeta } from "@/lib/hosted-store-server";
 import { countryLabel, money, storefrontThemes } from "@/lib/hosted-store";
 export const dynamic="force-dynamic";
-export const metadata={title:"Product",robots:{index:false,follow:false}};
+export async function generateMetadata({params}:{params:Promise<{handle:string;index:string}>}){const p=await params;return storefrontMeta(p.handle,p.index);}
 export default async function ProductPage({params}:{params:Promise<{handle:string;index:string}>}){
   const {handle,index}=await params;
   if(!/^(?:[1-9]|1[0-9]|20)$/.test(index))notFound();
