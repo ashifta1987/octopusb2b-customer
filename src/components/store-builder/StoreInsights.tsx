@@ -106,36 +106,18 @@ function Report({
             </p>
             <div
               className={css.bars}
-              aria-label="Daily totals"
+              aria-hidden="true"
               style={{ gap: stats.days === 7 ? 8 : stats.days === 30 ? 3 : 1 }}
             >
               {series.map((d, i) => (
-                <button
-                  type="button"
+                <span
                   key={d.day}
-                  tabIndex={day === i ? 0 : -1}
-                  aria-pressed={day === i}
+                  data-selected={day === i}
                   title={date(d.day) + " · " + d[metric]}
-                  aria-label={date(d.day) + " · " + d[metric]}
-                  onFocus={() => setDay(i)}
-                  onClick={() => setDay(i)}
                   onPointerEnter={(e) => {
                     if (e.pointerType === "mouse") setDay(i);
                   }}
-                  onKeyDown={(e) => {
-                    if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
-                      e.preventDefault();
-                      const j = Math.min(
-                        series.length - 1,
-                        Math.max(0, i + (e.key === "ArrowRight" ? 1 : -1)),
-                      );
-                      (
-                        e.currentTarget.parentElement?.children[
-                          j
-                        ] as HTMLElement
-                      )?.focus();
-                    }
-                  }}
+                  onPointerUp={() => setDay(i)}
                 >
                   <i
                     style={{
@@ -144,7 +126,7 @@ function Report({
                         : "0",
                     }}
                   />
-                </button>
+                </span>
               ))}
             </div>
             <div className={css.range}>
