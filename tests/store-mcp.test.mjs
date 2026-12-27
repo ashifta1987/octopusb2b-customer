@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reply,validOAuth,client,callback,resource,sku,scope,preview} from '../src/lib/store-mcp.ts';
-const product={sku,title:"Press type dishwashing",category:"Kitchen utensils",description:"Press sponge",image:"https://example.org/item.png",market:"GB",currency:"USD",sellable:5,retail_cents:2599};
+const product={sku,title:"Press type dishwashing",category:"Kitchen utensils",description:"Press sponge",image:"https://qrawnqpxvtjmgncxmffu.supabase.co/storage/v1/object/public/dropship-media/item.png",checked_at:"2026-12-26T23:58:11.940478+00:00",market:"GB",currency:"USD",sellable:5,retail_cents:2599};
 const view={merchant:"TEST",product};
 const rpc=(method,params,v=view)=>reply({jsonrpc:"2.0",id:1,method,params},v);
 const call=(name,args={},v)=>rpc("tools/call",{name,arguments:args},v);
@@ -40,4 +40,19 @@ test("Only the pinned client, callback, scope, resource and S256",()=>{
   const exchange={client_id:client,redirect_uri:callback,resource,grant_type:"authorization_code",code:"e".repeat(64),code_verifier:"z".repeat(43)};
   assert(validOAuth(new URLSearchParams(exchange),true));
   for(const k of Object.keys(exchange))assert(!validOAuth(new URLSearchParams({...exchange,[k]:""}),true));
+});
+
+test("Reject malformed stock, retail cents, photos and timestamps in all product tools",()=>{
+  for(const patch of [{sellable:1.1},{sellable:"5"},{retail_cents:"2599"},{retail_cents:0.1},
+    {retail_cents:Infinity},{image:"https://example.org/test.png"},{checked_at:"invalid"}]){
+    const v={...view,product:{...product,...patch}};
+    assert.deepEqual(call("search_products",{},v).result.structuredContent.results,[]);
+    for(const tool of ["get_product","preview_store"])assert(call(tool,{sku},v).result.isError);
+  }
+});
+test("A wider backend response cannot expose supplier, costs or create checkout tools",()=>{
+  const v={...view,product:{...product,supplier:"private",cost:1,checkout:true}};
+  assert.deepEqual(call("search_products",{},v).result.structuredContent.results,[product]);
+  for(const tool of ["get_product","preview_store"])assert.deepEqual(call(tool,{sku},v).result.structuredContent.product,product);
+  for(const tool of ["create_order","checkout","confirm_payment"])assert.equal(call(tool,{},v).error.code,-32602);
 });

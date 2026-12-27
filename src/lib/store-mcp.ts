@@ -29,6 +29,20 @@ export function validOAuth(p:URLSearchParams, exchange=false) {
 type Product = {sku:string;title:string;description:string;image:string;category:string;retail_cents:number;
   market:string;currency:string;sellable:number;checked_at:string};
 export type View = {merchant:string;product:Product|null};
+// The RPC response is runtime data. Project only the public fields even if the
+// upstream query later adds inventory, cost or supplier information.
+function selectedProduct(p: Product | null): Product | null {
+  if (!p || p.sku !== sku || p.market !== "GB" || p.currency !== "USD"
+    || !Number.isSafeInteger(p.sellable) || p.sellable <= 0
+    || !Number.isSafeInteger(p.retail_cents) || p.retail_cents <= 0
+    || typeof p.title !== "string" || !p.title.trim()
+    || typeof p.image !== "string" || !/^https:\/\/qrawnqpxvtjmgncxmffu\.supabase\.co\/storage\/v1\/object\/public\/dropship-media\/(?:[\w-]+\/)*[\w-]+\.(?:jpg|jpeg|png|webp|avif)$/.test(p.image)
+    || typeof p.checked_at !== "string" || !Number.isFinite(Date.parse(p.checked_at))) return null;
+  const {title, image, sellable, retail_cents, market, currency, checked_at} = p;
+  return {sku, title, image, sellable, retail_cents, market, currency, checked_at,
+    description: typeof p.description === "string" ? p.description : "",
+    category: typeof p.category === "string" ? p.category : ""};
+}
 const tools = [
   ["whoami","Identify the connected live merchant and scope."],
   ["search_products","Search My Products for the selected dropshipping dispenser. No sourcing catalogue.","query"],
@@ -66,14 +80,13 @@ export function reply(body:unknown, view:View) {
       tool.inputSchema.required.some(k=>typeof args[k]!=="string"))return error(-32602,"Invalid tool or arguments");
   const show=(data:object)=>result({content:[{type:"text",text:JSON.stringify(data)}],structuredContent:data});
   if(params.name==="whoami")return show({merchant:view.merchant,mode:"live",scope,source:"Dropshipping / My Products"});
-  const p=view.product;
-  const available=p && p.sku===sku && p.market==="GB" && p.currency==="USD" && p.sellable>0 && p.retail_cents>0;
+  const p=selectedProduct(view.product);
   if(params.name==="search_products"){
     const words=String(args.query??"").toLowerCase().trim().split(/\s+/);
     const terms=[sku,p?.title,p?.description,p?.category,"dish soap dispenser"].join(" ").toLowerCase();
-    return show({results:available&&words.every(w=>terms.includes(w))?[p]:[]});
+    return show({results:p&&words.every(w=>terms.includes(w))?[p]:[]});
   }
-  if(!available||args.sku!==sku)return result({isError:true,content:[{type:"text",text:"No eligible selection in My Products."}]});
+  if(!p||args.sku!==sku)return result({isError:true,content:[{type:"text",text:"No eligible selection in My Products."}]});
   return show(params.name==="get_product"?{product:p}:{product:p,preview_url:preview,private:true,checkout:false,
     published:false,pricing:"Saved retail in USD cents. The builder rechecks delivery and margin before generating a preview."});
 }

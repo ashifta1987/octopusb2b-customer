@@ -26,6 +26,7 @@ type Address = Pick<T["addresses"]["Row"], "id" | "label" | "line1" | "line2" | 
 const SECTIONS = [
   ["#company", "Company"],
   ["/settings/team", "Team"],
+  ["/dropship/payment-settings", "Payment Settings"],
   ["#addresses", "Addresses"],
   ["/settings/security", "Security"],
   ["/terms", "Terms"],

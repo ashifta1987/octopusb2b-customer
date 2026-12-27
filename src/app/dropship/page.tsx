@@ -32,6 +32,7 @@ export default async function DropshipStorePage() {
       actions={
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
+          <ButtonLink href="/dropship/payment-settings">Payment Settings</ButtonLink>
           <ButtonLink href="/integrations">Manage stores</ButtonLink>
           <ButtonLink href="/dropship/store-builder">Build my store with AI</ButtonLink>
           <ButtonLink href="/dropshipping" primary>

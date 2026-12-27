@@ -21,8 +21,11 @@ export const NAV: NavGroup[] = [
   { group: "Commerce", items: [
     { href: "/orders", label: "Orders" },
     { href: "/orders/approvals", label: "Approvals & limits" },
+  ] },
+  { group: "Dropshipping Management", items: [
     { href: "/dropship/store-builder", label: "Build my store with AI" },
     { href: "/dropship", label: "My stores" },
+    { href: "/dropship/payment-settings", label: "Payment Settings" },
     { href: "/integrations", label: "Shopify" },
   ] },
   { group: "Manufacturing", items: [
@@ -68,6 +71,7 @@ const keywords: Record<string,string> = {
   "/settings/team": "members invite invitations",
   "/dropship/store-builder": "store builder website chatgpt claude gemini grok",
   "/dropship": "dropship store listings import",
+  "/dropship/payment-settings": "merchant gateway airwallex checkout sandbox",
   "/turnkey": "turnkey projects",
   "/turnkey-projects": "turnkey enquiries",
   "/plan": "billing plan",

@@ -1,0 +1,38 @@
+# Airwallex Payment Settings preview
+
+The signed-in owner opens My Account → Dropshipping Management → Payment Settings.
+The owner connects an existing sandbox business via Airwallex Partner Connections.
+Only payment acceptance read and write are requested. Production requests fail closed.
+An OAuth grant does not prove that the business has an enabled card payment method.
+
+## Preview setup
+
+Use the customer app preview with staging Supabase only. Apply payment-settings.sql only in staging.
+Set these server-only variables on the dedicated trusted preview branch.
+
+- MERCHANT_PAYMENT_SANDBOX=true
+- AW_PARTNER_SANDBOX_ORIGIN set to the exact trusted HTTPS preview origin
+- AW_PARTNER_SANDBOX_CLIENT_ID and AW_PARTNER_SANDBOX_CLIENT_SECRET from the Airwallex Partner sandbox app
+- AW_PARTNER_SANDBOX_KEY set to 32 independent random bytes encoded as 64 hex characters
+- AW_ZAYAD_TEST_ORG set to the single approved synthetic merchant's staging UUID
+
+Register the exact origin plus /api/merchant-sandbox/callback with Airwallex.
+Do not use platform API keys, live credentials, the Octopus purchasing account or a shared production database.
+The operator must be a verified dropshipping owner in one company. A sandbox merchant must sign in and authorize the selected account at Airwallex. Revoke access there before removing the local connection. Removing the local connection forgets the stored tokens only.
+
+## Checkout drill
+
+Open the private test checkout in Payment Settings. Use only Airwallex sandbox card details.
+Verify the returned status and the order reference. Payment confirmation is based on server readback.
+For an interrupted test, check the status before resuming. If the provider session expired, resolve the intent in Airwallex sandbox, then check the status again. An unexpected late success requires review.
+The preview uses one synthetic DS-000056-01 at US$25.99 delivered to the UK, a five-unit test allowance and a single pending order per company. It keeps the latest order plus 20 prior records in encrypted staging state. It cannot create a public checkout, submit warehouse orders, debit a wallet, or record production revenue. The order history is for this drill only. It is not a payment ledger.
+Before a wider release, replace the test allowance with a transactional stock reservation, bind real delivery details and published pricing, integrate verified provider events and reconciliation, and implement merchant-authorized fulfilment and refunds.
+
+Run with Node 24, the app dependencies and @electric-sql/pglite available.
+
+```sh
+node --test tests/merchant-sandbox.test.mjs tests/payment-settings.test.mjs tests/zayad-sandbox.test.mjs
+```
+
+These tests use in-memory PostgreSQL and simulated provider responses. They cannot establish Airwallex readiness.
+To disable, turn off MERCHANT_PAYMENT_SANDBOX and redeploy the preview. Keep the encryption key protected until pending tests are reconciled.

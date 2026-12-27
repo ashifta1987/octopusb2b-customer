@@ -11,7 +11,7 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
 
   const selected=sectionFor(pathname).href;
   const [closed,setClosed]=useState<string[]>(() => NAV.flatMap(({ group, items }) =>
-    group && !["Home", "Catalogues", "Commerce", "Sourcing"].includes(group) &&
+    group && !["Home", "Catalogues", "Commerce", "Dropshipping Management", "Sourcing"].includes(group) &&
     !items.some(item => item.href === selected) ? [group] : []
   ));
   const [filter, setFilter] = useState("");
