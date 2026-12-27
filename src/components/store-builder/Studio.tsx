@@ -2,6 +2,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { WebsitePages } from "./WebsitePages";
 import { readPages,type Slug } from "@/lib/store-pages";
+import { StoreSeo } from "./StoreSeo";
 import { BrandKit } from "./BrandKit";
 import { ThemePicks } from "./ThemePicks";
 import { Promotion } from "./Promotion";
@@ -34,7 +35,7 @@ type Props = {
   apply: (next: Partial<Draft>) => Promise<boolean>;
 };
 const moodOptions = [...new Set(themes.map((t) => t.mood))];
-const controls = ["Themes", "Brand kit", "Customize", "Ask AI","Promote","Content","Products","Pages","History"] as const;
+const controls = ["Themes", "Brand kit", "Customize", "Ask AI","Promote","Content","Products","Pages","SEO","History"] as const;
 const initial = (draft: Draft): Changes => ({
   name: draft.name,
   headline: draft.headline,
@@ -252,7 +253,9 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                   <WebsitePages visible={tab==="Pages"} pages={now.studio.pages} show={showPage} lock={on=>setBusy(on?"tools":null)} change={pages=>edit({studio:{...now.studio,pages}})}/>
                 </fieldset>
                 <fieldset key={tab} hidden={tab==="Pages"} disabled={!!busy} className={css.scroll}>
-                  {tab==="Pages"?null:tab==="Brand kit"?
+                  {tab==="Pages"?null:tab==="SEO"?
+                    <StoreSeo draft={draft} content={now.studio} name={now.name} headline={now.headline} items={items} ready={previewReady} change={patch=>edit({studio:{...now.studio,...patch}})} view={view} lock={on=>setBusy(on?"tools":null)}/>
+                  :tab==="Brand kit"?
                     <BrandKit draft={draft} now={now} ready={previewReady} lock={on=>setBusy(on?"tools":null)} apply={v=>{edit(v);view(0)}}/>
                   :tab==="Promote"?
                     <Promotion now={now} draft={draft} items={items} ready={previewReady}

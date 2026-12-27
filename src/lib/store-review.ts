@@ -74,6 +74,7 @@ export function candidate(
     products.push({
       index: products.length + 1,
       title: p.title,
+      seo: d.studio?.productSeo?.[id],
       description: d.studio?.copy[id] || p.description,
       collections:
         d.studio?.groups
@@ -175,6 +176,8 @@ function fields(s: HostedStore, handle?: string) {
   for (const p of s.products) {
     const slot = "Product " + p.index + " · ";
     add(slot + "Listing", p.title);
+    add(slot+"Search title",p.seo?.title.trim());
+    add(slot+"Search description",p.seo?.description.trim());
     add(slot + "Retail price", money(p.priceCents));
     image(slot + "Photo", p.image ?? undefined);
     add(slot + "Category", p.category);

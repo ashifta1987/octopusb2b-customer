@@ -201,3 +201,12 @@ export async function requestSeries(product:string,slot:number,version:number,se
  return {series:r.campaign as unknown};
  }catch{return {error:"AI unavailable. Use a seasonal template instead."};}
 }
+
+export async function requestSearchText(product:string){
+ if(!validId(product))return {error:"Choose a selected product."};
+ try{
+ const response=await editor(JSON.stringify({seo:true,product}),"application/json");
+ if(response.source!=="openai"||!response.seo)return {error:response.error||"No suggestion available."};
+ return {seo:response.seo as unknown};
+ }catch{return {error:"Unable to suggest search text. Use the keyword ideas instead."}}
+}

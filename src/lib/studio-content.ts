@@ -61,7 +61,15 @@ export type Content = {
   summary: string;
   searchable: boolean;
 };
+export type ProductSeo = { title: string; description: string };
+export function readProductSeo(x: unknown): ProductSeo | undefined {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return;
+  const s = x as ProductSeo;
+  if (!plain(s.title, 65) || !plain(s.description, 160)) return;
+  return { title: s.title, description: s.description };
+}
 export type StudioContent = Content & {
+  productSeo?: Record<string, ProductSeo>;
   groups: { title: string; ids: string[] }[];
   copy: Record<string, string>;
 };
@@ -152,7 +160,28 @@ export function readStudio(
       ids: [...new Set(group.ids.filter(allowed))],
     });
   }
-  return { ...c, groups, copy };
+  const productSeo: Record<string, ProductSeo> = {};
+  if (s.productSeo !== undefined) {
+    if (
+      !s.productSeo ||
+      typeof s.productSeo !== "object" ||
+      Array.isArray(s.productSeo)
+    )
+      return;
+    for (const id of Object.keys(s.productSeo).sort()) {
+      if (!allowed(id)) continue;
+      const pair = readProductSeo(s.productSeo[id]);
+      if (!pair) return;
+      if (pair.title.trim() || pair.description.trim()) productSeo[id] = pair;
+    }
+    if (Object.keys(productSeo).length > 20) return;
+  }
+  return {
+    ...c,
+    groups,
+    copy,
+    ...(Object.keys(productSeo).length ? { productSeo } : {}),
+  };
 }
 export function move(order: Block[], from: Block, to: Block): Block[] {
   if (!order.includes(from) || !order.includes(to) || from === to) return order;

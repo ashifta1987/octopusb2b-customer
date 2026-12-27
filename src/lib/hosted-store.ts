@@ -1,10 +1,10 @@
-import {readContent,plain,type Content} from "./studio-content.ts";
+import {readContent,readProductSeo,type ProductSeo,plain,type Content} from "./studio-content.ts";
 import {readDesign,type Design} from "./store-design.ts";
 /** Public storefront projection. No org identity, draft, internal product IDs or supplier costs. */
-export type HostedItem = {collections?:string[];index:number;title:string;description:string;category:string;image:string|null;priceCents:number;available:boolean};
+export type HostedItem = {seo?:ProductSeo;collections?:string[];index:number;title:string;description:string;category:string;image:string|null;priceCents:number;available:boolean};
 export type HostedStore = {studio?:Content;design?:Design;name:string;headline:string;theme:"sea"|"rose"|"lime"|"clay";country:string;email:string;returns:string;products:HostedItem[];checkoutEnabled:false};
 export const validHandle = (v:unknown): v is string => typeof v==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-export const isHostedStorePath=(path:string)=>/^\/s\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/p\/(?:[1-9]|1[0-9]|20)|\/pages\/(?:about|faq|shipping|contact))?\/?$/i.test(path);
+export const isHostedStorePath=(path:string)=>/^\/s\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/sitemap\.xml|\/p\/(?:[1-9]|1[0-9]|20)|\/pages\/(?:about|faq|shipping|contact))?\/?$/i.test(path);
 const str=(v:unknown,max:number)=>typeof v==="string"?v.slice(0,max):"";
 const email=(v:unknown)=>{const s=str(v,200);return /^[^\s@<>?&#%]+@[^\s@<>?&#%]+\.[^\s@<>?&#%]+$/.test(s)?s:"";};
 const image=(v:unknown):string|null=>{
@@ -18,7 +18,8 @@ export function readHostedStore(value:unknown):HostedStore|null{
   const products:HostedItem[]=[];
   for(const row of v.products){
     if(!row||typeof row!=="object"||!Number.isInteger(row.index)||row.index!==products.length+1||!Number.isSafeInteger(row.priceCents)||row.priceCents<=0||row.priceCents>999999999||!str(row.title,255)||typeof row.available!=="boolean")return null;
-    products.push({collections:Array.isArray(row.collections)?row.collections.filter((x:unknown)=>plain(x,48)).slice(0,8):[],index:row.index,title:str(row.title,255),description:str(row.description,20000),category:str(row.category,140),image:image(row.image),priceCents:row.priceCents,available:row.available});
+    const seo=readProductSeo(row.seo);
+    products.push({...(seo?{seo}:{}),collections:Array.isArray(row.collections)?row.collections.filter((x:unknown)=>plain(x,48)).slice(0,8):[],index:row.index,title:str(row.title,255),description:str(row.description,20000),category:str(row.category,140),image:image(row.image),priceCents:row.priceCents,available:row.available});
   }
   const contact=email(v.email);if(!contact||!str(v.returns,1000))return null;
   const studio=readContent(v.studio);

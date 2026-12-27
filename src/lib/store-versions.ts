@@ -87,7 +87,7 @@ export function previewVersion(data: Library, v: Version) {
     studio: s ? { ...s, promo: projectPromo(s.promo, items) } : undefined,
     products: items.map((p, i) => ({
       index: i + 1,
-      title: p.title,
+      title: p.title,seo:s?.productSeo?.[p.id],
       category: p.category,
       image: p.image,
       available: true,
@@ -130,6 +130,7 @@ export function changes(a: Version, b: Version) {
     ["Brand story", A?.story || "", B?.story || ""],
     ["Pages and navigation", A?.pages || [], B?.pages || []],
     ["Product descriptions", A?.copy || {}, B?.copy || {}],
+    ["Product SEO",A?.productSeo??{},B?.productSeo??{}],
     ["Collections", A?.groups || [], B?.groups || []],
     [
       "Search settings",

@@ -494,6 +494,8 @@
 .screen .browser[data-device="Desktop"]{min-width:1024px}
 .previewFrame{grid-template-columns:minmax(0,1fr)}
 
-.studio .tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+.studio .tabs {grid-template-columns:repeat(5,minmax(0,1fr))}
+.studio .tabs button{font-size:12px;overflow-wrap:anywhere}
+@media(max-width:365px){.studio .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.studio .tabs button:last-child{grid-column:1/-1}}
 .studio .tabs button {min-height:32px;padding:4px 2px}
 @media(max-width:760px){.studio .workspace{grid-template-rows:49% 51%}.studio .tabs{margin-inline:8px}.studio .tabs button{min-height:30px}}
