@@ -16,10 +16,22 @@ export function configuration(env:NodeJS.ProcessEnv): Config|null {
   return {origin,client,secret,key:Buffer.from(key,'hex'),pilot:pilot||''};
 }
 type Grant={account:string;access:string;refresh:string;until:number;renewUntil:number};
-type Order={sku:'DS-000056-01';market:'GB';qty:1;currency:'USD';id:string;request:string;account:string;actor:string;intent?:string;expires:number;
+export type Stage='awaiting_approval'|'queued'|'picked'|'packed'|'dispatched'|'delivered'|'cancelled';
+type Event={stage:Stage;at:number;by:string};
+type Fulfilment={stage:Stage;events:Event[];tracking?:string};
+const nextStage:Partial<Record<Stage,Stage>>={
+  awaiting_approval:'queued',queued:'picked',picked:'packed',packed:'dispatched',dispatched:'delivered'
+};
+export type SandboxOrder={
+  id:string;status:Order['status'];cents:number;created:number|null;stage:Stage|null;
+  steps:{stage:Stage;at:number}[];tracking:string|null;
+};
+type Order={created?:number;fulfilment?:Fulfilment;sku:'DS-000056-01';market:'GB';qty:1;currency:'USD';id:string;request:string;account:string;actor:string;intent?:string;expires:number;
   status:'pending'|'paid'|'cancelled'|'review'; cents:number};
 export type State={pending?:{actor:string;state:string;until:number};grant?:Grant;order?:Order;history?:Order[];spent:number};
-export type Db={rpc:(name:string,args:object)=>PromiseLike<{data:{merchant:string;revision:number;sealed:string|null}|null;error:unknown}>};
+export type Db={
+  rpc(name:'ds_zayad_sandbox_units',args:object):PromiseLike<{data:number|null;error:unknown}>;
+  rpc(name:'ds_payment_sandbox',args:object):PromiseLike<{data:{merchant:string;revision:number;sealed:string|null}|null;error:unknown}>};
 const fail=(reason:string):never=>{throw Error(reason)};
 export function seal(key:Buffer,aad:string,value:State){
   const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',key,iv);
@@ -70,6 +82,16 @@ export async function paymentSession(db:Db,org:string,actor:string,c:Config,send
   }
   const connected=()=>!!state.grant && state.grant.renewUntil>Date.now();
   const waiting=()=>state.order?.status==='pending'||state.order?.status==='review';
+  // This cap is local to the pilot. No warehouse quantity or wallet is written.
+  const units=async()=>{
+    if(org!==c.pilot)return 0;
+    const {data,error}=await db.rpc('ds_zayad_sandbox_units',{});
+    if(error || typeof data!=='number'||!Number.isSafeInteger(data)||data<0||data>5)return 0;
+    return data;
+  };
+  const orders=()=>[...(state.order?[state.order]:[]),...state.history??[]];
+  const active=(o:Order)=>!!o.fulfilment&&!['delivered','cancelled'].includes(o.fulfilment.stage);
+  const hasWork=()=>waiting()||orders().some(active);
   const callback=c.origin+callbackPath;
   async function access(){
     if(!connected()||!state.grant) return fail('connect');
@@ -96,6 +118,41 @@ export async function paymentSession(db:Db,org:string,actor:string,c:Config,send
     return result;
   }
   return {
+    async dashboard(){
+      if(org!==c.pilot)return fail('disabled');
+      const supply=await units();
+      const list:SandboxOrder[]=orders().map(o=>({
+        id:o.id,status:o.status,cents:o.cents,created:o.created??null,stage:o.fulfilment?.stage??null,
+        tracking:o.fulfilment?.tracking??null,steps:o.fulfilment?.events.map(({stage,at})=>({stage,at}))??[]
+      }));
+      const reserved=orders().filter(o=>active(o)&&!o.fulfilment?.tracking).length+(waiting()?1:0);
+      return {orders:list,available:Math.max(0,supply-state.spent-(waiting()?1:0)),reserved,
+        supply,blocked:hasWork(),held:state.spent+(waiting()?1:0)>supply};
+    },
+    // Each transition is a simulation. Only a verified, in-time payment can
+    // create this trail. Deliberately no carrier, refund or warehouse adapter.
+    async advance(id:string,expected:string,target:string){
+      const o=orders().find(item=>item.id===id);
+      const f=o?.fulfilment;
+      if(org!==c.pilot||!o||!o.intent||o.status!=='paid'||!f||!connected()||
+        o.actor!==actor||o.account!==state.grant?.account||o.sku!=='DS-000056-01'||
+        o.cents!==2599||o.currency!=='USD'||o.market!=='GB'||o.qty!==1)return fail('order');
+      const cancelling=target==='cancelled';
+      const previous=f.events.at(-2)?.stage;
+      if(f.stage===target&&previous===expected)return f.stage;
+      if(f.stage!==expected||!active(o))return fail('stale');
+      const next=cancelling?'cancelled':nextStage[f.stage];
+      if(!next||target!==next||(cancelling&&f.tracking))return fail('stage');
+      if(cancelling){
+        if(state.spent<1)return fail('stock');
+        state.spent--; // release the test unit only. Payment stays paid.
+      }else if(next!=='delivered'&&await units()<state.spent+(waiting()?1:0))return fail('stock');
+      if(next==='dispatched')f.tracking='TEST-GB-'+o.id.toUpperCase();
+      f.stage=next;
+      f.events.push({stage:next,at:Date.now(),by:actor});
+      await save();
+      return f.stage;
+    },
     summary(){
       const o=state.order;
       const history=state.history?.map(({id,status,cents})=>({id,status,cents}))??[];
@@ -117,21 +174,27 @@ export async function paymentSession(db:Db,org:string,actor:string,c:Config,send
         return fail('callback');
       delete state.pending; await save();
       const grant=await token({grant_type:'authorization_code',code,redirect_uri:callback});
-      if(waiting()&&state.order?.account!==grant.account)fail('pending');
+      if(hasWork()&&state.grant?.account!==grant.account)fail('pending');
       state.grant=grant; await save();
     },
     async unlink(){
-      if(waiting())fail('pending');
+      if(hasWork())fail('pending');
       delete state.grant; delete state.pending; await save();
     },
     // One isolated synthetic UK dispenser per test. Never touch stock, wallet or fulfilment.
     async start(previous:string){
       if(org!==c.pilot||!state.grant||!connected()||state.spent>=5||
          (state.order?.id??'')!==previous||state.order?.status==='review')return fail('disabled');
+      if(await units()<=state.spent)return fail('stock');
       if(!waiting()){
-        if(state.order)state.history=[state.order,...state.history??[]].slice(0,20);
+        if(state.order){
+          const history=[state.order,...state.history??[]];
+          // Drop the oldest closed row first. Never evict a fulfilment in progress.
+          if(history.length>20)history.splice(history.findLastIndex(o=>!active(o)),1);
+          state.history=history;
+        }
         state.order={sku:'DS-000056-01',market:'GB',currency:'USD',qty:1,id:randomUUID(),request:randomUUID(),actor,account:state.grant.account,
-          expires:Date.now()+15*60000,status:'pending',cents:2599};
+          created:Date.now(),expires:Date.now()+15*60000,status:'pending',cents:2599};
         await save();
       }
       const o=state.order!;
@@ -149,7 +212,13 @@ export async function paymentSession(db:Db,org:string,actor:string,c:Config,send
       const d=await intent(o,false);
       if(d.status==='SUCCEEDED'){
         if(o.expires<=Date.now())o.status='review';
-        else {o.status='paid';state.spent++;}
+        else {
+          o.status='paid';
+          state.spent++;
+          // One compare-and-swap commits payment and the fulfilment record.
+          // If stock changed during payment the queue stays on hold.
+          o.fulfilment={stage:'awaiting_approval',events:[{stage:'awaiting_approval',at:Date.now(),by:actor}]};
+        }
       }else if(d.status==='CANCELLED')o.status='cancelled';
       else return 'pending';
       await save();return o.status;

@@ -19,7 +19,9 @@ const load=(name,modules)=>{
 };
 const owner={user:{id:'test'},orgIds:['test-company'],status:'verified',membership:{data:{member_role:'owner'}}};
 function modules(viewer,summary,enabled=true){
-  const session={summary:()=>summary,begin:async()=>({url:'https://www.sandbox.airwallex.com/oauth/authorize',nonce:'test-nonce'})};
+  const session={summary:()=>summary,dashboard:async()=>summary.queue??{
+    orders:[summary.order,...summary.history].filter(Boolean).map(o=>({...o,steps:[]})),
+    available:summary.remaining,reserved:0,held:false,blocked:false},begin:async()=>({url:'https://www.sandbox.airwallex.com/oauth/authorize',nonce:'test-nonce'})};
   return {
     '@/components/shell/Shell':{Shell:({children})=>children,loadShell:async()=>viewer},
     '@/lib/viewer':{getViewer:async()=>viewer},'@/components/states':{SignInState:()=>'Sign in'},
@@ -30,6 +32,8 @@ function modules(viewer,summary,enabled=true){
 }
 async function render(v,summary,enabled){
   const mocks=modules(v,summary,enabled);
+  mocks['./Rehearsal']=load('dropship/payment-settings/Rehearsal.tsx',mocks);
+  mocks['./OrderQueue']=load('dropship/payment-settings/OrderQueue.tsx',mocks);
   mocks['./TestCheckout']=load('dropship/payment-settings/TestCheckout.tsx',mocks);
   const page=load('dropship/payment-settings/page.tsx',mocks).default;
   return renderToStaticMarkup(await page({searchParams:Promise.resolve({result:'connected'})}));
@@ -51,7 +55,7 @@ test('connection and test payment controls require server state',async()=>{
   assert.match(pilot,/Open test checkout/);assert.match(pilot,/DS-000056-01/);
   assert.match(pilot,/US\$25.99/);assert.match(pilot,/simulated stock/);
   const paid=await render(owner,{...connected,pilot:true,order:{id:'test-id',status:'paid'}},true);
-  assert.match(paid,/Airwallex verified/);assert.match(paid,/Fulfilment is off/);
+  assert.match(paid,/Airwallex verified/);assert.match(paid,/Live fulfilment is off/);
 });
 const post=async(action,overrides={},v=owner,enabled=true)=>{
   const route=load('api/merchant-sandbox/[action]/route.ts',modules(v,null,enabled));
@@ -79,16 +83,16 @@ test('browser authorization uses a short-lived secure binding and prevents refer
 // order summary together. Only the viewer, network and clock-independent data
 // are fixtures. This is not evidence of an Airwallex account connection.
 test('Zayad checkout through the HTTP handlers and payment history, simulated Airwallex',async t=>{
-  const {createStoreFixture}=await import('./store-db-fixture.mjs');
+  const {createStoreFixture,setupZayadPilot}=await import('./store-db-fixture.mjs');
   const gateway=await import('../src/lib/merchant-sandbox.ts');
-  const {db,org,user}=await createStoreFixture();
+  const fixture=await createStoreFixture();
+  const {db,org,user}=fixture;
   t.after(()=>db.close());
-  await db.exec("create function public.ds_org_read() returns uuid language sql as $$select '"+org+"'::uuid$$");
-  await db.exec(readFileSync('sandbox/payment-settings.sql','utf8'));
-  await db.query('insert into merchant_sandbox.pilots values ($1)',[org]);
+  await setupZayadPilot(fixture);
   await db.exec('set role authenticated');
   const supabase={async rpc(name,args){
-    assert.equal(name,'ds_payment_sandbox');
+    if(name==='ds_zayad_sandbox_units') return {data:(await db.query('select ds_zayad_sandbox_units() as units')).rows[0].units,error:null};
+  assert.equal(name,'ds_payment_sandbox');
     const result=await db.query('select ds_payment_sandbox($1,$2) as data',[args.p_revision??null,args.p_sealed??null]);
     return result.rows[0];
   }};
@@ -147,12 +151,76 @@ test('Zayad checkout through the HTTP handlers and payment history, simulated Ai
   intents.get(retry.intent_id).status='SUCCEEDED';
   for(let i=0;i<2;i++)assert.equal((await (await invoke('verify')).json()).status,'paid');
   assert.equal(intents.size,2);
-  const summary=(await gateway.paymentSession(supabase,org,user,cfg,transport)).summary();
+  const read=async()=>{
+    const s=await gateway.paymentSession(supabase,org,user,cfg,transport);
+    return {...s.summary(),queue:await s.dashboard()};
+  };
+  const summary=await read();
   assert.equal(summary.remaining,4);assert.equal(summary.history[0].status,'cancelled');
   const html=await render(viewer,summary,true);
-  assert.match(html,/Airwallex verified/);assert.match(html,/Fulfilment is off/);
+  assert.match(html,/Airwallex verified/);assert.match(html,/Live fulfilment is off/);
   assert(html.includes(first.id)&&html.includes(retry.id));
   assert.doesNotMatch(html,/fake-access|fake-refresh|fake-card-session/);
+  assert.match(html,/Approve test fulfilment/);
+  assert.doesNotMatch(html,/Remove local connection/);
+  assert.equal(summary.queue.reserved,1);
+  assert.equal(summary.queue.orders[0].steps.length,1);
+  assert.match((await invoke('unlink')).headers.get('location'),/result=failed$/);
+  let expected='awaiting_approval';
+  const advance=(target,extra={})=>invoke('fulfil',{expected,target,id:retry.id,...extra});
+  assert.equal((await advance('dispatched')).status,409);
+  assert.equal((await advance('queued',{id:first.id})).status,409);
+  for(const key of ['tracking','status','merchant','amount','sku','address'])
+    assert.equal((await advance('queued',{[key]:'forged'})).status,400);
+  for(const [target,button] of [['queued','Simulate picking'],['picked','Simulate packing'],
+      ['packed','Simulate dispatch'],['dispatched','Simulate delivery'],['delivered','Delivered']]){
+    assert.deepEqual(await (await advance(target)).json(),{stage:target});
+    assert.equal((await advance(target)).status,200);
+    expected=target;
+    const state=await read();
+    const view=await render(viewer,state,true);
+    assert(view.includes(button));
+    assert(!view.includes('fake-access')&&!view.includes('fake-refresh')&&!view.includes('acct_mock'));
+    if(target==='dispatched'){
+      assert.equal((await advance('cancelled')).status,409);
+      assert(view.includes('TEST-GB-'+retry.id.toUpperCase()));
+    }
+  }
+  const finished=await read();
+  assert.equal(finished.queue.reserved,0);
+  assert.equal(finished.queue.available,4);
+  assert.equal(finished.queue.orders[0].steps.length,6);
+  assert.equal(finished.queue.orders[0].stage,'delivered');
+  const finalPage=await render(viewer,finished,true);
+  assert.match(finalPage,/Remove local connection/);
+  assert.doesNotMatch(finalPage,/Simulate delivery|Cancel fulfilment/);
+  assert.equal(intents.size,2);
   assert.match((await invoke('unlink')).headers.get('location'),/result=removed$/);
   assert.equal((await invoke('start',{previous:retry.id})).status,409);
+});
+
+test('private pre-approval drill is restricted to the sandbox branch, discards state and makes no network calls',async t=>{
+  const gateway=await import('../src/lib/merchant-sandbox.ts');
+  const {rehearsalEnabled,Rehearsal}=load('dropship/payment-settings/Rehearsal.tsx',{'@/lib/merchant-sandbox':gateway});
+  const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'sandbox-zayad-payments-6c',
+    NEXT_PUBLIC_SUPABASE_URL:'https://ydbxqrizjxpduqbgnwxg.supabase.co'};
+  const host='octopusb2b-customer-git-sandbox-zayad-payments-6c-sanford1.vercel.app';
+  assert(rehearsalEnabled(env,host));
+  for(const patch of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'main'},{NEXT_PUBLIC_SUPABASE_URL:'other'}])
+    assert(!rehearsalEnabled({...env,...patch},host));
+  assert(!rehearsalEnabled(env,'zayad.ygasoap.com'));
+  const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('No external calls');});
+  const rpc=t.mock.fn(async(name,args)=>{
+    assert.equal(name,'ds_zayad_sandbox_units');assert.deepEqual(args,{});
+    return {data:0,error:null};
+  });
+  const renderDrill=async()=>renderToStaticMarkup(await Rehearsal({db:{rpc},run:true}));
+  const first=await renderDrill(),second=await renderDrill();
+  assert.match(first,/0 eligible staging units.*Checkout blocked/);
+  assert.match(first,/Simulation complete/);assert.match(first,/TEST-GB-/);
+  assert.doesNotMatch(first,/unused|acct_drill|access_token|client_secret/);
+  assert.notEqual(first,second);
+  assert.equal(network.mock.callCount(),0);
+  assert.equal(rpc.mock.callCount(),2);
+  for(const data of [null,-1,6,'5'])assert.equal(await Rehearsal({db:{rpc:async()=>({data})},run:true}),null);
 });

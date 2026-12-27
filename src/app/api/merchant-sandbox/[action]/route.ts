@@ -34,6 +34,12 @@ async function route(request:NextRequest,{params}:{params:Promise<{action:string
     if(action==='unlink'){await s.unlink(); return back('removed');}
     if(request.headers.get('content-type')!=='application/json')return reject(415);
     if(action==='verify')return Response.json({status:await s.verify()},{headers});
+    if(action==='fulfil'){
+      const body=await request.json();
+      if(!body||Object.keys(body).sort().join(',')!=='expected,id,target'||
+        ![body.id,body.expected,body.target].every(v=>typeof v==='string'&&v.length>0&&v.length<=64))return reject(400);
+      return Response.json({stage:await s.advance(body.id,body.expected,body.target)},{headers});
+    }
     if(action!=='start')return reject(404);
     const body=await request.json();
     if(!body||typeof body.previous!=='string'||Object.keys(body).length!==1)return reject(400);

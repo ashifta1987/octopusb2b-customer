@@ -10,7 +10,7 @@ async function call(action:'start'|'verify',body:object){
   if(!response.ok)throw Error('Unavailable');
   return response.json();
 }
-export function TestCheckout({order,remaining}:{order:Order;remaining:number}){
+export function TestCheckout({order,remaining,held}:{order:Order;remaining:number;held:boolean}){
   const router=useRouter();
   const [show,setShow]=useState(false),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -64,9 +64,10 @@ export function TestCheckout({order,remaining}:{order:Order;remaining:number}){
       <strong>US$25.99</strong></div>
     <p className="text-sm">{remaining} test units available</p>
     {order&&<div className="break-all rounded-lg bg-slate-50 p-3 text-sm">Latest test order · <strong>{order.status==='review'?'Manual review':order.status}</strong>
-      <p>{order.id}</p>{order.status==='paid'&&<p>Airwallex verified US$25.99. Fulfilment is off.</p>}</div>}
+      <p>{order.id}</p>{order.status==='paid'&&<p>Airwallex verified US$25.99. Live fulfilment is off.</p>}</div>}
     {pending&&<button disabled={busy} onClick={()=>submit(false)} className="block font-semibold underline">Check payment status</button>}
-    {order?.status!=='review'&&(remaining>0||pending)&&(show?<div>
+    {remaining===0&&!pending&&<p className="text-sm text-amber-900">Checkout unavailable. Check the selected dispenser and its sandbox stock.</p>}
+    {!held&&order?.status!=='review'&&(remaining>0||pending)&&(show?<div>
       <div id="zayad-test-card" className="my-3 min-h-14 rounded-lg border border-line p-3"/>
       <button disabled={busy||!ready} onClick={()=>submit(true)} className="rounded-lg bg-blue-900 px-5 py-3 font-semibold text-white disabled:opacity-50">
         {busy?'Verifying…':ready?'Test US$25.99 in sandbox':'Loading Airwallex…'}</button>

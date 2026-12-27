@@ -46,3 +46,17 @@ insert into dropship_import_list values('${org}',1,'${id}','${variant}');
 await db.exec(readFileSync('supabase/migrations/20261227000100_store_mcp_reader.sql','utf8'));
 return {db,org,user,sid,variant,id};
 }
+
+// The partner sandbox uses a private staging copy. Keep the public reader
+// fixture separate so neither test suite can accidentally pass on the wrong SKU.
+export async function setupZayadPilot({db,org,variant}) {
+  const twin='619abf65-ac16-4e82-bebc-446634439488';
+  await db.query("update dropship_products set model_no='DS-001924',is_test=true,visible_to_org_id=$1",[org]);
+  await db.query("update dropship_variants set id=$1,model_no='DS-001924-01' where id=$2",[twin,variant]);
+  await db.query('update dropship_import_list set variant_id=$1 where variant_id=$2',[twin,variant]);
+  await db.query('update simulated_inventory set variant=$1 where variant=$2',[twin,variant]);
+  await db.exec("create function public.ds_org_read() returns uuid language sql as $$select '"+org+"'::uuid$$");
+  await db.exec(readFileSync('sandbox/payment-settings.sql','utf8'));
+  await db.exec(readFileSync('sandbox/zayad-availability.sql','utf8'));
+  await db.query('insert into merchant_sandbox.pilots values ($1)',[org]);
+}

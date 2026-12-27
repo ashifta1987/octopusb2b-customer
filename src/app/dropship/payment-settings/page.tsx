@@ -4,21 +4,25 @@ import {Shell,loadShell} from '@/components/shell/Shell';
 import {SignInState} from '@/components/states';
 import {getViewer} from '@/lib/viewer';
 import {configuration,paymentSession,type Db} from '@/lib/merchant-sandbox';
+import {Rehearsal,rehearsalEnabled} from './Rehearsal';
+import {OrderQueue} from './OrderQueue';
 import {TestCheckout} from './TestCheckout';
 
 export const dynamic='force-dynamic';
 export const metadata={title:'Payment Settings',robots:{index:false,follow:false}};
-export default async function Payments({searchParams}:{searchParams:Promise<{result?:string}>}){
+export default async function Payments({searchParams}:{searchParams:Promise<{result?:string;drill?:string}>}){
   const {user,orgIds,membership,status}=await loadShell();
   if(!user)return <Shell><SignInState what="Payment Settings"/></Shell>;
-  const {result}=await searchParams;
+  const {result,drill}=await searchParams;
   const c=configuration(process.env);
   const owner=orgIds.length===1&&membership?.data?.member_role==='owner'&&status==='verified';
-  const enabled=c && (await headers()).get('host')===new URL(c.origin).host;
+  const host=(await headers()).get('host');
+  const enabled=c && host===new URL(c.origin).host;
   const {supabase}=await getViewer();
   const session=owner&&c&&enabled?await paymentSession(supabase as unknown as Db,orgIds[0],user.id,c).catch(()=>null):null;
   const info=session?.summary();
-  const blocked=info?.order?.status==='pending'||info?.order?.status==='review';
+  const queue=info?.pilot&&session?await session.dashboard():null;
+  const blocked=queue?.blocked||info?.order?.status==='pending'||info?.order?.status==='review';
   return <Shell><div className="mx-auto max-w-3xl space-y-5 py-3 text-navy">
     <Link className="text-sm font-semibold text-primary" href="/dropship">← Dropshipping Management</Link>
     <div><h1 className="text-2xl font-bold">Payment Settings</h1>
@@ -44,16 +48,13 @@ export default async function Payments({searchParams}:{searchParams:Promise<{res
           {info.account&&!blocked&&<form action="/api/merchant-sandbox/unlink" method="post">
             <button className="p-2 text-sm font-semibold underline">Remove local connection</button></form>}
         </div>
-        {blocked&&<p className="text-sm">Resolve the current order before changing accounts.</p>}
+        {blocked&&<p className="text-sm">Resolve pending payments and fulfilment before changing accounts.</p>}
       </>}
     </section>
-    {info?.connected&&info.pilot&&<TestCheckout order={info.order} remaining={info.remaining} key={info.order?.id+':'+info.order?.status}/>}
-    {info?.pilot&&!!info.history.length&&<section className="rounded-2xl border border-line bg-white p-5">
-      <h2 className="text-lg font-bold">Previous test orders</h2>
-      <ul className="divide-y divide-slate-100">{info.history.map(o=><li key={o.id} className="flex flex-wrap justify-between gap-1 py-3 text-sm">
-        <span className="break-all">{o.id}</span><strong>US${(o.cents/100).toFixed(2)} · {o.status}</strong>
-      </li>)}</ul>
-    </section>}
+    {owner&&!info?.connected&&rehearsalEnabled(process.env,host)&&
+      <Rehearsal db={supabase as unknown as Db} run={drill==='1'}/>}
+    {info?.connected&&queue&&<TestCheckout order={info.order} remaining={queue.available} held={queue.held} key={info.order?.id+':'+info.order?.status}/>}
+    {info&&queue&&<OrderQueue orders={queue.orders} available={queue.available} reserved={queue.reserved} held={queue.held} connected={info.connected}/>}
     <p className="text-sm text-slate-600">Never share a password, API key or card number with Octopus staff. Enter payment details only in Airwallex.</p>
   </div></Shell>;
 }
