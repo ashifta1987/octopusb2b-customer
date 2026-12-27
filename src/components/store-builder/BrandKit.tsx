@@ -75,7 +75,8 @@ export function BrandKit({ draft, now, ready, lock, apply }: Props) {
   const [usage, setUsage] = useState<PageUsage | null>();
   const [brief, setBrief] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [appliedDesign, setAppliedDesign] = useState<Design>();
+  const [saved, setSaved] = useState(false);
   const [source, setSource] = useState("Starter logo");
   const [busy, setBusy] = useState("");
   const [reload, setReload] = useState(0);
@@ -85,7 +86,8 @@ export function BrandKit({ draft, now, ready, lock, apply }: Props) {
     setKit(value);
     setSource(origin);
     setReplace(false);
-    setNotice("");
+    setAppliedDesign(undefined);
+    setSaved(false);
     setError("");
   };
   const patch = (v: Partial<Kit>) => show({ ...kit, ...v }, source);
@@ -124,7 +126,8 @@ export function BrandKit({ draft, now, ready, lock, apply }: Props) {
     lock(true);
     setBusy(label);
     setError("");
-    setNotice("");
+    setAppliedDesign(undefined);
+    setSaved(false);
     try {
       await fn();
     } catch {
@@ -153,7 +156,7 @@ export function BrandKit({ draft, now, ready, lock, apply }: Props) {
         { recipe: kit, slot, version: (prior?.version || 0) + 1 },
       ].sort((a, b) => a.slot - b.slot),
     );
-    setNotice("Saved to My Account. Your store draft is unchanged.");
+    setSaved(true);
     setReplace(false);
   }
   async function use() {
@@ -163,13 +166,12 @@ export function BrandKit({ draft, now, ready, lock, apply }: Props) {
       setError(result.error);
       return;
     }
+    const design = applyBrand(now.design, kit);
     apply({
-      design: applyBrand(now.design, kit),
+      design,
       studio: { ...now.studio, logo: result.asset },
     });
-    setNotice(
-      "Applied in this editor. Undo to revert or save the draft to keep it.",
-    );
+    setAppliedDesign(design);
   }
   async function download(svg: boolean) {
     const file = svg
@@ -244,9 +246,9 @@ export function BrandKit({ draft, now, ready, lock, apply }: Props) {
       </p>
       {busy && <strong role="status">{busy}</strong>}
       {error && <p role="alert">{error}</p>}
-      {notice && (
+      {appliedDesign === now.design && (
         <p role="status" className={css.notice}>
-          {notice}
+          Applied in this editor. Undo to revert or save the draft to keep it.
         </p>
       )}
       {!usable(kit) && (
@@ -429,9 +431,9 @@ export function BrandKit({ draft, now, ready, lock, apply }: Props) {
         Kits are private to your merchant account. They contain no products or
         prices. Loading a kit changes this preview only.
       </p>
-      {notice && (
+      {saved && (
         <p role="status" className={css.notice}>
-          {notice}
+          Saved to My Account. Your store draft is unchanged.
         </p>
       )}
       {error && <p role="alert">{error}</p>}
