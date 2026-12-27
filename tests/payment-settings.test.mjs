@@ -74,3 +74,85 @@ test('browser authorization uses a short-lived secure binding and prevents refer
   for(const expected of ['HttpOnly','Secure','SameSite=lax','Max-Age=600'])assert(cookie.includes(expected));
   assert.equal(response.headers.get('referrer-policy'),'no-referrer');
 });
+
+// Exercise the actual Next route, encrypted session, PostgreSQL RPC and rendered
+// order summary together. Only the viewer, network and clock-independent data
+// are fixtures. This is not evidence of an Airwallex account connection.
+test('Zayad checkout through the HTTP handlers and payment history, simulated Airwallex',async t=>{
+  const {createStoreFixture}=await import('./store-db-fixture.mjs');
+  const gateway=await import('../src/lib/merchant-sandbox.ts');
+  const {db,org,user}=await createStoreFixture();
+  t.after(()=>db.close());
+  await db.exec("create function public.ds_org_read() returns uuid language sql as $$select '"+org+"'::uuid$$");
+  await db.exec(readFileSync('sandbox/payment-settings.sql','utf8'));
+  await db.query('insert into merchant_sandbox.pilots values ($1)',[org]);
+  await db.exec('set role authenticated');
+  const supabase={async rpc(name,args){
+    assert.equal(name,'ds_payment_sandbox');
+    const result=await db.query('select ds_payment_sandbox($1,$2) as data',[args.p_revision??null,args.p_sealed??null]);
+    return result.rows[0];
+  }};
+  const viewer={...owner,user:{id:user},orgIds:[org],supabase};
+  const cfg=gateway.configuration({VERCEL_ENV:'preview',MERCHANT_PAYMENT_SANDBOX:'true',
+    NEXT_PUBLIC_SUPABASE_URL:'https://ydbxqrizjxpduqbgnwxg.supabase.co',AW_PARTNER_SANDBOX_ORIGIN:origin,
+    AW_PARTNER_SANDBOX_CLIENT_ID:'test',AW_PARTNER_SANDBOX_CLIENT_SECRET:'test-only',AW_ZAYAD_TEST_ORG:org,
+    AW_PARTNER_SANDBOX_KEY:'17'.repeat(32)});
+  const intents=new Map();
+  const transport=async(url,init)=>{
+    const {origin:host,pathname}=new URL(url);
+    assert.equal(host,'https://api.sandbox.airwallex.com');
+    if(pathname==='/oauth/token'){
+      assert.equal(init.body.get('redirect_uri'),origin+gateway.callbackPath);
+      assert.equal(init.body.get('code'),'verified-test-code');
+      return Response.json({account_id:'acct_mock',token_type:'bearer',scope:'payment_acceptance:read payment_acceptance:write',
+        access_token:'fake-access',refresh_token:'fake-refresh',expires_in:300,refresh_token_expires_in:86400});
+    }
+    assert.equal(init.headers.Authorization,'Bearer fake-access');
+    if(pathname==='/api/v1/pa/payment_intents/create'){
+      const order=JSON.parse(init.body);
+      assert.equal(order.amount,25.99);assert.equal(order.currency,'USD');
+      const id='int_'+order.request_id;
+      if(!intents.has(id))intents.set(id,{...order,id,status:'REQUIRES_PAYMENT_METHOD'});
+      return Response.json({...intents.get(id),client_secret:'fake-card-session'});
+    }
+    assert.equal(init.method,'GET');
+    return Response.json(intents.get(pathname.split('/').at(-1)));
+  };
+  const mocks=modules(viewer,null);
+  mocks['@/lib/merchant-sandbox']={...gateway,configuration:()=>cfg,
+    paymentSession:(...args)=>gateway.paymentSession(...args,transport)};
+  const route=load('api/merchant-sandbox/[action]/route.ts',mocks);
+  const invoke=(action,body={},query='',cookie='')=>{
+    const method=action==='callback'?'GET':'POST';
+    const request=new NextRequest(origin+'/api/merchant-sandbox/'+action+query,{method,
+      headers:{origin,host:new URL(origin).host,cookie,'content-type':'application/json'},
+      body:method==='POST'?JSON.stringify(body):undefined});
+    return route[method](request,{params:Promise.resolve({action})});
+  };
+  const begin=await invoke('connect');
+  const authorize=new URL(begin.headers.get('location'));
+  const cookie=begin.headers.get('set-cookie').split(';')[0];
+  const query='?code=verified-test-code&state='+authorize.searchParams.get('state');
+  const done=await invoke('callback',{},query,cookie);
+  assert.equal(done.headers.get('location'),origin+gateway.settingsPath+'?result=connected');
+  assert.match((await invoke('callback',{},query,cookie)).headers.get('location'),/result=failed$/);
+  const first=await (await invoke('start',{previous:''})).json();
+  const intent=intents.get(first.intent_id);
+  assert.equal(intent.merchant_order_id,first.id);
+  assert.equal((await invoke('start',{previous:''})).status,409);
+  assert.equal((await (await invoke('verify',{status:'paid'})).json()).status,'pending');
+  intent.status='CANCELLED';
+  assert.equal((await (await invoke('verify')).json()).status,'cancelled');
+  const retry=await (await invoke('start',{previous:first.id})).json();
+  intents.get(retry.intent_id).status='SUCCEEDED';
+  for(let i=0;i<2;i++)assert.equal((await (await invoke('verify')).json()).status,'paid');
+  assert.equal(intents.size,2);
+  const summary=(await gateway.paymentSession(supabase,org,user,cfg,transport)).summary();
+  assert.equal(summary.remaining,4);assert.equal(summary.history[0].status,'cancelled');
+  const html=await render(viewer,summary,true);
+  assert.match(html,/Airwallex verified/);assert.match(html,/Fulfilment is off/);
+  assert(html.includes(first.id)&&html.includes(retry.id));
+  assert.doesNotMatch(html,/fake-access|fake-refresh|fake-card-session/);
+  assert.match((await invoke('unlink')).headers.get('location'),/result=removed$/);
+  assert.equal((await invoke('start',{previous:retry.id})).status,409);
+});
