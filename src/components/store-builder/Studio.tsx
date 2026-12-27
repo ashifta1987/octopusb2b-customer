@@ -199,7 +199,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
           <p>
             {saved
               ? "Design saved to your draft. Review it below before publishing."
-              : "50 themes, brand images, product descriptions, collections and design history."}
+              : "50 themes, AI pages, navigation, brand images, product descriptions, collections and design history."}
           </p>
         </div>
         <button type="button" disabled={!canEdit || !items.length} className={css.primary} onClick={start}>

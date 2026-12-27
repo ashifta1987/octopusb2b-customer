@@ -3,6 +3,7 @@ import { useState } from "react";
 import { suggestPages } from "@/app/dropship/store-builder/content-actions";
 import {
   editablePages,
+  starterPages,
   pageNames,
   movePage,
   type Slug,
@@ -21,6 +22,9 @@ export function WebsitePages({ pages, change, show, lock }: Props) {
   const [tone, setTone] = useState("Simple"),
     [suggestions, setSuggestions] = useState<StorePage[]>([]),
     [message, setMessage] = useState("");
+  const [origin, setOrigin] = useState<"AI suggestions" | "Starter text">(
+    "AI suggestions",
+  );
   const [selected, select] = useState<Slug>("about");
   const active = list.find((p) => p.slug === selected)!;
   function update(patch: Partial<StorePage>) {
@@ -37,6 +41,7 @@ export function WebsitePages({ pages, change, show, lock }: Props) {
         setMessage(r.error);
         return;
       }
+      setOrigin("AI suggestions");
       setSuggestions(r.pages);
       setMessage(
         "Read each suggestion. Check delivery terms before using the text.",
@@ -70,8 +75,8 @@ export function WebsitePages({ pages, change, show, lock }: Props) {
     <div className={css.section}>
       <h3>Website pages</h3>
       <p className={css.help}>
-        Start with AI or write your own pages. Only enabled pages appear in the
-        menu after publication.
+        Use AI, start with a template or write your own pages. Only enabled
+        pages appear in the menu after publication.
       </p>
       {!suggestions.length && (
         <>
@@ -88,8 +93,20 @@ export function WebsitePages({ pages, change, show, lock }: Props) {
           </button>
           <p className={css.help}>
             AI uses categories from eligible My Products items in your saved
-            draft. Your email and prices stay private from AI.
+            draft. Your email and prices are excluded.
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              setOrigin("Starter text");
+              setSuggestions(starterPages());
+              setMessage(
+                "These are editable templates. Check the wording before using it.",
+              );
+            }}
+          >
+            Review starter text without AI
+          </button>
         </>
       )}
       {message && (
@@ -99,6 +116,7 @@ export function WebsitePages({ pages, change, show, lock }: Props) {
       )}
       {suggestions.length > 0 && (
         <div className={css.groupEdit}>
+          <strong>{origin}</strong>
           {suggestions.map((p) => (
             <details key={p.slug}>
               <summary>{pageNames[p.slug]}</summary>

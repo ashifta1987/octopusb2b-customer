@@ -1,3 +1,4 @@
+import { starterPages } from "../src/lib/store-pages.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -175,4 +176,17 @@ test("classic content, hidden pages and private previews do not create new publi
     html({ ...fixture, design }, undefined),
   ])
     assert.equal(output.includes("/pages/"), false);
+});
+
+test("starter copy validates without model output, products, destinations or credentials", () => {
+  const pages = starterPages();
+  assert.equal(pages.length, 4);
+  assert.deepEqual(readPages(pages), pages);
+  assert.ok(
+    pages
+      .find((p) => p.slug === "faq")
+      .body.split("\n")
+      .every((line) => faqEntry(line)),
+  );
+  assert.doesNotMatch(JSON.stringify(pages), /@|https?:|DS-|United Kingdom/);
 });

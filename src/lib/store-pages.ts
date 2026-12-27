@@ -70,3 +70,22 @@ export function faqEntry(text: string) {
     ? { question: text.slice(0, i + 1), answer: text.slice(i + 1).trim() }
     : null;
 }
+
+/** Merchant-editable starter text. This option never calls a model. */
+export function starterPages(): StorePage[] {
+  const body: Record<Slug, string> = {
+    about:
+      "Browse our collection to see each item up close. If you need a detail that isn’t listed, tell us what you’d like to know.",
+    faq: "Where can I find a price? Open the product page to see the listed price in US dollars.\nHow do I check availability? Email us with the product name and your delivery destination.\nCan I pay here? This is a catalogue. We do not take payments on this website.",
+    shipping:
+      "For a delivery estimate, email us the item name, destination city and postal code if applicable. We can check availability and confirm the delivery options for your area.",
+    contact:
+      "Have a question about an item? Email us with its name and the details you need. For delivery enquiries, include your destination. Please leave out payment information.",
+  };
+  return slugs.map((slug) => ({
+    slug,
+    label: pageNames[slug],
+    enabled: true,
+    body: body[slug],
+  }));
+}
