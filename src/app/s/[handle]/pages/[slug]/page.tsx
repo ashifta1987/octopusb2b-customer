@@ -1,3 +1,4 @@
+import { StoreTraffic } from "@/components/store-builder/StoreTraffic";
 import { notFound } from "next/navigation";
 import { StoreCanvas } from "@/components/store-builder/StoreCanvas";
 import { readPublicStore, storefrontMeta } from "@/lib/hosted-store-server";
@@ -18,7 +19,7 @@ export default async function StoreInformation({ params }: Props) {
   )
     notFound();
   return (
-    <main>
+    <main><StoreTraffic handle={handle} page={slug} />
       <StoreCanvas
         store={{ ...store, design: store.design }}
         handle={handle}

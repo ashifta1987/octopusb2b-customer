@@ -1,3 +1,4 @@
+import { StoreTraffic } from "@/components/store-builder/StoreTraffic";
 import { StoreCanvas } from "@/components/store-builder/StoreCanvas";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -10,9 +11,9 @@ export default async function ProductPage({params}:{params:Promise<{handle:strin
   if(!/^(?:[1-9]|1[0-9]|20)$/.test(index))notFound();
   const store=await readPublicStore(handle);if(!store)notFound();
   const p=store.products.find(p=>p.index===Number(index));if(!p)notFound();
-  if(store.design) return <main><StoreCanvas store={{...store,design:store.design}} handle={handle} detail={p.index}/></main>;
+  if(store.design) return <main><StoreTraffic handle={handle} page="product" slot={p.index} photo={p.image}/><StoreCanvas store={{...store,design:store.design}} handle={handle} detail={p.index}/></main>;
   const t=storefrontThemes[store.theme];
-  return <main className="min-h-screen" style={{background:t.bg,color:t.ink}}>
+  return <main className="min-h-screen" style={{background:t.bg,color:t.ink}}><StoreTraffic handle={handle} page="product" slot={p.index} photo={p.image}/>
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6"><Link className="font-bold" href={"/s/"+handle}>{store.name}</Link><Link className="text-sm underline" href={"/s/"+handle+"#products"}>All products</Link></header>
     <article className="mx-auto grid max-w-6xl gap-8 px-6 pb-16 pt-6 md:grid-cols-2 md:gap-16">
       <div className="grid aspect-square place-items-center overflow-hidden rounded-2xl bg-white">{p.image?<img src={p.image} alt={p.title} className="h-full w-full object-contain" referrerPolicy="no-referrer"/>:<span>Photo unavailable</span>}</div>

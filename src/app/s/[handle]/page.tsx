@@ -1,3 +1,4 @@
+import { StoreTraffic } from "@/components/store-builder/StoreTraffic";
 import { StoreCanvas } from "@/components/store-builder/StoreCanvas";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -9,9 +10,9 @@ export async function generateMetadata({params}:{params:Promise<{handle:string}>
 export default async function Storefront({params}:{params:Promise<{handle:string}>}) {
   const {handle} = await params;
   const store=await readPublicStore(handle); if(!store) notFound();
-  if(store.design) return <main><StoreCanvas store={{...store,design:store.design}} handle={handle} /></main>;
+  if(store.design) return <main><StoreTraffic handle={handle} page="home" /><StoreCanvas store={{...store,design:store.design}} handle={handle} /></main>;
   const t=storefrontThemes[store.theme];
-  return <main className="min-h-screen" style={{background:t.bg,color:t.ink}}>
+  return <main className="min-h-screen" style={{background:t.bg,color:t.ink}}><StoreTraffic handle={handle} page="home"/>
     <header className="border-b border-black/10"><div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6"><strong className="text-xl tracking-tight">{store.name}</strong><a href="#contact" className="text-sm font-semibold underline">Contact</a></div></header>
     <section className="mx-auto max-w-6xl px-6 py-14 md:py-24"><p className="text-sm font-semibold uppercase tracking-widest">Discover the collection</p><h1 className="mt-4 max-w-3xl text-5xl font-bold tracking-tight md:text-7xl">{store.name}</h1>{store.headline&&<p className="mt-5 max-w-xl text-xl">{store.headline}</p>}<a href="#products" className="mt-8 inline-block rounded-full px-6 py-3 font-semibold text-white" style={{background:t.accent}}>Browse products</a></section>
     <section id="products" className="mx-auto max-w-6xl px-6 pb-16"><div className="flex flex-wrap items-end justify-between gap-2 border-b border-black/10 pb-4"><h2 className="text-2xl font-bold">Shop the collection</h2><span className="text-sm">Selling to {countryLabel(store.country)} · USD</span></div>

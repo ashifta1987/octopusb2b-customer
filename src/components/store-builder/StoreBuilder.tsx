@@ -11,6 +11,7 @@ import { hundredths } from "@/components/catalogue/margin";
 import { Photo } from "@/components/catalogue/Photo";
 import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
 import { Studio } from "@/components/store-builder/Studio";
+import { StoreInsights } from "@/components/store-builder/StoreInsights";
 import { HostedStorePanel } from "@/components/store-builder/HostedStorePanel";
 import { StoreAgentPanel } from "@/components/store-builder/StoreAgentPanel";
 import { cardTitle } from "@/lib/catalogue-copy";
@@ -237,6 +238,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
           </li>)}
         </ol>
       </nav>
+      {route==="ai"&&canEdit&&<StoreInsights/>}
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 
       {step === 0 && <>

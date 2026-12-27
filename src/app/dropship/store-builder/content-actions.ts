@@ -210,3 +210,13 @@ export async function requestSearchText(product:string){
  return {seo:response.seo as unknown};
  }catch{return {error:"Unable to suggest search text. Use the keyword ideas instead."}}
 }
+
+export async function storeAdvice(days:number){
+ if(![7,30,90].includes(days))return {error:"Select a dashboard period."};
+ try{
+ const r=await editor(JSON.stringify({insights:true,days}),"application/json");
+ const points=[r.advice?.homepage,r.advice?.product,r.advice?.reach];
+ if(r.source!=="openai"||!points.every(p=>plain(p,200)&&p.trim())||!Number.isSafeInteger(r.views)||r.views<1)return {error:r.error||"Could not verify this advice."};
+ return {points:points as string[],views:Number(r.views)};
+ }catch{return {error:"Recommendations are unavailable. Your analytics are unchanged."};}
+}
