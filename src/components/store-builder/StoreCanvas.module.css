@@ -25,7 +25,13 @@
   color: inherit;
   letter-spacing: normal;
 }
-.canvas :is(h1, h2, h3) {
+.canvas[data-layout] h1 {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 0;
+}
+.canvas[data-layout] :is(h1, h2, h3) {
   font-family: var(--headline);
   font-weight: var(--weight);
   line-height: 1.04;
@@ -97,7 +103,7 @@
 .detail > * {
   min-width: 0;
 }
-.hero h1 {
+.canvas[data-layout] .hero h1 {
   font-size: clamp(38px, 6.9cqw, 112px);
   line-height: 0.99;
   font-style: var(--slant);
@@ -233,7 +239,7 @@
   display: block;
   margin-bottom: 0.6em;
 }
-.detail h1 {
+.canvas[data-layout] .detail h1 {
   font-size: clamp(28px, 3.7cqw, 65px);
   line-height: 1.08;
   margin: 0.4em 0;
@@ -378,7 +384,7 @@
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .nav > span:nth-child(2) {
+  .nav > span:nth-child(2):not(:has(a,button)) {
     display: none;
   }
 }
@@ -404,7 +410,7 @@
   .canvas[data-layout="stack"] .stage .image {
     width: 75%;
   }
-  .canvas .hero h1 {
+  .canvas[data-layout] .hero h1 {
     font-size: 11cqw;
   }
   .nav {
@@ -421,7 +427,7 @@
   }
 }
 
-.brandImage{max-width:clamp(64px,11cqw,170px);max-height:clamp(36px,6cqw,78px);object-fit:contain}
+.canvas .nav .brandImage{display:block;max-width:clamp(64px,11cqw,170px);max-height:clamp(36px,6cqw,78px);object-fit:contain}
 .banner{margin-block:var(--space);border-radius:var(--curve);overflow:hidden;background:var(--tint)}
 .banner img{display:block;width:100%;max-height:65cqw;object-fit:contain}
 .story{margin-block:var(--space);padding:clamp(24px,5cqw,72px);background:var(--tint);border-radius:var(--curve);text-align:center;font:var(--weight) clamp(22px,3.2cqw,48px)/1.25 var(--headline);text-wrap:balance}
@@ -438,7 +444,7 @@
 .canvas .menu :is(button,a){padding:9px 0;max-width:100%;overflow-wrap:anywhere;font-size:clamp(14px,1.25cqw,17px);font-weight:600}
 .menu [aria-current=page],.canvas .email{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .infoPage{max-width:750px;margin:clamp(32px,7cqw,104px) auto;display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,2.3cqw,30px)}
-.canvas .infoPage h1{font-size:clamp(36px,6cqw,78px)}
+.canvas[data-layout] .infoPage h1{font-size:clamp(36px,6cqw,78px)}
 .infoPage p:not(.label),.infoPage strong,.infoPage details,.canvas .email{font-size:clamp(16px,1.6cqw,21px);line-height:1.65}
 .infoPage details{border-bottom:1px solid var(--line);padding-bottom:18px}
 .infoPage summary{font-weight:600;cursor:pointer}

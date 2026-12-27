@@ -479,3 +479,8 @@
 .previewFoot span{flex:1}
 .studio .previewFoot button{padding:5px 8px}
 }
+
+/* Keep the selected layout on small screens. Wider previews pan inside the frame. */
+.screen .browser[data-device="Tablet"]{max-width:none}
+.screen .browser[data-device="Desktop"]{min-width:1024px}
+.previewFrame{grid-template-columns:minmax(0,1fr)}

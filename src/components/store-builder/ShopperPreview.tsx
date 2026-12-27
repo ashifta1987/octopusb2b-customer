@@ -113,7 +113,10 @@ export function ShopperPreview({
                   type="button"
                   key={label}
                   aria-pressed={size === label}
-                  onClick={() => setSize(label)}
+                  onClick={() => {
+                    setSize(label);
+                    scroll.current?.scrollTo(0, 0);
+                  }}
                 >
                   {label}
                 </button>
@@ -138,7 +141,11 @@ export function ShopperPreview({
                 )}
               </div>
             ) : (
-              <div className={css.browser} style={{ width: sizes[size] }}>
+              <div
+                className={css.browser}
+                data-device={size}
+                style={{ width: sizes[size] }}
+              >
                 <StoreCanvas
                   key={key}
                   store={{ ...store, products, checkoutEnabled: false }}
