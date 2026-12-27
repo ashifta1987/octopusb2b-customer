@@ -59,6 +59,18 @@ export async function proxy(request: NextRequest) {
   const {data:{user}}=await supabase.auth.getUser();
   const path=request.nextUrl.pathname;
   const query = request.nextUrl.searchParams;
+  // Keep the payment preview on the signed-in portal. Never forward OAuth
+  // response parameters into a login or MFA URL.
+  if (!user && path === "/dropship/payment-settings" && ["GET","HEAD"].includes(request.method)) {
+    const signIn=request.nextUrl.clone();
+    signIn.pathname="/sign-in";
+    signIn.search=new URLSearchParams({from:"website",next:path}).toString();
+    const gate=NextResponse.redirect(signIn,303);
+    gate.headers.set("Cache-Control","private, no-store");
+    gate.headers.set("Referrer-Policy","no-referrer");
+    for(const cookie of response.cookies.getAll())gate.cookies.set(cookie);
+    return gate;
+  }
   const guest = !user && guestWebsite(path, query, request.method);
   if (guest) {
     const redirect = NextResponse.redirect(guest, 307);
@@ -131,7 +143,7 @@ export async function proxy(request: NextRequest) {
       const url=request.nextUrl.clone();
       url.pathname="/verify-account";
       url.search="";
-      if(request.method==="GET")url.searchParams.set("next",path+request.nextUrl.search);
+      if(request.method==="GET")url.searchParams.set("next",path.startsWith("/api/merchant-sandbox/")?"/dropship/payment-settings":path+request.nextUrl.search);
       const verify=NextResponse.redirect(url,303);
       for(const cookie of response.cookies.getAll())verify.cookies.set(cookie);
       return verify;

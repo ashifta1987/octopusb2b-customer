@@ -8,7 +8,7 @@ An OAuth grant does not prove that the business has an enabled card payment meth
 ## Preview setup
 
 Use the customer app preview with staging Supabase only. Apply payment-settings.sql only in staging.
-Set these server-only variables on the dedicated trusted preview branch.
+Add only the approved synthetic company to merchant_sandbox.pilots. Set these server-only variables on the dedicated trusted preview branch.
 
 - MERCHANT_PAYMENT_SANDBOX=true
 - AW_PARTNER_SANDBOX_ORIGIN set to the exact trusted HTTPS preview origin

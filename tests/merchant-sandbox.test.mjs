@@ -38,6 +38,7 @@ before(async()=>{
   ({db,org,user}=await createStoreFixture());
   await db.exec("create function public.ds_org_read() returns uuid language sql as $$select '"+org+"'::uuid$$");
   await db.exec(readFileSync('sandbox/payment-settings.sql','utf8'));
+  await db.query('insert into merchant_sandbox.pilots values ($1)',[org]);
   env={VERCEL_ENV:'preview',NEXT_PUBLIC_SUPABASE_URL:'https://ydbxqrizjxpduqbgnwxg.supabase.co',
     AW_PARTNER_SANDBOX_CLIENT_ID:'test-client',AW_PARTNER_SANDBOX_CLIENT_SECRET:'test-secret',
     AW_PARTNER_SANDBOX_KEY:randomBytes(32).toString('hex'),AW_ZAYAD_TEST_ORG:org,
@@ -66,7 +67,7 @@ test('unauthenticated and direct access denied',async()=>{
   await db.exec('set role anon');
   await assert.rejects(session(),/permission denied/);
 });
-for(const [name,change] of [['owner',"update org_members set member_role='viewer'"],
+for(const [name,change] of [['pilot removed','delete from merchant_sandbox.pilots'],['owner',"update org_members set member_role='viewer'"],
   ['kyc',"update organizations set kyc_status='pending'"],['session','delete from auth.sessions'],
   ['service',"update company_services set status='off'"],['MFA',"insert into auth.mfa_factors select id,'verified' from auth.users"],
   ['supplier',"insert into suppliers select id from auth.users"]])

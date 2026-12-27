@@ -1,6 +1,10 @@
 -- Apply only to the test database. No live inventory, wallet, order or payment access.
 create schema merchant_sandbox;
 revoke all on schema merchant_sandbox from public,anon,authenticated;
+-- This preview is explicitly opt-in. No signup or grant through the Data API.
+create table merchant_sandbox.pilots (merchant uuid primary key references public.organizations(id) on delete cascade);
+alter table merchant_sandbox.pilots enable row level security;
+revoke all on merchant_sandbox.pilots from public,anon,authenticated;
 create table merchant_sandbox.connections (
   merchant uuid primary key references public.organizations(id) on delete cascade,
   revision integer not null check(revision>0),
@@ -24,6 +28,7 @@ begin
   company:=public.ds_org_read();
   if not exists (
     select 1 from public.organizations o
+    join merchant_sandbox.pilots pilot on pilot.merchant=o.id
     join public.org_members m on m.org_id=o.id and m.user_id=actor and m.member_role='owner'
     join public.company_services c on c.org_id=o.id and c.service='dropship' and c.status='on'
     join auth.sessions s on s.user_id=actor and s.id=v_sid and (s.not_after is null or s.not_after>now())
