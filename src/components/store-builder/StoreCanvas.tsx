@@ -12,12 +12,15 @@ import css from "./StoreCanvas.module.css";
 type Props = {
   store: HostedStore & { design: Design };
   handle?: string;
+  privateContacts?: boolean;
   detail?: number;
   page?:Slug;
   onPage?:(slug:Slug)=>void;
   onView?: (index: number) => void;
 };
-export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props) {
+export function StoreCanvas({ store, handle, detail, onView,page,onPage,privateContacts }: Props) {
+  const contactText = privateContacts ? "Contact details are hidden in this private preview." : store.email;
+  const returnsText = privateContacts ? "Returns information is hidden in this private preview." : store.returns;
   const d = store.design,
     t = themes.find((x) => x.id === d.preset)!;
   const focus = store.products.find((p) => p.index === detail),
@@ -156,7 +159,7 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
             const entry=info.slug==="faq"?faqEntry(line):null;
             return entry?<details key={i}><summary>{entry.question}</summary><p>{entry.answer}</p></details>:<p key={i}>{line}</p>;
           })}
-          {info.slug==="contact"&&(handle?<a className={css.email} href={"mailto:"+store.email}>{store.email}</a>:<strong>{store.email||"Add your public support email before publishing."}</strong>)}
+          {info.slug==="contact"&&(handle&&!privateContacts?<a className={css.email} href={"mailto:"+store.email}>{store.email}</a>:<strong>{contactText||"Add your public support email before publishing."}</strong>)}
           {link(0,"Browse products",css.cta)}
         </article>:focus ? (
           <article className={css.detail}>
@@ -219,16 +222,16 @@ export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props
           <footer ref={contactArea} className={css.footer} id={handle ? "contact" : undefined}>
             <div>
               <strong>Contact</strong>
-              {handle ? (
+              {handle && !privateContacts ? (
                 <a href={"mailto:" + store.email}>{store.email}</a>
               ) : (
-                <p>{store.email || "Add your support email before publishing."}</p>
+                <p>{contactText || "Add your support email before publishing."}</p>
               )}
               <p>Catalogue only. This website does not accept orders or payments.</p>
             </div>
             <div>
               <strong>Returns</strong>
-              <p className={css.copy}>{store.returns || "Add your returns policy before publishing."}</p>
+              <p className={css.copy}>{returnsText || "Add your returns policy before publishing."}</p>
             </div>
           </footer>
         }

@@ -73,6 +73,12 @@ export function parseOptions(args: Record<string, unknown>) {
     pricing,
   };
 }
+// A ChatGPT link can include referral attribution. It is never a tool argument.
+export function parseLinkOptions(params: Record<string, unknown>) {
+  const { utm_source, ...options } = params;
+  if (utm_source !== undefined && utm_source !== "chatgpt.com") return;
+  return parseOptions(options);
+}
 export type PreviewOptions = NonNullable<ReturnType<typeof parseOptions>>;
 export function optionsLink(base: string, options: PreviewOptions) {
   const link = new URL(base);

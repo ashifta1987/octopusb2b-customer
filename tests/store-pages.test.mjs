@@ -419,3 +419,21 @@ test("all 150 promotion and theme combinations use the real listing, price and p
   for (const extra of [{ available: false }, { image: null }])
     assert.doesNotMatch(render(themes[0], "ribbon", extra), /Featured product/);
 });
+
+test("MCP contact page and footer distinguish withheld details from missing setup", () => {
+  const store = readHostedStore({ ...fixture, design: defaults(themes[0]) });
+  for (const page of [undefined, "contact"]) {
+    const html = renderToStaticMarkup(
+      createElement(StoreCanvas, { store, page, privateContacts: true }),
+    );
+    assert.match(html, /Contact details are hidden in this private preview/);
+    assert.match(html, /Returns information is hidden in this private preview/);
+    assert.doesNotMatch(html, /help@example|Contact us\.|before publishing|mailto:/);
+    const published = renderToStaticMarkup(
+      createElement(StoreCanvas, { store, page, handle }),
+    );
+    assert.match(published, /mailto:help@example.test/);
+    assert.match(published, /Contact us\./);
+    assert.doesNotMatch(published, /private preview/);
+  }
+});

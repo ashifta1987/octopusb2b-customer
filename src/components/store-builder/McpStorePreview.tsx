@@ -196,6 +196,7 @@ function Proposal({ draft, item, options, stock, checked }: Props) {
             <StoreCanvas
               key={JSON.stringify(spec)}
               store={result.store}
+              privateContacts
               onPage={go}
               onView={go}
               detail={typeof view === "number" ? view : undefined}

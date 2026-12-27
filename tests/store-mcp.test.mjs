@@ -122,6 +122,7 @@ test("Only the pinned client, callback, scope, resource and S256", () => {
 
 import {
   parseOptions,
+  parseLinkOptions,
   renderProposal,
   describeProposal,
 } from "../src/lib/store-mcp-proposal.ts";
@@ -315,4 +316,13 @@ test("private review is separate from the autosaving builder and has no publishi
   assert.match(page, /consent\("review"\)/);
   assert.match(page, /new Set\(\[productId\]\)/);
   assert.ok(page.indexOf("<McpStorePreview") < page.indexOf("<StoreBuilder"));
+});
+
+test("ChatGPT referral links keep strict proposal validation", () => {
+  const params = { theme: "linen", utm_source: "chatgpt.com" };
+  assert.deepEqual(parseLinkOptions(params), parseOptions({ theme: "linen" }));
+  assert.equal(parseOptions(params), undefined);
+  assert.equal(parseLinkOptions({ ...params, publish: "1" }), undefined);
+  assert.equal(parseLinkOptions({ ...params, utm_source: ["chatgpt.com"] }), undefined);
+  assert.equal(parseLinkOptions({ ...params, theme: ["linen", "pearl"] }), undefined);
 });

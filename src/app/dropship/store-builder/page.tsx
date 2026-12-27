@@ -1,6 +1,6 @@
 import { consent } from "@/lib/store-mcp-server";
 import { McpStorePreview } from "@/components/store-builder/McpStorePreview";
-import { parseOptions } from "@/lib/store-mcp-proposal";
+import { parseLinkOptions } from "@/lib/store-mcp-proposal";
 import { productId, sku } from "@/lib/store-mcp";
 import { cookies } from "next/headers";
 import { Shell, preloadShell } from "@/components/shell/Shell";
@@ -94,7 +94,7 @@ export default async function StoreBuilderPage({
     );
   const privatePreview = sp.mcp !== undefined;
   const { mcp, ...params } = sp;
-  const optionsFromChat = privatePreview ? parseOptions(params) : undefined;
+  const optionsFromChat = privatePreview ? parseLinkOptions(params) : undefined;
   const selection =
     privatePreview &&
     mcp === sku &&
