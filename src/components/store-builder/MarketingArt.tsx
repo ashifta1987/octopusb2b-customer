@@ -10,6 +10,7 @@ import type { Motif } from "@/lib/store-campaign";
 import css from "./Marketing.module.css";
 
 type Props = {
+  initialFormat?: Format;
   item: HostedItem;
   kit?: Kit;
   motif?: Motif;
@@ -21,6 +22,7 @@ type Props = {
   verify: () => Promise<boolean>;
 };
 export function MarketingArt({
+  initialFormat = "banner",
   item,
   kit,
   motif,
@@ -31,7 +33,7 @@ export function MarketingArt({
   market,
   verify,
 }: Props) {
-  const [format, setFormat] = useState<Format>("banner");
+  const [format, setFormat] = useState<Format>(initialFormat);
   const [price, setPrice] = useState(false);
   const [mark, setMark] = useState(!!logo);
   const [asset, setAsset] = useState<{

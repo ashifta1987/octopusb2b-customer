@@ -9,6 +9,7 @@ import { prepareCampaign } from "@/app/dropship/store-builder/campaign-actions";
 import { png } from "@/lib/brand-png";
 import { applyBrand, usable, type Entry } from "@/lib/brand-kit";
 import { motifs, type Campaign, type Motif } from "@/lib/store-campaign";
+import { MarketingPlanner } from "./MarketingPlanner";
 import { MarketingArt } from "./MarketingArt";
 import { ideas } from "@/lib/store-marketing";
 import { preparePromotion } from "@/app/dropship/store-builder/promotion-actions";
@@ -54,6 +55,8 @@ export function Promotion({
   preview,
   apply,
 }: Props) {
+  const [planning, setPlanning] = useState(false);
+  const [plannerOrigin, setPlannerOrigin] = useState("");
   const saved = now.studio.promo;
   const [product, setProduct] = useState(
     saved && "product" in saved ? saved.product : items[0]?.id || "",
@@ -92,6 +95,7 @@ export function Promotion({
       ? { slot: entry.slot, version: entry.version, owner: library.owner }
       : undefined;
   const resetKit = (n: number) => {
+    setPlannerOrigin("");
     setSlot(n);
     setCaption("");
     setBrand(undefined);
@@ -252,6 +256,7 @@ export function Promotion({
         setError("Use plain text for the label and headline.");
         return;
       }
+      if (ai) setPlannerOrigin("");
       if (campaign) {
         setCaption(campaign.caption);
         setLabel(campaign.label);
@@ -303,7 +308,8 @@ export function Promotion({
           </h3>
           <p role="status" className={css.help}>
             {offer.studio.promo
-              ? (brand || caption ? "AI-assisted" : "Manual") +
+              ? (plannerOrigin ||
+                  (brand || caption ? "AI-assisted" : "Manual")) +
                 " · Stock checked " +
                 checked
               : "The product stays in your catalogue."}
@@ -380,7 +386,7 @@ export function Promotion({
               verify={verify}
             />
           )}
-          {!!offer.studio.promo && !before && kit && (
+          {!!offer.studio.promo && !before && (kit || caption) && (
             <SocialCaption
               caption={
                 caption ||
@@ -436,10 +442,33 @@ export function Promotion({
         </>
       ) : (
         <>
-          <h3>Homepage promotion</h3>
+          <div
+            className={css.promoSwitch}
+            role="group"
+            aria-label="Promotion tools"
+          >
+            <button
+              type="button"
+              aria-pressed={!planning}
+              onClick={() => setPlanning(false)}
+            >
+              Single banner
+            </button>
+            <button
+              type="button"
+              aria-pressed={planning}
+              onClick={() => setPlanning(true)}
+            >
+              Campaign planner
+            </button>
+          </div>
+          <h3>
+            {planning ? "Seasonal campaign planner" : "Homepage promotion"}
+          </h3>
           <p className={css.help}>
-            Create a website banner, square post, portrait and story from one
-            selected product. Preview or download before applying.
+            {planning
+              ? "Choose a product and branding for your private calendar. Nothing is posted automatically."
+              : "Create a website banner, square post, portrait and story from one selected product. Preview or download before applying."}
           </p>
           {ready && (
             <CampaignKit
@@ -459,6 +488,7 @@ export function Promotion({
             <select
               value={product}
               onChange={(e) => {
+                setPlannerOrigin("");
                 setProduct(e.target.value);
                 setCaption("");
                 setBrand(undefined);
@@ -491,141 +521,181 @@ export function Promotion({
               Builder.
             </p>
           )}
-          <label>
-            Banner layout
-            <select
-              value={style}
-              onChange={(e) => setStyle(e.target.value as Promo["style"])}
-            >
-              {styles.map((x) => (
-                <option key={x} value={x}>
-                  {names[x]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {kit && (
-            <label>
-              Graphic motif
-              <select
-                value={motif}
-                onChange={(e) => setMotif(e.target.value as Motif)}
+          {planning && allowed && (
+            <MarketingPlanner
+              key={JSON.stringify([
+                item.id,
+                slot,
+                selection?.owner,
+                selection?.version,
+              ])}
+              draft={draft}
+              item={item}
+              selection={selection}
+              kit={kit}
+              design={now.design}
+              logo={now.studio.logo}
+              name={now.name.trim() || draft.name}
+              usage={usage}
+              lock={lock}
+              refresh={() => setAttempt((n) => n + 1)}
+              transfer={(post, ai) => {
+                setPlannerOrigin(ai ? "AI-assisted calendar" : "Calendar");
+                setCaption(post.caption);
+                setStyle(post.style);
+                setLabel(post.label);
+                setHeading(post.heading);
+                setMotif(post.motif);
+                setBrand(undefined);
+                setInclude(false);
+                setPlanning(false);
+                setBrief("");
+                setError("");
+              }}
+            />
+          )}
+          {!planning && (
+            <>
+              <label>
+                Banner layout
+                <select
+                  value={style}
+                  onChange={(e) => setStyle(e.target.value as Promo["style"])}
+                >
+                  {styles.map((x) => (
+                    <option key={x} value={x}>
+                      {names[x]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {(kit || plannerOrigin) && (
+                <label>
+                  Graphic motif
+                  <select
+                    value={motif}
+                    onChange={(e) => setMotif(e.target.value as Motif)}
+                  >
+                    {(Object.keys(motifs) as Motif[]).map((m) => (
+                      <option key={m} value={m}>
+                        {motifs[m]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Short label
+                <input
+                  maxLength={36}
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                />
+              </label>
+              <label>
+                Banner headline
+                <input
+                  maxLength={80}
+                  value={heading}
+                  onChange={(e) => setHeading(e.target.value)}
+                />
+              </label>
+              <label className={css.check}>
+                <input
+                  type="checkbox"
+                  checked={first}
+                  onChange={(e) => setFirst(e.target.checked)}
+                />
+                Move the banner section to the top
+              </label>
+              <button
+                type="button"
+                className={css.primary}
+                onClick={() => propose(false)}
+                disabled={!allowed || !heading.trim() || busy}
               >
-                {(Object.keys(motifs) as Motif[]).map((m) => (
-                  <option key={m} value={m}>
-                    {motifs[m]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label>
-            Short label
-            <input
-              maxLength={36}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-            />
-          </label>
-          <label>
-            Banner headline
-            <input
-              maxLength={80}
-              value={heading}
-              onChange={(e) => setHeading(e.target.value)}
-            />
-          </label>
-          <label className={css.check}>
-            <input
-              type="checkbox"
-              checked={first}
-              onChange={(e) => setFirst(e.target.checked)}
-            />
-            Move the banner section to the top
-          </label>
-          <button
-            type="button"
-            className={css.primary}
-            onClick={() => propose(false)}
-            disabled={!allowed || !heading.trim() || busy}
-          >
-            {busy ? "Checking…" : "Preview banner"}
-          </button>
-          {error && (
-            <p className={css.error} role="alert">
-              {error}
-            </p>
-          )}
-          <h3>Generate with AI</h3>
-          <p className={css.help}>
-            {kit
-              ? "One AI request creates a headline, label, layout, motif and social caption. Your saved kit and approved product photo stay fixed. Check the wording before sharing."
-              : "AI suggests a headline, layout and styling using your saved store name, market and selected category. The photo and price come from My Products."}
-          </p>
-          <button
-            type="button"
-            onClick={() =>
-              setBrief(
-                kit
-                  ? "Show how this product fits into a daily routine. Keep the tone inviting and the headline short."
-                  : ideas(item).brief,
-              )
-            }
-          >
-            Suggest a brief for this product
-          </button>
-          <label>
-            Brand direction
-            <textarea
-              rows={3}
-              maxLength={130}
-              value={brief}
-              onChange={(e) => setBrief(e.target.value.replace(/\s/g, " "))}
-              placeholder={
-                kit
-                  ? "A calm, product-led campaign for everyday use"
-                  : ideas(item).brief
-              }
-            />
-          </label>
-          <button
-            type="button"
-            disabled={
-              !allowed ||
-              busy ||
-              (!!brief.trim() && brief.trim().length < 3) ||
-              usage === undefined ||
-              !!usage?.retryAt
-            }
-            onClick={() => propose(true)}
-          >
-            {kit ? "Generate campaign with AI" : "Generate banner with AI"}
-          </button>
-          <p className={css.help}>
-            {usage === undefined
-              ? "Checking allowance…"
-              : usage?.retryAt
-                ? "AI available again " +
-                  new Date(usage.retryAt).toLocaleString()
-                : usage
-                  ? usage.remaining + " of " + usage.limit + " AI requests left"
-                  : "Allowance unknown"}
-          </p>
-          <button type="button" onClick={() => setAttempt((x) => x + 1)}>
-            Refresh allowance
-          </button>
-          {saved && (
-            <button
-              type="button"
-              onClick={() =>
-                show({
-                  design: now.design,
-                  studio: { ...now.studio, promo: undefined },
-                })
-              }
-            >
-              Remove promotion
-            </button>
+                {busy ? "Checking…" : "Preview banner"}
+              </button>
+              {error && (
+                <p className={css.error} role="alert">
+                  {error}
+                </p>
+              )}
+              <h3>Generate with AI</h3>
+              <p className={css.help}>
+                {kit
+                  ? "One AI request creates a headline, label, layout, motif and social caption. Your saved kit and approved product photo stay fixed. Check the wording before sharing."
+                  : "AI suggests a headline, layout and styling using your saved store name, market and selected category. The photo and price come from My Products."}
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setBrief(
+                    kit
+                      ? "Show how this product fits into a daily routine. Keep the tone inviting and the headline short."
+                      : ideas(item).brief,
+                  )
+                }
+              >
+                Suggest a brief for this product
+              </button>
+              <label>
+                Brand direction
+                <textarea
+                  rows={3}
+                  maxLength={130}
+                  value={brief}
+                  onChange={(e) => setBrief(e.target.value.replace(/\s/g, " "))}
+                  placeholder={
+                    kit
+                      ? "A calm, product-led campaign for everyday use"
+                      : ideas(item).brief
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                disabled={
+                  !allowed ||
+                  busy ||
+                  (!!brief.trim() && brief.trim().length < 3) ||
+                  usage === undefined ||
+                  !!usage?.retryAt
+                }
+                onClick={() => propose(true)}
+              >
+                {kit ? "Generate campaign with AI" : "Generate banner with AI"}
+              </button>
+              <p className={css.help}>
+                {usage === undefined
+                  ? "Checking allowance…"
+                  : usage?.retryAt
+                    ? "AI available again " +
+                      new Date(usage.retryAt).toLocaleString()
+                    : usage
+                      ? usage.remaining +
+                        " of " +
+                        usage.limit +
+                        " AI requests left"
+                      : "Allowance unknown"}
+              </p>
+              <button type="button" onClick={() => setAttempt((x) => x + 1)}>
+                Refresh allowance
+              </button>
+              {saved && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    show({
+                      design: now.design,
+                      studio: { ...now.studio, promo: undefined },
+                    })
+                  }
+                >
+                  Remove promotion
+                </button>
+              )}
+            </>
           )}
         </>
       )}

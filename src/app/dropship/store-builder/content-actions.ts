@@ -6,6 +6,7 @@ import {
   type Slug,
   type StorePage,
 } from "@/lib/store-pages";
+import {isSeason} from "@/lib/promotion-calendar";
 import { getViewer } from "@/lib/viewer";
 import { appUrl } from "@/lib/hosts";
 import { plain, validId } from "@/lib/studio-content";
@@ -190,4 +191,13 @@ export async function requestCampaign(product:string,slot:number,version:number,
  if(r.source!=="openai"||!r.campaign)return {error:r.error||"Campaign unavailable."};
  return {campaign:r.campaign as unknown};
  }catch{return {error:"AI unavailable. Preview your own headline instead."};}
+}
+
+export async function requestSeries(product:string,slot:number,version:number,season:string,days:number,brief:string){
+ if(!validId(product)||!isSeason(season)||![7,14,28].includes(days)||!Number.isSafeInteger(slot)||slot<0||slot>6||!Number.isSafeInteger(version)||version<0||((slot===0)!==(version===0))||!plain(brief,130)||brief.trim().length<3)return {error:"Check your product, campaign and direction."};
+ try{
+ const r=await editor(JSON.stringify({campaign:true,planner:true,season,days,product,slot,version,brief:brief.trim()}),"application/json");
+ if(r.source!=="openai"||!Array.isArray(r.campaign))return {error:r.error||"Calendar unavailable."};
+ return {series:r.campaign as unknown};
+ }catch{return {error:"AI unavailable. Use a seasonal template instead."};}
 }

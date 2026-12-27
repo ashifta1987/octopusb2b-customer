@@ -1,0 +1,109 @@
+.planner,
+.agenda,
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.planner p,
+.note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #465a74;
+  margin: 0;
+}
+.planner label,
+.pair > * {
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.planner .pair button {
+  font-size: 13px;
+  padding: 8px 6px;
+}
+.note {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #edf5ff;
+  color: #244978;
+}
+.agenda {
+  border-top: 1px solid #dce3ed;
+  padding: 16px 0;
+  scroll-margin-top: 18px;
+}
+.agenda header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: center;
+}
+.agenda header strong {
+  font:
+    700 18px/1.25 Arial,
+    sans-serif;
+}
+.agenda header span {
+  font-size: 12px;
+  color: #24589a;
+}
+.timeline {
+  gap: 6px;
+}
+.planner .timeline button {
+  display: grid;
+  text-align: left;
+  grid-template-columns: 94px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  border-radius: 12px;
+  padding: 12px 10px;
+}
+.timeline button span:first-child {
+  font-size: 12px;
+  text-align: center;
+  color: #24578e;
+  background: #eef5fc;
+  padding: 12px 3px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.timeline small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #4b6079;
+  font-size: 12px;
+  font-weight: 400;
+}
+.planner .timeline button[aria-pressed="true"] {
+  background: #f0f6ff;
+  border-color: #4174bc;
+  color: #193f77;
+}
+.timeline button[aria-pressed="true"] span:first-child {
+  background: #214e91;
+  color: white;
+}
+.planner input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font-size: 13px;
+}
+@media (max-width: 370px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
