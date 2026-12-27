@@ -6,19 +6,22 @@ import { usePathname } from "next/navigation";
 import { NAV, sectionFor, matchesPage } from "./nav";
 import { Icon } from "./Icon";
 
-export function Sidebar({signedIn}: {signedIn: boolean}) {
+export function Sidebar({signedIn,sandboxOrders=false}: {signedIn: boolean;sandboxOrders?:boolean}) {
   const pathname = usePathname();
 
-  const selected=sectionFor(pathname).href;
+  const orders = {href:"/dropship/sandbox-orders",label:"Sandbox orders"};
+  const nav: typeof NAV = sandboxOrders ? NAV.map(g=>g.group==="Dropshipping Management"
+    ? {...g,items:[...g.items,orders]} : g) : NAV;
+  const selected=sandboxOrders && pathname===orders.href ? orders.href : sectionFor(pathname).href;
   const [closed,setClosed]=useState<string[]>(() => NAV.flatMap(({ group, items }) =>
     group && !["Home", "Catalogues", "Commerce", "Dropshipping Management", "Sourcing"].includes(group) &&
     !items.some(item => item.href === selected) ? [group] : []
   ));
   const [filter, setFilter] = useState("");
   const filtering = Boolean(filter.trim());
-  const visible = filtering ? NAV.map(group => ({
+  const visible = filtering ? nav.map(group => ({
     ...group, items: group.items.filter(item => matchesPage(item,group.group,filter)),
-  })).filter(group => group.items.length) : NAV;
+  })).filter(group => group.items.length) : nav;
   // Leave room for the form and summary on laptops.
   const focused = /^\/(?:rfq|cart|turnkey-projects\/new|(?:dropshipping|dropship-catalogue)\/[^/]+\/sample(?:\/checkout)?)\/?$/.test(pathname);
   const [preference,setCompact] = useState<boolean | null>(null);

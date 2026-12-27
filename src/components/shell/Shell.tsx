@@ -1,3 +1,5 @@
+import {headers} from "next/headers";
+import {rehearsalEnabled} from "@/lib/zayad-preview";
 import {cache} from "react";
 import {productLists} from "@/lib/product-lists";
 import {SelectionProvider} from "@/components/catalogue/Selection";
@@ -66,9 +68,11 @@ export function preloadShell() {
 
 export async function Shell({ children, signInHref, compactMobile }: { children: React.ReactNode; signInHref?: string; compactMobile?: boolean }) {
   const {user,orgIds,membership,badge,status,selections,personal} = await loadShell();
+  const sandboxOrders = badge?.code === "BUYER-11615" && status === "verified" &&
+    membership?.data?.member_role === "owner" && rehearsalEnabled(process.env,(await headers()).get("host"));
   return (
     <div className="relative flex min-h-screen">
-      <Sidebar key={user ? "member" : "guest"} signedIn={Boolean(user)} />
+      <Sidebar sandboxOrders={sandboxOrders} key={user ? "member" : "guest"} signedIn={Boolean(user)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar compactMobile={compactMobile ?? true} uid={user?.id} badge={badge}
           role={membership?.data?.member_role?.replaceAll("_"," ") ?? (orgIds.length>1 ? "Multiple companies" : undefined)}

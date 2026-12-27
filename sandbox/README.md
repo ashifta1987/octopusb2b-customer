@@ -46,3 +46,24 @@ Before Partner approval, open Dropshipping Management → Payment Settings on th
 After approval, the connected sandbox flow uses server readback. An on-time successful payment records its fulfilment entry atomically. The merchant approves the test order, then simulates picking, packing, dispatch and delivery. Each step records an actor and time in encrypted storage. The browser receives no actor ID. Dispatch generates a TEST-GB reference only. A pre-dispatch cancellation releases the simulated unit once and keeps the payment marked paid for separate refund review. No refund, shipping label, carrier communication, physical stock change or staff task is issued. Stale transitions fail and open work blocks unlinking or switching provider accounts.
 
 To roll back, disable the preview and restore the previous branch build. Drop only public.ds_zayad_sandbox_units() in staging after the preview is disabled. Preserve encrypted connection state for any unresolved test payments.
+
+## Saved Zayad sandbox orders
+
+Apply zayad-orders.sql after zayad-availability.sql only on the enrolled demo database.
+Use Dropshipping Management → Sandbox orders on the protected preview. Creating a saved
+test order simulates payment and holds one selected test dispenser. The original GET
+rehearsal remains a dry run. Neither path submits a payment or a carrier booking.
+
+Holds are private to this pilot. Dispatch consumes one unit of the dedicated test bin
+and posts an adjust_out movement with its ZYT reference. The staff request board shows
+Finance, Warehouse and Operations cards. Each active step requires a staff submission
+and an HQ review. The merchant can cancel before dispatch. Cancellation releases the
+hold and leaves simulated refund review separate. A tracking number starting TEST-GB
+is usable only in this sandbox. The order history survives a page refresh.
+
+Run zayad-board-test.sql as a single transaction including the final rollback with at
+least one eligible unit free. It creates temporary synthetic staff data and tests the
+two service RPCs without any staff login. Never commit those fixtures. To disable,
+restore the previous preview and revoke authenticated access to ds_zayad_orders.
+Reconcile open holds before restoring the old availability function and reverting
+the two queue source references. Retain order history and stock movement evidence.

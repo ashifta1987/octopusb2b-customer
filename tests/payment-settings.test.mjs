@@ -273,3 +273,29 @@ test('sandbox sign-in requires staging, the dedicated preview, exact origin and 
   assert.equal(signedIn,false);
   assert.deepEqual(await (await post(fields,json)).json(),{ok:true});
 });
+
+test('saved orders require the exact preview and show tracking without dispatch controls',async()=>{
+  const row={ref:'ZYT-123',created_at:new Date().toISOString(),sku:'DS-000056-01',stage:'delivered',
+    cents:2599,tracking:'TEST-GB-ZYT-123',events:[]};
+  const mocks=modules(owner,null);
+  let calls=0,allowed=false;
+  mocks['@/lib/zayad-preview']={rehearsalEnabled:()=>allowed};
+  mocks['next/navigation']={notFound:()=>{throw Error('not found')}};
+  mocks['@/lib/viewer']={getViewer:async()=>({...owner,supabase:{rpc:async(name,args)=>{
+    assert.equal(name,'ds_zayad_orders');assert.deepEqual(args,{});calls++;
+    return {data:{available:0,reserved:0,orders:[row]}};
+  }}})};
+  const view=load('dropship/sandbox-orders/page.tsx',mocks).default;
+  const renderPage=async()=>renderToStaticMarkup(await view({searchParams:Promise.resolve({})}));
+  await assert.rejects(renderPage(),/not found/);
+  assert.equal(calls,0);
+  allowed=true;
+  const html=await renderPage();
+  assert.match(html,/TEST-GB-ZYT-123/);
+  assert.match(html,/disabled=""/);
+  assert.doesNotMatch(html,/Cancel order|Approve for fulfilment/);
+  row.stage='awaiting_approval';row.tracking=null;
+  const open=await renderPage();
+  assert.match(open,/Cancel order/);assert.match(open,/Approve for fulfilment/);
+  assert.equal(calls,2);
+});

@@ -54,6 +54,7 @@ export async function Rehearsal({db,run}:{db:Db;run:boolean}){
   const result=run&&data>0?await runRehearsal(data).catch(()=>null):null;
   return <section className="space-y-3 rounded-2xl border border-line bg-white p-5 sm:p-7">
     <h2 className="text-xl font-bold">Zayad · Order rehearsal</h2>
+    <Link prefetch={false} href="/dropship/sandbox-orders" className="inline-block text-sm font-semibold text-blue-900 underline">Open saved sandbox orders →</Link>
     <p className="text-sm">Selected dispenser · {data} eligible staging units{data===0?' · Checkout blocked':''}</p>
     <p className="text-sm text-slate-600">One dish soap dispenser · US$25.99 including UK delivery. Payment, stock movements and delivery are simulated. The rehearsal saves no orders and leaves staging stock unchanged.</p>
     {result?<div className="space-y-3 rounded-xl bg-slate-50 p-4 text-sm">
