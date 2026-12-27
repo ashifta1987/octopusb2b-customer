@@ -12,13 +12,14 @@ export const readPublicStore=cache(async function readPublicStore(handle:string)
   const {data,error} = await sb.rpc("ds_hosted_store_public",{p_handle:handle});
   return error?null:readHostedStore(data);
 });
-export async function storefrontMeta(handle:string,index?:string):Promise<Metadata>{
+export async function storefrontMeta(handle:string,index?:string,slug?:string):Promise<Metadata>{
  const shop=await readPublicStore(handle);
  const p=index&&shop?shop.products.find(x=>String(x.index)===index):undefined;
- if(!shop||(index&&!p))return {title:"Store unavailable",description:"",robots:{index:false,follow:false}};
+ const page=slug&&shop?.design?shop.studio?.pages?.find(p=>p.enabled&&p.slug===slug):undefined;
+ if(!shop||(index&&!p)||(slug&&!page))return {title:"Store unavailable",description:"",robots:{index:false,follow:false}};
  const content=shop.studio;
- const title=p?p.title+" · "+shop.name:content?.seoTitle.trim()||shop.name;
- const description=(p?.description||content?.summary?.trim()||shop.headline||shop.name).replace(/\s+/g," ").slice(0,160);
+ const title=page?page.label+" · "+shop.name:p?p.title+" · "+shop.name:content?.seoTitle.trim()||shop.name;
+ const description=(page?.body||p?.description||content?.summary?.trim()||shop.headline||shop.name).replace(/\s+/g," ").slice(0,160);
  const visible=content?.searchable===true;
  const image=p?.image||shop.products[0]?.image;
  return {title:{absolute:title},description,robots:{index:visible,follow:visible},openGraph:{type:"website",siteName:shop.name,title,description,...(image?{images:[{url:image,alt:p?.title||shop.name}]}:{})}};

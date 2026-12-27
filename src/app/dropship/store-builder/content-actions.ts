@@ -1,4 +1,5 @@
 "use server";
+import { readPages, slugs, pageNames, type StorePage } from "@/lib/store-pages";
 import { getViewer } from "@/lib/viewer";
 import { appUrl } from "@/lib/hosts";
 import { plain, validId } from "@/lib/studio-content";
@@ -107,4 +108,32 @@ export async function versions() {
       studio,
     };
   });
+}
+
+export async function suggestPages(
+  tone: string,
+): Promise<{ pages: StorePage[] } | { error: string }> {
+  try {
+    if (!["Simple", "Editorial", "Playful", "Practical"].includes(tone))
+      throw Error();
+    const result = await editor(
+      JSON.stringify({ pages: true, tone }),
+      "application/json",
+    );
+    if (result.source !== "openai")
+      return { error: result.error || "AI pages are unavailable." };
+    const pages = readPages(
+      slugs.map((slug) => ({
+        slug,
+        label: pageNames[slug],
+        enabled: true,
+        body: result.pages?.[slug],
+      })),
+    );
+    if (pages) return { pages };
+  } catch {}
+  return {
+    error:
+      "Could not prepare page suggestions. Try again or write the pages manually.",
+  };
 }

@@ -1,3 +1,4 @@
+import {pageLink,faqEntry,type Slug} from "@/lib/store-pages";
 import {Fragment} from 'react';
 import {assetUrl,blocks,type Block} from '@/lib/studio-content';
 import type { CSSProperties, ReactNode } from "react";
@@ -9,13 +10,17 @@ type Props = {
   store: HostedStore & { design: Design };
   handle?: string;
   detail?: number;
+  page?:Slug;
+  onPage?:(slug:Slug)=>void;
   onView?: (index: number) => void;
 };
-export function StoreCanvas({ store, handle, detail, onView }: Props) {
+export function StoreCanvas({ store, handle, detail, onView,page,onPage }: Props) {
   const d = store.design,
     t = themes.find((x) => x.id === d.preset)!;
   const focus = store.products.find((p) => p.index === detail),
     first = focus ?? store.products[0];
+  const menu=store.studio?.pages?.filter(p=>p.enabled)??[];
+  const info=menu.find(p=>p.slug===page);
   const root = "/s/" + handle;
   const photo = (p: HostedItem) =>
     p.image ? (
@@ -107,9 +112,24 @@ export function StoreCanvas({ store, handle, detail, onView }: Props) {
             css.logo,
           )}
           <span>{focus ? link(0, "All products") : market}</span>
-          {contact}
+          {!menu.some(p=>p.slug==='contact')&&contact}
         </header>
-        {focus ? (
+        {!!menu.length&&<nav className={css.menu} aria-label="Store navigation">
+          {link(0,"Home")}
+          {menu.map(p=>handle?<a key={p.slug} href={pageLink(handle,p.slug)} aria-current={p===info?"page":undefined}>{p.label}</a>
+           :<button type="button" key={p.slug} aria-current={p===info?"page":undefined} onClick={()=>onPage?.(p.slug)}>{p.label}</button>)}
+        </nav>}
+        {info?<article className={css.infoPage}>
+          <p className={css.label}>{store.name}</p>
+          <h1>{info.label}</h1>
+          {info.slug==="shipping"&&<strong>Delivery destination · {countryLabel(store.country)}</strong>}
+          {info.body.split("\n").map(line=>line.trim()).filter(Boolean).map((line,i)=>{
+            const entry=info.slug==="faq"?faqEntry(line):null;
+            return entry?<details key={i}><summary>{entry.question}</summary><p>{entry.answer}</p></details>:<p key={i}>{line}</p>;
+          })}
+          {info.slug==="contact"&&(handle?<a className={css.email} href={"mailto:"+store.email}>{store.email}</a>:<strong>{store.email||"Add your public support email before publishing."}</strong>)}
+          {link(0,"Browse products",css.cta)}
+        </article>:focus ? (
           <article className={css.detail}>
             <div className={css.image}>{photo(focus)}</div>
             <div>

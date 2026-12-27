@@ -1,5 +1,7 @@
 "use client";
 import { useRef, useState, type CSSProperties } from "react";
+import { WebsitePages } from "./WebsitePages";
+import { readPages,type Slug } from "@/lib/store-pages";
 import { StudioTools } from "./StudioTools";
 import {freshContent,readStudio,type StudioContent} from "@/lib/studio-content";
 import { StoreCanvas } from "./StoreCanvas";
@@ -26,7 +28,7 @@ type Props = {
   apply: (next: Partial<Draft>) => Promise<boolean>;
 };
 const moodOptions = [...new Set(themes.map((t) => t.mood))];
-const controls = ["Themes", "Customize", "Ask AI","Content","Products","History"] as const;
+const controls = ["Themes", "Customize", "Ask AI","Content","Products","Pages","History"] as const;
 const initial = (draft: Draft): Changes => ({
   name: draft.name,
   headline: draft.headline,
@@ -89,7 +91,10 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
     returns: draft.returns,
     checkoutEnabled: false,
   };
+  const [page,setPage]=useState<Slug>();
+  const showPage=(slug?:Slug)=>{setPage(slug);setDetail(0);scroll.current?.scrollTo(0,0)};
   const view = (index: number) => {
+    setPage(undefined);
     setDetail(index);
     scroll.current?.scrollTo(0, 0);
   };
@@ -126,6 +131,9 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
       setTab("Customize");
       setError("Use plain text without angle brackets or control characters.");
       return;
+    }
+    if(now.studio.pages&&!readPages(now.studio.pages)){
+      setTab("Pages");setError("Give each page a menu label and add plain text to every enabled page. Remove angle brackets and control characters.");return;
     }
     const studio=readStudio(now.studio,items.map(p=>p.id));
     if(!studio||new Set(studio.groups.map(g=>g.title.trim().toLowerCase())).size!==studio.groups.length){
@@ -268,7 +276,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
                   </p>
                 )}
                 <fieldset key={tab} disabled={!!busy} className={css.scroll}>
-                  {tab==="Content"||tab==="Products"||tab==="History" ?
+                  {tab==="Pages"?<WebsitePages pages={now.studio.pages} show={showPage} lock={on=>setBusy(on?"tools":null)} change={pages=>edit({studio:{...now.studio,pages}})}/> :tab==="Content"||tab==="Products"||tab==="History" ?
                     <StudioTools tab={tab} value={now.studio} hero={d.showHero} name={now.name} headline={now.headline} restored={now.restored}
                       items={items.map(({id,title})=>({id,title,description:products.find(p=>p.id===id)?.description??""}))}
                       view={view} lock={on=>setBusy(on?"tools":null)}
@@ -533,7 +541,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
               </aside>
               <section className={css.preview}>
                 <div className={css.bar}>
-                  <button type="button" onClick={() => view(0)} aria-pressed={!detail}>
+                  <button type="button" onClick={() => view(0)} aria-pressed={!detail&&!page}>
                     Home
                   </button>
                   <button type="button" onClick={() => view(1)} aria-pressed={!!detail}>
@@ -546,7 +554,7 @@ export function Studio({ draft, products, canEdit, apply }: Props) {
                 </div>
                 <div ref={scroll} className={css.viewport}>
                   <div className={css.browser} data-mobile={mobile}>
-                    <StoreCanvas store={store} detail={detail} onView={view} />
+                    <StoreCanvas store={store} detail={detail} onView={view} page={page} onPage={showPage} />
                   </div>
                 </div>
                 <p className={css.status}>

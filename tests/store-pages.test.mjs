@@ -1,0 +1,178 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  readPages,
+  editablePages,
+  movePage,
+  isSlug,
+  pageLink,
+  faqEntry,
+} from "../src/lib/store-pages.ts";
+import { readHostedStore, isHostedStorePath } from "../src/lib/hosted-store.ts";
+import { freshContent, readStudio } from "../src/lib/studio-content.ts";
+import { compareStore } from "../src/lib/store-review.ts";
+import { themes, defaults } from "../src/lib/store-design.ts";
+import { registerHooks } from "node:module";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const handle = "aaaaaaaa-1000-4000-8000-000000000001";
+const pages = editablePages().map((p) => ({
+  ...p,
+  enabled: true,
+  body:
+    p.slug === "faq"
+      ? "Can I ask? Email us.\nHow to browse? Use Home."
+      : "Our " + p.slug + " text",
+}));
+const fixture = {
+  name: "Store",
+  theme: "sea",
+  country: "GB",
+  email: "help@example.test",
+  returns: "Contact us.",
+  products: [
+    {
+      index: 1,
+      title: "Dish soap dispenser",
+      priceCents: 2599,
+      available: true,
+    },
+  ],
+  studio: { ...freshContent(), pages },
+  checkoutEnabled: false,
+};
+test("menu order persists without mutating the undo snapshot", () => {
+  const moved = movePage(pages, 3, -1);
+  assert.equal(moved[2].slug, "contact");
+  assert.equal(pages[3].slug, "contact");
+  assert.deepEqual(
+    readStudio({ ...fixture.studio, pages: moved }, []).pages,
+    moved,
+  );
+  assert.equal(movePage(pages, 0, -1), pages);
+  assert.deepEqual(
+    editablePages([pages[3]]).map((p) => p.slug),
+    ["contact", "about", "faq", "shipping"],
+  );
+});
+test("only four known, internal routes qualify for anonymous page reads", () => {
+  for (const p of pages) assert.ok(isHostedStorePath(pageLink(handle, p.slug)));
+  for (const slug of [
+    "checkout",
+    "../contact",
+    "faq/extra",
+    "__proto__",
+    "returns",
+    "https://example.org",
+  ]) {
+    assert.equal(isSlug(slug), false);
+    assert.equal(isHostedStorePath("/s/" + handle + "/pages/" + slug), false);
+  }
+});
+test("hidden pages stay in draft only, unsafe or ambiguous data rejected", () => {
+  const page = { ...pages[0], enabled: false, body: "PRIVATE" };
+  const studio = { ...fixture.studio, pages: [page, ...pages.slice(1)] };
+  assert.equal(readStudio(studio, []).pages.length, 4);
+  const published = readHostedStore({ ...fixture, studio });
+  assert.equal(published.studio.pages.length, 3);
+  assert.ok(!JSON.stringify(published).includes("PRIVATE"));
+  for (const bad of [
+    [page, page],
+    [{ ...page, slug: "buy" }],
+    [{ ...page, label: "" }],
+    [{ ...page, body: "<script>" }],
+    [{ ...page, body: "x".repeat(2201) }],
+    [{ ...page, enabled: true, body: "  " }],
+  ]) {
+    assert.equal(readPages(bad), undefined);
+  }
+  assert.deepEqual(readPages([{ ...page, price: 1, secret: "x" }]), [page]);
+});
+test("review shows text and order changes separately", () => {
+  const next = movePage(pages, 0, 1);
+  next[0] = { ...next[0], body: "New content" };
+  const result = compareStore(
+    readHostedStore(fixture),
+    readHostedStore({ ...fixture, studio: { ...fixture.studio, pages: next } }),
+  );
+  assert.deepEqual(
+    result.filter((r) => r.changed).map((r) => r.label),
+    ["Page menu", "Page content · faq"],
+  );
+  assert.deepEqual(faqEntry("How? Ask."), { question: "How?", answer: "Ask." });
+  assert.equal(faqEntry("Plain paragraph"), null);
+});
+
+// Render the actual storefront component without the Next build or a database.
+registerHooks({
+  resolve(name, ctx, next) {
+    if (name.startsWith("@/lib/"))
+      return next(
+        new URL("../src/lib/" + name.slice(6) + ".ts", import.meta.url).href,
+        ctx,
+      );
+    if (name.endsWith(".module.css"))
+      return {
+        url: "data:text/javascript,export default {}",
+        shortCircuit: true,
+      };
+    return next(name, ctx);
+  },
+  load(url, ctx, next) {
+    if (!url.endsWith("StoreCanvas.tsx")) return next(url, ctx);
+    const source = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+      fileName: "StoreCanvas.tsx",
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    }).outputText;
+    return { format: "module", source, shortCircuit: true };
+  },
+});
+const { StoreCanvas } =
+  await import("../src/components/store-builder/StoreCanvas.tsx");
+test("all 50 storefront themes render real navigation, FAQ, delivery destination and contact links", () => {
+  for (const theme of themes) {
+    const store = readHostedStore({ ...fixture, design: defaults(theme) });
+    for (const page of [undefined, ...pages.map((p) => p.slug)]) {
+      const html = renderToStaticMarkup(
+        createElement(StoreCanvas, { store, handle, page }),
+      );
+      for (const p of pages) assert.ok(html.includes(pageLink(handle, p.slug)));
+      if (page === "faq")
+        assert.ok(html.includes("<summary>Can I ask?</summary>"));
+      if (page === "contact")
+        assert.ok(html.includes("mailto:help@example.test"));
+      if (page === "shipping")
+        assert.ok(html.includes("Delivery destination · United Kingdom"));
+      assert.ok(!html.includes("/checkout"));
+      assert.ok(!html.includes("<form"));
+    }
+  }
+});
+test("classic content, hidden pages and private previews do not create new public page links", () => {
+  const design = defaults(themes[0]);
+  const html = (store, h) =>
+    renderToStaticMarkup(createElement(StoreCanvas, { store, handle: h }));
+  for (const output of [
+    html({ ...fixture, design, studio: undefined }, handle),
+    html(
+      {
+        ...fixture,
+        design,
+        studio: {
+          ...fixture.studio,
+          pages: pages.map((p) => ({ ...p, enabled: false })),
+        },
+      },
+      handle,
+    ),
+    html({ ...fixture, design }, undefined),
+  ])
+    assert.equal(output.includes("/pages/"), false);
+});

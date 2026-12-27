@@ -414,7 +414,8 @@
   }
 }
 
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex-shrink:0}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex-shrink:0}
+.tabs button:nth-child(2){grid-column:span 2}
 .tabs button{padding:6px 2px;min-height:36px}
 .artwork,.groupEdit,.snippet{border:1px solid #dae1eb;padding:12px;display:grid;gap:10px;border-radius:10px;overflow-wrap:anywhere;min-width:0;background:#f9fbfd}
 .artwork img{max-height:104px;max-width:100%;margin:8px auto;object-fit:contain}
@@ -435,3 +436,10 @@
 .snippet strong{color:#20499b;font-size:16px}
 .section .help{margin:0}
 @media(max-width:760px){.workspace{grid-template-rows:42% 58%}.tabs{margin-top:0}.tabs button{font-size:12px;min-height:34px}}
+
+.pageRow{display:grid;grid-template-columns:minmax(0,1fr) 40px 40px;gap:5px}
+.pageRow button{padding:6px!important;min-height:40px}
+.pageRow button:first-child{display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left}
+.pageRow button[aria-pressed=true]{background:#e8f2ff;color:#164880;border-color:#6790c7}
+.pageRow small{color:#4d6583;font-size:11px}
+.proposal{white-space:pre-line;font-size:14px;line-height:1.6;margin:12px 0;color:#153456}

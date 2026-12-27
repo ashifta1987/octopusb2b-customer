@@ -144,6 +144,12 @@ function fields(s: HostedStore, handle?: string) {
   if (c?.banner) image("Banner", assetUrl(c.banner, handle));
   add("Section order", (c?.order ?? blocks).join(" → "));
   add("Our story", c?.story);
+  const menu = c?.pages?.filter((p) => p.enabled) ?? [];
+  if (menu.length) add("Page menu", menu.map((p) => p.label).join(" → "));
+  for (const page of menu) {
+    add("Menu label · " + page.slug, page.label);
+    add("Page content · " + page.slug, page.body);
+  }
   add("Search indexing", c?.searchable ? "Allowed" : "Off");
   add("Search title", c?.seoTitle.trim() || s.name);
   add(

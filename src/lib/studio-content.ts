@@ -1,3 +1,4 @@
+import { readPages, type StorePage } from "./store-pages.ts";
 export const blocks = [
   "hero",
   "banner",
@@ -7,6 +8,7 @@ export const blocks = [
 ] as const;
 export type Block = (typeof blocks)[number];
 export type Content = {
+  pages?: StorePage[];
   order: Block[];
   logo: string;
   banner: string;
@@ -38,6 +40,8 @@ export const plain = (x: unknown, max: number): x is string =>
 export function readContent(x: unknown): Content | undefined {
   if (!x || typeof x !== "object") return;
   const c = x as Content;
+  const pages = readPages(c.pages);
+  if (c.pages !== undefined && !pages) return;
   if (
     !Array.isArray(c.order) ||
     c.order.length !== 5 ||
@@ -50,6 +54,7 @@ export function readContent(x: unknown): Content | undefined {
   )
     return;
   return {
+    ...(pages ? { pages } : {}),
     order: c.order,
     logo: c.logo,
     banner: c.banner,

@@ -433,3 +433,14 @@
 .canvas .groupLink{display:grid;align-items:center;grid-template-columns:30% 1fr;gap:6px 14px;width:100%;font-size:clamp(14px,1.3cqw,18px);line-height:1.25}
 .groupLink .image{grid-row:span 2}
 .groupLink span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+
+.menu{display:flex;flex-wrap:wrap;gap:6px clamp(14px,3cqw,42px);align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+.canvas .menu :is(button,a){padding:9px 0;max-width:100%;overflow-wrap:anywhere;font-size:clamp(14px,1.25cqw,17px);font-weight:600}
+.menu [aria-current=page],.canvas .email{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.infoPage{max-width:750px;margin:clamp(32px,7cqw,104px) auto;display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,2.3cqw,30px)}
+.canvas .infoPage h1{font-size:clamp(36px,6cqw,78px)}
+.infoPage p:not(.label),.infoPage strong,.infoPage details,.canvas .email{font-size:clamp(16px,1.6cqw,21px);line-height:1.65}
+.infoPage details{border-bottom:1px solid var(--line);padding-bottom:18px}
+.infoPage summary{font-weight:600;cursor:pointer}
+.canvas .infoPage details p{margin-top:12px}
+.infoPage .cta,.infoPage .email{justify-self:start}
