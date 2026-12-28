@@ -368,7 +368,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
           </div></Card>)}
           {review.live.length > 0 && <div><button type="button" className={link} onClick={() => { setCopied(""); setRoute(route === "ai" ? "shopify" : "ai"); }}>{route === "ai" ? "Have a Shopify store? Send your products there" : "Build with AI instead"}</button></div>}
         </>)}
-      {step === 1 && route === "ai" && <HostedStorePanel draft={draft} set={patch => {
+      {step === 1 && route === "ai" && <HostedStorePanel scope={memoryScope} draft={draft} set={patch => {
         set(patch);
         if (patch.prices) setApplied(n => n + 1);
       }} flush={flush} review={review} phase={phase} canEdit={canEdit} />}

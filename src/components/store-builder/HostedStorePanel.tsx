@@ -1,5 +1,6 @@
 "use client";
 import { useEffect,useState,useCallback } from "react";
+import { PaymentReview } from "./PaymentReview";
 import { Readiness, DomainSetup } from "./Readiness";
 import { verified, type InventoryReport } from "@/lib/store-readiness";
 import { LaunchReview } from "./LaunchReview";
@@ -9,7 +10,7 @@ import { buttonClass } from "@/components/catalogue/parts";
 import { hostedStoreStatus,publishHostedStore,unpublishHostedStore } from "@/app/dropship/store-builder/hosted-actions";
 import type { Draft,Review } from "@/lib/store-builder";
 
-export function HostedStorePanel({draft,set,flush,review,phase,canEdit}:{draft:Draft;set:(patch:Partial<Draft>)=>void;flush:()=>Promise<boolean>;review:Review;phase:string;canEdit:boolean}) {
+export function HostedStorePanel({scope,draft,set,flush,review,phase,canEdit}:{scope:string;draft:Draft;set:(patch:Partial<Draft>)=>void;flush:()=>Promise<boolean>;review:Review;phase:string;canEdit:boolean}) {
   const [handle,setHandle]=useState<string|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("Checking hosted storefront…"),[loaded,setLoaded]=useState(false);
   useEffect(()=>{let active=true;hostedStoreStatus().then(r=>{if(!active)return;if(r.ok){setHandle(r.handle);setLoaded(true);setMessage("");}else setMessage(r.message);}).catch(()=>{if(active)setMessage("Could not check hosted storefront.");});return()=>{active=false;};},[]);
   const [report,setReport]=useState<InventoryReport>();
@@ -36,6 +37,8 @@ export function HostedStorePanel({draft,set,flush,review,phase,canEdit}:{draft:D
       draft={draft} set={set} report={report} change={updateReport} disabled={busy} />}
     <LaunchReview onReview={revision=>{setConfirmed(false);setReviewed(revision)}} key={JSON.stringify([draft,handle,phase,review.live.map(p=>p.id)])} draft={draft} review={review} phase={phase} enabled={loaded&&canEdit&&!busy} />
     <DomainSetup handle={handle} />
+    {canEdit && scope && <PaymentReview key={JSON.stringify([scope,draft,handle])}
+      scope={scope} draft={draft} report={report} disabled={busy} />}
     {!current && <p className="text-sm text-slate-600">To enable catalogue approval, check stock and prices and review the same saved website revision. Checks expire after five minutes.</p>}
     {draft.studio?.searchable&&<p className="text-sm font-semibold">This publication allows search engines to index your public store.</p>}
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} disabled={!ready||busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I approve publishing my design, uploaded artwork, descriptions, collections, enabled pages, navigation, search settings, headline, store name, support email, returns policy, selected product photos and selling prices as a public catalogue. Checkout remains disabled.</span></label>

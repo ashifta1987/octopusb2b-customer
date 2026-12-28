@@ -34,3 +34,19 @@ Keep `STORE_DOMAIN_ROUTES` **unset on the customer portal**. A dedicated catalog
 - Review the market, postcode if provided, service, estimated days and duty terms. The delivery limit is the most a single shipment can cost while keeping the minimum margin after rounding fees up. A missing carrier rate still blocks review even if the limit is positive.
 - Repeat the review if the quoted service, delivery window, duties, destination, fees or listing changes, even when the price stays the same. A stock or parcel change during quoting invalidates the check. The five minutes start when the stock check begins and include time spent waiting for quotes.
 - A sandbox business accepting its own cards does not establish permission to take payments for another merchant. Check platform entitlement, the merchant's authorization and the receipt destination separately. Keep checkout off.
+
+## Merchant payments (M43)
+
+In the signed-in Store Builder, select **Design & publish → Merchant payments**. Choose the existing or new account path. **Check my account** reads the current company's owner roles, dropshipping service, verification and saved product selection. Run **Check stock and prices** on the same draft for the sixth check. Reports expire after five minutes. Changing the draft or closing the panel clears the account result. Review notes contain no personal contact details, identifiers or financial credentials. Copying them is optional.
+
+Both paths are for preparation only. No application, onboarding link, permission grant, provider call, payment, refund or fulfilment task is created. A failed read or missing verification produces a hold. The existing catalogue approval and publication controls remain separate.
+
+### Operator review
+
+1. Identify who will sell the goods and receive funds. For an existing business, confirm partner eligibility, the exact registered redirect URI and account administrator consent. For a new business, first establish the supported account model and region with Airwallex. Do not infer eligibility from another business's card activity.
+2. Check the partner application's granted permissions separately from merchant verification and the merchant's enabled payment methods. The proposed online acceptance integration uses payment_acceptance:read and payment_acceptance:write. M43 requests neither permission.
+3. To inspect configuration coverage offline, pipe a JSON array of descriptors into `node scripts/store-payment-preflight.mjs <preview-branch>` with the branch name as the argument. Each descriptor must contain only `key`, `target` and `gitBranch`. Never pipe an environment export or values. Missing or repeated required entries or a non-isolated setting return exit code 1. Invalid input returns 2. Code 0 only means the required names were found. The activation flag is reported separately. Every result holds checkout.
+4. Before requesting release approval, obtain independent evidence of merchant authorisation, payment method activation, receipt verification, duplicate handling, refund reconciliation and the warehouse handoff. A shared receipt endpoint or rehearsal cannot prove a merchant transaction. No staging access or provider writes are part of this review.
+5. To remove M43, revert its code change on the review branch and rerun the suite. There is no new table, credential, hosted callback or persistent merchant state.
+
+Airwallex references include [authorising existing customers](https://www.airwallex.com/docs/developer-tools/partner-connections/implement-your-authorization-flow/existing-customers), [online payment acceptance](https://www.airwallex.com/docs/developer-tools/partner-connections/integration-guides/online-payment-acceptance) and [payment activation verification](https://www.airwallex.com/docs/connected-accounts/onboarding/kyb-and-onboarding).
