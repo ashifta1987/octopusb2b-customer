@@ -77,3 +77,12 @@ Keep catalogue publication and permission to take payments separate. The local r
 6. Keep payment activation blocked until partner access, merchant consent and provider-side payment, reconciliation, refund and fulfilment evidence are verified under separate authorization. Local payment simulations and Octopus account checks alone cannot establish this.
 
 The M45 code change has no schema or environment migration. For an approved code rollback, restore the known working deployment and repeat read-only domain, product, private proposal and checkout checks. Withdrawing a merchant catalogue is a separate action and requires its own authorization.
+
+## M46 production approval
+
+Keep the PR in draft until the release owner approves the specific head and base. If either changes, check the diff and repeat verification. Do not include an account connection, charge, refund, merchant publication, DNS change, database migration or fulfilment action in a code release.
+
+- Record the PR number, head and base commits, production deployment currently serving the portal and the proposed rollback target.
+- Require successful checks on the reviewed revision. The PR browser suite uses a local, anonymous two-item catalogue with no provider calls. Chrome, Edge, Firefox and WebKit cover 320, 390 and 1440 CSS pixels. The native Safari job checks desktop. Verify both enquiry states, both missing pages and the absence of checkout controls. A hosted browser check does not exercise authenticated merchant operations.
+- Review the local merchant rehearsal, permission tests, reconciliation exceptions, inventory holds, portal build and type check. Treat simulated payments separately from provider evidence.
+- If approved, verify the deployed source against the approved tree. Check merchant access, stock, pricing and the public catalogue read-only. Stop on a missing or misrouted store, unexpected payment controls, incorrect prices, leaked private data, or unavailable owner controls. Follow the approved rollback scope and repeat these checks. Do not unpublish a merchant store to roll back the app.
