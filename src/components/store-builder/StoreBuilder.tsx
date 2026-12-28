@@ -13,6 +13,7 @@ import { Photo } from "@/components/catalogue/Photo";
 import { ShopifyPanel } from "@/components/store-builder/ShopifyPanel";
 import { Studio } from "@/components/store-builder/Studio";
 import { OptimizationContext } from "./OptimizationContext";
+import { MerchantOrders } from "@/components/store-builder/MerchantOrders";
 import { StoreInsights } from "@/components/store-builder/StoreInsights";
 import { HostedStorePanel } from "@/components/store-builder/HostedStorePanel";
 import { StoreAgentPanel } from "@/components/store-builder/StoreAgentPanel";
@@ -279,6 +280,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
           <button type="button" className={primary} onClick={followGuide}>{guide.action}</button>
         </section>
         <StoreInsights/>
+        {memoryScope && <MerchantOrders key={memoryScope} scope={memoryScope} />}
       </>}
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 

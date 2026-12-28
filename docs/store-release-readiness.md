@@ -50,3 +50,17 @@ Both paths are for preparation only. No application, onboarding link, permission
 5. To remove M43, revert its code change on the review branch and rerun the suite. There is no new table, credential, hosted callback or persistent merchant state.
 
 Airwallex references include [authorising existing customers](https://www.airwallex.com/docs/developer-tools/partner-connections/implement-your-authorization-flow/existing-customers), [online payment acceptance](https://www.airwallex.com/docs/developer-tools/partner-connections/integration-guides/online-payment-acceptance) and [payment activation verification](https://www.airwallex.com/docs/connected-accounts/onboarding/kyb-and-onboarding).
+
+## Merchant orders (M44)
+
+Open **Store Builder → Merchant orders** as the verified company and dropshipping owner. The panel reads the latest 200 dropshipping records across channels. It excludes samples and records flagged as tests before loading linked Octopus checkouts. The limit applies before filtering. The catalogue itself remains enquiry-only.
+
+- **Needs review** flags inconsistent amounts, duplicate attempts, missing payment evidence, unresolved refunds, holds and conflicting shipment records. Check wallet or credit payments separately. A missing checkout alone cannot establish nonpayment.
+- **Awaiting payment** distinguishes unpaid, pending and ended attempts. No retry or charge is initiated.
+- **Warehouse review** means a processing order has a matching recorded USD payment and no detected blocker. Confirm stock allocation, address and picking separately. This review cannot reserve stock or authorise dispatch.
+- **In transit** requires a shipped status and a tracking reference. **Closed** covers consistent cancellations, full refunds and recorded deliveries.
+- The checkout base is compared with the Octopus order total. The checkout total must also equal its base plus surcharge. Shopper retail income, fees charged by a payment provider, payouts and settlement are outside this comparison.
+
+Search by order number, SKU, channel, country or issue. The panel reads again on refresh. Closing or hiding it clears its results, and an open review expires after five minutes. Follow the existing order link for more context. Any changes in a separate workflow require the appropriate approval.
+
+The screen accepts no payment credentials. It invokes no Airwallex endpoints, payment writes, shipping bookings or inventory changes. To roll back, revert M44 on the review branch, including the shared owner check, and rerun the payment and order review tests. There are no schema changes.

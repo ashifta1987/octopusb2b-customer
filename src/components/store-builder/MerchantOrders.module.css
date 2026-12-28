@@ -1,0 +1,41 @@
+.panel {
+  min-width: 0; padding: clamp(12px, 2vw, 22px); border-radius: 16px; overflow-wrap: anywhere;
+  background: white; color: #162d4c; border: 1px solid #d4e0ee; line-height: 1.5; font-size: 14px;
+}
+.panel summary { font-weight: 650; padding-block: 10px; cursor: pointer; min-height: 44px; }
+.panel > summary { font-size: 17px; }
+.panel summary span, .badge {
+  display: inline-block; border-radius: 7px; font-size: 12px; font-weight: 650;
+  color: #15478b; background: #e7efff; padding: 3px 9px;
+}
+.panel summary span { margin-left: 6px; }
+.panel p { margin-block: 7px; color: #405471; }
+.head,.filters { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.head p { flex: 1 1 240px; }
+.panel button, .panel input {
+  padding: 9px 12px; border-radius: 9px; min-height: 44px; font-weight: 600;
+  border: 1px solid #b9cbe0; background: #fff; color: #12427e; max-width: 100%;
+}
+.panel button:hover:not(:disabled){ background: #edf4ff; }
+.panel button:disabled { opacity: .65; }
+.panel button[aria-pressed="true"],.panel button[aria-pressed="true"]:hover:not(:disabled) {
+  background: #133969; color: white; border-color: #133969;
+}
+.panel label { display: block; font-weight: 650; }
+.panel input { display:block; margin-top: 5px; width: min(100%,28rem); color: #182e4f; font-weight: 400; font-size: 16px; }
+.filters { justify-content: flex-start; margin-block: 15px; }
+.filters strong { padding-left: 4px; font-variant-numeric: tabular-nums; }
+.panel .note, .panel .next, .panel .empty { border-radius: 10px; padding: 12px; background: #f1f6fd; }
+.list { margin-block: 12px; display: grid; gap: 10px; list-style: none; padding: 0; }
+.list > li { padding: 14px; border: 1px solid #d5e0ef; border-radius: 12px; }
+.order, .panel dl { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+.order p { margin: 4px 0; }
+.panel dl { grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); }
+.panel dt { color: #405471; font-size: 13px; }
+.panel dd { text-transform: capitalize; font-weight: 600; }
+.badge[data-lane="review"] { background: #ffe8e6; color: #972416; }
+.badge[data-lane="waiting"] { background: #fff2d1; color: #794700; }
+.badge[data-lane="closed"] { background: #edf1f6; color: #36475f; }
+.badge[data-lane="transit"] { background: #ddf6e9; color: #075239; }
+.panel a { display: inline-flex; align-items: center; min-height: 44px; color: #164e9b; text-decoration: underline; }
+.panel .amounts { border-top: 1px solid #d5e0ef; padding-block: 10px 4px; font-variant-numeric: tabular-nums; }
