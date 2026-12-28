@@ -28,3 +28,9 @@ Keep `STORE_DOMAIN_ROUTES` **unset on the customer portal**. A dedicated catalog
 - Verify a controlled merchant account and real carrier responses, including unavailable stock, quote failure and an expired price check. Check remote images, a physical phone and Safari.
 - Verify partner account eligibility and a controlled provider sandbox payment separately. Confirm an authoritative status, duplicate handling, reservation release, refund and fulfilment handoff. Local fixtures cannot establish provider access or delivery to a warehouse.
 - Confirm the previously approved build is available for rollback. If checks fail after an approved rollout, stop publication, restore the previous build and separately reconcile any merchant edits. Reverting code does not revert saved drafts.
+
+## Delivery review (M42)
+
+- Review the market, postcode if provided, service, estimated days and duty terms. The delivery limit is the most a single shipment can cost while keeping the minimum margin after rounding fees up. A missing carrier rate still blocks review even if the limit is positive.
+- Repeat the review if the quoted service, delivery window, duties, destination, fees or listing changes, even when the price stays the same. A stock or parcel change during quoting invalidates the check. The five minutes start when the stock check begins and include time spent waiting for quotes.
+- A sandbox business accepting its own cards does not establish permission to take payments for another merchant. Check platform entitlement, the merchant's authorization and the receipt destination separately. Keep checkout off.

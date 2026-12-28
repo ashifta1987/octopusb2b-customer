@@ -86,8 +86,8 @@ export async function publishHostedStore(reviewed: Draft, report: InventoryRepor
   if (!report || !Array.isArray(report.lines) || report.revision !== saved.data.revision || !verified(report, draft))
     return {ok:false,message:"Review stock and prices again before publishing."};
   const latest = await inspectInventory(draft);
-  if ("error" in latest || !verified(latest.report,draft) || !unchanged(report,latest.report))
-    return {ok:false,message:"Stock or pricing changed. Run the checks again before publishing."};
+  if ("error" in latest || !verified(report,draft) || !verified(latest.report,draft) || !unchanged(report,latest.report))
+    return {ok:false,message:"Stock, delivery or pricing changed, or the check expired. Review the latest figures before publishing."};
   const r = await db.rpc("ds_hosted_store_publish",{p_revision:saved.data.revision,p_products:draft.productIds});
   if (r.error || !validHandle(r.data?.handle)) return {ok:false,message:safeError(r.error?.message??"","Your store could not be published. Check the review.")};
   return {ok:true,handle:r.data!.handle as string};

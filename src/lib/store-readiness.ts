@@ -1,5 +1,13 @@
 import { MIN_MARGIN_BP, priceForMargin, priceProduct, type Draft, type StoreProduct } from "./store-builder.ts";
 
+export type DeliveryTerms = {
+  serviceCode: string;
+  serviceName: string;
+  daysMin: number | null;
+  daysMax: number | null;
+  dutyTerms: "DDP" | "DAP" | null;
+};
+
 export type InventoryLine = {
   id: string;
   title: string;
@@ -10,19 +18,34 @@ export type InventoryLine = {
   margin: number | null;
   minimum: number | null;
   listing?: string;
+  shippingLimit?: number | null;
+  terms?: DeliveryTerms;
 };
 export type InventoryReport = {
   revision: number;
+  country: string;
+  postcode: string;
+  feeBp: number;
   checkedAt: number;
   lines: InventoryLine[];
 };
 export type InventoryResult = { report: InventoryReport } | { error: string };
 export const checkLifetime = 5 * 60 * 1000;
 
+// The same whole-cent fee and margin rounding as priceProduct. Never use a ceiling as a rate.
+export function shippingLimit(retail: number, goods: number, handling: number, feeBp: number) {
+  if (![retail,goods,handling,feeBp].every(x => Number.isSafeInteger(x) && x >= 0 && x <= 999999999)
+      || !retail || !goods || feeBp > 2000) return null;
+  const limit = retail - goods - handling - Math.ceil(retail * feeBp / 10000)
+    - Math.ceil(retail * MIN_MARGIN_BP / 10000);
+  return Math.max(0,limit);
+}
+
 export function inspectLine(d: Draft, p: StoreProduct, delivery: number | null): InventoryLine {
   const line = {
     id: p.id, title: p.title, retail: d.prices[p.id] ?? 0, delivery: null,
     cost: null, margin: null, minimum: null,
+    shippingLimit: shippingLimit(d.prices[p.id], p.goodsCents, p.handlingCents, d.feeBp),
   };
   if (!delivery || !Number.isSafeInteger(delivery) || delivery < 0 || delivery > 999999999)
     return {...line, issue:"Delivery quote unavailable"};
@@ -42,20 +65,26 @@ export function inspectLine(d: Draft, p: StoreProduct, delivery: number | null):
 }
 
 export function unchanged(a: InventoryReport, b: InventoryReport) {
-  return a.revision === b.revision && JSON.stringify(a.lines) === JSON.stringify(b.lines);
+  return a.revision === b.revision && a.country === b.country && a.postcode === b.postcode &&
+    a.feeBp === b.feeBp && JSON.stringify(a.lines) === JSON.stringify(b.lines);
 }
 
 export function verified(report: InventoryReport | undefined, draft: Draft, now = Date.now()) {
-  return !!report && Array.isArray(report.lines) && Number.isSafeInteger(report.checkedAt) && now >= report.checkedAt &&
+  return !!report && report.country === draft.country && report.feeBp === draft.feeBp &&
+    typeof report.postcode === "string" && Array.isArray(report.lines) && Number.isSafeInteger(report.checkedAt) && now >= report.checkedAt &&
     now - report.checkedAt < checkLifetime && report.lines.length > 0 && report.lines.length <= 20 &&
     report.lines.length === draft.productIds.length &&
     report.lines.every((line, i) => !!line && !line.issue && line.id === draft.productIds[i] &&
-      line.retail === draft.prices[line.id] && line.margin !== null && line.margin >= MIN_MARGIN_BP);
+      line.retail === draft.prices[line.id] && Number.isSafeInteger(line.retail) && line.retail > 0 &&
+      line.delivery !== null && Number.isSafeInteger(line.delivery) && line.delivery > 0 &&
+      line.cost !== null && Number.isSafeInteger(line.cost) && line.cost >= line.delivery &&
+      line.margin !== null && Number.isSafeInteger(line.margin) && line.margin >= MIN_MARGIN_BP &&
+      !!line.terms?.serviceCode && !!line.terms.serviceName);
 }
 
 // A proposal can only raise a missing or insufficient price. It cannot remove a product.
 export function priceFix(draft: Draft, checked: InventoryReport, latest: InventoryReport) {
-  if (!unchanged(checked, latest) ||
+  if (checked.country !== draft.country || checked.feeBp !== draft.feeBp || !unchanged(checked, latest) ||
       latest.lines.length !== draft.productIds.length) return null;
   const prices = { ...draft.prices };
   let changed = false;

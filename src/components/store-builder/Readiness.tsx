@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Draft } from "@/lib/store-builder";
+import { MIN_MARGIN_BP, type Draft } from "@/lib/store-builder";
 import { money } from "@/lib/hosted-store";
 import { domainName } from "@/lib/store-domains";
 import { inspectInventory } from "@/app/dropship/store-builder/inventory-actions";
@@ -41,6 +41,7 @@ export function Readiness({draft, set, report, change, disabled}: Props) {
     lock(true);
     change();
     run(false);
+    select(0);
     try {
       const result = await inspectInventory(draft);
       if (request !== ticket.current) return;
@@ -72,6 +73,7 @@ export function Readiness({draft, set, report, change, disabled}: Props) {
     <p>Recheck the saved selection in My Products, warehouse availability and delivery to {draft.country}. Selling prices include delivery.</p>
     {message && <p role="alert" className={css.warn}>{message}</p>}
     {report && <>
+      <p>Destination {report.country} {report.postcode} · Valid until {new Date(report.checkedAt + checkLifetime).toLocaleTimeString()} · Checkout off</p>
       <p role="status" className={valid ? css.pass : css.warn}>
         {report.lines.filter(x=>!x.issue).length} of {report.lines.length} passed · Draft {report.revision} · {new Date(report.checkedAt).toLocaleTimeString()}
       </p>
@@ -80,10 +82,25 @@ export function Readiness({draft, set, report, change, disabled}: Props) {
         <span>{x.retail ? money(x.retail) : "Price missing"} retail
           {x.cost !== null && " · "+money(x.cost)+" delivered cost"}
           {x.margin !== null && " · "+(x.margin/100).toFixed(2)+"% margin"}</span>
+        {x.terms && x.delivery !== null && <span>
+          {x.terms.serviceName} · {money(x.delivery)} delivery
+          {x.terms.daysMin !== null && x.terms.daysMax !== null
+            ? " · " + x.terms.daysMin + "–" + x.terms.daysMax + " days" : " · Delivery time unconfirmed"}
+          {" · " + (x.terms.dutyTerms ?? "Duty terms unconfirmed")}
+        </span>}
+        {x.shippingLimit != null && <span>
+          {x.shippingLimit > 0
+            ? "Delivery limit for a " + MIN_MARGIN_BP / 100 + "% margin · " + money(x.shippingLimit)
+            : "This price leaves no room for delivery at the minimum margin."}
+          {x.shippingLimit > 0 && x.delivery !== null && x.delivery > x.shippingLimit &&
+            " · " + money(x.delivery - x.shippingLimit) + " over limit"}
+        </span>}
         {x.issue && <span className={css.warn}>{x.issue}{x.minimum && " · Minimum "+money(x.minimum)}</span>}
       </li>)}</ul>
       {fixable && <button type="button" disabled={disabled||checking} onClick={()=>void check(true)}>Recheck and save minimum prices to draft</button>}
-      {!valid && !fixable && <p>Review held items in My Products, then reload your saved draft to refresh the selection.</p>}
+      {!valid && !fixable && <p>{report.lines.some(x=>x.issue === "Delivery quote unavailable")
+        ? "Check the delivery destination and retry. A delivery limit is an estimate of what you can spend. It cannot replace a carrier quote."
+        : "Review held items in My Products, then reload your saved draft to refresh the selection."}</p>}
       {valid && <details className={css.trial}>
         <summary>Rehearse an order</summary>
         <p>Local simulation only. No payment, order, stock change or shipment will be made.</p>

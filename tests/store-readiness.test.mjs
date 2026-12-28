@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { readDraft, priceProduct } from "../src/lib/store-builder.ts";
 import { domainRoute, domainName } from "../src/lib/store-domains.ts";
-import { checkLifetime, inspectLine, priceFix, unchanged, verified } from "../src/lib/store-readiness.ts";
+import { checkLifetime, inspectLine, priceFix, shippingLimit, unchanged, verified } from "../src/lib/store-readiness.ts";
 import { rehearse, scenarios, startTrial, trialStep } from "../src/lib/store-rehearsal.ts";
 
 const id="aaaaaaaa-1111-4000-8000-111111111111";
@@ -11,8 +11,9 @@ const other="bbbbbbbb-1111-4000-8000-111111111111";
 const handle="cccccccc-1111-4000-8000-111111111111";
 const product={id,goodsCents:88,handlingCents:25,title:"Cable",category:"Tech",image:"cable.png",description:"USB cable",minQty:1};
 const draft={...readDraft(null),name:"Desk",country:"AE",email:"a@example.com",returns:"Return",productIds:[id],prices:{[id]:899}};
-const good=inspectLine(draft,product,484);
-const report={revision:4,checkedAt:1000,lines:[good]};
+const terms={serviceCode:"OCT-SAV",serviceName:"Octopus Saver",daysMin:5,daysMax:25,dutyTerms:"DAP"};
+const good={...inspectLine(draft,product,484),terms};
+const report={country:draft.country,postcode:"",feeBp:draft.feeBp,revision:4,checkedAt:1000,lines:[good]};
 
 test("refresh includes shipping once, preserves margin and fails closed on missing rates",()=>{
   assert.equal(good.cost,597);
@@ -113,7 +114,7 @@ const setUp=()=>{
     saved:{draft,can_edit:true,revision:4},
     rows:[{row:{product_id:id,processing_cents:25,category:"Tech",weight_g:20,dimensions_cm:{l:10,w:10,h:2}},
       status:{eligible:true},offer:{...product,goods:88}}],
-    results:[{id,status:200,cheapest:{priceMinor:484}}],
+    results:[{id,status:200,cheapest:{priceMinor:484,...terms}}],
     quote({items}){
       lab.requests++;
       assert.deepEqual(items.map(p=>p.id),[id]);
@@ -170,4 +171,74 @@ test("revocation during quoting cancels the report",async()=>{
   const lab=setUp();
   lab.quote=()=>{lab.saved={...lab.saved,can_edit:false};return Response.json({results:lab.results});};
   assert.ok((await inspectInventory(draft)).error);
+});
+
+test("delivery ceiling uses whole-cent rounding and never substitutes a missing quote",()=>{
+  for (const feeBp of [0,1,299,300,1999,2000]) {
+    for (const retail of [299,999,2599,10000,999999999]) {
+      const limit=shippingLimit(retail,88,25,feeBp);
+      const d={...draft,feeBp,prices:{[id]:retail}};
+      assert.equal(inspectLine(d,product,limit).issue,"");
+      const over=inspectLine(d,product,limit+1);
+      assert.equal(over.issue,retail===999999999 ? "Price outside supported range" : "Below 15% margin");
+      assert.equal(priceProduct(product,d,new Map([[id,{cents:limit+1}]])).state,"low");
+      const missing=inspectLine(d,product,null);
+      assert.equal(missing.shippingLimit,limit);
+      assert.equal(missing.issue,"Delivery quote unavailable");
+      assert.throws(()=>startTrial(missing));
+    }
+  }
+  assert.equal(shippingLimit(2599,20,25,300),2086);
+  assert.equal(shippingLimit(100,100,25,300),0);
+  for (const n of [null,0,NaN,-1,1.5,1000000000]) assert.equal(shippingLimit(n,88,25,300),null);
+});
+
+test("equal prices cannot carry approval across destinations, services, duties or delivery windows",async()=>{
+  const lab=setUp();
+  const {report:checked}=await inspectInventory(draft);
+  for (const patch of [{country:"GB"},{postcode:"12345"},{feeBp:0}]) {
+    assert.equal((await publishHostedStore(draft,{...checked,...patch})).ok,false);
+  }
+  for (const patch of [{daysMax:26},{dutyTerms:"DDP"},{serviceCode:"OCT-LGT"},{serviceName:"Other"}]) {
+    lab.results[0].cheapest={priceMinor:484,...terms,...patch};
+    assert.equal((await publishHostedStore(draft,checked)).ok,false);
+  }
+  assert.equal(lab.writes,0);
+});
+
+test("malformed delivery terms hold the item while unspecified timing stays explicit",async()=>{
+  const lab=setUp();
+  for (const patch of [{daysMin:-1},{daysMax:3},{daysMin:"5"},{serviceCode:" "},{serviceName:null},{dutyTerms:"unknown"}]){
+    lab.results[0].cheapest={priceMinor:484,...terms,...patch};
+    const {report:r}=await inspectInventory(draft);
+    assert.equal(r.lines[0].issue,"Delivery quote unavailable");
+    assert.equal(verified(r,draft),false);
+  }
+  lab.results[0].cheapest={priceMinor:484,...terms,daysMin:null,daysMax:null,dutyTerms:null};
+  assert.equal(verified((await inspectInventory(draft)).report,draft),true);
+  assert.equal(lab.writes,0);
+});
+
+test("a stock or packaging change during a quote invalidates the saved review",async()=>{
+  for (const change of [x=>x.status.eligible=false,x=>x.row.processing_cents++,x=>x.row.weight_g++,x=>x.offer.goods++]){
+    const lab=setUp();
+    const {report:r}=await inspectInventory(draft);
+    lab.quote=()=>{change(lab.rows[0]);return Response.json({results:lab.results});};
+    assert.equal((await publishHostedStore(draft,r)).ok,false);
+    assert.equal(lab.writes,0);
+  }
+});
+
+test("a check expiring while the merchant waits for the second quote stops publication",async()=>{
+  const lab=setUp();
+  const clock=Date.now;
+  let now=clock();
+  try {
+    Date.now=()=>now;
+    const {report:r}=await inspectInventory(draft);
+    now+=checkLifetime-1;
+    lab.quote=()=>{now++;return Response.json({results:lab.results})};
+    assert.equal((await publishHostedStore(draft,r)).ok,false);
+    assert.equal(lab.writes,0);
+  } finally { Date.now=clock; }
 });
