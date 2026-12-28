@@ -1,18 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-registerHooks({resolve(specifier, context, nextResolve) {
-  if (specifier === "./store-builder" && context.parentURL?.endsWith("/store-agent.ts")) {
-    return nextResolve(new URL("../src/lib/store-builder.ts", import.meta.url).href, context);
-  }
-  return nextResolve(specifier, context);
-}});
-const { EMPTY_DRAFT, readyToDropship } = await import("../src/lib/store-builder.ts");
-const { prepareStore, canApply, previewStore, suggestedConcept, validateConcept } = await import("../src/lib/store-agent.ts");
+import { EMPTY_DRAFT, readyToDropship } from "../src/lib/store-builder.ts";
+import { prepareStore, canApply, previewStore, suggestedConcept, validateConcept } from "../src/lib/store-agent.ts";
 
 const id=(n)=>"10000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const p=(n, patch={})=>({
-  id:id(n),title:"Demo "+n,description:"Fictional sample",category:"Kitchen",image:null,
+  id:id(n),title:"Demo "+n,description:"Fictional sample",category:"Kitchen",image:"https://qrawnqpxvtjmgncxmffu.supabase.co/storage/v1/object/public/dropship-media/sample.png",
   minQty:1,goodsCents:300,handlingCents:50,...patch,
 });
 const products=[p(1),p(2),p(3,{minQty:3}),p(4,{category:"Cables"}),p(5,{goodsCents:-100}),p(6,{image:"javascript:alert(1)"})];
@@ -22,9 +15,9 @@ const preferences={name:"Mumuz",focus:"Kitchen",count:5,marginBp:2500,theme:"sea
 const input={products,shipping,phase:"ready",current,country:"GB",preferences};
 test("reuses real pricing logic; skips missing shipping, invalid cost and multi-unit MOQ",()=>{
   const r=prepareStore(input);
-  assert.deepEqual(r.lines.map(x=>x.id),[id(1),id(6)]);
+  assert.deepEqual(r.lines.map(x=>x.id),[id(1)]);
   assert.equal(r.lines.every(x=>x.marginBp>=2500 && x.price%100===99),true);
-  assert.equal(r.excluded.length,3);
+  assert.equal(r.excluded.length,4);
   assert.equal(r.draft.email,current.email);
   assert.equal(r.draft.returns,current.returns);
   assert.equal(r.draft.feeBp,current.feeBp);
@@ -64,7 +57,8 @@ test("preview strips internal ids, costs, payment account, margin and profit",()
   const r=prepareStore(input);const view=previewStore(r);
   assert.equal(view.checkoutEnabled,false);
   assert.deepEqual(Object.keys(view.items[0]).sort(),["category","image","price","title"]);
-  assert.equal(view.items[1].image,null);
+  assert.equal(view.items.length,1);
+  assert.ok(!JSON.stringify(view).includes("javascript:"));
   assert.equal(JSON.stringify(view).includes(id(1)),false);
 });
 test("validates model concept, disallows supplier identity and changing requested brand",()=>{

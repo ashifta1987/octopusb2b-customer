@@ -20,11 +20,18 @@ export async function generateStoreConcept(input: {name:string;focus:string;coun
   try {
     const response = await fetch(appUrl("hq","/api/v1/store-agent/concept"),{
       method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
-      body:JSON.stringify(input),cache:"no-store",signal:AbortSignal.timeout(38000),
+      body:JSON.stringify({name:input.name,focus:input.focus,country:input.country,theme:input.theme}),
+      redirect:"error",cache:"no-store",signal:AbortSignal.timeout(38000),
     });
+    if (response.status === 429) return {ok:false,message:"GPT has reached its limit. Try the guided option or return later."};
+    if (response.status === 401) return {ok:false,message:"Sign in again before generating a store."};
+    if (response.status === 403) return {ok:false,message:"Check company verification, dropshipping access and editing permissions."};
+    if (!response.ok) throw Error();
     const body = await response.json();
-    if (!response.ok || body.source !== "openai") return {ok:false,message: typeof body.error === "string" ? body.error.slice(0,160) : "GPT is unavailable. Try the guided option."};
-    return {ok:true,concept:validateConcept(body.concept)};
+    if (body.source !== "openai") throw Error();
+    const concept = validateConcept(body.concept);
+    if (input.name.trim() && concept.name !== input.name.trim()) throw Error();
+    return {ok:true,concept};
   } catch {
     return {ok:false,message:"GPT is temporarily unavailable. Try the guided option."};
   }
