@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getViewer } from "@/lib/viewer";
 
-export const draftFields = ["title","qty","target","spec","reference","city","country","needed_by","incoterm","sea_estimate"] as const;
+export const draftFields = ["title","qty","target","spec","reference","city","country","needed_timing","needed_by","incoterm","sea_estimate"] as const;
 export type Draft = Partial<Record<typeof draftFields[number],string>>;
 export function readFields(raw: Record<string,unknown> | null): Draft {
   return Object.fromEntries(draftFields.flatMap(k=>typeof raw?.[k] === "string" ? [[k,raw[k]]] : []));

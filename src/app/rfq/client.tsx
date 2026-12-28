@@ -7,6 +7,7 @@ import { Photo } from "@/components/catalogue/Photo";
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
 import type { Draft } from "./drafts";
+import { draftTiming, timings } from "./timing";
 import { saveDraft, sendRfq, type ActionState } from "./actions";
 
 type Product = {
@@ -109,6 +110,8 @@ export function RfqForm({
   const [dirty, setDirty] = useState(false);
   const [country, setCountry] = useState(draft.country ?? "");
   const [incoterm, setIncoterm] = useState(draft.incoterm === "DDP" ? "DDP" : "");
+  const savedTiming = draftTiming(draft.needed_timing, draft.needed_by);
+  const [timing, setTiming] = useState<string>(savedTiming);
   const [targetRaw, setTargetRaw] = useState(draft.target ?? "");
   const [qtyRaw, setQtyRaw] = useState(String(draft.qty ?? initialQty ?? product?.moq ?? ""));
   const qty = quantity(qtyRaw);
@@ -163,6 +166,7 @@ export function RfqForm({
         setTargetRaw(draft.target ?? "");
         setCountry(draft.country ?? "");
         setIncoterm(draft.incoterm === "DDP" ? "DDP" : "");
+        setTiming(savedTiming);
       }}
     >
       <input type="hidden" name="draft_version" value={version} />
@@ -468,8 +472,18 @@ export function RfqForm({
                 <div className={`${help} mt-1`}>Seaports first, then airports and inland terminals. Recent ports appear at the top.</div>
               </div>
               <div>
-                <label htmlFor="needed_by" className={label}>Needed by (optional)</label>
-                <input id="needed_by" name="needed_by" defaultValue={draft.needed_by} type="date" className={`${input} mt-1`} />
+                <label htmlFor="needed_timing" className={label}>Needed by (optional)</label>
+                <select id="needed_timing" name="needed_timing" defaultValue={savedTiming}
+                  onChange={(e) => setTiming(e.target.value)} className={`${input} mt-1`}>
+                  {timings.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                </select>
+                {timing === "custom" && (
+                  <div className="mt-3">
+                    <label htmlFor="needed_by" className={label}>Choose a date</label>
+                    <input id="needed_by" name="needed_by" type="date" required defaultValue={draft.needed_by}
+                      min={new Date().toLocaleDateString("en-CA")} suppressHydrationWarning className={`${input} mt-1`} />
+                  </div>
+                )}
               </div>
             </div>
             <fieldset className="mt-4">
