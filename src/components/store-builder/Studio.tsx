@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { WebsitePages } from "./WebsitePages";
 import { readPages,type Slug } from "@/lib/store-pages";
 import { StoreSeo } from "./StoreSeo";
@@ -52,6 +52,10 @@ const initial = (draft: Draft): Changes => ({
 
 export function Studio({ draft, products, canEdit, apply, previewReady }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const confirmClose = useRef<HTMLDialogElement>(null);
+  const storeName = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const [baseline, setBaseline] = useState("");
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<History>({ now: initial(draft), past: [], future: [] });
   const [tab, setTab] = useState<(typeof controls)[number]>("Themes");
@@ -65,6 +69,27 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const { now, past, future } = history;
+  const unsaved = open && (!!pending || JSON.stringify(now) !== baseline);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+  useEffect(() => {
+    if (open && tab === "Customize" && error === "Enter your store name first.") {
+      storeName.current?.focus();
+    }
+  }, [open, tab, error]);
+  const close = () => {
+    if (busy) return;
+    if (unsaved) confirmClose.current?.showModal();
+    else dialog.current?.close();
+  };
+  const chooseTool = (label: (typeof controls)[number]) => {
+    setTab(label);
+    setError("");
+  };
   const active = pending ? { ...now, studio:pending.studio??now.studio, design: pending.look.design, headline: pending.look.headline } : now;
   const d = active.design,
     t = themes.find((t) => t.id === d.preset)!;
@@ -107,7 +132,9 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
   };
   const start = () => {
     setOpen(true);
-    setHistory({ now: initial(draft), past: [], future: [] });
+    const starting = initial(draft);
+    setBaseline(JSON.stringify(starting));
+    setHistory({ now: starting, past: [], future: [] });
     setSaved(false);
     setError("");
     setPending(null);
@@ -115,8 +142,12 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     setFilter("All");
     setTab("Themes");
     view(0);
-    dialog.current?.showModal();
+    setMobile(false);
   };
+  // Wait until the controls are mounted so native focus lands inside the editor.
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+  }, [open]);
   const edit = (patch: Partial<Changes>) => {
     setPending(null);
     setError("");
@@ -176,7 +207,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
               : "50 themes, AI logos, reusable brand kits, banners, marketing images, pages and design history."}
           </p>
         </div>
-        <button type="button" disabled={!canEdit || !items.length} className={css.primary} onClick={start}>
+        <button type="button" ref={opener} disabled={!canEdit || !items.length} className={css.primary} onClick={start}>
           Open editor ↗
         </button>
       </div>
@@ -185,12 +216,33 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
         className={css.dialog}
         aria-label="Website editor"
         onCancel={(e) => {
-          if (busy) e.preventDefault();
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          close();
         }}
-        onClose={(event) => {if(event.target===event.currentTarget)setOpen(false)}}
+        onClose={(event) => {
+          if (event.target !== event.currentTarget) return;
+          setOpen(false);
+          opener.current?.focus();
+        }}
       >
         {open && (
           <div className={css.work}>
+            <dialog ref={confirmClose} className={css.confirmClose} aria-label="Discard unsaved edits?">
+              <h2>Discard unsaved edits?</h2>
+              <p>Keep editing to review your changes and save your draft.</p>
+              <div>
+                <button type="button" className={css.primary} onClick={() => confirmClose.current?.close()}>
+                  Keep editing
+                </button>
+                <button type="button" onClick={() => {
+                  confirmClose.current?.close();
+                  dialog.current?.close();
+                }}>
+                  Discard edits
+                </button>
+              </div>
+            </dialog>
             <header className={css.top}>
               <strong>Store studio</strong>
               <button
@@ -214,7 +266,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                 Redo
               </button>
               <div className={css.spacer} />
-              <button type="button" disabled={!!busy} onClick={() => dialog.current?.close()}>
+              <button type="button" disabled={!!busy} onClick={close}>
                 Close
               </button>
               <button
@@ -228,17 +280,24 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
             </header>
             <div className={css.workspace}>
               <aside className={css.sidebar}>
-                <div className={css.tabs}>
+                <label className={css.toolPicker}>
+                  Editor tool
+                  <select
+                    value={tab}
+                    disabled={!!busy || !!pending}
+                    onChange={(e) => chooseTool(controls[e.currentTarget.selectedIndex])}
+                  >
+                    {controls.map((label) => <option key={label}>{label}</option>)}
+                  </select>
+                </label>
+                <div className={css.tabs} role="group" aria-label="Editor tools">
                   {controls.map((label) => (
                     <button
                       type="button"
                       aria-pressed={label === tab}
                       key={label}
                       disabled={!!busy || !!pending}
-                      onClick={() => {
-                        setTab(label);
-                        setError("");
-                      }}
+                      onClick={() => chooseTool(label)}
                     >
                       {label}
                     </button>
@@ -356,6 +415,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                         <label>
                           Store name
                           <input
+                            ref={storeName}
                             value={now.name}
                             maxLength={60}
                             onChange={(e) => edit({ name: e.target.value })}

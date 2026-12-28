@@ -58,9 +58,10 @@ class Element extends Events {
     this.tagName = this.nodeName = tag.toUpperCase();
     this.nodeType = tag === "#text" ? 3 : 1;
     this.ownerDocument = doc;
+    if (this.tagName === "INPUT") this.type = "text";
     this.namespaceURI = "http://www.w3.org/1999/xhtml";
   }
-  style = {};
+  style = { setProperty(name, value) { this[name] = value; } };
   attrs = new Map();
   childNodes = [];
   parentNode = null;
@@ -144,6 +145,7 @@ class Element extends Events {
     for (let n = child; n; n = n.parentNode) if (n === this) return true;
     return false;
   }
+  scrollTo() {}
   showModal() {
     if (this.open) throw Error("Dialog opened twice");
     this.open = true;
@@ -250,7 +252,7 @@ export function reactClient(root, actions, edits, calendar) {
     );
   }
   const source = reviewSource();
-  return async function mount(target, body) {
+  return async function mount(target, body, component) {
     const { window, document } = host();
     const globals = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
     const original = Object.getOwnPropertyDescriptors(globalThis);
@@ -260,7 +262,9 @@ export function reactClient(root, actions, edits, calendar) {
     try {
       modules["react-dom"] = require("react-dom");
       const { createRoot } = require("react-dom/client");
-      const { OptimizationReview } = load("OptimizationReview", source);
+      const Component = component
+        ? component({ modules, load })
+        : load("OptimizationReview", source).OptimizationReview;
       const container = document.body.appendChild(
         document.createElement("div"),
       );
@@ -280,7 +284,7 @@ export function reactClient(root, actions, edits, calendar) {
               h(
                 OptimizationContext.Provider,
                 { value: { ...ctx } },
-                h(OptimizationReview, {
+                h(Component, {
                   ...target,
                   usage: { remaining: 1 },
                   check() {},
