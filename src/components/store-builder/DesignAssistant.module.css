@@ -75,3 +75,33 @@
   padding: 10px;
   border-radius: 8px;
 }
+
+.report {
+  display: grid;
+  gap: 9px;
+  border: 1px solid #d5e3ee;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #eef6ff, #fff 64%);
+  padding: 14px;
+  font-size: 13px;
+  color: #375069;
+}
+.report p { margin: 0; line-height: 1.45; }
+.score, .report li strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  color: #14243b;
+}
+.score strong { color: #174799; font-size: 18px; }
+.score span { color: #566c84; font-size: 14px; }
+.meter { height: 6px; overflow: hidden; background: #d9e4f2; border-radius: 6px; }
+.meter div { height: 100%; background: #1663bc; }
+.report summary { padding-block: 8px; }
+.report ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.report li { padding-block: 8px; border-top: 1px solid #d5e3ee; }
+.report li span { color: #975000; font-variant-numeric: tabular-nums; }
+.report li[data-ok=true] span { color: #086954; }
+.report button { min-height: 44px; }

@@ -22,6 +22,7 @@ import {
 import type { HostedItem, HostedStore } from "@/lib/hosted-store";
 import type { Draft, StoreProduct } from "@/lib/store-builder";
 import { DesignAssistant } from "./DesignAssistant";
+import { designScore } from "@/lib/design-score";
 import type { Look } from "@/lib/design-proposal";
 import css from "./Studio.module.css";
 
@@ -55,6 +56,8 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
   const confirmClose = useRef<HTMLDialogElement>(null);
   const storeName = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const scoreOpener = useRef<HTMLButtonElement>(null);
+  const fromScore = useRef(false);
   const [baseline, setBaseline] = useState("");
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<History>({ now: initial(draft), past: [], future: [] });
@@ -130,7 +133,8 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     setDetail(index);
     scroll.current?.scrollTo(0, 0);
   };
-  const start = () => {
+  const start = (tool: "Themes" | "Ask AI" = "Themes") => {
+    fromScore.current = tool === "Ask AI";
     setOpen(true);
     const starting = initial(draft);
     setBaseline(JSON.stringify(starting));
@@ -140,7 +144,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     setPending(null);
     setQuery("");
     setFilter("All");
-    setTab("Themes");
+    setTab(tool);
     view(0);
     setMobile(false);
   };
@@ -159,6 +163,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     view(0);
   };
   const save = async () => {
+    if (!canEdit || busy || pending) return;
     if (!now.name.trim()) {
       setTab("Customize");
       setError("Enter your store name first.");
@@ -194,6 +199,12 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
       (filter === "All" || o.mood === filter) &&
       [o.name, o.mood, o.layout, o.font, o.art].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const savedLook = initial(draft);
+  const savedItems = items.map(p => ({
+    category: p.category,
+    description: savedLook.studio.copy[p.id] || products.find(x => x.id === p.id)?.description || "",
+  }));
+  const report = previewReady ? designScore(savedLook, savedItems) : null;
   const current = themes.find((x) => x.id === draft.design?.preset);
   return (
     <div className={css.studio}>
@@ -207,9 +218,14 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
               : "50 themes, AI logos, reusable brand kits, banners, marketing images, pages and design history."}
           </p>
         </div>
-        <button type="button" ref={opener} disabled={!canEdit || !items.length} className={css.primary} onClick={start}>
+        <div className={css.entry}>
+        {report && <button ref={scoreOpener} type="button" disabled={!canEdit} onClick={() => start("Ask AI")}>
+          Design score · {report.score}/100
+        </button>}
+        <button type="button" ref={opener} disabled={!canEdit || !items.length} className={css.primary} onClick={() => start()}>
           Open editor ↗
         </button>
+        </div>
       </div>
       <dialog
         ref={dialog}
@@ -223,7 +239,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
         onClose={(event) => {
           if (event.target !== event.currentTarget) return;
           setOpen(false);
-          opener.current?.focus();
+          (fromScore.current && scoreOpener.current || opener.current)?.focus();
         }}
       >
         {open && (
@@ -272,7 +288,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
               <button
                 type="button"
                 className={css.primary}
-                disabled={!!busy || !!pending || !items.length}
+                disabled={!canEdit || !!busy || !!pending || !items.length}
                 onClick={save}
               >
                 {busy === "save" ? "Saving…" : "Save draft"}
@@ -311,7 +327,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                 <fieldset hidden={tab!=="Pages"} disabled={!!busy||tab!=="Pages"} className={css.scroll}>
                   <WebsitePages visible={tab==="Pages"} pages={now.studio.pages} show={showPage} lock={on=>setBusy(on?"tools":null)} change={pages=>edit({studio:{...now.studio,pages}})}/>
                 </fieldset>
-                <fieldset key={tab} hidden={tab==="Pages"} disabled={!!busy} className={css.scroll}>
+                <fieldset key={tab} hidden={tab==="Pages"} disabled={!canEdit || !!busy} className={css.scroll}>
                   {tab==="Pages"?null:tab==="SEO"?
                     <StoreSeo draft={draft} content={now.studio} name={now.name} headline={now.headline} items={items} ready={previewReady} change={patch=>edit({studio:{...now.studio,...patch}})} view={view} lock={on=>setBusy(on?"tools":null)}/>
                   :tab==="Brand kit"?
@@ -543,7 +559,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                       </div>
                     </>
                   ) : (
-                    <DesignAssistant now={now} country={draft.country} busy={busy==="ai"}
+                    <DesignAssistant now={now} items={previewReady ? items : []} country={draft.country} busy={busy==="ai"}
                       lock={on=>setBusy(on?"ai":null)}
                       preview={(look,before)=>{
                         if(!pending&&look)view(0);

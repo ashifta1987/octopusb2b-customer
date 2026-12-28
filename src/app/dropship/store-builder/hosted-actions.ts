@@ -51,7 +51,7 @@ export async function suggestDesign(name:string,country:string,brief:string):Pro
   const response=await fetch(appUrl("hq","/api/v1/store-agent/concept"),{
     method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
     body:JSON.stringify({name:name.trim(),focus:"",country,theme:"sea",brief:brief.trim()}),
-    cache:"no-store",signal:AbortSignal.timeout(38000)});
+    redirect:"error",cache:"no-store",signal:AbortSignal.timeout(38000)});
   const body=await response.json();
   if(!response.ok||body.source!=="openai")return {ok:false,message:typeof body.error==="string"?body.error.slice(0,160):"AI design unavailable. Choose a theme below."};
   const {name:n,headline,theme,preset,paper,accent,font,frame,columns}=body.concept;

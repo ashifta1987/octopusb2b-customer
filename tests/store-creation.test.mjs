@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { reactClient } from "./react-client.mjs";
 import { readDraft } from "../src/lib/store-builder.ts";
 import * as agent from "../src/lib/store-agent.ts";
+import * as scoring from "../src/lib/design-score.ts";
 import * as design from "../src/lib/store-design.ts";
 import * as conversation from "../src/lib/store-conversation.ts";
 import { freshContent } from "../src/lib/studio-content.ts";
@@ -97,6 +98,7 @@ function run(check, options = {}) {
       "@/lib/dropship": { usd: String },
       "@/lib/store-agent": agent,
       "@/lib/store-design": design,
+      "@/lib/design-score": scoring,
       "@/lib/store-conversation": conversation,
       "@/app/dropship/store-builder/hosted-actions": {
         generateStoreConcept: async brief => {
@@ -113,8 +115,9 @@ function run(check, options = {}) {
 }
 const save = "Apply and save draft";
 test("GPT receives only the brief and a private save needs fresh approval", () => run(
-  async ({ click, button, requests, saves, approve }) => {
+  async ({ click, button, requests, saves, approve, container }) => {
     await click("Generate with GPT");
+    assert.match(container.textContent, /Design score · 85\/100/);
     assert.deepEqual(requests, [{name:"", focus:"", country:"AE", theme:"sea"}]);
     assert.equal(button(save).disabled, true);
     assert.equal(saves.length, 0);

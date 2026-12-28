@@ -577,3 +577,10 @@
     color: #425269;
   }
 }
+
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio .entry button { min-height: 44px; }

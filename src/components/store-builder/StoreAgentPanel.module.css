@@ -85,3 +85,18 @@
 }
 .palette strong { margin-inline-start: auto; text-transform: capitalize; }
 .palette small { width: 100%; font-size: 12px; }
+
+.score {
+  background: #f2f7ff;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: #324961;
+  font-size: 13px;
+}
+.score summary {
+  cursor: pointer;
+  padding-block: 13px;
+  color: #174799;
+  font-weight: 700;
+}
+.summary .score p { margin-bottom: 10px; }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { reactClient } from "./react-client.mjs";
 import { EMPTY_DRAFT } from "../src/lib/store-builder.ts";
+import * as scoring from "../src/lib/design-score.ts";
 import * as design from "../src/lib/store-design.ts";
 import * as studio from "../src/lib/studio-content.ts";
 import * as pages from "../src/lib/store-pages.ts";
@@ -13,6 +14,7 @@ const source = readFileSync("src/components/store-builder/Studio.tsx", "utf8");
 function component({ modules, load }) {
   Object.assign(modules, {
     "@/lib/store-design": design,
+    "@/lib/design-score": scoring,
     "@/lib/studio-content": studio,
     "@/lib/store-pages": pages,
   });
@@ -104,3 +106,11 @@ test("empty store name focuses the field and a corrected save closes once", () =
     assert.equal(saves[0].name, "New name");
     assert.ok(!editor.open && !warning.open);
   }, ""));
+test("the score shortcut opens Ask AI without saving a change", () =>
+  run(async ({ click, button, saves }) => {
+    await click("Close");
+    await click("Design score · 65/100");
+    assert.equal(button("Ask AI").getAttribute("aria-pressed"),"true");
+    assert.equal(button("Undo").disabled,true);
+    assert.deepEqual(saves,[]);
+  }));

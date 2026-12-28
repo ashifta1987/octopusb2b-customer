@@ -7,6 +7,7 @@ import { buttonClass } from "@/components/catalogue/parts";
 import { StoreCanvas } from "./StoreCanvas";
 import { checkStoreProposal } from "@/app/dropship/store-builder/review-actions";
 import { previewOf } from "@/lib/store-conversation";
+import { designScore } from "@/lib/design-score";
 import { themes } from "@/lib/store-design";
 import type { Slug } from "@/lib/store-pages";
 import css from "./StoreAgentPanel.module.css";
@@ -136,6 +137,7 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
     }
   };
   const removed = proposal ? draft.productIds.filter(id => !proposal.draft.productIds.includes(id)) : [];
+  const score = review && designScore(review.store, review.store.products);
   const themeName = themes.find(t => t.id === review?.store.design.preset)?.name;
   return <Card title="Store Agent">
     {!previewOnly && <StoreConversation draft={draft} products={products} shipping={shipping} phase={phase} countryLabel={countryLabel} canEdit={canEdit&&!generating&&!applying} onApply={async next=>{setReview(undefined);return onApply(next)}}/>}
@@ -199,6 +201,14 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
       <section className={css.summary} aria-label="Proposal review">
         <h3>{previewOnly ? "Private price review" : "Review your private draft"}</h3>
         <p>{proposal.lines.length} of {proposal.requestedCount} requested · {countryLabel} · USD with delivery</p>
+        {score && <details className={css.score}>
+          <summary>Design score · {score.score}/100</summary>
+          {score.checks.map(check => <p key={check.label}>
+            <strong>{check.label} · {check.ok ? check.points : 0}/{check.points}</strong>
+            <br />{check.detail}
+          </p>)}
+          <p>Open the score in Store Studio after saving to preview changes. These checks do not predict sales.</p>
+        </details>}
         <ul>{proposal.lines.map(p => {
           const prior = draft.country === country && draft.productIds.includes(p.id) && draft.prices[p.id];
           return <li key={p.id}><span>{p.title}</span><div>
