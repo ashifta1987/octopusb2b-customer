@@ -38,16 +38,24 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
   const results=searching?browse(store.products,filters,d.showCategories):store.products;
   const toggle=()=>{if(searching)setFilters(initialFilters);setSearching(!searching)};
   const root = "/s/" + handle;
+  const [missing, setMissing] = useState<Set<string>>(() => new Set());
+  const hasPhoto = (p: HostedItem) => !!p.image && (handle || !missing.has(p.image));
   const photo = (p: HostedItem) =>
-    p.image ? (
+    hasPhoto(p) ? (
       <img
-        src={p.image}
+        src={p.image!}
+        onError={handle ? undefined : () => setMissing(old => new Set(old).add(p.image!))}
         alt={p.title}
         loading={p !== first ? "lazy" : "eager"}
         referrerPolicy="no-referrer"
       />
     ) : (
-      <span>Photo unavailable</span>
+      <span className={handle ? undefined : css.noPhoto}>
+        {!handle && <svg aria-hidden width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4">
+          <rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="9" r="1.5" /><path d="m4 17 5-4 3 2 4-5 5 6" />
+        </svg>}
+        Photo unavailable
+      </span>
     );
   const link = (index: number, children: ReactNode, cl?: string) =>
     handle ? (
@@ -164,7 +172,7 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
           {link(0,"Browse products",css.cta)}
         </article>:focus ? (
           <article className={css.detail}>
-            {focus.image?<div>
+            {hasPhoto(focus)?<div>
               <button type="button" className={css.zoomPhoto} aria-label="Enlarge product photo" onClick={()=>{setZoom(false);viewer.current?.showModal()}}>
                 <span className={css.image}>{photo(focus)}</span><span>Enlarge photo ↗</span>
               </button>

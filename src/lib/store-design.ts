@@ -675,12 +675,19 @@ export function readDesign(v: unknown): Design | undefined {
     showDetails: x.showDetails,
   };
 }
-export function ink(hex: string) {
+function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const n = parseInt(hex.slice(i, i + 2), 16) / 255;
     return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrast(a: string, b: string) {
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+export function ink(hex: string) {
+  return luminance(hex) > 0.179 ? "#000000" : "#ffffff";
 }
 export function styleVars(d: Design) {
   const preset = themes.find((t) => t.id === d.preset)!;

@@ -4,7 +4,7 @@
  * Run only on the authenticated Store Builder's filtered dropshipping products.
  */
 import { priceForMargin, priceProduct, MIN_MARGIN_BP, type Draft, type StoreProduct, type ShippingMap, type Theme } from "./store-builder.ts";
-import { restyle, themes } from "./store-design.ts";
+import { restyle, themes, readDesign, contrast, ink, type Design } from "./store-design.ts";
 import { readStudio } from "./studio-content.ts";
 import { picks } from "./store-marketing.ts";
 
@@ -40,6 +40,28 @@ export function validateConcept(value: unknown): StoreConcept {
   const headline = text(v.headline, 80);
   if (!name || !headline || !THEMES.includes(v.theme as Theme)) throw Error("Invalid store concept");
   return { name, headline, theme: v.theme as Theme };
+}
+
+export function visualBrief(value: string) {
+  const brief = text(value, 240);
+  if (brief.length < 3 || /@|https?:|www\.|(?:\d[\s()+.-]*){7}/i.test(brief))
+    throw Error("Describe a style in 3–240 characters without links or contact details.");
+  return brief;
+}
+
+export type Visuals = Pick<Design, "preset" | "accent" | "paper" | "font" | "frame" | "columns">;
+
+// Only accept visual choices. Keep the merchant's content and visibility settings.
+export function generatedLook(value: unknown, old?: Design) {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+    Object.keys(value).some(k => !["preset","paper","accent","font","frame","columns"].includes(k)))
+    throw Error("Unexpected design fields");
+  const {preset, paper, accent, font, frame, columns} = value as Visuals;
+  const theme = themes.find(t => t.id === preset);
+  const design = theme && readDesign({...restyle(theme, old), paper, accent, font, frame, columns});
+  if (!design) throw Error("Invalid design. Try generating again or use the guided option.");
+  if (contrast(paper, accent) < 4.5) design.accent = ink(paper);
+  return design;
 }
 
 export function validatePreferences(p: Preferences, products: StoreProduct[]): Preferences {
@@ -80,6 +102,7 @@ export function prepareStore(input: {
   country: string;
   preferences: Preferences;
   modelConcept?: unknown;
+  visuals?: Visuals;
   keepDesign?: boolean;
 }): Proposal {
   const { products, shipping, phase, current, country } = input;
@@ -141,7 +164,9 @@ export function prepareStore(input: {
   }[concept.theme];
   const design = current.design && input.keepDesign
     ? current.design
-    : restyle(themes.find(t => t.id === preset)!, current.design);
+    : assisted && input.visuals
+      ? generatedLook(input.visuals, current.design)
+      : restyle(themes.find(t => t.id === preset)!, current.design);
   const studio = current.studio && readStudio(current.studio, productIds);
   if (current.studio && !studio) throw Error("Check the current design and product selection in Store Studio.");
   const draft: Draft = {

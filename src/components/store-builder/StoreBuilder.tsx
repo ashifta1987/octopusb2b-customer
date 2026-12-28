@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { setupGuide } from "@/lib/store-review";
 import { readStudio } from "@/lib/studio-content";
 import { saveDraft } from "@/app/dropship/store-builder/actions";
 import { Card } from "@/components/detail";
@@ -234,6 +235,18 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
     setCopied(tab ? "Message copied. Paste it into " + name + "." : "Message copied. Open " + name + " and paste it.");
   };
 
+  const unavailable = chosen.length !== draft.productIds.length || chosen.some(p => !shipping.has(p.id));
+  const guide = setupGuide(draft, review, phase, unavailable);
+  const followGuide = () => {
+    const target = guide.target;
+    goTo(["agent-brand", "setup-destination", "setup-products"].includes(target) ? 0 : 1);
+    if (target === "setup-prices") setEditing(true);
+    requestAnimationFrame(() => {
+      const element = document.getElementById(target);
+      element?.focus({preventScroll:true});
+      element?.scrollIntoView({block:"center"});
+    });
+  };
   if (privatePreview) return <div className="mt-4 space-y-4">
     <p>ChatGPT · Private preview only. Your saved store will stay unchanged.</p>
     <StoreAgentPanel previewOnly draft={draft} products={products} shipping={shipping} phase={phase}
@@ -252,13 +265,27 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
           </li>)}
         </ol>
       </nav>
-      {route==="ai"&&canEdit&&<StoreInsights/>}
+      {route==="ai" && canEdit && <>
+        <section aria-label="Store setup" className="flex flex-wrap items-center gap-3 rounded-card border border-blue-100 bg-blue-50 p-4">
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="flex flex-wrap items-center gap-3 text-sm font-semibold text-blue-950">
+              Store setup · {guide.ready} of {guide.total} ready
+              <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-blue-200">
+                <span className="block h-full bg-blue-700" style={{width: (guide.ready / guide.total * 100) + "%"}} />
+              </span>
+            </h2>
+            <p className="mt-1 text-sm text-slate-700">{guide.hint}</p>
+          </div>
+          <button type="button" className={primary} onClick={followGuide}>{guide.action}</button>
+        </section>
+        <StoreInsights/>
+      </>}
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 
       {step === 0 && <>
         {chosen.length>0 && <button type="button" className={secondary+" self-start"} onClick={()=>goTo(1)}>Edit website · 50 themes →</button>}
         <Card title="Where will you sell?">
-          <div className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
+          <div id="setup-destination" tabIndex={-1} className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
           <p className="mt-2 text-[13px] text-slate-600" aria-live="polite">{{
             idle: "No live delivery prices for these products.", loading: "Checking live delivery prices to " + countryLabel + "…",
             ready: "Live delivery prices to " + countryLabel + ", per piece.", verification: "Verify your company to see live delivery prices.",
@@ -272,7 +299,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
             if (saved) goTo(1);
             return saved;
           }} />
-        <div className="cc-drop-grid">
+        <div id="setup-products" tabIndex={-1} className="cc-drop-grid">
           {products.map(p => {
             const on = draft.productIds.includes(p.id);
             const { cost } = priceProduct(p, draft, shipping);
@@ -311,7 +338,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
           {editing && <>
             <Card title="Margin and payment fee"><div className="grid max-w-[760px] gap-5 @min-[760px]/workspace:grid-cols-2">
               <Field label="Fee your payment provider takes (%)" hint="3% is an estimate. Replace it with your provider's rate." error={feeBad && "Enter a fee from 0 to 20."}>
-                <input className={INPUT} inputMode="decimal" value={fee} aria-invalid={feeBad} onChange={e => { setFee(e.target.value); const n = hundredths(e.target.value); if (n >= 0 && n <= 2000) { set({ feeBp: n }); } }} />
+                <input id="setup-prices" className={INPUT} inputMode="decimal" value={fee} aria-invalid={feeBad} onChange={e => { setFee(e.target.value); const n = hundredths(e.target.value); if (n >= 0 && n <= 2000) { set({ feeBp: n }); } }} />
               </Field>
               <div>
                 <Field label="Margin for all products (%)" hint="Your profit as a share of the selling price, after every cost." error={allBad && "Enter a margin from 1 to 90."}>

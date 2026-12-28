@@ -3,7 +3,7 @@
 import {themes,defaults,readDesign,type Design} from "@/lib/store-design";
 import { getViewer } from "@/lib/viewer";
 import { appUrl } from "@/lib/hosts";
-import { validateConcept, draftKey, type StoreConcept } from "@/lib/store-agent";
+import { validateConcept, draftKey, generatedLook, visualBrief, type Visuals, type StoreConcept } from "@/lib/store-agent";
 import { readDraft, storeError, type Draft, type Theme } from "@/lib/store-builder";
 import { validHandle } from "@/lib/hosted-store";
 
@@ -12,15 +12,16 @@ type Result = { ok: true; handle: string | null } | { ok: false; message: string
 type Db = { rpc(name: string, args?: object): PromiseLike<{ data: Obj | null; error: {message: string} | null }> };
 const safeError = (message: string, fallback: string) => /^(?:KYC_REQUIRED|INVALID_INPUT): (.{1,200})$/.exec(message)?.[1] ?? storeError(message,fallback);
 
-export async function generateStoreConcept(input: {name:string;focus:string;country:string;theme:Theme}): Promise<{ok:true;concept:StoreConcept}|{ok:false;message:string}> {
+export async function generateStoreConcept(input: {name:string;focus:string;country:string;theme:Theme;brief?:string}): Promise<{ok:true;concept:StoreConcept;visuals?:Visuals}|{ok:false;message:string}> {
   const {supabase,user,orgIds} = await getViewer();
   if (!user || orgIds.length !== 1) return {ok:false,message:"Sign in with your merchant account first."};
   const {data} = await supabase.auth.getSession();
   if (!data.session?.access_token || data.session.user.id !== user.id) return {ok:false,message:"Sign in again."};
   try {
+    const brief = input.brief === undefined ? undefined : visualBrief(input.brief);
     const response = await fetch(appUrl("hq","/api/v1/store-agent/concept"),{
       method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
-      body:JSON.stringify({name:input.name,focus:input.focus,country:input.country,theme:input.theme}),
+      body:JSON.stringify({name:input.name,focus:input.focus,country:input.country,theme:input.theme,brief}),
       redirect:"error",cache:"no-store",signal:AbortSignal.timeout(38000),
     });
     if (response.status === 429) return {ok:false,message:"GPT has reached its limit. Try the guided option or return later."};
@@ -29,9 +30,11 @@ export async function generateStoreConcept(input: {name:string;focus:string;coun
     if (!response.ok) throw Error();
     const body = await response.json();
     if (body.source !== "openai") throw Error();
-    const concept = validateConcept(body.concept);
+    const { name, headline, theme, ...visuals } = body.concept;
+    const concept = validateConcept(brief ? { name, headline, theme } : body.concept);
+    if (brief) generatedLook(visuals);
     if (input.name.trim() && concept.name !== input.name.trim()) throw Error();
-    return {ok:true,concept};
+    return brief ? {ok:true,concept,visuals} : {ok:true,concept};
   } catch {
     return {ok:false,message:"GPT is temporarily unavailable. Try the guided option."};
   }

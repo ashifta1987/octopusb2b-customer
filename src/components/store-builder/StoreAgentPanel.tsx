@@ -12,7 +12,7 @@ import type { Slug } from "@/lib/store-pages";
 import css from "./StoreAgentPanel.module.css";
 import { usd } from "@/lib/dropship";
 import { generateStoreConcept } from "@/app/dropship/store-builder/hosted-actions";
-import { prepareStore, canApply, validatePreferences, type Preferences, type Proposal } from "@/lib/store-agent";
+import { prepareStore, canApply, validatePreferences, visualBrief, type Visuals, type Preferences, type Proposal } from "@/lib/store-agent";
 import type { Draft, ShippingMap, StoreProduct, Theme } from "@/lib/store-builder";
 
 const input = "mt-1 min-h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-3 text-sm";
@@ -32,9 +32,11 @@ type Props = {
 
 export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase, country, countryLabel, canEdit, onApply }: Props) {
   const [prefs, setPrefs] = useState<Preferences>({ name: draft.name, focus: previewOnly ? products[0]?.category ?? "" : "", count: previewOnly ? 1 : 5, marginBp: 2500, theme: draft.theme });
+  const [brief, setBrief] = useState("");
   const [keepDesign, setKeepDesign] = useState(!!draft.design);
   const [review, setReview] = useState<{
     offer: Proposal;
+    visuals?: Visuals;
     store: NonNullable<ReturnType<typeof previewOf>>;
     approved: boolean;
   }>();
@@ -61,10 +63,10 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
     setReview(undefined);
     setMessage("");
   };
-  const compute = (modelConcept?: unknown) => prepareStore({
-    products, shipping, phase, current: draft, country, preferences: prefs, modelConcept, keepDesign,
+  const compute = (modelConcept?: unknown, visuals?: Visuals) => prepareStore({
+    products, shipping, phase, current: draft, country, preferences: prefs, modelConcept, keepDesign, visuals,
   });
-  const show = (offer: Proposal) => {
+  const show = (offer: Proposal, visuals?: Visuals) => {
     if (!offer.lines.length) {
       setMessage(offer.excluded[0]?.reason || "No eligible products match these settings. Check My Products and the category.");
       return;
@@ -73,7 +75,7 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
     if (!store) throw Error("Check the approved photos, store details and prices before reviewing.");
     setDetail(0);
     setPage(undefined);
-    setReview({ offer, store, approved: false });
+    setReview({ offer, store, visuals, approved: false });
   };
   const prepare = async (withGPT: boolean) => {
     if (!canEdit || phase !== "ready" || busy) return;
@@ -84,8 +86,9 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
       const plan = compute();
       if (!plan.lines.length || !withGPT) return show(plan);
       const { name, focus, theme } = validatePreferences(prefs, products);
+      const style = !previewOnly && !(keepDesign && draft.design) && brief.trim() ? visualBrief(brief) : undefined;
       setGenerating(true);
-      const result = await generateStoreConcept({name, focus, country, theme}).catch(() => null);
+      const result = await generateStoreConcept({name, focus, country, theme, ...(style && {brief: style})}).catch(() => null);
       if (generation.current !== request) {
         setMessage("The selection or brief changed. Prepare a new proposal.");
         return;
@@ -94,7 +97,8 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
         setMessage(result?.message || "GPT is unavailable. Try the guided option.");
         return;
       }
-      show(compute(result.concept));
+      if (!!style !== !!result.visuals) throw Error("Incomplete design. Try again or use the guided option.");
+      show(compute(result.concept, result.visuals), result.visuals);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not prepare your store.");
     } finally {
@@ -116,7 +120,7 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
             const seen = products.find(p => p.id === ids[i]);
             return !seen || !item || item.id !== ids[i] ||
               Object.entries(seen).some(([k,v]) => item[k as keyof StoreProduct] !== v);
-          }) || !canApply(proposal, compute(proposal.source === "model-assisted" ? proposal.concept : undefined))) {
+          }) || !canApply(proposal, compute(proposal.source === "model-assisted" ? proposal.concept : undefined, review.visuals))) {
         throw Error();
       }
       started = true;
@@ -138,7 +142,7 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
     <p className="mb-4 text-sm text-slate-600">Build from the dropshipping items you selected in My Products. Prices include verified delivery to {countryLabel}. Review the proposed store before saving.</p>
     <fieldset disabled={applying} className="grid min-w-0 gap-4 @min-[760px]/workspace:grid-cols-2">
       <label className="text-sm font-semibold">Your brand name
-        <input className={input} value={prefs.name} maxLength={60} placeholder="Or leave blank for a suggestion" onChange={e=>edit({name:e.target.value})}/>
+        <input id="agent-brand" className={input} value={prefs.name} maxLength={60} placeholder="Or leave blank for a suggestion" onChange={e=>edit({name:e.target.value})}/>
       </label>
       <label className="text-sm font-semibold">Product category
         <select className={input} value={prefs.focus} onChange={e=>edit({focus:e.target.value})}><option value="">All available categories</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select>
@@ -157,6 +161,13 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
         }}>
           {draft.design && <option value="keep">Keep my current design</option>}{styles.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select>
       </label>
+      {!previewOnly && !(keepDesign && draft.design) && <label className="text-sm font-semibold">
+        Design brief for GPT (optional)
+        <input className={input} aria-describedby="brief-help" maxLength={240} value={brief}
+          placeholder="Ivory background, deep teal, airy layout"
+          onChange={e => { setBrief(e.target.value); edit({}); }} />
+        <span id="brief-help" className="mt-1 block text-xs font-normal text-slate-600">Describe colours, type or layout. Leave out private details. Guided uses the visual style only.</span>
+      </label>}
       <div className="flex flex-wrap gap-2 self-end"><button type="button" className={primary} disabled={generating || applying || !canEdit || phase!=="ready"} onClick={() => void prepare(true)}>{generating?"Generating…":"Generate with GPT"}</button><button type="button" className={secondary} disabled={generating||applying||!canEdit||phase!=="ready"} onClick={() => void prepare(false)}>Guided option</button></div>
     </fieldset>
     {generating && <p role="status" className="mt-3 text-sm">Preparing your private concept. Editing this brief will cancel the result.</p>}
@@ -173,6 +184,12 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
             setPage(undefined); setDetail(0); viewport.current?.scrollTo(0, 0);
           }}>Store home</button>
         </header>
+        {review.visuals && <div className={css.palette}>
+          <span style={{background:review.store.design.paper}} />{review.store.design.paper}
+          <span style={{background:review.store.design.accent}} />{review.store.design.accent}
+          <strong>{review.store.design.font} · {review.store.design.frame} · {review.store.design.columns} columns</strong>
+          {review.visuals.accent !== review.store.design.accent && <small>Accent adjusted for contrast</small>}
+        </div>}
         <div className={css.viewport} ref={viewport} tabIndex={0} role="region" aria-label="Explore proposed store">
           <StoreCanvas store={review.store} privateContacts detail={detail} page={page}
             onView={index => { setPage(undefined); setDetail(index); viewport.current?.scrollTo(0, 0); }}

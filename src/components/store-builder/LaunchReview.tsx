@@ -56,7 +56,7 @@ export function LaunchReview({
   };
   const changes = result?.ok ? result.rows.filter((r) => r.changed) : [];
   return (
-    <section className={css.panel} aria-label="Pre-publish checks">
+    <section id="setup-review" tabIndex={-1} className={css.panel} aria-label="Pre-publish checks">
       <div className={css.bar}>
         <h3>Before you publish</h3>
         <span>

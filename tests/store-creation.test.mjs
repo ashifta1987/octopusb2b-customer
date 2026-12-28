@@ -81,10 +81,9 @@ function run(check, options = {}) {
   };
   return mount(props, async ui => {
     const approve = async () => ui.click(ui.nodes("input").find(n => n.type === "checkbox"));
-    const rename = async () => {
-      const field = ui.nodes("input")[0];
+    const rename = async (field = ui.nodes("input")[0], value = "New shop") => {
       await ui.act(async () => {
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, "New shop");
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, value);
         field.dispatch("input", { inputType: "insertText" });
       });
     };
@@ -202,3 +201,60 @@ test("a stock reply arriving after an account loses edit permission cannot save"
     assert.equal(saves.length, 0);
   }, { verify: () => check.promise });
 });
+
+const visuals = {
+  preset: "harbour", paper: "#FAF8F0", accent: "#0B5255", font: "serif", frame: "pill", columns: 2,
+};
+test("a brief only controls visual fields and preserves merchant settings", () => {
+  const current = {...draft, design: {...design.defaults(design.themes[1]), mark:"TD", showHero:false, intro:"My story"}};
+  const proposal = agent.prepareStore({...input, current, visuals});
+  assert.deepEqual(proposal.draft.design, {...current.design, ...visuals});
+  assert.deepEqual(proposal.draft.prices, agent.prepareStore(input).draft.prices);
+  assert.deepEqual(agent.prepareStore({...input, current, visuals, keepDesign:true}).draft.design, current.design);
+  assert.equal(agent.canApply(proposal, agent.prepareStore({...input, current, visuals:{...visuals,columns:4}})), false);
+});
+test("invalid, missing and non-design fields are rejected", () => {
+  for (const patch of [{preset:"unknown"},{paper:"red"},{accent:null},{font:"custom"},{columns:1},{frame:""},{checkout:true},{mark:"TD"},{prices:{}}])
+    assert.throws(() => agent.generatedLook({...visuals,...patch}));
+  for (const brief of ["AB", "x".repeat(241), "shop@example.test", "https://example.test", "+1 123 456 7890"])
+    assert.throws(() => agent.visualBrief(brief));
+});
+test("low-contrast accents are corrected before preview on light and dark paper", () => {
+  for (const paper of ["#eeeeee","#111111"]) {
+    const result = agent.generatedLook({...visuals, paper, accent:paper});
+    assert.ok(design.contrast(paper, result.accent) >= 4.5);
+    assert.equal(result.paper, paper);
+  }
+});
+test("the approved custom look is the one saved with no second GPT request", () => run(
+  async ({click, rename, nodes, requests, approve, saves, button}) => {
+    const field = nodes("input").find(n => n.placeholder?.includes("Ivory")) || nodes("input").at(-1);
+    await rename(field, "Soft teal and ivory");
+    await click("Generate with GPT");
+    assert.deepEqual(requests,[{name:"",focus:"",country:"AE",theme:"sea",brief:"Soft teal and ivory"}]);
+    assert.equal(button(save).disabled, true);
+    await approve();
+    await click(save);
+    assert.equal(requests.length, 1);
+    assert.deepEqual(saves[0].design, agent.generatedLook(visuals));
+  }, {generate: async () => ({ok:true,concept,visuals})},
+));
+test("changing the visual brief clears approval and rejects an incomplete response", () => run(
+  async ({click, rename, nodes, requests, approve, button, saves}) => {
+    const field = nodes("input").at(-1);
+    await click("Generate with GPT");
+    await approve();
+    await rename(field, "Call me at 12345678");
+    assert.ok(!button(save));
+    await click("Generate with GPT");
+    assert.equal(requests.length, 1);
+    await rename(field, "Quiet, coastal");
+    await click("Generate with GPT");
+    assert.equal(requests.length, 2);
+    assert.ok(!button(save));
+    await click("Guided option");
+    assert.equal(requests.length, 2);
+    assert.equal(button(save).disabled, true);
+    assert.equal(saves.length, 0);
+  },
+));
