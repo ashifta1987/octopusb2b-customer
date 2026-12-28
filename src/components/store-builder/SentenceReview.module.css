@@ -1,0 +1,124 @@
+.review {
+  display: grid;
+  gap: 12px;
+  margin-block: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.review .caution {
+  padding: 12px;
+  border: 1px solid #dfbf81;
+  border-radius: 10px;
+  background: #fffaf0;
+}
+.review .caution h4 {
+  color: #703e00;
+}
+.review mark {
+  color: #572e00;
+  background: #ffe5ae;
+}
+.review .row {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.review .row button {
+  justify-self: start;
+}
+.review .row p,
+.review .note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.review .note {
+  font-size: 0.875rem;
+}
+.review label.required {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #d1dfec;
+  cursor: pointer;
+}
+.required input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #174571;
+}
+.required span {
+  white-space: pre-wrap;
+}
+.review .caution button {
+  margin-block: 10px;
+}
+
+.review .placement {
+  background: #f4f8fe;
+  border: 1px solid #c6d8ec;
+  border-radius: 12px;
+  padding: 12px;
+}
+.review .preview {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  margin-block: 10px;
+}
+.review .preview mark {
+  background: #cef1e3;
+  color: #074b39;
+  box-decoration-break: clone;
+}
+.review .preview mark[data-current="true"] {
+  outline: 2px solid #096247;
+  text-decoration: underline;
+}
+.review .jump {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.review .restore {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #d6dfe7;
+  border-radius: 10px;
+  background: white;
+}
+.review .restore h4 {
+  color: #143e67;
+}
+.review .restore .jump button {
+  flex: 1 1 110px;
+  margin-block: 0;
+}
+.review .restore button[aria-pressed="true"] {
+  background: #143e67;
+  color: white;
+  border-color: #143e67;
+}
+.review .restore button[aria-pressed="true"]:hover:not(:disabled) {
+  background: #0f3255;
+}
+.review .restore ins {
+  background: #d1f2e4;
+  color: #074b39;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.review .lengthWarning {
+  margin: 8px 0;
+  border-inline-start: 3px solid #b77829;
+  padding-inline-start: 10px;
+  color: #693907;
+  font-size: 0.925rem;
+  line-height: 1.5;
+}
