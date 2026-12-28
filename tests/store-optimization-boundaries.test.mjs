@@ -6159,3 +6159,68 @@ check(
     });
   },
 );
+
+// M33: some input methods send a value without reporting an inputType.
+// Offer neutral, one-step undo without guessing what was on the clipboard.
+for (const tactic of generatedTactics) {
+  check("Unclassified input is reversible without reapproving " + tactic, async (s) => {
+    installGenerators(s, tactic);
+    const save = tactic === "social" ? "Save caption" : "Save to draft";
+    await mountReview(s.target, async (ui) => {
+      await ui.click("Preview change");
+      const original = "Brush with a blue handle.";
+      await ui.input(original);
+      await ui.click(clientConsent(ui));
+      assert.equal(ui.button(save).disabled, false);
+      await ui.input("Replacement wording.", "");
+      assert.equal(ui.button("Undo paste"), undefined);
+      assert.equal(clientConsent(ui).checked, false);
+      await ui.click("Undo edit");
+      assert.equal(ui.editor().value, original);
+      assert.equal(ui.button(save).disabled, true);
+      assert.equal(ui.button("Undo edit"), undefined);
+      assert.deepEqual(s.writes, []);
+    });
+  });
+}
+check("Unclassified edits keep only one step and reject stale controls", async (s) => {
+  const { view } = await withRequiredDetail(s);
+  const editor = view().editor;
+  editor.onChange({ target: { value: "Local replacement." }, nativeEvent: { type: "input" } });
+  const old = view().button("Undo edit");
+  assert.ok(old);
+  inputPaste(view, "Latest wording.", "");
+  old.onClick();
+  assert.equal(view().editor.value, "Latest wording.");
+  view().button("Undo edit").onClick();
+  assert.equal(view().editor.value, "Local replacement.");
+  assert.equal(view().button("Undo edit"), undefined);
+  assert.deepEqual(s.writes, []);
+});
+check("An unclassified edit cannot cross merchant scope", async (s) => {
+  const { view } = await withRequiredDetail(s);
+  inputPaste(view, "Current account only.", "");
+  const old = view().button("Undo edit");
+  view().context.scope = "merchant:other";
+  old.onClick();
+  assert.equal(view().button("Undo edit"), undefined);
+  assert.equal(view().editor.value, "Current account only.");
+  assert.deepEqual(s.writes, []);
+});
+check("Composition, typing, drop and browser undo are not unclassified edits", async (s) => {
+  const { view } = await withRequiredDetail(s);
+  for (const type of ["insertText", "insertCompositionText", "insertFromDrop", "historyUndo"]) {
+    inputPaste(view, type, type);
+    assert.equal(view().button("Undo edit"), undefined);
+    assert.equal(view().button("Undo paste"), undefined);
+  }
+  view().editor.onChange({
+    target: { value: "Composition" },
+    nativeEvent: { type: "input", isComposing: true },
+  });
+  assert.equal(view().button("Undo edit"), undefined);
+  inputPaste(view, "Quotation.", "insertFromPasteAsQuotation");
+  view().button("Undo paste").onClick();
+  assert.equal(view().editor.value, "Composition");
+  assert.deepEqual(s.writes, []);
+});

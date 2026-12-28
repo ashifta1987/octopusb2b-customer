@@ -197,8 +197,7 @@ export function rememberWording(pending: PendingAlternative, source: string) {
 }
 
 export type WordingHistory = ReturnType<typeof rememberWording> & {
-  cleared?: true;
-  pasted?: true;
+  inputKind?: "clear" | "paste" | "edit";
 };
 
 // Recover the previously selected indices, including the exact occurrence
@@ -239,17 +238,18 @@ export function wordingStep(
     history.channel !== snapshot.posts[slot]?.channel
   )
     return;
-  // A local paste or deletion is reversible only while the current value
+  // A local input is reversible only while the current value
   // exactly matches that input event, even if just the spacing changed.
-  if (history.cleared || history.pasted) {
+  if (history.inputKind) {
     if (
       !sameEditor(history, context, snapshot, slot) ||
       text !== history.suggestion ||
       text === history.original ||
       text.length > localTextLimit ||
       history.original.length > localTextLimit ||
-      (history.cleared && (text !== "" || !history.original.trim())) ||
-      (history.pasted && text === "")
+      (history.inputKind === "clear"
+        ? text !== "" || !history.original.trim()
+        : text === "")
     )
       return;
     return {

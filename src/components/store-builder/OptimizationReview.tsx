@@ -68,6 +68,28 @@ type EditorHistory = WordingHistory & {
   restoredAt?: RestorePosition;
   fullSuggestion?: { text: string; omitted: string };
 };
+// A missing inputType is ambiguous. Recover the previous value without
+// inferring a paste from its size or inspecting clipboard contents.
+function recoveryKind(
+  event: InputEvent | undefined,
+  before: string,
+  after: string,
+): WordingHistory["inputKind"] {
+  if (before === after || event?.isComposing) return;
+  if (!after) return before.trim() ? "clear" : undefined;
+  if (
+    event?.inputType === "insertFromPaste" ||
+    event?.inputType === "insertFromPasteAsQuotation"
+  ) return "paste";
+  if (event && !event.inputType) return "edit";
+}
+
+const undoLabels = {
+  clear: "Undo clear",
+  paste: "Undo paste",
+  edit: "Undo edit",
+};
+
 const merchantSource = "Your edit";
 const fields = {
   order: "Homepage section order",
@@ -660,7 +682,7 @@ function Review({
     !locked &&
     !pending &&
     !next &&
-    (!step || history?.pasted) &&
+    (!step || history?.inputKind === "paste" || history?.inputKind === "edit") &&
     source === merchantSource &&
     tactic !== "order" &&
     isCurrentReview(ctx, s);
@@ -779,7 +801,7 @@ function Review({
       setError("This suggestion no longer matches the review.");
       return;
     }
-    if (history.cleared || history.pasted) {
+    if (history.inputKind) {
       // Resume one prior comparison if it is still valid in this exact
       // review. Never retain a stack of prior inputs or past approvals.
       const prior = history.beforeInput;
@@ -1158,18 +1180,15 @@ function Review({
                       if (history) activeRestore.current.canRequire = false;
                       activeChoice.current = undefined;
                       setPending(undefined);
-                      // Trust the browser's input classification only. Never
-                      // read clipboard contents or infer a paste from length.
                       const value = e.target.value;
-                      const emptied = value === "" && text.trim() !== "";
-                      const pasted =
-                        value !== "" &&
-                        value !== text &&
-                        (e.nativeEvent as InputEvent | undefined)?.inputType ===
-                          "insertFromPaste";
+                      const inputKind = recoveryKind(
+                        e.nativeEvent as InputEvent,
+                        text,
+                        value,
+                      );
                       setHistory(
-                        (emptied || pasted) &&
-                          text.length <= localTextLimit &&
+                        inputKind &&
+                        text.length <= localTextLimit &&
                           isCurrentReview(ctx, s)
                           ? {
                               ...rememberWording(
@@ -1181,14 +1200,9 @@ function Review({
                                 },
                                 source,
                               ),
-                              ...(pasted
-                                ? { pasted: true as const }
-                                : { cleared: true as const }),
+                              inputKind,
                               beforeInput:
-                                step &&
-                                history &&
-                                !history.cleared &&
-                                !history.pasted
+                                step && history && !history.inputKind
                                   ? history
                                   : undefined,
                             }
@@ -1202,15 +1216,13 @@ function Review({
                     }}
                   />
                 </label>
-                {step && !choosing && (history?.cleared || history?.pasted) && (
+                {step && !choosing && history?.inputKind && (
                   <div className={css.tools}>
                     <button type="button" onClick={changeWording}>
-                      {history.pasted ? "Undo paste" : "Undo clear"}
+                      {undoLabels[history.inputKind]}
                     </button>
                     <span role="status">
-                      {history.pasted
-                        ? "Text pasted. Undo before editing to restore the previous wording."
-                        : "Text cleared. Undo before typing to recover the previous wording."}
+                      Undo before editing again to restore your previous wording.
                     </span>
                   </div>
                 )}
@@ -1454,8 +1466,7 @@ function Review({
                   </section>
                 )}
                 {step &&
-                  !history?.cleared &&
-                  !history?.pasted &&
+                  !history?.inputKind &&
                   !choosing &&
                   !(history?.restoredAt && step.action === "redo") && (
                     <div className={css.tools}>
@@ -1524,7 +1535,7 @@ function Review({
             )}
             {!next &&
               !pending &&
-              !(step && history?.cleared) &&
+              !(step && history?.inputKind === "clear") &&
               !singleLinePreview &&
               !overLimit && (
                 <p role="status">

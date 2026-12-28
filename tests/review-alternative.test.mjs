@@ -441,7 +441,7 @@ test("An empty accepted suggestion without a clear marker is never an undo actio
   pending.suggestion = "";
   const empty = rememberWording(pending, "Your edit");
   assert.equal(wordingStep(empty, context, snapshot, 0, ""), undefined);
-  const cleared = { ...empty, cleared: true };
+  const cleared = { ...empty, inputKind: "clear" };
   assert.deepEqual(wordingStep(cleared, context, snapshot, 0, ""), {
     action: "undo",
     text: pending.original,
@@ -470,7 +470,7 @@ test("A clear action cannot migrate to another selection, price or same-version 
   const { pending, context, snapshot } = fixture();
   const history = {
     ...rememberWording({ ...pending, suggestion: "" }, "Your edit"),
-    cleared: true,
+    inputKind: "clear",
   };
   assert.equal(
     wordingStep(history, context, structuredClone(snapshot), 0, ""),
@@ -485,7 +485,7 @@ test("A clear action cannot migrate to another selection, price or same-version 
 
 test("A paste undo requires the exact snapshot, value, selected product and price", () => {
   const { context, snapshot, pending } = fixture();
-  const history = { ...rememberWording(pending, "Your edit"), pasted: true };
+  const history = { ...rememberWording(pending, "Your edit"), inputKind: "paste" };
   const step = (s = snapshot, value = history.suggestion) =>
     wordingStep(history, context, s, 0, value);
   assert.equal(step().text, pending.original);
@@ -499,7 +499,7 @@ test("A paste undo requires the exact snapshot, value, selected product and pric
 });
 test("Paste undo stays bounded and cannot act on another calendar date or homepage slot", () => {
   const { context, snapshot, pending } = fixture("social", 1);
-  const history = { ...rememberWording(pending, "Your edit"), pasted: true };
+  const history = { ...rememberWording(pending, "Your edit"), inputKind: "paste" };
   const step = (value, slot = 1) =>
     wordingStep(
       { ...history, suggestion: value },
