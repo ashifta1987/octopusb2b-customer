@@ -35,7 +35,8 @@ const googleButton =
 export function SignInForm({entry, googleOnly=false, resume=null}: {entry: ReturnType<typeof entryContext>; googleOnly?: boolean; resume?: string | null}) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"google" | "email" | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState<"google" | "email" | "code" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [redirectTo, setRedirectTo] = useState<string | undefined>();
 
@@ -114,6 +115,28 @@ export function SignInForm({entry, googleOnly=false, resume=null}: {entry: Retur
     }
   }
 
+  /* The link only works in the browser that asked for it. The code works anywhere, so someone who reads
+     email on a phone can finish signing in here. The callback then runs the usual account and MFA checks. */
+  async function verifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sentTo || !redirectTo) return;
+    setBusy("code");
+    setError(null);
+    try {
+      const { error } = await createClient().auth.verifyOtp({ email: sentTo, token: code.trim(), type: "email" });
+      if (!error) {
+        const url = new URL(redirectTo);
+        url.searchParams.set("verified", "1");
+        window.location.assign(url.href);
+        return;
+      }
+      setError("That code is wrong or has expired. Use the code from the newest email, or request another.");
+    } catch {
+      setError("Could not check the code. Check your connection and try again.");
+    }
+    setBusy(null);
+  }
+
   return (
     <section aria-labelledby="sign-in-title" data-service={entry?.kind} className="entry-panel">
       <div className="entry-brand">
@@ -170,9 +193,35 @@ export function SignInForm({entry, googleOnly=false, resume=null}: {entry: Retur
               <span className="font-semibold break-all">{sentTo}</span>. Open the newest link in this browser
               on this device.
             </div>
+            <form onSubmit={verifyCode} aria-busy={busy === "code"} className="mt-4">
+              <label htmlFor="email-code" className="mb-1.5 block text-[14px] font-semibold text-heading">
+                Reading email on another device?
+              </label>
+              <p id="email-code-help" className="mb-2 text-[13px] leading-5 text-slate-600">If the email shows a code, enter it here instead of opening the link.</p>
+              <input
+                id="email-code"
+                aria-describedby="email-code-help"
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6,10}"
+                title="The code is 6 to 10 digits"
+                maxLength={10}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                className="w-full rounded-control border border-[#CBD2DC] px-3 min-h-12 py-2.5 text-base tracking-[.2em] focus:border-primary"
+              />
+              <button
+                type="submit"
+                disabled={busy !== null}
+                className="mt-3 flex w-full items-center justify-center min-h-12! rounded-full bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {busy === "code" ? "Checking…" : "Sign in with code"}
+              </button>
+            </form>
             <button
               type="button"
-              onClick={() => setSentTo(null)}
+              onClick={() => { setSentTo(null); setCode(""); setError(null); }}
               className="mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary hover:text-primary-hover"
             >
               Use a different address
