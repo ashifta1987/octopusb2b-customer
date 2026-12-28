@@ -136,6 +136,11 @@ export const ORDER_TABS = [
   { key: "disputed", label: "Disputed" },
 ] as const;
 
+/** Once goods have arrived or the order has ended, claims and support apply instead of cancellation. */
+export function canRequestCancellation(s: string) {
+  return !["delivered", "closed", "cancelled"].includes(s);
+}
+
 export function orderStatus(s: string) {
   const group = ORDER_GROUP[s] ?? "in_production";
   const tone =

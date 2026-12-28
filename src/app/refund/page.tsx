@@ -14,7 +14,7 @@ export default async function RefundPage() {
   return (
     <Shell>
       <PageHead title="Request a refund" actions={<ButtonLink href="/wallet">Wallet</ButtonLink>} />
-      <Intro>Refunds go to your Octopus wallet with a credit note for the original invoice. Use the balance on your next order or withdraw it to the original account.</Intro>
+      <Intro>Refunds go to your Octopus wallet with a credit note for the original invoice. You can ask us to return unused credit to the original account.</Intro>
       {!user ? (
         <SignInState what="a refund" />
       ) : orgIds.length === 0 ? (
