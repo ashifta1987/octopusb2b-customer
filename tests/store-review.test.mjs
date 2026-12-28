@@ -5,6 +5,7 @@ import {
   candidate,
   compareStore,
   launchChecks,
+  setupGuide,
 } from "../src/lib/store-review.ts";
 import { readDraft } from "../src/lib/store-builder.ts";
 import { freshContent } from "../src/lib/studio-content.ts";
@@ -356,4 +357,20 @@ test("conversation rechecks saved order, edit rights, costs, stock and My Produc
   globalThis.reviewRows[0].status.eligible = true;
   globalThis.reviewFixture.my_products = [];
   assert.equal(await checkStoreConversation(draft, [id]), null);
+});
+
+test("setup follows missing details and only offers review when all checks pass", () => {
+  const ok = {live:[product],low:[],held:[]};
+  const target = (patch, review = ok, phase = "ready", unavailable = false) =>
+    setupGuide({...draft,...patch},review,phase,unavailable).target;
+  assert.equal(target({country:""}), "setup-destination");
+  assert.equal(target({productIds:[]}), "agent-brand");
+  assert.equal(target({}, ok, "loading", true), "setup-destination");
+  assert.equal(target({}, ok, "ready", true), "agent-brand");
+  assert.equal(target({prices:{}}, {live:[],low:[product],held:[{id}]}), "setup-prices");
+  assert.equal(target({name:""}), "setup-name");
+  assert.equal(target({email:"invalid",returns:""}), "setup-support");
+  assert.equal(target({returns:""}), "setup-returns");
+  assert.equal(target({}), "setup-review");
+  assert.equal(setupGuide(draft,ok,"ready",false).ready,4);
 });

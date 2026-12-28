@@ -1,0 +1,51 @@
+.panel,
+.move {
+  padding: 0 14px;
+  border: 1px solid #cfdeea;
+  border-radius: 12px;
+  background: #f8fbfe;
+  overflow-wrap: anywhere;
+}
+p.move {
+  padding-block: 12px;
+}
+.panel summary {
+  cursor: pointer;
+  color: #143e67;
+  padding: 12px 0;
+  font-weight: 650;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+.panel ins {
+  background: #d9f5eb;
+  color: #075342;
+  text-decoration: underline;
+}
+.panel del {
+  background: #ffe6e1;
+  color: #862e21;
+  text-decoration: line-through;
+}
+.panel ins,
+.panel del {
+  padding-inline: 0.12em;
+  border-radius: 3px;
+}
+.text {
+  padding-block: 10px 14px;
+  white-space: pre-wrap;
+  line-height: 1.9;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

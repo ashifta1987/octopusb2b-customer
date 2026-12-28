@@ -30,11 +30,13 @@ export function LaunchReview({
   review,
   phase,
   enabled,
+  onReview,
 }: {
   draft: Draft;
   review: Review;
   phase: string;
   enabled: boolean;
+  onReview?: (revision: number | null) => void;
 }) {
   const checks = launchChecks(draft, review, phase);
   const pending = checks.filter((x) => !x.ok);
@@ -45,6 +47,7 @@ export function LaunchReview({
   const generation = useRef(0);
   const open = async () => {
     const ticket = ++generation.current;
+    onReview?.(null);
     setResult(undefined);
     setAll(false);
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -52,11 +55,14 @@ export function LaunchReview({
       ok: false as const,
       message: "Unable to check this draft. Please retry.",
     }));
-    if (ticket === generation.current) setResult(response);
+    if (ticket === generation.current) {
+      setResult(response);
+      onReview?.(response.ok ? response.revision : null);
+    }
   };
   const changes = result?.ok ? result.rows.filter((r) => r.changed) : [];
   return (
-    <section className={css.panel} aria-label="Pre-publish checks">
+    <section id="setup-review" tabIndex={-1} className={css.panel} aria-label="Pre-publish checks">
       <div className={css.bar}>
         <h3>Before you publish</h3>
         <span>

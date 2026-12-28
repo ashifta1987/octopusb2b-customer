@@ -1,0 +1,102 @@
+.review {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.preview, .summary {
+  border-radius: 14px;
+  border: 1px solid #d7e1ef;
+  min-width: 0;
+  overflow: hidden;
+}
+.preview > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #f1f5fc;
+  padding: 10px 14px;
+}
+.preview > header span, .summary li span:last-child {
+  display: block;
+  color: #485b76;
+  font-size: 13px;
+}
+.preview > header button {
+  min-height: 44px;
+  font-weight: 600;
+  color: #215699;
+  text-decoration: underline;
+}
+.preview > header button:disabled { display: none; }
+.viewport {
+  max-height: min(65dvh, 680px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.viewport:focus-visible { outline: 3px solid #295bb4; outline-offset: -3px; }
+.summary {
+  display: grid;
+  gap: 12px;
+  padding: clamp(12px, 2cqw, 22px);
+}
+.summary h3 { font-size: 18px; font-weight: 700; }
+.summary ul { max-height: 18rem; overflow: auto; }
+.summary li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 12px;
+  border-top: 1px solid #dde5f0;
+  padding: 12px 0;
+}
+.summary li div { text-align: right; font-variant-numeric: tabular-nums; }
+.summary li strong, .summary del { display: block; }
+.summary del { color: #54647c; }
+.summary label { display: flex; align-items: start; gap: 10px; font-weight: 600; padding-block: 6px; }
+.summary input { flex: none; width: 20px; height: 20px; accent-color: #183769; }
+.removed { background: #fff5e6; color: #753708; border-radius: 10px; padding: 12px; }
+.removed p { margin-top: 6px; }
+@container workspace (min-width: 940px) {
+  .review { grid-template-columns: minmax(0,1.8fr) minmax(290px,1fr); }
+}
+
+.palette {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #364964;
+  background: white;
+  border-block: 1px solid #d7e1ef;
+}
+.palette span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgb(15 23 42 / 24%);
+}
+.palette strong { margin-inline-start: auto; text-transform: capitalize; }
+.palette small { width: 100%; font-size: 12px; }
+
+.score {
+  background: #f2f7ff;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: #324961;
+  font-size: 13px;
+}
+.score summary {
+  cursor: pointer;
+  padding-block: 13px;
+  color: #174799;
+  font-weight: 700;
+}
+.summary .score p { margin-bottom: 10px; }

@@ -90,6 +90,7 @@
 .work {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
 }
 .top {
@@ -108,6 +109,7 @@
   display: grid;
   min-height: 0;
   grid-template-columns: clamp(320px, 29vw, 410px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 .sidebar,
 .preview {
@@ -146,8 +148,21 @@
   border: 1px solid transparent;
   padding-inline: 8px;
 }
-.tabs button {
-  flex: 1;
+.toolPicker {
+  display: none;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: none;
+}
+.studio .tabs button {
+  min-width: 0;
+  padding: 6px 2px;
+  font-size: 13px;
+}
+.tabs button:last-child {
+  grid-column: 1 / -1;
 }
 .tabs button[aria-pressed="true"],
 .bar > button[aria-pressed="true"] {
@@ -372,15 +387,15 @@
   .bar > button:last-child {
     display: none;
   }
-  .top button,
-  .top button.primary {
-    padding: 7px;
+  .studio .top button,
+  .studio .top button.primary {
+    padding: 6px clamp(4px, 1.8vw, 12px);
     font-size: 13px;
-    min-height: 40px;
+    min-height: 44px;
   }
   .workspace {
     grid-template-columns: 100%;
-    grid-template-rows: 46% 54%;
+    grid-template-rows: min(38%, 320px) minmax(0, 1fr);
   }
   .preview {
     grid-row: 1;
@@ -389,13 +404,11 @@
     grid-row: 2;
     border: 0;
   }
-  .tabs,
   .bar {
     margin: 4px 9px 0;
   }
-  .tabs button,
-  .bar > button {
-    min-height: 34px;
+  .studio .bar > button {
+    min-height: 44px;
     padding: 6px;
   }
   .viewport,
@@ -406,7 +419,7 @@
     padding: 2px 8px 6px;
     font-size: 11px;
   }
-  .sidebar :is(select, textarea, input:not([type="checkbox"])) {
+  .studio .sidebar :is(select, textarea, input:not([type="checkbox"])) {
     font-size: 16px;
   }
   .gallery {
@@ -414,9 +427,6 @@
   }
 }
 
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex-shrink:0}
-.studio .tabs button{min-width:0;padding-inline:2px;font-size:13px}
-@media(max-width:420px){.studio .tabs button{font-size:11px}}
 .featureItem,.palette,.promoSwitch{display:flex;align-items:center;gap:8px}
 .featureItem{border:1px solid #dce3eb;border-radius:12px;padding:9px;font-size:13px;color:#516687}
 .featureItem img{width:68px;height:58px;object-fit:contain}
@@ -425,7 +435,6 @@
 .palette i{width:18px;height:18px;border-radius:50%;border:1px solid #b7c6d8}
 .promoSwitch button{flex:1}
 .studio .promoSwitch button[aria-pressed=true]{background:#eaf1ff;color:#1648a7;border-color:#8babed}
-.tabs button{padding:6px 2px;min-height:36px}
 .artwork,.groupEdit,.snippet{border:1px solid #dae1eb;padding:12px;display:grid;gap:10px;border-radius:10px;overflow-wrap:anywhere;min-width:0;background:#f9fbfd}
 .artwork img{max-height:104px;max-width:100%;margin:8px auto;object-fit:contain}
 .artwork input[type=file]{font-size:12px!important;overflow:hidden}
@@ -444,7 +453,6 @@
 .section{overflow-wrap:anywhere}
 .snippet strong{color:#20499b;font-size:16px}
 .section .help{margin:0}
-@media(max-width:760px){.workspace{grid-template-rows:42% 58%}.tabs{margin-top:0}.tabs button{font-size:12px;min-height:34px}}
 
 .pageRow{display:grid;grid-template-columns:minmax(0,1fr) 40px 40px;gap:5px}
 .pageRow button{padding:6px!important;min-height:40px}
@@ -494,8 +502,85 @@
 .screen .browser[data-device="Desktop"]{min-width:1024px}
 .previewFrame{grid-template-columns:minmax(0,1fr)}
 
-.studio .tabs {grid-template-columns:repeat(5,minmax(0,1fr))}
-.studio .tabs button{font-size:12px;overflow-wrap:anywhere}
-@media(max-width:365px){.studio .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.studio .tabs button:last-child{grid-column:1/-1}}
-.studio .tabs button {min-height:32px;padding:4px 2px}
-@media(max-width:760px){.studio .workspace{grid-template-rows:49% 51%}.studio .tabs{margin-inline:8px}.studio .tabs button{min-height:30px}}
+.studio :is(button, select, input, textarea):focus-visible {
+  outline: 3px solid #2864c6;
+  outline-offset: 1px;
+}
+.confirmClose {
+  margin: auto;
+  width: min(390px, 94vw);
+  max-width: none;
+  border-radius: 16px;
+  color: #14243b;
+  padding: 20px;
+}
+.confirmClose::backdrop {
+  background: #08142999;
+}
+.confirmClose h2 {
+  font-size: 19px;
+  font-weight: 700;
+}
+.confirmClose p {
+  margin: 8px 0 18px;
+}
+.confirmClose > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio .confirmClose button {
+  flex: auto;
+  min-height: 44px;
+}
+.studio .confirmClose button:last-child {
+  color: #96281d;
+}
+@media (max-width: 760px), (max-height: 610px) {
+  .tabs {
+    display: none;
+  }
+  .toolPicker {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    background: #f1f5fb;
+    border-bottom: 1px solid #dce0e6;
+  }
+  .studio .toolPicker select {
+    font-size: 16px;
+    color: #174aab;
+    font-weight: 600;
+  }
+  .error {
+    margin: 4px 12px;
+    padding: 6px;
+    max-height: 18dvh;
+    overflow: auto;
+  }
+}
+@media (max-width: 760px) and (max-height: 540px) {
+  .workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .preview .viewport, .preview .status, .bar > button:not(.expand) {
+    display: none;
+  }
+  .bar {
+    margin: 3px 12px;
+  }
+  .bar::before {
+    content: "Checkout off";
+    color: #425269;
+  }
+}
+
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio .entry button { min-height: 44px; }

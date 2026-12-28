@@ -15,7 +15,10 @@ if (env || process.env.VERCEL || process.env.NODE_ENV === "development") {
 
 const nextConfig: NextConfig = {
   // The embedded Shopify page needs the same deployment target in the browser as on the server.
-  env: { NEXT_PUBLIC_PORTAL_ENV: env ?? "development" },
+  env: {
+    NEXT_PUBLIC_PORTAL_ENV: env ?? "development",
+    STORE_CATALOGUE_ONLY: process.env.STORE_DOMAIN_ROUTES === undefined ? "off" : "on",
+  },
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
   poweredByHeader:false,
   async rewrites(){return [{source:"/sourcing/:path*",destination:"/products/:path*"},{source:"/dropshipping/:path*",destination:"/dropship-catalogue/:path*"},{source:"/favicon.ico",destination:"/icon.svg"}]},
@@ -37,6 +40,8 @@ const nextConfig: NextConfig = {
     }];
   },
   async redirects() {
+    // Portal redirects run before the domain allowlist in the request proxy.
+    if (process.env.STORE_DOMAIN_ROUTES !== undefined) return [];
     return [
       { source: "/", destination: "/octo", permanent: false },
       { source: "/catalogue", destination: "/sourcing", permanent: false },

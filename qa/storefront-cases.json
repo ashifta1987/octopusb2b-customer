@@ -1,0 +1,7 @@
+[
+  {"path":"/s/aaaaaaaa-1111-4000-8000-111111111111","text":["Cove","Soap tray","$25.99","Cable","$14.99","Currently unavailable","Online checkout is not enabled","Returns policy"],"enquire":false},
+  {"path":"/s/aaaaaaaa-1111-4000-8000-111111111111/p/1","text":["Soap tray","$25.99","United Kingdom only","Checkout is off"],"enquire":true},
+  {"path":"/s/aaaaaaaa-1111-4000-8000-111111111111/p/2","text":["Cable","$14.99","Currently unavailable","Checkout is off"],"enquire":false},
+  {"path":"/s/aaaaaaaa-1111-4000-8000-111111111111/p/3","text":["404","This page could not be found"],"enquire":false},
+  {"path":"/s/bbbbbbbb-1111-4000-8000-111111111111","text":["404","This page could not be found"],"enquire":false}
+]

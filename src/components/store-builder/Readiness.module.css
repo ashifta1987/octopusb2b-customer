@@ -1,0 +1,37 @@
+.panel {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid #d4e0ee;
+  border-radius: 16px;
+  color: #162d4c;
+  background: #f8fbff;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.panel h3 { font-size: 17px; font-weight: 700; }
+.panel p { margin-top: 8px; color: #455b75; }
+.panel button, .panel select, .panel input {
+  min-height: 44px;
+  padding: 9px 13px;
+  border-radius: 9px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.panel button { background: #164ea3; color: white; cursor: pointer; }
+.panel button:hover { background: #113b78; }
+.panel button:disabled { opacity: .6; cursor: wait; }
+.panel summary { cursor: pointer; font-weight: 700; min-height: 44px; padding-block: 11px; }
+.panel label { display: block; margin-block: 12px; font-weight: 600; }
+.panel select, .panel input {
+  display: block; width: min(100%, 38rem); margin-top: 5px;
+  background: white; border: 1px solid #adbed6; font-size: 16px; font-weight: 400;
+}
+.lines { list-style: none; margin-block: 12px; padding: 0; }
+.lines li { display: grid; gap: 4px; padding-block: 10px; border-top: 1px solid #d4e0ee; }
+.panel .warn { color: #92400e; font-weight: 600; }
+.panel .pass { color: #08604c; font-weight: 600; }
+.trial { border-top: 1px solid #d4e0ee; }
+.receipt { margin-top: 12px; border-radius: 10px; background: #e8effc; padding: 14px; }
+.receipt ol { padding-inline-start: 20px; list-style: decimal; }
+.receipt li { margin-top: 6px; }

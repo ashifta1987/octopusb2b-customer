@@ -135,6 +135,16 @@ export async function shopperProducts(
 
 /** Recheck against merchant-scoped offers, including the initial selection before a first draft exists. */
 export async function checkStoreConversation(input: Draft, ids: string[]) {
+  return checkSelection(input, ids, true);
+}
+
+// A creation proposal can replace the current selection, but only with fresh
+// eligible offers belonging to this merchant. Conversation scope stays fixed.
+export async function checkStoreProposal(input: Draft, ids: string[]) {
+  return checkSelection(input, ids, false);
+}
+
+async function checkSelection(input: Draft, ids: string[], fixed: boolean) {
   try {
     if (
       !Array.isArray(ids) ||
@@ -157,7 +167,7 @@ export async function checkStoreConversation(input: Draft, ids: string[]) {
       draft.country = input.country;
     if (
       draftKey(draft) !== draftKey(readDraft(input)) ||
-      (draft.productIds.length &&
+      (fixed && draft.productIds.length &&
         JSON.stringify(ids) !== JSON.stringify(draft.productIds))
     )
       return null;

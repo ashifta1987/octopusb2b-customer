@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { WebsitePages } from "./WebsitePages";
 import { readPages,type Slug } from "@/lib/store-pages";
 import { StoreSeo } from "./StoreSeo";
@@ -22,6 +22,7 @@ import {
 import type { HostedItem, HostedStore } from "@/lib/hosted-store";
 import type { Draft, StoreProduct } from "@/lib/store-builder";
 import { DesignAssistant } from "./DesignAssistant";
+import { designScore } from "@/lib/design-score";
 import type { Look } from "@/lib/design-proposal";
 import css from "./Studio.module.css";
 
@@ -52,6 +53,12 @@ const initial = (draft: Draft): Changes => ({
 
 export function Studio({ draft, products, canEdit, apply, previewReady }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const confirmClose = useRef<HTMLDialogElement>(null);
+  const storeName = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const scoreOpener = useRef<HTMLButtonElement>(null);
+  const fromScore = useRef(false);
+  const [baseline, setBaseline] = useState("");
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<History>({ now: initial(draft), past: [], future: [] });
   const [tab, setTab] = useState<(typeof controls)[number]>("Themes");
@@ -65,6 +72,27 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const { now, past, future } = history;
+  const unsaved = open && (!!pending || JSON.stringify(now) !== baseline);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+  useEffect(() => {
+    if (open && tab === "Customize" && error === "Enter your store name first.") {
+      storeName.current?.focus();
+    }
+  }, [open, tab, error]);
+  const close = () => {
+    if (busy) return;
+    if (unsaved) confirmClose.current?.showModal();
+    else dialog.current?.close();
+  };
+  const chooseTool = (label: (typeof controls)[number]) => {
+    setTab(label);
+    setError("");
+  };
   const active = pending ? { ...now, studio:pending.studio??now.studio, design: pending.look.design, headline: pending.look.headline } : now;
   const d = active.design,
     t = themes.find((t) => t.id === d.preset)!;
@@ -105,18 +133,25 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     setDetail(index);
     scroll.current?.scrollTo(0, 0);
   };
-  const start = () => {
+  const start = (tool: "Themes" | "Ask AI" = "Themes") => {
+    fromScore.current = tool === "Ask AI";
     setOpen(true);
-    setHistory({ now: initial(draft), past: [], future: [] });
+    const starting = initial(draft);
+    setBaseline(JSON.stringify(starting));
+    setHistory({ now: starting, past: [], future: [] });
     setSaved(false);
     setError("");
     setPending(null);
     setQuery("");
     setFilter("All");
-    setTab("Themes");
+    setTab(tool);
     view(0);
-    dialog.current?.showModal();
+    setMobile(false);
   };
+  // Wait until the controls are mounted so native focus lands inside the editor.
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+  }, [open]);
   const edit = (patch: Partial<Changes>) => {
     setPending(null);
     setError("");
@@ -128,6 +163,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     view(0);
   };
   const save = async () => {
+    if (!canEdit || busy || pending) return;
     if (!now.name.trim()) {
       setTab("Customize");
       setError("Enter your store name first.");
@@ -163,6 +199,12 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
       (filter === "All" || o.mood === filter) &&
       [o.name, o.mood, o.layout, o.font, o.art].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const savedLook = initial(draft);
+  const savedItems = items.map(p => ({
+    category: p.category,
+    description: savedLook.studio.copy[p.id] || products.find(x => x.id === p.id)?.description || "",
+  }));
+  const report = previewReady ? designScore(savedLook, savedItems) : null;
   const current = themes.find((x) => x.id === draft.design?.preset);
   return (
     <div className={css.studio}>
@@ -176,21 +218,47 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
               : "50 themes, AI logos, reusable brand kits, banners, marketing images, pages and design history."}
           </p>
         </div>
-        <button type="button" disabled={!canEdit || !items.length} className={css.primary} onClick={start}>
+        <div className={css.entry}>
+        {report && <button ref={scoreOpener} type="button" disabled={!canEdit} onClick={() => start("Ask AI")}>
+          Design score · {report.score}/100
+        </button>}
+        <button type="button" ref={opener} disabled={!canEdit || !items.length} className={css.primary} onClick={() => start()}>
           Open editor ↗
         </button>
+        </div>
       </div>
       <dialog
         ref={dialog}
         className={css.dialog}
         aria-label="Website editor"
         onCancel={(e) => {
-          if (busy) e.preventDefault();
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          close();
         }}
-        onClose={(event) => {if(event.target===event.currentTarget)setOpen(false)}}
+        onClose={(event) => {
+          if (event.target !== event.currentTarget) return;
+          setOpen(false);
+          (fromScore.current && scoreOpener.current || opener.current)?.focus();
+        }}
       >
         {open && (
           <div className={css.work}>
+            <dialog ref={confirmClose} className={css.confirmClose} aria-label="Discard unsaved edits?">
+              <h2>Discard unsaved edits?</h2>
+              <p>Keep editing to review your changes and save your draft.</p>
+              <div>
+                <button type="button" className={css.primary} onClick={() => confirmClose.current?.close()}>
+                  Keep editing
+                </button>
+                <button type="button" onClick={() => {
+                  confirmClose.current?.close();
+                  dialog.current?.close();
+                }}>
+                  Discard edits
+                </button>
+              </div>
+            </dialog>
             <header className={css.top}>
               <strong>Store studio</strong>
               <button
@@ -214,13 +282,13 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                 Redo
               </button>
               <div className={css.spacer} />
-              <button type="button" disabled={!!busy} onClick={() => dialog.current?.close()}>
+              <button type="button" disabled={!!busy} onClick={close}>
                 Close
               </button>
               <button
                 type="button"
                 className={css.primary}
-                disabled={!!busy || !!pending || !items.length}
+                disabled={!canEdit || !!busy || !!pending || !items.length}
                 onClick={save}
               >
                 {busy === "save" ? "Saving…" : "Save draft"}
@@ -228,17 +296,24 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
             </header>
             <div className={css.workspace}>
               <aside className={css.sidebar}>
-                <div className={css.tabs}>
+                <label className={css.toolPicker}>
+                  Editor tool
+                  <select
+                    value={tab}
+                    disabled={!!busy || !!pending}
+                    onChange={(e) => chooseTool(controls[e.currentTarget.selectedIndex])}
+                  >
+                    {controls.map((label) => <option key={label}>{label}</option>)}
+                  </select>
+                </label>
+                <div className={css.tabs} role="group" aria-label="Editor tools">
                   {controls.map((label) => (
                     <button
                       type="button"
                       aria-pressed={label === tab}
                       key={label}
                       disabled={!!busy || !!pending}
-                      onClick={() => {
-                        setTab(label);
-                        setError("");
-                      }}
+                      onClick={() => chooseTool(label)}
                     >
                       {label}
                     </button>
@@ -252,7 +327,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                 <fieldset hidden={tab!=="Pages"} disabled={!!busy||tab!=="Pages"} className={css.scroll}>
                   <WebsitePages visible={tab==="Pages"} pages={now.studio.pages} show={showPage} lock={on=>setBusy(on?"tools":null)} change={pages=>edit({studio:{...now.studio,pages}})}/>
                 </fieldset>
-                <fieldset key={tab} hidden={tab==="Pages"} disabled={!!busy} className={css.scroll}>
+                <fieldset key={tab} hidden={tab==="Pages"} disabled={!canEdit || !!busy} className={css.scroll}>
                   {tab==="Pages"?null:tab==="SEO"?
                     <StoreSeo draft={draft} content={now.studio} name={now.name} headline={now.headline} items={items} ready={previewReady} change={patch=>edit({studio:{...now.studio,...patch}})} view={view} lock={on=>setBusy(on?"tools":null)}/>
                   :tab==="Brand kit"?
@@ -356,6 +431,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                         <label>
                           Store name
                           <input
+                            ref={storeName}
                             value={now.name}
                             maxLength={60}
                             onChange={(e) => edit({ name: e.target.value })}
@@ -483,7 +559,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                       </div>
                     </>
                   ) : (
-                    <DesignAssistant now={now} country={draft.country} busy={busy==="ai"}
+                    <DesignAssistant now={now} items={previewReady ? items : []} country={draft.country} busy={busy==="ai"}
                       lock={on=>setBusy(on?"ai":null)}
                       preview={(look,before)=>{
                         if(!pending&&look)view(0);

@@ -1,5 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
+import { accentBrief, checkedAccent, designScore } from "@/lib/design-score";
 import { suggestDesign } from "@/app/dropship/store-builder/hosted-actions";
 import {
   changes,
@@ -24,6 +25,7 @@ const examples = [
 type Props = {
   now: Look & { name: string };
   country: string;
+  items: readonly {category: string; description: string}[];
   busy: boolean;
   lock: (on: boolean) => void;
   preview: (look: Look | null, before: boolean) => void;
@@ -38,6 +40,7 @@ type Offer = {
 export function DesignAssistant({
   now,
   country,
+  items,
   busy,
   lock,
   preview,
@@ -48,12 +51,16 @@ export function DesignAssistant({
   const [offer, setOffer] = useState<Offer>();
   const [message, setMessage] = useState("");
   const panel = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const selected = offer ? compose(now, offer.look, offer.chosen) : now;
+  const original = designScore(now, items);
+  const report = offer && !offer.before ? designScore(selected, items) : original;
+  const fixed = report && designScore(report.improved, items);
   const local = exactDesign(selected, brief);
   // Wait for React to mount the change list before scrolling the editor sidebar.
   const briefBox = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    panel.current?.querySelector("h3")?.focus({ preventScroll: true });
+    heading.current?.focus({ preventScroll: true });
     panel.current?.parentElement?.scrollTo({ top: 0, behavior: "instant" });
   }, [offer?.look]);
   const review = (next?: Offer) => {
@@ -64,7 +71,7 @@ export function DesignAssistant({
       !!next?.before,
     );
   };
-  const propose = (look: Look, source: Offer["source"]) => {
+  const propose = (look: Look, source: Offer["source"], keepBrief = false) => {
     if (!changes(selected, look).length) {
       setMessage(
         "Those settings already match the preview. Try a different request.",
@@ -79,19 +86,26 @@ export function DesignAssistant({
       return;
     }
     review({ look, chosen, source, before: false });
-    setBrief("");
+    if (!keepBrief) setBrief("");
   };
-  const generate = async () => {
+  const generate = async (accentOnly = false) => {
     setMessage("");
     lock(true);
     try {
-      const prompt = designBrief(selected.design, scope, brief);
+      const prompt = accentOnly ? accentBrief(selected.design) : designBrief(selected.design, scope, brief);
       const r = await suggestDesign(now.name, country, prompt);
       if (!r.ok) {
         setMessage(r.message + " Exact edits are still available locally.");
         return;
       }
-      propose(compose(selected, r, scopes[scope]), "AI");
+      if (accentOnly) {
+        const candidate = checkedAccent(selected, r);
+        if (!candidate) {
+          setMessage("That accent missed the contrast target. Your design is unchanged.");
+          return;
+        }
+        propose(candidate, "AI", true);
+      } else propose(compose(selected, r, scopes[scope]), "AI");
     } catch {
       setMessage(
         "Could not prepare a design. Use a short plain-text request or try an exact edit.",
@@ -108,6 +122,36 @@ export function DesignAssistant({
     );
   return (
     <div ref={panel} className={css.section}>
+      {report && original && fixed ? (
+        <section className={ui.report} aria-label="Design score">
+          <div className={ui.score} aria-live="polite">
+            <h3 ref={heading} tabIndex={-1}>Design score</h3>
+            <strong>{offer && !offer.before && <span>{original.score} → </span>}{report.score}/100</strong>
+          </div>
+          <div aria-hidden className={ui.meter}><div style={{width: report.score + "%"}} /></div>
+          <p>Five design checks · {offer ? (offer.before ? "Before" : "After") : "Current draft"}</p>
+          <details open={!offer && report.score < 100} key={offer ? "review" : "draft"}>
+            <summary>How the score works</summary>
+            <ul>
+              {report.checks.map(check => <li key={check.label} data-ok={check.ok}>
+                <strong>{check.label} <span>{check.ok ? check.points : 0}/{check.points}</span></strong>
+                {check.detail}
+              </li>)}
+            </ul>
+            <p>This local checklist estimates design quality. It does not predict sales.</p>
+          </details>
+          {!offer && fixed.score > report.score && (
+            <button type="button" className={css.primary} onClick={() => propose(report.improved, "Local", true)}>
+              Preview fixes · +{fixed.score - report.score} points
+            </button>
+          )}
+          {!offer && <>
+            <button type="button" disabled={busy} onClick={() => void generate(true)}>Suggest an accent with GPT</button>
+            <p>Shares the store name, market and style. Only the accent can change.</p>
+          </>}
+        </section>
+      ) : <p className={css.help}>Check products and delivery prices to see the design score.</p>}
+      {message && <p role="alert" className={ui.note}>{message}</p>}
       {offer && (
         <>
           <div className={ui.summary}>
@@ -187,7 +231,6 @@ export function DesignAssistant({
             type="button"
             onClick={() => {
               review();
-              setBrief("");
             }}
           >
             Discard proposal
@@ -203,7 +246,7 @@ export function DesignAssistant({
           ref={briefBox}
           rows={3}
           maxLength={220}
-          disabled={offer?.before}
+          disabled={offer?.before || busy}
           value={brief}
           onChange={(e) => {
             setBrief(e.target.value);
@@ -242,7 +285,7 @@ export function DesignAssistant({
               <button
                 type="button"
                 className={css.primary}
-                onClick={generate}
+                onClick={() => void generate()}
                 disabled={brief.trim().length < 3 || busy}
               >
                 {busy ? "Designing…" : "Suggest with AI"}
@@ -252,11 +295,6 @@ export function DesignAssistant({
                 Leave out private details. Products and prices stay unchanged.
               </p>
             </>
-          )}
-          {message && (
-            <p role="alert" className={ui.note}>
-              {message}
-            </p>
           )}
           <div className={ui.examples}>
             <strong>Exact edits</strong>

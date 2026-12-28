@@ -3,7 +3,10 @@
  * Reuses the customer portal's delivery quotes and pricing functions.
  * Run only on the authenticated Store Builder's filtered dropshipping products.
  */
-import { priceForMargin, priceProduct, MIN_MARGIN_BP, type Draft, type StoreProduct, type ShippingMap, type Theme } from "./store-builder";
+import { priceForMargin, priceProduct, MIN_MARGIN_BP, type Draft, type StoreProduct, type ShippingMap, type Theme } from "./store-builder.ts";
+import { restyle, themes, readDesign, contrast, ink, type Design } from "./store-design.ts";
+import { readStudio } from "./studio-content.ts";
+import { picks } from "./store-marketing.ts";
 
 export type StoreConcept = { name: string; headline: string; theme: Theme };
 export type Preferences = { name: string; focus: string; count: number; marginBp: number; theme: Theme };
@@ -20,21 +23,45 @@ const money = (v: unknown): v is number => typeof v === "number" && Number.isSaf
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const text = (s: unknown, max: number): string => {
   if (typeof s !== "string") throw Error("Invalid text");
+  if (/[\x00-\x1f\x7f]/.test(s)) throw Error("Use single-line text");
   const val = clean(s);
-  if (val.length > max || /[<>\u0000-\u001f]/.test(val)) throw Error("Invalid text");
+  if (val.length > max || /[<>]/.test(val)) throw Error("Invalid text");
   // Store names/headlines should not reveal Octopus as supplier.
   if (/\boctopus\b|\bsanford\b/i.test(val)) throw Error("Choose your own store brand");
   return val;
 };
-const goodImage = (s: string | null) => typeof s === "string" && /^https:\/\//i.test(s) ? s : null;
 
 export function validateConcept(value: unknown): StoreConcept {
   if (!value || typeof value !== "object") throw Error("Missing store concept");
   const v = value as Record<string, unknown>;
+  if (Array.isArray(value) || Object.keys(v).some(k => !["name", "headline", "theme"].includes(k)))
+    throw Error("Unexpected store concept fields");
   const name = text(v.name, 60);
   const headline = text(v.headline, 80);
   if (!name || !headline || !THEMES.includes(v.theme as Theme)) throw Error("Invalid store concept");
   return { name, headline, theme: v.theme as Theme };
+}
+
+export function visualBrief(value: string) {
+  const brief = text(value, 240);
+  if (brief.length < 3 || /@|https?:|www\.|(?:\d[\s()+.-]*){7}/i.test(brief))
+    throw Error("Describe a style in 3–240 characters without links or contact details.");
+  return brief;
+}
+
+export type Visuals = Pick<Design, "preset" | "accent" | "paper" | "font" | "frame" | "columns">;
+
+// Only accept visual choices. Keep the merchant's content and visibility settings.
+export function generatedLook(value: unknown, old?: Design) {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+    Object.keys(value).some(k => !["preset","paper","accent","font","frame","columns"].includes(k)))
+    throw Error("Unexpected design fields");
+  const {preset, paper, accent, font, frame, columns} = value as Visuals;
+  const theme = themes.find(t => t.id === preset);
+  const design = theme && readDesign({...restyle(theme, old), paper, accent, font, frame, columns});
+  if (!design) throw Error("Invalid design. Try generating again or use the guided option.");
+  if (contrast(paper, accent) < 4.5) design.accent = ink(paper);
+  return design;
 }
 
 export function validatePreferences(p: Preferences, products: StoreProduct[]): Preferences {
@@ -59,9 +86,11 @@ export function suggestedConcept(p: Preferences): StoreConcept {
 
 /** The proposal is replaced if local draft or quote inputs change before Apply. */
 export function draftKey(draft: Draft): string {
-  return JSON.stringify({
-    ...draft,
-    prices: Object.fromEntries(Object.entries(draft.prices).sort(([a], [b]) => a.localeCompare(b))),
+  // The first draft and database JSON may have different object key order.
+  // Array order still matters for products, page navigation and sections.
+  return JSON.stringify(draft, (_key, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
   });
 }
 
@@ -73,13 +102,17 @@ export function prepareStore(input: {
   country: string;
   preferences: Preferences;
   modelConcept?: unknown;
+  visuals?: Visuals;
+  keepDesign?: boolean;
 }): Proposal {
   const { products, shipping, phase, current, country } = input;
   if (phase !== "ready") throw Error("Wait for verified live delivery quotes");
   if (!/^[A-Z]{2}$/.test(country)) throw Error("Choose a selling country");
   if (!Number.isInteger(current.feeBp) || current.feeBp < 0 || current.feeBp > 2000) throw Error("Check the payment fee");
   const preferences = validatePreferences(input.preferences, products);
-  const concept = input.modelConcept ? validateConcept(input.modelConcept) : suggestedConcept(preferences);
+  const assisted = input.modelConcept !== undefined;
+  const proposed = assisted ? validateConcept(input.modelConcept) : suggestedConcept(preferences);
+  const concept = { ...proposed, theme: input.keepDesign && current.design ? current.theme : proposed.theme };
   if (preferences.name && concept.name !== preferences.name) throw Error("The agent cannot change your requested brand name");
   const sameMarket = current.country === country;
   const ordered = [...products].filter(p => !preferences.focus || clean(p.category) === preferences.focus)
@@ -98,6 +131,7 @@ export function prepareStore(input: {
     const ship = shipping.get(p.id);
     let reason = "";
     if (!UUID.test(p.id) || !money(p.goodsCents) || !money(p.handlingCents)) reason = "Incomplete approved product data";
+    else if (!p.image || !/^https:\/\//i.test(p.image)) reason = "Check the approved photo in My Products";
     else if (p.minQty !== 1) reason = "This pilot supports only single-unit orders";
     else if (!ship || !money(ship.cents)) reason = "Verified delivery price unavailable";
     if (reason) { excluded.push({ title: p.title, reason }); continue; }
@@ -116,14 +150,31 @@ export function prepareStore(input: {
       excluded.push({ title: p.title, reason: "Price fails margin check" }); continue;
     }
     prices[p.id] = price;
-    lines.push({ id: p.id, title: p.title, category: p.category, image: goodImage(p.image), price, marginBp: priced.marginBp, profit: priced.profit });
+    lines.push({ id: p.id, title: p.title, category: p.category, image: p.image, price, marginBp: priced.marginBp, profit: priced.profit });
   }
+  const productIds = lines.map(x => x.id);
+  // A classic theme alone cannot replace an existing Studio design. Resolve
+  // the exact look once, then preview and save that same design.
+  const recommended = picks(productIds, lines.map(item => ({
+    ...item, priceCents: item.price, available: true,
+  })));
+  const preset = {
+    sea: recommended?.group === "Technology" ? "module" : "harbour",
+    rose: "muse", lime: "meadow", clay: "linen",
+  }[concept.theme];
+  const design = current.design && input.keepDesign
+    ? current.design
+    : assisted && input.visuals
+      ? generatedLook(input.visuals, current.design)
+      : restyle(themes.find(t => t.id === preset)!, current.design);
+  const studio = current.studio && readStudio(current.studio, productIds);
+  if (current.studio && !studio) throw Error("Check the current design and product selection in Store Studio.");
   const draft: Draft = {
-    ...current, ...concept, country, productIds: lines.map(x => x.id), prices,
+    ...current, ...concept, design, studio, country, productIds, prices,
   };
   return {
     base: draftKey(current), country, concept, lines, excluded, draft,
-    requestedCount: preferences.count, source: input.modelConcept ? "model-assisted" : "rules",
+    requestedCount: preferences.count, source: assisted ? "model-assisted" : "rules",
   };
 }
 

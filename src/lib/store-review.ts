@@ -8,6 +8,8 @@ import { selectedOffers, type Draft, type Review } from "./store-builder.ts";
 import { assetUrl, blocks, projectPromo } from "./studio-content.ts";
 import { themes } from "./store-design.ts";
 
+const validStoreName = (name: string) => /[\p{L}\p{N}]/u.test(name);
+
 export function launchChecks(d: Draft, review: Review, phase: string) {
   const selected = d.productIds.length;
   const priced =
@@ -24,11 +26,13 @@ export function launchChecks(d: Draft, review: Review, phase: string) {
   return [
     {
       label: "Store name",
-      ok: /[\p{L}\p{N}]/u.test(d.name),
+      target: "setup-name",
+      ok: validStoreName(d.name),
       fix: "Enter a store name using letters or numbers.",
     },
     {
       label: "Support and returns",
+      target: contact ? "setup-returns" : "setup-support",
       ok: contact && !!d.returns.trim(),
       fix: !contact
         ? "Enter a valid public support email."
@@ -36,11 +40,13 @@ export function launchChecks(d: Draft, review: Review, phase: string) {
     },
     {
       label: "Selling destination",
+      target: "setup-destination",
       ok: /^[A-Z]{2}$/.test(d.country),
       fix: "Choose a selling country and save the draft.",
     },
     {
       label: "Products and pricing",
+      target: "setup-prices",
       ok: phase === "ready" && priced,
       fix:
         !selected || selected > 20
@@ -52,6 +58,25 @@ export function launchChecks(d: Draft, review: Review, phase: string) {
   ];
 }
 
+// Derive progress from the same checks used by the private review.
+export function setupGuide(d: Draft, review: Review, phase: string, unavailable: boolean) {
+  const checks = launchChecks(d, review, phase);
+  const ready = checks.filter(c => c.ok).length;
+  const guide = (target: string, action: string, hint: string) =>
+    ({ ready, total: checks.length, target, action, hint });
+  const [name, contact, destination, prices] = checks;
+  if (!destination.ok) return guide(destination.target, "Choose destination", destination.fix);
+  if (!d.productIds.length) return guide("agent-brand", "Start a design", "Choose a category and describe your look, or add individual products below.");
+  if (d.productIds.length > 20)
+    return guide("setup-products", "Review selection", "Check unavailable items and keep up to 20 products.");
+  if (phase !== "ready") return guide(destination.target, "Check delivery", prices.fix);
+  if (unavailable) return guide("agent-brand", "Rebuild selection", "Some items are unavailable for this destination. Review a fresh selection before saving.");
+  if (!prices.ok) return guide(prices.target, "Check prices", prices.fix);
+  if (!name.ok) return guide(name.target, "Name your store", name.fix);
+  if (!contact.ok) return guide(contact.target, contact.target === "setup-support" ? "Add support email" : "Add returns policy", contact.fix);
+  return guide("setup-review", "Go to review", "Review your saved website privately. Checkout stays off.");
+}
+
 // Rebuild in the saved order, using freshly rechecked My Products rows only.
 // Never substitute another product when a selection disappears.
 export function candidate(
@@ -59,6 +84,7 @@ export function candidate(
   offers: unknown,
   eligible: ReadonlySet<string>,
 ): HostedStore | null {
+  if (!validStoreName(d.name)) return null;
   const picks = selectedOffers(offers);
   if (
     !d.productIds.length ||
