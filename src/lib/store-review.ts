@@ -8,6 +8,8 @@ import { selectedOffers, type Draft, type Review } from "./store-builder.ts";
 import { assetUrl, blocks, projectPromo } from "./studio-content.ts";
 import { themes } from "./store-design.ts";
 
+const validStoreName = (name: string) => /[\p{L}\p{N}]/u.test(name);
+
 export function launchChecks(d: Draft, review: Review, phase: string) {
   const selected = d.productIds.length;
   const priced =
@@ -25,7 +27,7 @@ export function launchChecks(d: Draft, review: Review, phase: string) {
     {
       label: "Store name",
       target: "setup-name",
-      ok: /[\p{L}\p{N}]/u.test(d.name),
+      ok: validStoreName(d.name),
       fix: "Enter a store name using letters or numbers.",
     },
     {
@@ -82,6 +84,7 @@ export function candidate(
   offers: unknown,
   eligible: ReadonlySet<string>,
 ): HostedStore | null {
+  if (!validStoreName(d.name)) return null;
   const picks = selectedOffers(offers);
   if (
     !d.productIds.length ||

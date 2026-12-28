@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { candidate } from "../src/lib/store-review.ts";
 import { readDraft, priceProduct } from "../src/lib/store-builder.ts";
 import { domainRoute, domainName } from "../src/lib/store-domains.ts";
 import { checkLifetime, inspectLine, priceFix, shippingLimit, unchanged, verified } from "../src/lib/store-readiness.ts";
@@ -95,6 +96,7 @@ test("packing needs matching payment and dispatch cannot happen twice",()=>{
 
 // Use the actual action and server-side price checks with in-memory boundaries.
 const mocks={
+  "@/lib/hosted-store-server":"export const readPublicStore=async handle=>globalThis.lab.live",
   "next/headers":"export const cookies=async()=>({get:()=>undefined})",
   "@/lib/viewer":"export const getViewer=async()=>globalThis.lab.viewer",
   "@/lib/builder-catalogue":"export const savedStore=async()=>({saved:globalThis.lab.saved});export const builderRows=async()=>globalThis.lab.rows",
@@ -103,15 +105,21 @@ const mocks={
 registerHooks({resolve(spec,ctx,next){
   if(Object.hasOwn(mocks,spec))return {shortCircuit:true,url:"data:text/javascript,"+encodeURIComponent(mocks[spec])};
   if(spec.startsWith("@/lib/"))return next(new URL("../src/lib/"+spec.slice(6)+".ts",import.meta.url).href,ctx);
+  if(spec==="./hosted-actions")return next("./hosted-actions.ts",ctx);
   if(spec==="./inventory-actions")return next("./inventory-actions.ts",ctx);
   return next(spec,ctx);
 }});
 const {inspectInventory}=await import("../src/app/dropship/store-builder/inventory-actions.ts");
-const {publishHostedStore}=await import("../src/app/dropship/store-builder/hosted-actions.ts");
+const {reviewWebsite}=await import("../src/app/dropship/store-builder/review-actions.ts");
+const {publishHostedStore,hostedStoreStatus,unpublishHostedStore}=await import("../src/app/dropship/store-builder/hosted-actions.ts");
 const setUp=()=>{
   const lab={
     writes:0,requests:0,
-    saved:{draft,can_edit:true,revision:4},
+    live:null,
+    saved:{draft,can_edit:true,revision:4,my_products:[{
+      ...product,goods:88,internal:"private-cost-data",
+      image:"https://qrawnqpxvtjmgncxmffu.supabase.co/storage/v1/object/public/dropship-media/cable.png",
+    }]},
     rows:[{row:{product_id:id,processing_cents:25,category:"Tech",weight_g:20,dimensions_cm:{l:10,w:10,h:2}},
       status:{eligible:true},offer:{...product,goods:88}}],
     results:[{id,status:200,cheapest:{priceMinor:484,...terms}}],
@@ -123,9 +131,15 @@ const setUp=()=>{
     },
     viewer:{user:{id:"owner"},orgIds:["one"],supabase:{rpc:async(name,args)=>{
       if(name==="ds_store_get")return {data:lab.saved};
+      if(name==="ds_hosted_store_status")return {data:{handle:lab.live?handle:null}};
+      if(name==="ds_store_unpublish"){
+        lab.live=null;
+        return {data:{ok:true}};
+      }
       assert.equal(name,"ds_hosted_store_publish");
       assert.deepEqual(args,{p_revision:4,p_products:[id]});
       lab.writes++;
+      lab.live=candidate(lab.saved.draft,lab.saved.my_products,new Set([id]));
       return {data:{handle}};
     }}}
   };
@@ -242,3 +256,47 @@ test("a check expiring while the merchant waits for the second quote stops publi
     assert.equal(lab.writes,0);
   } finally { Date.now=clock; }
 });
+
+test("merchant launch rehearsal keeps checkout off and withdrawal preserves the draft",async()=>{
+  const lab=setUp();
+  const initial=structuredClone(lab.saved);
+  const review=await reviewWebsite(draft);
+  assert.equal(review.ok,true);
+  assert.equal(review.published,false);
+  assert.equal(review.count,1);
+  const {report:checked}=await inspectInventory(draft);
+  assert.equal(checked.revision,review.revision);
+  assert.equal(lab.writes,0);
+  assert.deepEqual(await publishHostedStore(draft,checked),{ok:true,handle});
+  assert.deepEqual(await hostedStoreStatus(),{ok:true,handle});
+  assert.equal(lab.live.checkoutEnabled,false);
+  assert.equal(lab.live.products[0].priceCents,899);
+  assert.ok(!JSON.stringify(lab.live).includes(id));
+  assert.doesNotMatch(JSON.stringify(lab.live),/private-cost-data|goodsCents|handlingCents|feeBp/);
+  const comparison=await reviewWebsite(draft);
+  assert.equal(comparison.published,true);
+  assert.ok(comparison.rows.length>0);
+  assert.ok(comparison.rows.every(row=>!row.changed));
+  lab.saved.revision++;
+  assert.equal((await publishHostedStore(draft,checked)).ok,false);
+  assert.equal(lab.writes,1);
+  const savedBeforeWithdrawal=structuredClone(lab.saved);
+  assert.deepEqual(await unpublishHostedStore(),{ok:true,handle:null});
+  assert.deepEqual(await hostedStoreStatus(),{ok:true,handle:null});
+  assert.deepEqual(lab.saved,savedBeforeWithdrawal);
+  assert.deepEqual(lab.saved.draft,initial.draft);
+  assert.equal((await reviewWebsite(draft)).published,false);
+});
+
+for(const [field,value] of [["name","!!!"],["email","invalid"],["returns","   "]]){
+  test("merchant launch rejects invalid "+field+" before calling publication",async()=>{
+    const lab=setUp();
+    const changed={...draft,[field]:value};
+    lab.saved.draft=changed;
+    const {report:checked}=await inspectInventory(changed);
+    assert.ok(checked);
+    assert.equal((await publishHostedStore(changed,checked)).ok,false);
+    assert.equal(lab.writes,0);
+    assert.equal((await reviewWebsite(changed)).ok,false);
+  });
+}

@@ -64,3 +64,16 @@ Open **Store Builder → Merchant orders** as the verified company and dropshipp
 Search by order number, SKU, channel, country or issue. The panel reads again on refresh. Closing or hiding it clears its results, and an open review expires after five minutes. Follow the existing order link for more context. Any changes in a separate workflow require the appropriate approval.
 
 The screen accepts no payment credentials. It invokes no Airwallex endpoints, payment writes, shipping bookings or inventory changes. To roll back, revert M44 on the review branch, including the shared owner check, and rerun the payment and order review tests. There are no schema changes.
+
+## M45 merchant launch rehearsal
+
+Keep catalogue publication and permission to take payments separate. The local rehearsal uses fake merchant and shipping responses. It exercises the application actions and public projection. It cannot verify hosted database permissions or prove a provider transaction.
+
+1. Run `node --test tests/store-readiness.test.mjs` with a Node runtime supporting TypeScript stripping and module hooks. Check that invalid names, malformed email, blank returns, a changed revision and changed delivery terms stop publication. No supplier costs or private product IDs should appear in the shopper view.
+2. Run `node --test tests/*.test.mjs scripts/store-agent.test.mjs scripts/hosted-store.test.mjs`, build with isolated settings and run `node_modules/.bin/tsc --noEmit`. Verify the portal build without a domain mapping separately from the dedicated catalogue build.
+3. In a disposable local store, edit a selected product's store, confirm autosave and inspect stock, shipping, margin and duty terms. Compare the private review to the saved revision. Check that publishing stays disabled until the merchant approves. Keep payment onboarding and order review read-only.
+4. Publish **only to the local fixture**. Compare the catalogue and product prices at phone and desktop widths. Confirm checkout is off. Withdraw the fixture, reload both public URLs and expect 404. Reopen the editor and confirm the saved draft and selection remain. Repeat with an unavailable item and ensure publication is blocked.
+5. Before any rollout, compare the reviewed commit with the candidate, verify browser checks including Safari on that commit and identify the last working deployment. A cancelled check or an older commit leaves verification incomplete. Record approval for the exact release and rollback scope. Keep the current deployment if approval is missing.
+6. Keep payment activation blocked until partner access, merchant consent and provider-side payment, reconciliation, refund and fulfilment evidence are verified under separate authorization. Local payment simulations and Octopus account checks alone cannot establish this.
+
+The M45 code change has no schema or environment migration. For an approved code rollback, restore the known working deployment and repeat read-only domain, product, private proposal and checkout checks. Withdrawing a merchant catalogue is a separate action and requires its own authorization.

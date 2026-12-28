@@ -7,6 +7,7 @@ import { validateConcept, draftKey, generatedLook, visualBrief, type Visuals, ty
 import { readDraft, storeError, type Draft, type Theme } from "@/lib/store-builder";
 import { inspectInventory } from "./inventory-actions";
 import { verified, unchanged, type InventoryReport } from "@/lib/store-readiness";
+import { candidate } from "@/lib/store-review";
 import { validHandle } from "@/lib/hosted-store";
 
 type Obj = Record<string, unknown>;
@@ -88,6 +89,10 @@ export async function publishHostedStore(reviewed: Draft, report: InventoryRepor
   const latest = await inspectInventory(draft);
   if ("error" in latest || !verified(report,draft) || !verified(latest.report,draft) || !unchanged(report,latest.report))
     return {ok:false,message:"Stock, delivery or pricing changed, or the check expired. Review the latest figures before publishing."};
+  // The same public projection must pass private review and the final server check.
+  const eligible = new Set(latest.report.lines.map(line => line.id));
+  if (!candidate(draft, saved.data.my_products, eligible))
+    return {ok:false,message:"Check your store name, support email, returns policy and product details. Review the website again."};
   const r = await db.rpc("ds_hosted_store_publish",{p_revision:saved.data.revision,p_products:draft.productIds});
   if (r.error || !validHandle(r.data?.handle)) return {ok:false,message:safeError(r.error?.message??"","Your store could not be published. Check the review.")};
   return {ok:true,handle:r.data!.handle as string};
