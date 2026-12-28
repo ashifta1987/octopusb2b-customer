@@ -1,5 +1,7 @@
 "use client";
-import { useEffect,useState } from "react";
+import { useEffect,useState,useCallback } from "react";
+import { Readiness, DomainSetup } from "./Readiness";
+import { verified, type InventoryReport } from "@/lib/store-readiness";
 import { LaunchReview } from "./LaunchReview";
 import { launchChecks } from "@/lib/store-review";
 import { Card } from "@/components/detail";
@@ -10,13 +12,18 @@ import type { Draft,Review } from "@/lib/store-builder";
 export function HostedStorePanel({draft,set,flush,review,phase,canEdit}:{draft:Draft;set:(patch:Partial<Draft>)=>void;flush:()=>Promise<boolean>;review:Review;phase:string;canEdit:boolean}) {
   const [handle,setHandle]=useState<string|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("Checking hosted storefront…"),[loaded,setLoaded]=useState(false);
   useEffect(()=>{let active=true;hostedStoreStatus().then(r=>{if(!active)return;if(r.ok){setHandle(r.handle);setLoaded(true);setMessage("");}else setMessage(r.message);}).catch(()=>{if(active)setMessage("Could not check hosted storefront.");});return()=>{active=false;};},[]);
-  useEffect(()=>setConfirmed(false),[draft,phase,review.live.length,review.low.length,review.held.length]);
-  const ready=loaded&&canEdit&&launchChecks(draft,review,phase).every(c=>c.ok);
-  const publish=async()=>{if(!ready||!confirmed||busy)return;setBusy(true);setMessage("");try{
+  const [report,setReport]=useState<InventoryReport>();
+  const [reviewed,setReviewed]=useState<number|null>(null);
+  useEffect(()=>{setReport(undefined);setReviewed(null);setConfirmed(false)},[draft,phase,canEdit,handle]);
+  const updateReport=useCallback((next?:InventoryReport)=>{setConfirmed(false);setReport(next)},[]);
+  const current=verified(report,draft) && reviewed === report?.revision;
+  const ready=current&&loaded&&canEdit&&launchChecks(draft,review,phase).every(c=>c.ok);
+  const publish=async()=>{if(!ready||!confirmed||busy||!report)return;setBusy(true);setMessage("");try{
     if(!await flush()){setMessage("Save the draft before publishing.");return;}
-    const r=await publishHostedStore(draft);
+    const r=await publishHostedStore(draft,report);
+    updateReport();
     if(r.ok){setHandle(r.handle);setConfirmed(false);setMessage("Your catalogue website is published. Checkout remains off.");}else setMessage(r.message);
-  }catch{setMessage("Publishing could not be verified. Reload before retrying.");}finally{setBusy(false);}};
+  }catch{updateReport();setMessage("Publishing could not be verified. Reload before retrying.");}finally{setBusy(false);}};
   const unpublish=async()=>{if(busy||!canEdit||!handle)return;setBusy(true);try{const r=await unpublishHostedStore();if(r.ok){setHandle(null);setMessage("Storefront unpublished.");}else setMessage(r.message);}catch{setMessage("Could not verify unpublishing.");}finally{setBusy(false);}};
   const field="mt-1 min-h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-3 text-sm";
   return <Card title="Host your own store"><div className="flex flex-col gap-4">
@@ -25,7 +32,11 @@ export function HostedStorePanel({draft,set,flush,review,phase,canEdit}:{draft:D
     <label className="text-sm font-semibold">Store name<input id="setup-name" className={field} value={draft.name} maxLength={60} disabled={busy} onChange={e=>set({name:e.target.value})}/></label>
     <label className="text-sm font-semibold">Public support email<input id="setup-support" type="email" className={field} value={draft.email} maxLength={200} disabled={busy} onChange={e=>set({email:e.target.value})}/></label>
     <label className="text-sm font-semibold">Public returns policy<textarea id="setup-returns" className={field+" py-2"} rows={4} value={draft.returns} maxLength={1000} disabled={busy} onChange={e=>set({returns:e.target.value})}/></label>
-    <LaunchReview key={JSON.stringify([draft,handle,phase,review.live.map(p=>p.id)])} draft={draft} review={review} phase={phase} enabled={loaded&&canEdit&&!busy} />
+    {canEdit && !!draft.productIds.length && <Readiness key={JSON.stringify([draft,phase,handle])}
+      draft={draft} set={set} report={report} change={updateReport} disabled={busy} />}
+    <LaunchReview onReview={revision=>{setConfirmed(false);setReviewed(revision)}} key={JSON.stringify([draft,handle,phase,review.live.map(p=>p.id)])} draft={draft} review={review} phase={phase} enabled={loaded&&canEdit&&!busy} />
+    <DomainSetup handle={handle} />
+    {!current && <p className="text-sm text-slate-600">To enable catalogue approval, check stock and prices and review the same saved website revision. Checks expire after five minutes.</p>}
     {draft.studio?.searchable&&<p className="text-sm font-semibold">This publication allows search engines to index your public store.</p>}
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} disabled={!ready||busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I approve publishing my design, uploaded artwork, descriptions, collections, enabled pages, navigation, search settings, headline, store name, support email, returns policy, selected product photos and selling prices as a public catalogue. Checkout remains disabled.</span></label>
     <button type="button" className={buttonClass.primary+" min-h-11 disabled:opacity-50"} disabled={!ready||!confirmed||busy} onClick={publish}>{busy?"Working…":handle?"Update public website":"Generate and publish website"}</button>

@@ -5,6 +5,8 @@ import { getViewer } from "@/lib/viewer";
 import { appUrl } from "@/lib/hosts";
 import { validateConcept, draftKey, generatedLook, visualBrief, type Visuals, type StoreConcept } from "@/lib/store-agent";
 import { readDraft, storeError, type Draft, type Theme } from "@/lib/store-builder";
+import { inspectInventory } from "./inventory-actions";
+import { verified, unchanged, type InventoryReport } from "@/lib/store-readiness";
 import { validHandle } from "@/lib/hosted-store";
 
 type Obj = Record<string, unknown>;
@@ -72,7 +74,7 @@ export async function hostedStoreStatus(): Promise<Result> {
 }
 
 /** Exact saved revision must match the reviewed draft. Database rechecks merchant, KYC, stock and product text. */
-export async function publishHostedStore(reviewed: Draft): Promise<Result> {
+export async function publishHostedStore(reviewed: Draft, report: InventoryReport): Promise<Result> {
   const {supabase,user,orgIds} = await getViewer();
   if (!user || orgIds.length !== 1) return {ok:false,message:"Sign in with your merchant account."};
   const db = supabase as unknown as Db;
@@ -81,6 +83,11 @@ export async function publishHostedStore(reviewed: Draft): Promise<Result> {
   const draft = readDraft(saved.data.draft);
   if (!reviewed || draftKey(draft) !== draftKey(readDraft(reviewed))) return {ok:false,message:"Your saved draft changed. Review it again."};
   if (!draft.productIds.length || draft.productIds.length > 20 || !draft.email || !draft.returns) return {ok:false,message:"Select 1 to 20 products and enter your contact and returns policy."};
+  if (!report || !Array.isArray(report.lines) || report.revision !== saved.data.revision || !verified(report, draft))
+    return {ok:false,message:"Review stock and prices again before publishing."};
+  const latest = await inspectInventory(draft);
+  if ("error" in latest || !verified(latest.report,draft) || !unchanged(report,latest.report))
+    return {ok:false,message:"Stock or pricing changed. Run the checks again before publishing."};
   const r = await db.rpc("ds_hosted_store_publish",{p_revision:saved.data.revision,p_products:draft.productIds});
   if (r.error || !validHandle(r.data?.handle)) return {ok:false,message:safeError(r.error?.message??"","Your store could not be published. Check the review.")};
   return {ok:true,handle:r.data!.handle as string};

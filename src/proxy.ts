@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { domainName, domainRoute } from "@/lib/store-domains";
 import { isHostedStorePath } from "@/lib/hosted-store";
 import { guestWebsite } from "@/lib/guest-website";
 import { destination } from "@/lib/account-security";
@@ -17,6 +18,20 @@ import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
  * Verified factors require a second step before portal access. */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const bindings = process.env.STORE_DOMAIN_ROUTES ?? (process.env.STORE_CATALOGUE_ONLY === "on" ? "" : undefined);
+  const host = request.headers.get("host")?.replace(/:\d+$/, "") || "";
+  const route = domainRoute(bindings, host, pathname, request.method);
+  if (route === false) return new NextResponse(null, {status:404,headers:{"Cache-Control":"no-store"}});
+  if (route) {
+    const headers = new Headers(request.headers);
+    headers.delete("cookie");
+    headers.delete("authorization");
+    // Only use the exact allowlisted hostname. Drop the entire incoming query.
+    if (route !== pathname) return NextResponse.redirect(new URL(route, "https://" + domainName(host)),
+      {status:307,headers:{"Cache-Control":"no-store"}});
+    return NextResponse.next({request:{headers}});
+  }
+  if (pathname.endsWith(".webp") && (pathname.startsWith("/s/") || pathname.startsWith("/api/studio-media/"))) return NextResponse.next();
   // Public merchant sites are read-only and use an anonymous database projection.
   if (["GET","HEAD"].includes(request.method) && isHostedStorePath(pathname)) return NextResponse.next();
   if (request.method === "GET" || request.method === "HEAD") {
@@ -143,6 +158,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/s/:handle/media/:path*",
+    "/api/studio-media/:path*",
     "/((?!_next/static|_next/image|favicon.ico|shopify-guide\\.mp4$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };
