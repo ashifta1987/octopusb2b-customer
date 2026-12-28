@@ -9,6 +9,7 @@ import { Chip, ButtonLink, LoadFailed } from "@/components/catalogue/parts";
 import { Breadcrumb, Card, Facts, KV, PageHead, Table, TwoCol, formatDate } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
+import { OrderInspection } from "./inspection";
 import { humanise, invoiceState, money, orderStatus, shipmentStatus } from "@/lib/status";
 import {
   ORDER_COLUMNS,
@@ -155,6 +156,8 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
             default and can differ on your next order.
           </p>
         </Card>
+
+        <OrderInspection order={order.id} code={order.code} />
 
         <Card title="Order activity" aside={<Link href="/pay" className="text-primary">Payments</Link>}>
           {history.error ? <p role="alert">Order history could not be loaded.</p> :
