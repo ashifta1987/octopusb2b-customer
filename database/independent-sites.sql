@@ -71,6 +71,12 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare org uuid:=public.ds_org_read(); s public.ds_sites; secret text; target uuid;
 begin
  if auth.uid() is null or public.ds_team_role(org,auth.uid()) is distinct from 'owner'
+    or not exists(select from public.org_members m where m.org_id=org and m.user_id=auth.uid() and m.member_role='owner')
+    or not exists(select from auth.sessions a join auth.users u on u.id=a.user_id
+       where a.user_id=auth.uid() and a.id=(auth.jwt()->>'session_id')::uuid
+         and (a.not_after is null or a.not_after>now()) and u.deleted_at is null
+         and (u.banned_until is null or u.banned_until<=now())
+         and (a.aal='aal2' or not exists(select from auth.mfa_factors f where f.user_id=u.id and f.status='verified')))
  then raise exception 'OWNER_REQUIRED'; end if;
  if op='list' then
    return coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'country',country,
@@ -78,6 +84,9 @@ begin
     from public.ds_sites where org_id=org and revoked_at is null),'[]'::jsonb);
  end if;
  if op not in ('revoke','private') then
+   if not exists(select from public.organizations o where o.id=org and o.archived_at is null
+     and o.kyc_status='verified' and (o.kyc_valid_until is null or o.kyc_valid_until>=current_date))
+   then raise exception 'KYC_REQUIRED'; end if;
    perform public.assert_dropship_new_activity(org);
    perform public.ds_feature_guard('stores');
  end if;

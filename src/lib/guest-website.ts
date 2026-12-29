@@ -9,7 +9,9 @@ const publicPages = new Set([
 // server actions and API handlers retain their own access controls.
 export function guestWebsite(path: string, params: URLSearchParams, method: string): string | null {
   if (!["GET", "HEAD"].includes(method) || publicPages.has(path) ||
-      ["/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/store-mcp"].includes(path) ||
+      ["/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/store-mcp",
+       "/.well-known/oauth-protected-resource/api/storefront/assistant",
+       "/.well-known/oauth-authorization-server/api/storefront/assistant"].includes(path) ||
       /^\/(api|auth|_next)(\/|$)/.test(path)) return null;
   if (path === "/sign-in") {
     // Permit explicit website entry, existing account invitations and failed OAuth retries.

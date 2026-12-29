@@ -2,6 +2,9 @@ const { chromium, firefox, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 (async()=>{
   const engine = process.env.ENGINE;
+  if(process.env.BASE_URL==='http://localhost:3000' && engine==='chrome'){
+    require('node:child_process').execFileSync(process.execPath,['--test','examples/independent-site/check.test.mjs','tests/site-assistant.test.mjs'],{stdio:'inherit'});
+  }
   if(!process.env.BASE_URL&&engine==='chrome'){
     const https=require('node:https');
     for(const path of ['/favicon.ico','/robots.txt','/sign-in?from=website']){

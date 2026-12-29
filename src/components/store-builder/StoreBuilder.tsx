@@ -257,7 +257,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   return (
     <LiveRatesProvider key={ratesKey} items={items}>
       {!rest.privatePreview && <div className={css.save}>
-      <a href="/dropship" className={link}>← My stores</a>
+      <a href="/dropship" className={link}>← My Stores</a>
       <div className={css.identity}>
       <h1>Store Studio</h1>
       <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
