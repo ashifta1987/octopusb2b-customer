@@ -47,7 +47,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: node qa/portal.cjs
   safari:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
