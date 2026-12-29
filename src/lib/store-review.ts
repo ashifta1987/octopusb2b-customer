@@ -142,7 +142,7 @@ export type Difference = {
   after?: Field;
   changed: boolean;
 };
-function fields(s: HostedStore, handle?: string) {
+function fields(s: HostedStore, handle?: string, labels?: string[]) {
   const output = new Map<string, Field>();
   function add(k: string, v?: string) {
     output.set(k, { value: v ?? "" });
@@ -200,7 +200,7 @@ function fields(s: HostedStore, handle?: string) {
       .slice(0, 160),
   );
   for (const p of s.products) {
-    const slot = "Product " + p.index + " · ";
+    const slot = (labels?.[p.index-1] ?? "Product " + p.index) + " · ";
     add(slot + "Listing", p.title);
     add(slot+"Search title",p.seo?.title.trim());
     add(slot+"Search description",p.seo?.description.trim());
@@ -216,9 +216,10 @@ export function compareStore(
   live: HostedStore | null,
   next: HostedStore,
   handle?: string,
+  labels?: {before:string[]; after:string[]},
 ): Difference[] {
-  const before = live ? fields(live, handle) : new Map<string, Field>();
-  const after = fields(next);
+  const before = live ? fields(live, handle, labels?.before) : new Map<string, Field>();
+  const after = fields(next, undefined, labels?.after);
   const rows: Difference[] = [];
   for (const label of new Set([...after.keys(), ...before.keys()])) {
     const a = before.get(label),

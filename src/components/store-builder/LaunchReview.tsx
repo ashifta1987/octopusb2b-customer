@@ -36,7 +36,7 @@ export function LaunchReview({
   review: Review;
   phase: string;
   enabled: boolean;
-  onReview?: (revision: number | null) => void;
+  onReview?: (revision: number | null, previous?:string[], removed?:string[]) => void;
 }) {
   const checks = launchChecks(draft, review, phase);
   const pending = checks.filter((x) => !x.ok);
@@ -57,7 +57,7 @@ export function LaunchReview({
     }));
     if (ticket === generation.current) {
       setResult(response);
-      onReview?.(response.ok ? response.revision : null);
+
     }
   };
   const changes = result?.ok ? result.rows.filter((r) => r.changed) : [];
@@ -124,6 +124,14 @@ export function LaunchReview({
         ) : (
           <>
             <div className={css.overview}>
+              <h3>Published {result.previous.length} → Draft {result.count}</h3>
+              <p>{result.additions.length} added · {result.removed.length} removed · {result.repriced} repriced{result.reordered ? " · Order changed" : ""}</p>
+              {result.removed.length>0 && <div role="alert" className="my-2 rounded-lg bg-red-50 p-3 text-sm text-red-900">
+                <strong>Publishing removes {result.removed.length} products</strong>
+                <ul>{result.removed.map(p=><li key={p.id}>{p.title}</li>)}</ul>
+              </div>}
+              {result.additions.length>0 && <details><summary>Added products ({result.additions.length})</summary>{result.additions.map((name,i)=><p key={i}>{name}</p>)}</details>}
+              {result.filtered && <p>Some public listings are unavailable. The field comparison shows website settings only. Check all saved listings before publishing.</p>}
               <h3>
                 {!result.published
                   ? "First publication"
@@ -140,7 +148,7 @@ export function LaunchReview({
               </p>
               <p>
                 {result.published
-                  ? "Products are compared by their position on the page."
+                  ? "Products are matched by product ID."
                   : "This saved draft has no public catalogue yet."}{" "}
                 Publishing requires separate approval.
               </p>
@@ -159,6 +167,7 @@ export function LaunchReview({
                 </button>
               </div>
             </div>
+            <details><summary className="grid min-h-12 cursor-pointer items-center px-4 font-semibold">Compare individual fields ({all || !changes.length ? result.rows.length : changes.length})</summary>
             <div className={css.table}>
               {(all || !changes.length ? result.rows : changes).map((r) => (
                 <article
@@ -176,7 +185,11 @@ export function LaunchReview({
                   <Cell field={r.after} label="Saved draft" />
                 </article>
               ))}
-            </div>
+            </div></details>
+            <button type="button" className={css.review} onClick={()=>{
+              onReview?.(result.revision,result.previous,result.removed.map(p=>p.id));
+              dialog.current?.close();
+            }}>Finish review of draft {result.revision}</button>
           </>
         )}
       </dialog>

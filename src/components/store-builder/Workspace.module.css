@@ -138,3 +138,31 @@
 @container builder (max-width:350px) {
  .steps button {flex-direction:column}
 }
+
+.recovery,.welcome {border:1px solid #cadaed;background:white;border-radius:14px;color:#102b50;font-size:14px;padding:12px 16px}
+.recovery,.recovery header,.recovery li,.welcome>div {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.recovery[data-warning=true] {background:#fff4e7;border-color:#e7b988;color:#812f0b}
+.recovery button,.welcome button {min-height:44px;font-weight:650;border:1px solid #bfd2ea;background:white;color:#17458e;padding:8px 14px;border-radius:10px;cursor:pointer}
+.recovery dialog {width:min(94vw,600px);max-height:88dvh;overflow:auto;margin:auto;padding:20px;border:0;border-radius:18px;color:#142b4d}
+.recovery dialog::backdrop {background:#0d1f3db0}
+.recovery dialog>*+* {margin-top:12px}
+.recovery header,.welcome h2 {font-size:20px;font-weight:700}
+.recovery li {padding:10px 0;border-bottom:1px solid #dae4f3}
+.recovery li span {flex:1 1 180px}
+.recovery select {display:block;max-width:100%;width:100%;padding:10px;background:#f1f5fb;border-radius:8px}
+.recovery dialog>button,.welcome button[aria-pressed=true] {background:#154ba4;color:white}
+.recovery button:disabled {opacity:.5;cursor:default}
+.welcome {display:grid;gap:14px}
+.welcome>div {justify-content:start}
+@container builder (min-width:1040px){
+ .workspace>nav {position:sticky;top:0;z-index:4;display:flex;align-items:center;background:#f6f9fd;padding:6px 0;gap:10px}
+ .workspace>nav ol {flex:1}
+ .workspace .utility {border:0}
+ .workspace .utility button {padding-inline:10px}
+}
+@container builder (max-width:600px){
+ .workspace .utility button {padding-inline:5px;font-size:12px}
+ .recovery {padding:10px 12px;gap:4px}
+ .recovery>button {padding-inline:10px}
+ .welcome button {flex:1}
+}

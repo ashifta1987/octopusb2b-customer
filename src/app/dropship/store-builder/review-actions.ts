@@ -4,6 +4,7 @@ import { getViewer } from "@/lib/viewer";
 import { savedStore, builderRows } from "@/lib/builder-catalogue";
 import { readPublicStore } from "@/lib/hosted-store-server";
 import { hostedStoreStatus } from "./hosted-actions";
+import { publication, selectionDiff, type Listing } from "@/lib/store-selection";
 import { candidate, compareStore, type Difference } from "@/lib/store-review";
 import { readDraft, selectedOffers, type Draft } from "@/lib/store-builder";
 import { draftKey } from "@/lib/store-agent";
@@ -15,6 +16,12 @@ type Outcome =
       ok: true;
       rows: Difference[];
       published: boolean;
+      previous: string[];
+      removed: Listing[];
+      additions: string[];
+      repriced: number;
+      reordered: boolean;
+      filtered: boolean;
       revision: number;
       count: number;
       checkedAt: string;
@@ -68,9 +75,24 @@ export async function reviewWebsite(input: Draft): Promise<Outcome> {
         message:
           "Your public catalogue is unavailable for comparison. Check product availability and try again.",
       };
+    const snapshot=publication(saved.published);
+    const previous=snapshot.items.map(p=>p.id);
+    const diff=selectionDiff(snapshot,draft);
+    const filtered=!!live && (live.products.length!==previous.length ||
+      live.products.some((p,i)=>p.title!==snapshot.items[i]?.title || p.priceCents!==snapshot.items[i]?.priceCents));
+    // The public projection can omit held rows. Never pair such rows by position.
+    const labels=new Map([...new Set([...draft.productIds,...previous])].map((id,i)=>[
+      id, (i+1)+" · "+(next.products[draft.productIds.indexOf(id)]?.title ?? snapshot.items.find(p=>p.id===id)?.title)
+    ]));
+    const rows=compareStore(live,next,status.handle??undefined,{
+      before:filtered?[]:previous.map(id=>labels.get(id)!),
+      after:draft.productIds.map(id=>labels.get(id)!)
+    });
     return {
       ok: true,
-      rows: compareStore(live, next, status.handle ?? undefined),
+      previous, removed:diff.removed, filtered, reordered:diff.reordered, repriced:diff.changed.length,
+      additions:diff.added.map(id=>next.products[draft.productIds.indexOf(id)].title),
+      rows:filtered?rows.filter(r=>!/^((Product )?\d+ · )/.test(r.label)):rows,
       published: !!live,
       revision: saved.revision,
       count: next.products.length,
