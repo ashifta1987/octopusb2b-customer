@@ -83,3 +83,19 @@
  .price summary>b {grid-column:2}
  .workspace :global(.cc-drop-grid) {gap:12px}
 }
+
+/* Keep the product action available on long selections. */
+.selectionAction {position:sticky;bottom:0;z-index:3;background:#f6f9fd;padding:8px 0 max(8px,env(safe-area-inset-bottom));border-top:1px solid #d6e1ee}
+.workspace :global(.cc-drop) {scroll-margin-bottom:94px}
+@container builder (max-width:540px) {
+ .workspace :global(.cc-drop) {position:relative;display:block;height:auto}
+ .workspace :global(.cc-drop-photo) {position:absolute;inset:12px auto auto 12px;width:76px;height:76px;aspect-ratio:1;padding:0;border-radius:10px;overflow:hidden}
+ .workspace :global(.cc-drop-body) {display:block;padding:12px}
+ .workspace :global(.cc-drop-body) :is(h3,:global(.cc-category)) {display:block;margin-left:88px;width:auto;max-width:none}
+ .workspace :global(.cc-drop-body) h3 {min-height:56px;line-height:1.3;font-size:14px;margin-top:4px}
+ .workspace :global(.cc-drop-body) ul {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0 0;padding-top:8px}
+ .workspace :global(.cc-drop-body) li {margin:0;line-height:1.35}
+ .workspace :global(.cc-drop-body) p {margin-top:6px}
+ .workspace :global(.cc-drop-body) p strong {display:inline-block;margin-right:6px}
+ .workspace :global(.cc-drop-body) button {margin-top:8px}
+}

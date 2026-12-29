@@ -441,7 +441,7 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
           })}
         </div>
         </>}
-        <div className={css.next}><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Review pricing ({chosen.length}) →</button></div>
+        <div className={css.next + " " + css.selectionAction}><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Review pricing ({chosen.length}) →</button></div>
       </>}
       {step === 4 &&
         <StoreAgentPanel draft={draft} products={products} shipping={shipping} phase={phase} country={country} countryLabel={countryLabel}
