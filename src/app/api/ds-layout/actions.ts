@@ -1,0 +1,5 @@
+import type {Project,Settings} from "./model";
+import type {StoreProduct} from "@/lib/store-builder";
+export async function saveProject(id:string,revision:number,data:Settings):Promise<{project:Project;error?:undefined}|{error:string;project?:undefined}>{return {project:{id,revision:revision+1,data,updated:""}}}
+export async function suggestDesign(...args:string[]):Promise<{ok:true;headline:string;design:{preset:string}}|{ok:false;message:string}>{void args;return {ok:false,message:"Synthetic test. Use manual style."}}
+export async function marketProducts(...args:string[]){void args;return {products:Array.from({length:6},(_,i):StoreProduct=>({id:"00000000-0000-4000-8000-00000000000"+i,title:["Kitchen dispenser","Braided cable","Pet hair remover","Pet toy","Yoga strap","Cotton organiser"][i],category:"Sample",description:"Synthetic product",minQty:1,image:"https://ydbxqrizjxpduqbgnwxg.supabase.co/storage/v1/object/public/dropship-media/demo.png",goodsCents:250+100*i,handlingCents:50})),items:[],held:[] as string[]}}

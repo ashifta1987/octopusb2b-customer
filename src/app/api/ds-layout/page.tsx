@@ -1,0 +1,1 @@
+import Portfolio from "./Portfolio";export default function Test(){return <Portfolio initial={[]} start={true}/>}
