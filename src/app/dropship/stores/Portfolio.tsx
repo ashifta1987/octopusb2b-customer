@@ -21,11 +21,13 @@ type Props={initial:Project[];start:boolean;legacy?:Settings};
 export default function Portfolio({initial,start,legacy}:Props){
  const [all,list]=useState(initial),[step,go]=useState(start?0:-1);
  const [row,record]=useState<Project>(),[data,set]=useState<Settings>(blank);
+ const [invalid,flag]=useState(false);
  const [cat,load]=useState<Catalogue>(),[busy,wait]=useState(false),[error,fail]=useState("");
+ const [note,notify]=useState("");
  const [key,identify]=useState("");
  const dirty=step>=0&&data!==(row?.data??blank);
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
- function jump(n:number){go(n);fail("");window.scrollTo(0,0)}
+ function jump(n:number){flag(false);notify("");go(n);fail("");window.scrollTo(0,0)}
  function begin(d:Settings=blank){set(d);record(undefined);identify(crypto.randomUUID());load(undefined);jump(0)}
  function exit(){if(!dirty||window.confirm("Leave without saving these changes?"))jump(-1)}
  async function open(p:Project){
@@ -48,6 +50,15 @@ export default function Portfolio({initial,start,legacy}:Props){
    if(next===2&&!cat){await open(p);return}
    jump(next);
   }catch{fail("Save could not be confirmed. Check My stores before trying again.")}finally{wait(false)}
+ }
+ async function brandIdea(){
+  wait(true);notify("");fail("");
+  try{
+   const result=await suggestDesign(data.name.trim(),data.country,data.brief.trim());
+   if(!result.ok){fail(result.message);return}
+   set({...data,preset:result.design.preset,headline:result.headline});
+   notify("Review the suggested headline and theme. You can edit both before saving.");
+  }catch{fail("AI unavailable. Continue with a manual theme.")}finally{wait(false)}
  }
  const change=(patch:Partial<Settings>)=>{set({...data,...patch});fail("")};
  const pc=validPostcode(data.country,data.postcode);
@@ -74,25 +85,30 @@ export default function Portfolio({initial,start,legacy}:Props){
  <button className={css.primary} disabled={!data.country||!pc} onClick={()=>jump(1)}>Confirm market →</button></section>}
  {step===1&&<section><h2>Set up your brand</h2><label>Store name<input maxLength={60} value={data.name} onChange={e=>change({name:e.target.value})}/></label>
  <label>Describe your audience and style for AI<textarea maxLength={240} placeholder="Minimal home essentials for busy families" value={data.brief} onChange={e=>change({brief:e.target.value})}/></label>
+ <button disabled={!data.name.trim()||data.brief.trim().length<3} onClick={brandIdea}>Suggest a brand with AI</button>
+ {note&&<p role="status">{note}</p>}
+ <label>Homepage headline<input maxLength={80} value={data.headline} placeholder="Optional" onChange={e=>change({headline:e.target.value})}/></label>
+ <label>Store theme<select value={data.preset} onChange={e=>change({preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
  <label>Target margin after fees (%)<input type="number" min={15} max={70} value={data.target||""} onChange={e=>change({target:Number(e.target.value)})}/></label>
- <p>Choose 15–70%. Suggested prices include a 3% payment fee. AI can suggest a headline and theme after you review your prices.</p>
+ <p>Choose 15–70%. Suggested prices include a 3% payment fee. AI styling is optional. You can refine it in Preview.</p>
  {row&&<p>To change country, copy this store from My stores. Current prices stay intact.</p>}
  <div className={css.bar}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK} onClick={()=>save(2)}>{row?"Continue":"Create private draft"} →</button></div></section>}
- {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save}}/></LiveRatesProvider>}
+ {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}}/></LiveRatesProvider>}
  </fieldset>
  {error&&<p role="alert">{error}</p>}
- {step>0&&<footer><button disabled={busy} onClick={exit}>{dirty?"Discard changes":"Exit"}</button><button disabled={busy||!brandOK} onClick={()=>save(-1)}>Save & exit</button></footer>}
+ {step>0&&<footer><button disabled={busy} onClick={exit}>{dirty?"Discard changes":"Exit"}</button><button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button></footer>}
  </>}
  </main>
 }
 
-function Workbench({cat,data,step,set,jump,save}:{cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
+function Workbench({cat,data,step,set,jump,save,flag}:{flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
  const {phase,results}=useContext(RatesContext);
  const [query,search]=useState(""),[ai,thinking]=useState(false),[message,tell]=useState("");
  const live=useRef(true);
  useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
  const [detail,view]=useState(0);
  const [typed,type]=useState<Record<string,string>>({});
+ useEffect(()=>{flag(Object.values(typed).some(raw=>!cents(raw)))},[typed,flag]);
  const shipping=new Map<string,Shipping>();
  for(const [id,r] of results)if(r.cheapest&&phase==="ready")shipping.set(id,{cents:r.cheapest.priceMinor,daysMin:r.cheapest.daysMin,daysMax:r.cheapest.daysMax});
  const {ids,prices}=data;
@@ -148,7 +164,7 @@ function Workbench({cat,data,step,set,jump,save}:{cat:Catalogue;data:Settings;st
  const raw=e.target.value;type({...typed,[id]:raw});const next={...prices};const n=cents(raw);if(n)next[id]=n;else delete next[id];set({...data,prices:next})
  }}/></label><strong>{r.marginBp!=null&&r.profit!=null?usd(r.profit)+" profit · "+(r.marginBp/100).toFixed(2)+"% margin":"Enter a price"}</strong></div>
  {r.state!=="ok"&&<p role="alert">{r.cost==null?"No delivery quote":!r.price?"Enter a positive price with up to two decimals.":"Raise price to meet the 15% minimum."}</p>}</section>})}
- <div className={css.bar}><button onClick={()=>{type({});jump(2)}}>Back</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);void save(4)}}>Preview store →</button></div></>}
+ <div className={css.bar}><button disabled={Object.values(typed).some(raw=>!cents(raw))} onClick={()=>{type({});jump(2)}}>Back</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);void save(4)}}>Preview store →</button></div></>}
  {step===4&&<><section><h2>Private preview</h2>
  <label>Style brief<textarea value={data.brief} maxLength={240} disabled={ai} onChange={e=>set({...data,brief:e.target.value})}/></label>
  <button disabled={ai||data.brief.trim().length<3} onClick={style}>{ai?"Designing…":"Suggest theme and headline with AI"}</button>
