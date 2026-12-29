@@ -326,3 +326,16 @@ test("ChatGPT referral links keep strict proposal validation", () => {
   assert.equal(parseLinkOptions({ ...params, utm_source: ["chatgpt.com"] }), undefined);
   assert.equal(parseLinkOptions({ ...params, theme: ["linen", "pearl"] }), undefined);
 });
+
+test("fresh UK catalogue consent can read multiple SKUs without changing legacy grants or previews",()=>{
+  const other={...product, sku:"DS-000014-01",title:"USB cable",privateMemo:"hidden"};
+  const catalogue={...view,products:[product,other,{...product,sku:"DS-000100-01",sellable:0}]};
+  const read=(name,args,v=catalogue)=>call(name,args,v).result;
+  assert.equal(read("search_products",{}).structuredContent.results.length,2);
+  assert.equal(read("search_products",{query:"USB"}).structuredContent.results[0].sku,other.sku);
+  assert.equal(read("search_products",{query:"dish soap dispenser"}).structuredContent.results.length,1);
+  assert.equal(read("get_product",{sku:other.sku}).structuredContent.product.privateMemo,undefined);
+  assert.ok(read("get_product",{sku:other.sku},view).isError);
+  assert.ok(read("preview_store",{sku:other.sku}).isError);
+  assert.ok(read("get_product",{sku:other.sku},{...catalogue,products:[]}).isError);
+});
