@@ -4,7 +4,8 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import css from "./Workspace.module.css";
 import { setupGuide } from "@/lib/store-review";
 import { readStudio } from "@/lib/studio-content";
-import { saveDraft } from "@/app/dropship/store-builder/actions";
+import { useRouter } from "next/navigation";
+import { prepareStoreProduct, saveDraft } from "@/app/dropship/store-builder/actions";
 import { Card } from "@/components/detail";
 import { Chip, buttonClass } from "@/components/catalogue/parts";
 import { DestinationPicker, type DestinationOption } from "@/components/catalogue/DestinationPicker";
@@ -94,20 +95,38 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
 
 type SaveState = { state: "saved" | "saving" | "failed" | "conflict"; message?: string };
 type Discovery = {
-  rows: { id: string; title: string; category: string; image: string | null }[];
+  rows: { id: string; title: string; category: string; image: string | null; cents: number | null; unavailable: boolean }[];
   total: number;
 };
 
-export function CatalogueChoices({ catalogue, country, query = "" }: {
+function CatalogueChoices({ catalogue, country, query = "", add, canEdit }: {
   catalogue: Discovery | null; country: string; query?: string;
+  add: (id: string) => Promise<string | null>; canEdit: boolean;
 }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState({id:"", message:""});
+  async function choose(id: string) {
+    if (busy || !canEdit) return;
+    setBusy(id);
+    setNotice({id, message:""});
+    try {
+      const message = await add(id);
+      setNotice({id, message:message || "Added to your private store. Checking delivery…"});
+      if (!message) router.refresh();
+    } catch {
+      setNotice({id, message:"Could not confirm the change. Check My Products and the saved draft before retrying."});
+    } finally {
+      setBusy("");
+    }
+  }
   const rows = catalogue?.rows.filter(p =>
     (p.title + " " + p.category).toLowerCase().includes(query.trim().toLowerCase())
   );
   return <section className="space-y-3" aria-label="Dropshipping catalogue">
     <h2 className="text-lg font-bold text-heading">More dropshipping products</h2>
     <p className="text-sm text-slate-600">{catalogue
-      ? "Review a product and add it to My Products. Return here to check delivery and select it for your store."
+      ? "Add to store saves the item to My Products and your private draft. Delivery and handling are calculated separately."
       : "The catalogue could not load. Your saved products are unchanged."}</p>
     <div className="cc-drop-grid">
       {rows?.map(p => <article className="cc-drop" key={p.id}>
@@ -116,7 +135,14 @@ export function CatalogueChoices({ catalogue, country, query = "" }: {
           <span className="cc-category">{p.category || "Dropshipping"}</span>
           <h3 title={p.title}>{cardTitle(p.title)}</h3>
           <div className="grow" />
-          <a className={"mt-3 w-full " + secondary} href={"/dropshipping/" + encodeURIComponent(p.id) + "?country=" + encodeURIComponent(country) + "#store-import"}>Review product</a>
+          <p className="mt-3 border-t border-line pt-2.5 text-xs text-slate-600">
+            <strong className="block text-base text-heading">{p.cents != null && p.cents > 0 ? "From " + usd(p.cents) : "Price unavailable"}</strong>
+            Before handling and delivery
+          </p>
+          <button type="button" className={"mt-3 w-full " + primary} disabled={!canEdit || !!busy || p.unavailable || !p.cents || p.cents < 0}
+            onClick={() => void choose(p.id)}>{busy === p.id ? "Adding…" : p.unavailable ? "Unavailable" : "Add to store"}</button>
+          {notice.id === p.id && <p role="status" className="mt-2 text-sm">{notice.message}</p>}
+          <a className="mt-2 py-2 text-center text-sm font-semibold text-primary underline" href={"/dropshipping/" + encodeURIComponent(p.id) + "?country=" + encodeURIComponent(country) + "#store-import"}>View details</a>
         </div>
       </article>)}
     </div>
@@ -179,6 +205,15 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
     timer.current = setTimeout(flush, 800);
   };
 
+  const addFromCatalogue = async (id: string) => {
+    if (rest.privatePreview || !initial.canEdit || !await flush()) return "Save your changes before adding a product.";
+    const problem = await prepareStoreProduct(id);
+    if (problem) return problem;
+    const ids = latest.current.productIds;
+    if (!ids.includes(id)) set({ productIds: [...ids, id] });
+    return await flush() ? null : "Saved to My Products. Check the draft save warning above.";
+  };
+
   // The prices belong to a country, so choosing another one is a change to the store.
   useEffect(() => { if (latest.current.country !== country) set({ country, prices: {} }); }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -211,13 +246,14 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
           return true;
         }
       }}>
-        <Steps {...rest} canEdit={initial.canEdit} draft={draft} set={set} flush={flush} />
+        <Steps {...rest} addFromCatalogue={addFromCatalogue} canEdit={initial.canEdit} draft={draft} set={set} flush={flush} />
       </OptimizationContext.Provider>
     </LiveRatesProvider>
   );
 }
 
-function Steps({ catalogue, privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
+function Steps({ addFromCatalogue, catalogue, privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
+  addFromCatalogue: (id: string) => Promise<string | null>;
   draft: Draft; set: (patch: Partial<Draft>) => void; flush: () => Promise<boolean>; canEdit: boolean;
 }) {
   const { phase, results } = useContext(RatesContext);
@@ -372,7 +408,7 @@ function Steps({ catalogue, privatePreview, draft, set, flush, canEdit, memorySc
           })}
         </div>
         <div><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Continue ({chosen.length})</button></div>
-        {!selectedOnly && catalogue !== undefined && <CatalogueChoices catalogue={catalogue} country={country} query={query} />}
+        {!selectedOnly && catalogue !== undefined && <CatalogueChoices add={addFromCatalogue} canEdit={canEdit} catalogue={catalogue} country={country} query={query} />}
       </>}
 
       {step === 1 && (!draft.productIds.length
