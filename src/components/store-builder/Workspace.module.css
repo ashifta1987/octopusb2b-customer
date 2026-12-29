@@ -78,7 +78,7 @@
  .utility,.switcher {gap:2px}
  .switcher {width:100%}
  .switcher button,.next button {flex:1}
- .price summary {grid-template-columns:1fr 1fr}
+ .price summary {grid-template-columns:repeat(2,minmax(0,1fr))}
  .price summary strong {grid-column:1/-1;grid-row:2}
  .price summary>b {grid-column:2}
  .workspace :global(.cc-drop-grid) {gap:12px}
@@ -101,13 +101,20 @@
 }
 
 .save {gap:4px 12px;justify-content:flex-start}
-.save p {margin-right:auto}
+.identity {flex:1 1 128px;min-width:0;overflow-wrap:anywhere}
+.save .identity h1:not(:global(.sr-only)) {font-size:18px;font-weight:750;line-height:1.25;color:#102b50;background:none;letter-spacing:-.02em;padding:0;margin:0}
+.save a[aria-disabled=true] {opacity:.65;cursor:default}
+@media(max-width:380px){
+ .save {column-gap:6px}
+ .identity {flex-basis:110px}
+ .save .identity h1:not(:global(.sr-only)) {font-size:16px}
+}
 .workspace {gap:10px}
 .setup {padding:14px 20px;gap:10px}
 .setup .intro h2 {margin:3px 0}
 .destination {padding:0 12px;border:1px solid #d6e1ee;background:white;border-radius:12px;font-size:14px}
 .destination summary,.priceIntro summary {padding:12px 0;min-height:44px;font-weight:650;color:#17458e;cursor:pointer}
-.destination summary span {float:right;font-weight:500}
+.destination summary span:last-child {font-weight:500}
 .destination[open] {padding-bottom:12px}
 .priceIntro {display:grid;gap:8px;justify-items:start;background:#eef5ff;padding:12px 16px;border-radius:12px;color:#173960;font-size:14px}
 .priceIntro details {width:100%}
