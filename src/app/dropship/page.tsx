@@ -32,7 +32,7 @@ export default async function DropshipStorePage() {
       actions={
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
-          <ButtonLink href="/integrations">Manage stores</ButtonLink>
+          <ButtonLink href={process.env.VERCEL_ENV==="preview"?"/dropship/stores":"/integrations"}>Manage stores</ButtonLink>
           <ButtonLink href="/dropship/store-builder">Build my store with AI</ButtonLink>
           <ButtonLink href="/dropshipping" primary>
             Find products
