@@ -99,3 +99,35 @@
  .workspace :global(.cc-drop-body) p strong {display:inline-block;margin-right:6px}
  .workspace :global(.cc-drop-body) button {margin-top:8px}
 }
+
+.save {gap:4px 12px;justify-content:flex-start}
+.save p {margin-right:auto}
+.workspace {gap:10px}
+.setup {padding:14px 20px;gap:10px}
+.setup .intro h2 {margin:3px 0}
+.destination {padding:0 12px;border:1px solid #d6e1ee;background:white;border-radius:12px;font-size:14px}
+.destination summary,.priceIntro summary {padding:12px 0;min-height:44px;font-weight:650;color:#17458e;cursor:pointer}
+.destination summary span {float:right;font-weight:500}
+.destination[open] {padding-bottom:12px}
+.priceIntro {display:grid;gap:8px;justify-items:start;background:#eef5ff;padding:12px 16px;border-radius:12px;color:#173960;font-size:14px}
+.priceIntro details {width:100%}
+.priceIntro li {display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #d3dfea;padding:9px 0}
+.priceIntro b {white-space:nowrap}
+.priceIntro ul {margin-bottom:12px}
+@container builder (max-width:600px) {
+ .setup {padding:10px 12px;gap:6px}
+ .setup .intro .meta {font-size:12px;gap:2px 6px}
+ .setup .meta span {padding-left:6px}
+ .setup .intro h2 {font-size:19px}
+ .progress {display:grid;grid-template-columns:1fr auto;align-items:center}
+ .tools {padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .tools h2 {font-size:15px;grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+ .tools input {order:0;width:100%}
+ .tools button {padding:6px 9px;font-size:13px}
+ .utility {padding:0}
+ .steps button {flex-direction:row;gap:3px}
+ .steps button span {height:18px;width:18px;font-size:11px}
+}
+@container builder (max-width:350px) {
+ .steps button {flex-direction:column}
+}
