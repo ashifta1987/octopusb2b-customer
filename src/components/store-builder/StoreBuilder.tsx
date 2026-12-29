@@ -268,6 +268,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
       </p>
       </div>
       <a className={link} href="/dropship/pushed?tab=import">My Products</a>
+      <a className={link} href="/dropship/connected-sites">Connected sites</a>
       {initial.canEdit && revision.current>0 &&
         <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>Design history</a>}
       </div>}
