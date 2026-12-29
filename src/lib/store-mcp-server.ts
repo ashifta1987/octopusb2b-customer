@@ -16,11 +16,11 @@ export function anonymous(){
     auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
   });
 }
-export async function consent(action:"review"|"approve"|"revoke",challenge?:string){
+export async function consent(action:"review_catalogue"|"review"|"approve"|"revoke",challenge?:string){
   const sb=await createClient();
   const {data:{user}}=await sb.auth.getUser();
   if(!user)return null;
   const api=sb as unknown as {rpc:(name:string,args:object)=>Promise<{data:(View & {code?:string;revoked?:boolean})|null,error:unknown}>};
-  const {data,error}=await api.rpc("store_mcp_consent",{p_action:action,p_challenge:challenge??null});
+  const {data,error}=await api.rpc("store_mcp_consent",{p_action:action==="approve" ? "approve_catalogue" : action,p_challenge:challenge??null});
   return error?null:data;
 }
