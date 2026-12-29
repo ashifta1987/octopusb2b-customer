@@ -84,7 +84,7 @@ export async function reviewWebsite(input: Draft): Promise<Outcome> {
     const labels=new Map([...new Set([...draft.productIds,...previous])].map((id,i)=>[
       id, (i+1)+" · "+(next.products[draft.productIds.indexOf(id)]?.title ?? snapshot.items.find(p=>p.id===id)?.title)
     ]));
-    const rows=compareStore(live,next,status.handle??undefined,{
+    const comparisons=compareStore(live,next,status.handle??undefined,{
       before:filtered?[]:previous.map(id=>labels.get(id)!),
       after:draft.productIds.map(id=>labels.get(id)!)
     });
@@ -92,7 +92,7 @@ export async function reviewWebsite(input: Draft): Promise<Outcome> {
       ok: true,
       previous, removed:diff.removed, filtered, reordered:diff.reordered, repriced:diff.changed.length,
       additions:diff.added.map(id=>next.products[draft.productIds.indexOf(id)].title),
-      rows:filtered?rows.filter(r=>!/^((Product )?\d+ · )/.test(r.label)):rows,
+      rows:filtered?comparisons.filter(r=>!/^((Product )?\d+ · )/.test(r.label)):comparisons,
       published: !!live,
       revision: saved.revision,
       count: next.products.length,
