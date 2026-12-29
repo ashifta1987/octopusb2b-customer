@@ -1,3 +1,4 @@
+import { BuilderBanner } from "@/components/store-builder/BuilderBanner";
 import { ExpandableSection } from "@/components/ExpandableSection";
 import { Guide } from "./Guide";
 import {ProductLists} from "@/components/catalogue/Selection";
@@ -85,6 +86,7 @@ export default async function Octo() {
     <Shell signInHref="/sign-in?next=/octo">
       <Finder guest={!user}><Suspense fallback={<p role="status">Loading chat…</p>}><Conversation /></Suspense></Finder>
       <section className="mx-auto max-w-5xl space-y-4 py-6">
+        {user && <BuilderBanner />}
         {user&&<Guide scope={user.id+"."+orgIds.join(".")}/>}
         <ProductLists/>
         <Suspense fallback={null}><Summary /></Suspense>

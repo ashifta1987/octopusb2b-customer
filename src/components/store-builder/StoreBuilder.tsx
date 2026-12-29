@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import css from "./Workspace.module.css";
 import { setupGuide } from "@/lib/store-review";
 import { readStudio } from "@/lib/studio-content";
 import { saveDraft } from "@/app/dropship/store-builder/actions";
@@ -154,14 +155,16 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
 
   return (
     <LiveRatesProvider key={ratesKey} items={items}>
-      {!rest.privatePreview && <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
+      {!rest.privatePreview && <div className={css.save}>
+      <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
         {!initial.canEdit ? "You can look at this store. Ask the account owner if you need to change it."
           : save.state === "saving" ? "Saving…" : save.state === "saved" ? (revision.current ? "Saved to your account." : "Your changes save to your account as you work.")
           : <><span className="text-red-700">{save.message}</span>
               <button type="button" className="min-h-11 font-semibold text-[#275dab] underline underline-offset-4" onClick={() => { if (save.state === "conflict") { dirty.current = false; location.reload(); } else void flush(); }}>{save.state === "conflict" ? "Reload" : "Try again"}</button></>}
-      </p>}
-      {!rest.privatePreview && initial.canEdit && revision.current>0 &&
+      </p>
+      {initial.canEdit && revision.current>0 &&
         <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>{save.state==="saved"?"Design history · Compare & restore":"Save changes to view design history"}</a>}
+      </div>}
       <OptimizationContext.Provider value={{
         scope:rest.memoryScope, revision:revision.current,
         ready:!rest.privatePreview && initial.canEdit && save.state==="saved" && revision.current>0,
@@ -204,10 +207,17 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
     set({ prices });
   };
   const chosen = products.filter(p => draft.productIds.includes(p.id));
+  const [query, search] = useState("");
+  const [selectedOnly, showSelected] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const visible = (selectedOnly ? chosen : products).filter(p =>
+    !needle || (p.title + " " + p.category).toLowerCase().includes(needle)
+  );
+  const clearFilters = () => { search(""); showSelected(false); };
   const review = reviewStore(products, draft, shipping);
   const brief = aiBrief(review.live, draft, countryLabel);
   const feeBad = !(hundredths(fee) >= 0 && hundredths(fee) <= 2000);
-  const goTo = (i: number) => { setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
+  const goTo = (i: number) => { if(i===0) setRoute("ai"); setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
   const allBad = allMargin.trim() !== "" && !marginOf(allMargin);
   const applyMargin = () => {
     const prices = { ...draft.prices };
@@ -240,6 +250,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
   const guide = setupGuide(draft, review, phase, unavailable);
   const followGuide = () => {
     const target = guide.target;
+    if (target === "setup-products") clearFilters();
     goTo(["agent-brand", "setup-destination", "setup-products"].includes(target) ? 0 : 1);
     if (target === "setup-prices") setEditing(true);
     requestAnimationFrame(() => {
@@ -256,36 +267,35 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
   </div>;
   return (
     <div data-testid="store-builder" className="mt-1 flex flex-col gap-4">
+      <section aria-label="Store setup" className={css.setup}>
+        <div className={css.intro}>
+          <p className={css.meta}>{countryLabel} · {chosen.length} selected <span>Catalogue only · Checkout off</span></p>
+          <h2>{draft.name.trim() || "Your storefront"}</h2>
+          <p>{!canEdit ? "View only" : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>
+        </div>
+        {route === "ai" && canEdit && <div className={css.progress}>
+          <label>Store setup · {guide.ready} of {guide.total} ready
+            <progress max={guide.total} value={guide.ready}/>
+          </label>
+          <button type="button" onClick={followGuide}>{guide.action}</button>
+        </div>}
+      </section>
       <nav aria-label="Store builder steps">
-        <ol className="grid grid-cols-1 gap-1 rounded-card border border-line bg-white p-1 @min-[520px]/workspace:grid-cols-2">
+        <ol className={css.steps}>
           {STEPS.map((label, i) => <li key={label}>
-            <button type="button" aria-current={i === step ? "step" : undefined} onClick={() => goTo(i)}
-              className={"flex min-h-12 w-full items-center gap-2.5 rounded-control px-3 text-start text-sm font-semibold " + (i === step ? "bg-navy text-white" : "text-[#44536B] hover:bg-blue-50")}>
-              <span className="tabular-nums">{i + 1}</span>{label}
+            <button type="button" aria-current={i === step ? "step" : undefined} onClick={() => goTo(i)}>
+              <span>{i + 1}</span>{label}
             </button>
           </li>)}
         </ol>
       </nav>
-      {route==="ai" && canEdit && <>
-        <section aria-label="Store setup" className="flex flex-wrap items-center gap-3 rounded-card border border-blue-100 bg-blue-50 p-4">
-          <div className="min-w-0 flex-1 basis-56">
-            <h2 className="flex flex-wrap items-center gap-3 text-sm font-semibold text-blue-950">
-              Store setup · {guide.ready} of {guide.total} ready
-              <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-blue-200">
-                <span className="block h-full bg-blue-700" style={{width: (guide.ready / guide.total * 100) + "%"}} />
-              </span>
-            </h2>
-            <p className="mt-1 text-sm text-slate-700">{guide.hint}</p>
-          </div>
-          <button type="button" className={primary} onClick={followGuide}>{guide.action}</button>
-        </section>
-        <StoreInsights/>
-        {memoryScope && <MerchantOrders key={memoryScope} scope={memoryScope} />}
-      </>}
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 
       {step === 0 && <>
-        {chosen.length>0 && <button type="button" className={secondary+" self-start"} onClick={()=>goTo(1)}>Edit website · 50 themes →</button>}
+        <div className={css.jump}>
+          <button type="button" onClick={() => document.getElementById("setup-products")?.focus()}>Browse products ({products.length}) ↓</button>
+          {chosen.length>0 && <button type="button" onClick={()=>goTo(1)}>Edit website · 50 themes →</button>}
+        </div>
         <Card title="Where will you sell?">
           <div id="setup-destination" tabIndex={-1} className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
           <p className="mt-2 text-[13px] text-slate-600" aria-live="polite">{{
@@ -301,8 +311,15 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
             if (saved) goTo(1);
             return saved;
           }} />
-        <div id="setup-products" tabIndex={-1} className="cc-drop-grid">
-          {products.map(p => {
+        <div id="setup-products" tabIndex={-1} className={css.tools}>
+          <h2>My Products <span role="status">{visible.length} of {products.length} shown · {chosen.length} selected</span></h2>
+          <input type="search" placeholder="Find by name or category" aria-label="Search My Products" value={query} onChange={e => search(e.target.value)} />
+          <button type="button" aria-pressed={selectedOnly} onClick={() => showSelected(!selectedOnly)}>Selected only</button>
+          {(query || selectedOnly) && <button type="button" onClick={clearFilters}>Clear filters</button>}
+        </div>
+        {!visible.length && <p role="status">{!products.length ? "No eligible products. Check availability in My Products." : "No matching products. Clear the filters to see all items."}</p>}
+        <div className="cc-drop-grid">
+          {visible.map(p => {
             const on = draft.productIds.includes(p.id);
             const { cost } = priceProduct(p, draft, shipping);
             const ship = shipping.get(p.id);
@@ -375,6 +392,10 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
         if (patch.prices) setApplied(n => n + 1);
       }} flush={flush} review={review} phase={phase} canEdit={canEdit} />}
       </fieldset>
+      {route==="ai" && canEdit && <div className={css.reports}>
+        <StoreInsights/>
+        {memoryScope && <MerchantOrders key={memoryScope} scope={memoryScope} />}
+      </div>}
     </div>
   );
 }

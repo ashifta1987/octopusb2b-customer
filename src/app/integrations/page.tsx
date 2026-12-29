@@ -1,3 +1,4 @@
+import { BuilderBanner } from "@/components/store-builder/BuilderBanner";
 import { SetupGuide } from "./SetupGuide";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import {snapshot} from "@/lib/channel-snapshot";
@@ -90,6 +91,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           </details>
         </div>
       </section>
+      <BuilderBanner channels />
       {error || !isObj(data) ? <LoadFailed what="Your Shopify stores" /> : <>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold text-heading">Your Shopify stores</h2>

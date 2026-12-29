@@ -9,6 +9,15 @@ export function entryContext(next: unknown) {
   const raw = typeof next === "string" ? next : "";
   const [path, query] = raw.split("?");
   const params = new URLSearchParams(query);
+  if (path === "/dropship/store-builder" || path === "/integrations") {
+    const build = path === "/dropship/store-builder";
+    return {
+      kind: "dropshipping", label: build ? "AI Store Builder" : "Shopify",
+      title: build ? "Build your storefront" : "Manage your sales channels", detail: "",
+      copy: build ? "Choose products, design your catalogue and review your prices." : "Review Shopify setup and your connected stores.",
+      back: guestHome, backLabel: "Back to website",
+    };
+  }
   if (isSampleCheckout(path)) {
     const safe = verifiedSampleReturn(raw);
     const selection = safe && new URL(safe, "https://app.octopusb2b.com");
