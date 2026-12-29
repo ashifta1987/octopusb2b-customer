@@ -13,7 +13,10 @@ import {
 } from "@/components/catalogue/parts";
 import { type LiveItem } from "@/components/catalogue/LiveRates";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
-import { StoreBuilder } from "@/components/store-builder/StoreBuilder";
+import { imageUrl } from "@/lib/dropship";
+import type { BrowserProduct } from "@/lib/customer-products";
+import { productPage } from "@/lib/catalogue-page";
+import { CatalogueChoices, StoreBuilder } from "@/components/store-builder/StoreBuilder";
 import {
   COUNTRY_COOKIE,
   POSTCODE_COOKIE,
@@ -33,6 +36,30 @@ function countryName(code: string) {
     return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
   } catch {
     return code;
+  }
+}
+
+// Browse through the same authenticated catalogue as /dropshipping.
+// Only the saved offers below can enter pricing, AI, previews or publishing.
+async function discover(client: { rpc: unknown }, ready: Set<string>) {
+  type Batch = { rows: BrowserProduct[]; total: number };
+  const db = client as { rpc(name: string, args: object): PromiseLike<{
+    data: Batch | null; error: { message: string } | null;
+  }> };
+  try {
+    const { data, error } = await productPage<BrowserProduct>(1, batch =>
+      db.rpc("customer_catalogue_v1", {
+        p_search: "", p_category: "", p_stock: "", p_sort: "", p_page: batch,
+      }), row => row.product_id);
+    if (error || !data) return null;
+    return {
+      total: data.total,
+      rows: data.rows.filter(row => !ready.has(row.product_id)).map(row => ({
+        id: row.product_id, title: row.title, category: row.category ?? "", image: imageUrl(row),
+      })),
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -211,6 +238,7 @@ export default async function StoreBuilderPage({
       </Shell>
     );
   }
+  const catalogue = await discover(supabase, new Set(products.map(p => p.id)));
   const options = destinations
     .map((c) => ({ country: c, label: countryName(c), hasRoutes: false }))
     .sort((a, b) => a.label.localeCompare(b.label, "en"));
@@ -219,12 +247,16 @@ export default async function StoreBuilderPage({
     <Shell>
       {head}
       {products.length === 0 && !store.published ? (
+        <>
         <EmptyState
           title="No selected products are ready."
           body="Choose dropshipping products in My Products. Only single-unit listings with an approved photo and available warehouse stock appear here."
         />
+        <CatalogueChoices catalogue={catalogue} country={country} />
+        </>
       ) : (
         <StoreBuilder
+          catalogue={catalogue}
           key={user.id + [...orgIds].sort().join(".")}
           initial={{
             draft: { ...draft, country: draft.country || country },
