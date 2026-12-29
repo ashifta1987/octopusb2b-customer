@@ -157,7 +157,7 @@ export function LaunchReview({
                   <button
                     type="button"
                     aria-pressed={all}
-                    onClick={() => setAll(!all)}
+                    onClick={() => {setAll(!all);const group=dialog.current?.querySelector("details[data-fields]");if(group)group.setAttribute("open","")}}
                   >
                     {all ? "Changes only" : "Show all fields"}
                   </button>
@@ -167,7 +167,7 @@ export function LaunchReview({
                 </button>
               </div>
             </div>
-            <details><summary className="grid min-h-12 cursor-pointer items-center px-4 font-semibold">Compare individual fields ({all || !changes.length ? result.rows.length : changes.length})</summary>
+            <details data-fields><summary className="grid min-h-12 cursor-pointer items-center px-4 font-semibold">Compare individual fields ({all || !changes.length ? result.rows.length : changes.length})</summary>
             <div className={css.table}>
               {(all || !changes.length ? result.rows : changes).map((r) => (
                 <article

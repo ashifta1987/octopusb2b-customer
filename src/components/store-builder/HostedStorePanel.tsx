@@ -1,5 +1,6 @@
 "use client";
 import { useEffect,useState,useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { PaymentReview } from "./PaymentReview";
 import { Readiness, DomainSetup } from "./Readiness";
 import { verified, type InventoryReport } from "@/lib/store-readiness";
@@ -11,6 +12,7 @@ import { hostedStoreStatus,publishHostedStore,unpublishHostedStore } from "@/app
 import type { Draft,Review } from "@/lib/store-builder";
 
 export function HostedStorePanel({scope,draft,set,flush,review,phase,canEdit}:{scope:string;draft:Draft;set:(patch:Partial<Draft>)=>void;flush:()=>Promise<boolean>;review:Review;phase:string;canEdit:boolean}) {
+  const router=useRouter();
   const [handle,setHandle]=useState<string|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("Checking hosted storefront…"),[loaded,setLoaded]=useState(false);
   useEffect(()=>{let active=true;hostedStoreStatus().then(r=>{if(!active)return;if(r.ok){setHandle(r.handle);setLoaded(true);setMessage("");}else setMessage(r.message);}).catch(()=>{if(active)setMessage("Could not check hosted storefront.");});return()=>{active=false;};},[]);
   const [report,setReport]=useState<InventoryReport>();
@@ -25,9 +27,9 @@ export function HostedStorePanel({scope,draft,set,flush,review,phase,canEdit}:{s
     if(!await flush()){setMessage("Save the draft before publishing.");return;}
     const r=await publishHostedStore(draft,report,previous,accepted?removed:[]);
     updateReport();
-    if(r.ok){setHandle(r.handle);setConfirmed(false);setReviewed(null);accept(false);setMessage("Your catalogue website is published. Checkout remains off.");}else setMessage(r.message);
+    if(r.ok){router.refresh();setHandle(r.handle);setConfirmed(false);setReviewed(null);accept(false);setMessage("Your catalogue website is published. Checkout remains off.");}else setMessage(r.message);
   }catch{updateReport();setMessage("Publishing could not be verified. Reload before retrying.");}finally{setBusy(false);}};
-  const unpublish=async()=>{if(busy||!canEdit||!handle)return;setBusy(true);try{const r=await unpublishHostedStore();if(r.ok){setHandle(null);setMessage("Storefront unpublished.");}else setMessage(r.message);}catch{setMessage("Could not verify unpublishing.");}finally{setBusy(false);}};
+  const unpublish=async()=>{if(busy||!canEdit||!handle)return;setBusy(true);try{const r=await unpublishHostedStore();if(r.ok){router.refresh();setHandle(null);setMessage("Storefront unpublished.");}else setMessage(r.message);}catch{setMessage("Could not verify unpublishing.");}finally{setBusy(false);}};
   const field="mt-1 min-h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-3 text-sm";
   return <Card title="Review and publish"><div className="flex flex-col gap-4">
     <p className="text-sm text-slate-600">Generate a branded catalogue website on Octopus hosting. Your store uses the reviewed products, prices and current dropshipping availability. Online payment and order collection are not enabled.</p>

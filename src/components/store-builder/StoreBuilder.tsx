@@ -391,16 +391,16 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
         <div className={css.intro}>
           <p className={css.meta}>{countryLabel} · {chosen.length} selected <span>Catalogue only · Checkout off</span></p>
           <h2>{draft.name.trim() || "Your storefront"}</h2>
-          {(step === 3 || !canEdit || route === "shopify" || (guide.ready < guide.total && !checking)) && <p>{!canEdit ? "View only" : step === 3 ? "Verify stock and review the saved version before approving publication." : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>}
+          {(step === 3 || !canEdit || route === "shopify" || (!welcome && guide.ready < guide.total && !checking)) && <p>{!canEdit ? "View only" : step === 3 ? "Verify stock and review the saved version before approving publication." : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>}
         </div>
-        {route === "ai" && canEdit && step < 3 && guide.ready < guide.total && !checking && <div className={css.progress}>
+        {route === "ai" && canEdit && !welcome && step < 3 && guide.ready < guide.total && !checking && <div className={css.progress}>
           <label>Draft details · {guide.ready} of {guide.total}
             <progress max={guide.total} value={guide.ready}/>
           </label>
           <button type="button" onClick={followGuide}>{guide.action}</button>
         </div>}
       </section>
-      {published && <Recovery live={published} draft={draft} products={products} canEdit={canEdit} apply={async next=>{
+      {published && !(welcome && !published.items.length) && <Recovery live={published} draft={draft} products={products} canEdit={canEdit} apply={async next=>{
         setUndo(undefined);
         set({...next,design:next.design,studio:next.studio});
         setFee(String(next.feeBp/100)); setApplied(a=>a+1);clearFilters();setDiscover(false);
@@ -415,7 +415,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
           </li>)}
         </ol>
         <div className={css.utility}>
-          {canEdit && <button type="button" aria-pressed={welcome} onClick={()=>{setStep(0);showWelcome(!welcome)}}>Setup guide</button>}
+          {canEdit && <button type="button" aria-pressed={welcome} onClick={()=>{goTo(0);showWelcome(!welcome)}}>Setup guide</button>}
           {["AI assistant", "Analytics", "Orders"].map((label, i) =>
             (i === 0 || (canEdit && (i !== 2 || memoryScope))) &&
             <button type="button" key={label} aria-pressed={step === i+4} onClick={() => goTo(i+4)}>{label}</button>)}
@@ -444,7 +444,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
         </details>
         {phase !== "ready" && <p role="status" className="text-sm text-slate-700">{checking ? "Checking delivery…" : "Delivery unavailable. Open delivery settings to check the destination."}</p>}
         {welcome ? <div className={css.next}><button type="button" className={primary} disabled={!draft.name.trim()||!country} onClick={()=>goTo(mode==="ai"?4:0)}>{mode==="ai"?"Open assistant":"Choose products"} →</button></div> : <>
-        {undo && <div className={css.recovery} role="status">Product removed from draft<button type="button" onClick={()=>{set(undo);setUndo(undefined)}}>Undo removal</button></div>}
+        {undo && <div className={css.recovery} role="status">Product removed from draft<button type="button" onClick={()=>{set({productIds:undo.productIds,studio:undo.studio});setUndo(undefined)}}>Undo removal</button></div>}
         {catalogue !== undefined && (catalogue === null || catalogue.rows.length > 0) && <div className={css.switcher}>
           <button type="button" aria-pressed={!discover} onClick={() => setDiscover(false)}>My Products ({products.length})</button>
           <button type="button" aria-pressed={discover} onClick={() => {setDiscover(true); showSelected(false);}}>Discover{catalogue ? " (" + catalogue.rows.length + ")" : ""}</button>

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { draftVersions } from "@/app/dropship/store-builder/recovery-actions";
 import { restoreSelection,selectionDiff,type Published } from "@/lib/store-selection";
 import type { Draft,StoreProduct } from "@/lib/store-builder";
@@ -12,6 +12,7 @@ export function Recovery({live,draft,products,apply,canEdit}:{live:Published;dra
  const [choice,choose]=useState<Version>();
  const [busy,wait]=useState(false);
  const [message,notify]=useState("");
+ useEffect(()=>{if(!message)return;const timer=setTimeout(()=>notify(""),6000);return ()=>clearTimeout(timer)},[message]);
  const diff=selectionDiff(live,draft);
  const eligible=new Set(products.map(p=>p.id));
  const restored=restoreSelection(live,draft.country,eligible);
@@ -47,7 +48,8 @@ export function Recovery({live,draft,products,apply,canEdit}:{live:Published;dra
    {blocked&&<p role="alert">Restore unavailable. Check the original destination and eligibility of every product in My Products. Nothing will be silently skipped.</p>}
    {next&&<><h3>{draft.productIds.length} → {next.productIds.length} products</h3>
     <ul>{Array.from(new Set([...next.productIds,...draft.productIds])).map(id=>
-     <li key={id}><span>{title(id)}</span><b>{!next.productIds.includes(id)?"Remove":(draft.productIds.includes(id)?"":"Add · ")+(next.prices[id]?"$"+(next.prices[id]/100).toFixed(2):"Unpriced")}</b></li>)}</ul></>}
+     <li key={id}><span>{title(id)}</span><b>
+       {draft.productIds.includes(id)&&draft.prices[id]!==next.prices[id]&&draft.prices[id] ? "$"+(draft.prices[id]/100).toFixed(2)+" → " : ""}{!next.productIds.includes(id)?"Remove":(draft.productIds.includes(id)?"":"Add · ")+(next.prices[id]?"$"+(next.prices[id]/100).toFixed(2):"Unpriced")}</b></li>)}</ul></>}
    {message&&<p role="status">{message}</p>}
    <button type="button" disabled={busy||blocked||!canEdit} onClick={recover}>{busy?"Saving…":"Restore to private draft"}</button>
   </dialog>
