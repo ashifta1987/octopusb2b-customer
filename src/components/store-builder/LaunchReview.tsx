@@ -64,9 +64,9 @@ export function LaunchReview({
   return (
     <section id="setup-review" tabIndex={-1} className={css.panel} aria-label="Pre-publish checks">
       <div className={css.bar}>
-        <h3>Before you publish</h3>
+        <h3>Draft checklist</h3>
         <span>
-          {checks.length - pending.length} of {checks.length} ready
+          {checks.length - pending.length} of {checks.length} complete
         </span>
       </div>
       <ul className={css.checks}>

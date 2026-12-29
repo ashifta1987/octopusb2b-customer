@@ -27,22 +27,33 @@ export function HostedStorePanel({scope,draft,set,flush,review,phase,canEdit}:{s
   }catch{updateReport();setMessage("Publishing could not be verified. Reload before retrying.");}finally{setBusy(false);}};
   const unpublish=async()=>{if(busy||!canEdit||!handle)return;setBusy(true);try{const r=await unpublishHostedStore();if(r.ok){setHandle(null);setMessage("Storefront unpublished.");}else setMessage(r.message);}catch{setMessage("Could not verify unpublishing.");}finally{setBusy(false);}};
   const field="mt-1 min-h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-3 text-sm";
-  return <Card title="Host your own store"><div className="flex flex-col gap-4">
+  return <Card title="Review and publish"><div className="flex flex-col gap-4">
     <p className="text-sm text-slate-600">Generate a branded catalogue website on Octopus hosting. Your store uses the reviewed products, prices and current dropshipping availability. Online payment and order collection are not enabled.</p>
-    {handle&&<div className="rounded-control border border-line p-3"><strong className="block text-sm">Published storefront</strong><a href={"/s/"+handle} target="_blank" rel="noreferrer" className="mt-2 block break-all text-sm font-semibold text-[#275dab] underline">Open your website</a><button type="button" className={buttonClass.secondary+" mt-3 min-h-11 disabled:opacity-50"} disabled={busy||!canEdit} onClick={unpublish}>Unpublish website</button></div>}
+    {handle&&<div className="rounded-control border border-line p-3"><strong className="block text-sm">Current public catalogue</strong><a href={"/s/"+handle} target="_blank" rel="noreferrer" className="mt-2 block break-all text-sm font-semibold text-[#275dab] underline">Open your website</a><button type="button" className={buttonClass.secondary+" mt-3 min-h-11 disabled:opacity-50"} disabled={busy||!canEdit} onClick={unpublish}>Unpublish website</button></div>}
     <label className="text-sm font-semibold">Store name<input id="setup-name" className={field} value={draft.name} maxLength={60} disabled={busy} onChange={e=>set({name:e.target.value})}/></label>
     <label className="text-sm font-semibold">Public support email<input id="setup-support" type="email" className={field} value={draft.email} maxLength={200} disabled={busy} onChange={e=>set({email:e.target.value})}/></label>
     <label className="text-sm font-semibold">Public returns policy<textarea id="setup-returns" className={field+" py-2"} rows={4} value={draft.returns} maxLength={1000} disabled={busy} onChange={e=>set({returns:e.target.value})}/></label>
+    <div role="status" className="rounded-xl bg-slate-50 p-4 text-sm">
+      <strong>{ready ? "Ready for your approval" : "Publication checks pending"}</strong>
+      <ol className="mt-2 space-y-1">
+        <li>1. Draft details · {launchChecks(draft,review,phase).every(c=>c.ok) ? "Complete" : "Finish the checklist below"}</li>
+        <li>2. Stock and prices · {verified(report,draft) ? "Verified" : "Check required"}</li>
+        <li>3. Saved website · {current ? "Reviewed" : "Review the verified version"}</li>
+      </ol>
+    </div>
     {canEdit && !!draft.productIds.length && <Readiness key={JSON.stringify([draft,phase,handle])}
       draft={draft} set={set} report={report} change={updateReport} disabled={busy} />}
     <LaunchReview onReview={revision=>{setConfirmed(false);setReviewed(revision)}} key={JSON.stringify([draft,handle,phase,review.live.map(p=>p.id)])} draft={draft} review={review} phase={phase} enabled={loaded&&canEdit&&!busy} />
-    <DomainSetup handle={handle} />
-    {canEdit && scope && <PaymentReview key={JSON.stringify([scope,draft,handle])}
-      scope={scope} draft={draft} report={report} disabled={busy} />}
+
     {!current && <p className="text-sm text-slate-600">To enable catalogue approval, check stock and prices and review the same saved website revision. Checks expire after five minutes.</p>}
     {draft.studio?.searchable&&<p className="text-sm font-semibold">This publication allows search engines to index your public store.</p>}
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} disabled={!ready||busy} onChange={e=>setConfirmed(e.target.checked)}/><span>I approve publishing my design, uploaded artwork, descriptions, collections, enabled pages, navigation, search settings, headline, store name, support email, returns policy, selected product photos and selling prices as a public catalogue. Checkout remains disabled.</span></label>
     <button type="button" className={buttonClass.primary+" min-h-11 disabled:opacity-50"} disabled={!ready||!confirmed||busy} onClick={publish}>{busy?"Working…":handle?"Update public website":"Generate and publish website"}</button>
     {message&&<p role="status" className="text-sm text-slate-700">{message}</p>}
+    <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Domain and payment settings · Checkout off</summary>
+      <DomainSetup handle={handle} />
+    {canEdit && scope && <PaymentReview key={JSON.stringify([scope,draft,handle])}
+      scope={scope} draft={draft} report={report} disabled={busy} />}
+    </details>
   </div></Card>;
 }
