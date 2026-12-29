@@ -1,3 +1,4 @@
+import { BuilderBanner } from "@/components/store-builder/BuilderBanner";
 import { ExpandableSection } from "@/components/ExpandableSection";
 import {ProductLists} from "@/components/catalogue/Selection";
 import { SampleOrders } from "@/components/SampleOrders";
@@ -299,6 +300,7 @@ export default async function Dashboard({
             </Link>
           </p>
         )}
+        <BuilderBanner />
         <section className="rounded-2xl border border-line bg-white p-4">
           <h2 className="text-lg font-bold">Next steps</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
