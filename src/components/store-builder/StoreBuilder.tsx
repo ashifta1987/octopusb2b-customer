@@ -19,7 +19,7 @@ import { MerchantOrders } from "@/components/store-builder/MerchantOrders";
 import { StoreInsights } from "@/components/store-builder/StoreInsights";
 import { HostedStorePanel } from "@/components/store-builder/HostedStorePanel";
 import { StoreAgentPanel } from "@/components/store-builder/StoreAgentPanel";
-import { cardTitle } from "@/lib/catalogue-copy";
+import type { Stock } from "@/components/catalogue/HqFacts";
 import { usd } from "@/lib/dropship";
 import { aiBrief, fillPrices, priceForMargin, priceProduct, reviewStore, type Draft, type Shipping, type ShippingMap, type StoreProduct } from "@/lib/store-builder";
 
@@ -94,8 +94,30 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
 }
 
 type SaveState = { state: "saved" | "saving" | "failed" | "conflict"; message?: string };
+const storeAction = "mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-md bg-[#bd2526] px-3 py-2 text-left text-sm font-bold text-white hover:bg-[#a11f20] disabled:bg-slate-500";
+function ProductFacts({ stock, cents }: { stock?: Stock; cents: number | null }) {
+  const clear = stock?.qc_passed !== false;
+  const lines = stock ? [
+    [stock.own_units == null ? "Supplier stock" : "Own stock: " + stock.own_units, (stock.own_units ?? 0) > 0, "M2 21V7l10-5 10 5v14H2ZM6 21V10h12v11M6 14h12M6 18h12"],
+    [stock.qc_passed == null ? "QC pending verification" : clear ? "QC passed" : "QC failed", stock.qc_passed === true, "M8 5H4v17h16V5h-4M8 2h8v5H8zM8 14l3 3 5-6"],
+    [clear && stock.ready_to_ship ? "Ready to ship" : "Not ready to ship", clear && stock.ready_to_ship, "M4 18H2V5h12v13H8m6 0h2m4 0h2v-6l-4-4h-4M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"],
+    [clear && stock.samples_available ? "Samples available" : "Samples unavailable", clear && stock.samples_available, "M2 7l10-5 10 5v10l-10 5-10-5zM2 7l10 5 10-5M12 12v10M7 5l10 5v5"],
+  ] as const : [];
+  return <>
+    <p className="mt-2 text-sm text-slate-600">{cents != null && cents > 0
+      ? <>From <strong className="text-base text-heading">{usd(cents).replace("US$ ", "US$")}</strong> each</>
+      : "Price unavailable"}</p>
+    <ul aria-label="Warehouse availability" className="mt-3 space-y-1.5 border-t border-line pt-3 text-xs font-semibold">
+      {lines.map(([label,ok,path]) => <li key={label} className="flex items-start gap-1.5" style={{color:ok ? "#11694f" : "#546377"}}>
+        <svg aria-hidden="true" width="16" height="16" className="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"><path d={path}/></svg>{label}
+      </li>)}
+      {!stock && <li>Warehouse details unavailable</li>}
+    </ul>
+  </>;
+}
+
 type Discovery = {
-  rows: { id: string; title: string; category: string; image: string | null; cents: number | null; unavailable: boolean }[];
+  rows: { id: string; title: string; category: string; image: string | null; cents: number | null; unavailable: boolean; held: boolean; stock?: Stock }[];
   total: number;
 };
 
@@ -113,7 +135,7 @@ function CatalogueChoices({ catalogue, country, query = "", add, canEdit }: {
     try {
       const message = await add(id);
       setNotice({id, message:message || "Added to your private store. Checking delivery…"});
-      if (!message) router.refresh();
+      if (!message || message.startsWith("Saved to My Products. Not added")) router.refresh();
     } catch {
       setNotice({id, message:"Could not confirm the change. Check My Products and the saved draft before retrying."});
     } finally {
@@ -133,14 +155,12 @@ function CatalogueChoices({ catalogue, country, query = "", add, canEdit }: {
         <div className="cc-drop-photo"><Photo src={p.image ?? ""} alt="" /></div>
         <div className="cc-drop-body">
           <span className="cc-category">{p.category || "Dropshipping"}</span>
-          <h3 title={p.title}>{cardTitle(p.title)}</h3>
+          <h3 title={p.title} style={{display:"block",height:"auto",maxHeight:"none",whiteSpace:"normal",color:"#0b1036",fontWeight:700}}>{p.title}</h3>
           <div className="grow" />
-          <p className="mt-3 border-t border-line pt-2.5 text-xs text-slate-600">
-            <strong className="block text-base text-heading">{p.cents != null && p.cents > 0 ? "From " + usd(p.cents) : "Price unavailable"}</strong>
-            Before handling and delivery
-          </p>
-          <button type="button" className={"mt-3 w-full " + primary} disabled={!canEdit || !!busy || p.unavailable || !p.cents || p.cents < 0}
-            onClick={() => void choose(p.id)}>{busy === p.id ? "Adding…" : p.unavailable ? "Unavailable" : "Add to store"}</button>
+          <ProductFacts stock={p.stock} cents={p.cents}/>
+          {p.held && <p className="mt-2 text-xs text-slate-600">Saved in My Products. This listing isn’t eligible for Store Builder.</p>}
+          <button type="button" className={storeAction} disabled={!canEdit || !!busy || p.unavailable || !p.cents || p.cents < 0}
+            onClick={() => void choose(p.id)}>{busy === p.id ? "Adding…" : p.unavailable || !p.cents ? "Unavailable" : "Add to store"}{!p.unavailable && !!p.cents && <span aria-hidden="true">↗</span>}</button>
           {notice.id === p.id && <p role="status" className="mt-2 text-sm">{notice.message}</p>}
           <a className="mt-2 py-2 text-center text-sm font-semibold text-primary underline" href={"/dropshipping/" + encodeURIComponent(p.id) + "?country=" + encodeURIComponent(country) + "#store-import"}>View details</a>
         </div>
@@ -153,6 +173,7 @@ function CatalogueChoices({ catalogue, country, query = "", add, canEdit }: {
 }
 
 type Props = {
+  warehouse?: Record<string, Stock | undefined>;
   catalogue?: Discovery | null;
   privatePreview?: boolean;
   initial: { draft: Draft; revision: number; canEdit: boolean };
@@ -252,7 +273,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   );
 }
 
-function Steps({ addFromCatalogue, catalogue, privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
+function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
   addFromCatalogue: (id: string) => Promise<string | null>;
   draft: Draft; set: (patch: Partial<Draft>) => void; flush: () => Promise<boolean>; canEdit: boolean;
 }) {
@@ -394,15 +415,16 @@ function Steps({ addFromCatalogue, catalogue, privatePreview, draft, set, flush,
             const { cost } = priceProduct(p, draft, shipping);
             const ship = shipping.get(p.id);
             return <article key={p.id} data-testid={"product-" + p.id} className={"cc-drop " + (on ? "!border-navy ring-1 ring-navy" : "")}>
-              <div className="cc-drop-photo"><Photo src={p.image ?? ""} alt="" /><span className="absolute left-2 top-2"><Chip tone="green">Ready to ship</Chip></span></div>
+              <div className="cc-drop-photo"><Photo src={p.image ?? ""} alt="" /></div>
               <div className="cc-drop-body">
                 <span className="cc-category">{p.category || "Dropshipping"}</span>
-                <h3 title={p.title}>{cardTitle(p.title)}</h3>
+                <h3 title={p.title} style={{display:"block",height:"auto",maxHeight:"none",whiteSpace:"normal",color:"#0b1036",fontWeight:700}}>{p.title}</h3>
                 <div className="grow" />
+                <ProductFacts stock={warehouse?.[p.id]} cents={p.goodsCents}/>
                 <p className="mt-3 border-t border-line pt-2.5 text-[13px] text-slate-600"><strong className="block text-[15px] text-heading">{cost != null ? usd(cost) : checking ? "Checking…" : "Not known"}</strong>Your cost with delivery</p>
                 {ship?.daysMin != null && ship.daysMax != null && <p className="mt-1 text-[12px] text-slate-600">{ship.daysMin}–{ship.daysMax} days</p>}
-                <button type="button" aria-pressed={on} aria-label={(on ? "Remove " : "Add ") + p.title} className={"mt-3 w-full " + (on ? secondary : primary)}
-                  onClick={() => { set({ productIds: on ? draft.productIds.filter(x => x !== p.id) : [...draft.productIds, p.id] }); }}>{on ? "Remove" : "Add to my store"}</button>
+                <button type="button" aria-pressed={on} aria-label={(on ? "Remove " : "Add ") + p.title} className={on ? "mt-3 w-full " + secondary : storeAction}
+                  onClick={() => { set({ productIds: on ? draft.productIds.filter(x => x !== p.id) : [...draft.productIds, p.id] }); }}>{on ? "Remove" : "Add to store"}{!on && <span aria-hidden="true">↗</span>}</button>
               </div>
             </article>;
           })}
