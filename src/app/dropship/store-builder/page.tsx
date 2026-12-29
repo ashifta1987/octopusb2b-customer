@@ -13,10 +13,10 @@ import {
 } from "@/components/catalogue/parts";
 import { type LiveItem } from "@/components/catalogue/LiveRates";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
-import { imageUrl } from "@/lib/dropship";
+import { imageUrl, unitPriceCents } from "@/lib/dropship";
 import type { BrowserProduct } from "@/lib/customer-products";
 import { productPage } from "@/lib/catalogue-page";
-import { CatalogueChoices, StoreBuilder } from "@/components/store-builder/StoreBuilder";
+import { StoreBuilder } from "@/components/store-builder/StoreBuilder";
 import {
   COUNTRY_COOKIE,
   POSTCODE_COOKIE,
@@ -56,6 +56,8 @@ async function discover(client: { rpc: unknown }, ready: Set<string>) {
       total: data.total,
       rows: data.rows.filter(row => !ready.has(row.product_id)).map(row => ({
         id: row.product_id, title: row.title, category: row.category ?? "", image: imageUrl(row),
+        cents: row.goods_cents ?? unitPriceCents(row),
+        unavailable: ["out", "out_of_stock"].includes(row.stock_status ?? "") || (row.min_order_qty ?? 1) > 1,
       })),
     };
   } catch {
@@ -246,15 +248,6 @@ export default async function StoreBuilderPage({
   return (
     <Shell>
       {head}
-      {products.length === 0 && !store.published ? (
-        <>
-        <EmptyState
-          title="No selected products are ready."
-          body="Choose dropshipping products in My Products. Only single-unit listings with an approved photo and available warehouse stock appear here."
-        />
-        <CatalogueChoices catalogue={catalogue} country={country} />
-        </>
-      ) : (
         <StoreBuilder
           catalogue={catalogue}
           key={user.id + [...orgIds].sort().join(".")}
@@ -272,7 +265,6 @@ export default async function StoreBuilderPage({
           ratesKey={country + postcode}
           options={options}
         />
-      )}
     </Shell>
   );
 }
