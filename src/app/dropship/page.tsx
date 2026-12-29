@@ -1,3 +1,4 @@
+import { StoreChoices } from "@/components/store-builder/StoreChoices";
 import {adminLink} from "@/lib/shopify-links";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import { ChannelName } from "@/components/ChannelName";
@@ -28,12 +29,11 @@ export default async function DropshipStorePage() {
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead
-      title="Dropshipping"
+      title="My Stores"
       actions={
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
-          <ButtonLink href="/integrations">Manage stores</ButtonLink>
-          <ButtonLink href="/dropship/store-builder">Build my store with AI</ButtonLink>
+          <ButtonLink href="/integrations">Shopify setup</ButtonLink>
           <ButtonLink href="/dropshipping" primary>
             Find products
           </ButtonLink>
@@ -88,6 +88,7 @@ export default async function DropshipStorePage() {
   return (
     <Shell>
       {head}
+      <StoreChoices />
       <section id="listing-guide" className="my-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">Sell with Shopify</h2>

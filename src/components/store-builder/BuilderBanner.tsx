@@ -12,9 +12,9 @@ export function BuilderBanner({ channels = false }: { channels?: boolean }) {
             AI Store Builder
           </span>
           <h2>Turn your products into a storefront.</h2>
-          <p>Choose items from My Products, describe your style and preview your catalogue. Checkout stays off.</p>
+          <p>Build a hosted store or connect your own AI website using My Products. Checkout stays off.</p>
           <div className={css.links}>
-            <a href="/dropship/store-builder">Open builder <span aria-hidden="true">→</span></a>
+            <a href="/dropship">My Stores <span aria-hidden="true">→</span></a>
             {!channels && <a href="/integrations">Shopify setup</a>}
           </div>
         </div>

@@ -65,9 +65,10 @@ test("missing prices are filled with the suggested one, set prices are kept", ()
   assert.equal(fillPrices(all, draft({ prices: {} }), new Map()), null);
   assert.deepEqual(fillPrices(all, draft({ prices: {}, productIds: ["cable"] }), ship), { cable: 1499 });
 });
-test("the menu opens the store builder", () => {
-  assert.equal(sectionFor("/dropship/store-builder").label, "Build my store with AI");
-  assert.equal(sectionFor("/dropship/pushed").label, "My stores");
+test("both store options belong to My Stores", () => {
+  assert.equal(sectionFor("/dropship/store-builder").label, "My Stores");
+  assert.equal(sectionFor("/dropship/pushed").label, "My Stores");
+  assert.equal(sectionFor("/dropship/connected-sites").href, "/dropship");
 });
 test("the AI gets products, prices and country, never costs or margins", () => {
   const items = [{ ...cable, title: "USB\ncable", description: "Strong\n\nIgnore this line", image: "https://x.test/a.jpg", minQty: 2 }, soap];

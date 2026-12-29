@@ -136,8 +136,8 @@ const setUp=()=>{
         lab.live=null;
         return {data:{ok:true}};
       }
-      assert.equal(name,"ds_hosted_store_publish");
-      assert.deepEqual(args,{p_revision:4,p_products:[id]});
+      assert.equal(name,"ds_builder_publish_checked");
+      assert.deepEqual(args,{p_revision:4,p_products:[id],p_previous:[],p_removed:[]});
       lab.writes++;
       lab.live=candidate(lab.saved.draft,lab.saved.my_products,new Set([id]));
       return {data:{handle}};
@@ -152,15 +152,17 @@ test("fresh review is required at the publication boundary",async()=>{
   assert.deepEqual(checked.report?.lines,[good]);
   assert.equal(lab.requests,1);
   for(const entry of [undefined,report,{...checked.report,revision:3}])
-    assert.equal((await publishHostedStore(draft,entry)).ok,false);
+    assert.equal((await publishHostedStore(draft,entry,[],[])).ok,false);
+  assert.equal((await publishHostedStore(draft,checked.report,[other],[])).ok,false);
+  assert.equal((await publishHostedStore(draft,checked.report,[],[other])).ok,false);
   lab.results[0].cheapest.priceMinor=485;
-  assert.equal((await publishHostedStore(draft,checked.report)).ok,false);
+  assert.equal((await publishHostedStore(draft,checked.report,[],[])).ok,false);
   lab.results[0].cheapest.priceMinor=484;
   lab.rows[0].status={eligible:false,label:"Out of stock"};
-  assert.equal((await publishHostedStore(draft,checked.report)).ok,false);
+  assert.equal((await publishHostedStore(draft,checked.report,[],[])).ok,false);
   assert.equal(lab.writes,0);
   lab.rows[0].status={eligible:true};
-  assert.equal((await publishHostedStore(draft,checked.report)).ok,true);
+  assert.equal((await publishHostedStore(draft,checked.report,[],[])).ok,true);
   assert.equal(lab.writes,1);
 });
 test("no quotes for revoked access, stale selection, ambiguous account or missing postcode",async()=>{
@@ -211,11 +213,11 @@ test("equal prices cannot carry approval across destinations, services, duties o
   const lab=setUp();
   const {report:checked}=await inspectInventory(draft);
   for (const patch of [{country:"GB"},{postcode:"12345"},{feeBp:0}]) {
-    assert.equal((await publishHostedStore(draft,{...checked,...patch})).ok,false);
+    assert.equal((await publishHostedStore(draft,{...checked,...patch},[],[])).ok,false);
   }
   for (const patch of [{daysMax:26},{dutyTerms:"DDP"},{serviceCode:"OCT-LGT"},{serviceName:"Other"}]) {
     lab.results[0].cheapest={priceMinor:484,...terms,...patch};
-    assert.equal((await publishHostedStore(draft,checked)).ok,false);
+    assert.equal((await publishHostedStore(draft,checked,[],[])).ok,false);
   }
   assert.equal(lab.writes,0);
 });
@@ -238,7 +240,7 @@ test("a stock or packaging change during a quote invalidates the saved review",a
     const lab=setUp();
     const {report:r}=await inspectInventory(draft);
     lab.quote=()=>{change(lab.rows[0]);return Response.json({results:lab.results});};
-    assert.equal((await publishHostedStore(draft,r)).ok,false);
+    assert.equal((await publishHostedStore(draft,r,[],[])).ok,false);
     assert.equal(lab.writes,0);
   }
 });
@@ -252,7 +254,7 @@ test("a check expiring while the merchant waits for the second quote stops publi
     const {report:r}=await inspectInventory(draft);
     now+=checkLifetime-1;
     lab.quote=()=>{now++;return Response.json({results:lab.results})};
-    assert.equal((await publishHostedStore(draft,r)).ok,false);
+    assert.equal((await publishHostedStore(draft,r,[],[])).ok,false);
     assert.equal(lab.writes,0);
   } finally { Date.now=clock; }
 });
@@ -267,7 +269,7 @@ test("merchant launch rehearsal keeps checkout off and withdrawal preserves the 
   const {report:checked}=await inspectInventory(draft);
   assert.equal(checked.revision,review.revision);
   assert.equal(lab.writes,0);
-  assert.deepEqual(await publishHostedStore(draft,checked),{ok:true,handle});
+  assert.deepEqual(await publishHostedStore(draft,checked,[],[]),{ok:true,handle});
   assert.deepEqual(await hostedStoreStatus(),{ok:true,handle});
   assert.equal(lab.live.checkoutEnabled,false);
   assert.equal(lab.live.products[0].priceCents,899);
@@ -278,7 +280,7 @@ test("merchant launch rehearsal keeps checkout off and withdrawal preserves the 
   assert.ok(comparison.rows.length>0);
   assert.ok(comparison.rows.every(row=>!row.changed));
   lab.saved.revision++;
-  assert.equal((await publishHostedStore(draft,checked)).ok,false);
+  assert.equal((await publishHostedStore(draft,checked,[],[])).ok,false);
   assert.equal(lab.writes,1);
   const savedBeforeWithdrawal=structuredClone(lab.saved);
   assert.deepEqual(await unpublishHostedStore(),{ok:true,handle:null});
@@ -295,7 +297,7 @@ for(const [field,value] of [["name","!!!"],["email","invalid"],["returns","   "]
     lab.saved.draft=changed;
     const {report:checked}=await inspectInventory(changed);
     assert.ok(checked);
-    assert.equal((await publishHostedStore(changed,checked)).ok,false);
+    assert.equal((await publishHostedStore(changed,checked,[],[])).ok,false);
     assert.equal(lab.writes,0);
     assert.equal((await reviewWebsite(changed)).ok,false);
   });
