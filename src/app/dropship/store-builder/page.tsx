@@ -1,3 +1,4 @@
+import { publication } from "@/lib/store-selection";
 import { consent } from "@/lib/store-mcp-server";
 import { McpStorePreview } from "@/components/store-builder/McpStorePreview";
 import { parseLinkOptions } from "@/lib/store-mcp-proposal";
@@ -257,8 +258,9 @@ export default async function StoreBuilderPage({
     .sort((a, b) => a.label.localeCompare(b.label, "en"));
 
   return (
-    <Shell>
+    <Shell studio>
         <StoreBuilder
+          published={publication(store.published)}
           warehouse={Object.fromEntries(rows.map(({row,stock}) => [row.product_id,stock]))}
           catalogue={catalogue}
           key={user.id + [...orgIds].sort().join(".")}

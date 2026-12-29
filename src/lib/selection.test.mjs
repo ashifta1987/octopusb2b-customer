@@ -1,0 +1,12 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {publication,selectionDiff,restoreSelection} from "./store-selection.ts";
+const items=Array.from({length:11},(_,i)=>({id:String(i),title:"Same name",priceCents:100+i}));
+const live=publication({country:"GB",products:items});
+const ids=items.map(p=>p.id);
+test("10 identical titles cannot disguise nine deletions",()=>assert.equal(selectionDiff(live,{productIds:["1","0"],prices:{}}).removed.length,9));
+test("order alone is not a removal",()=>{const d=selectionDiff(live,{productIds:[...ids].reverse(),prices:{}});assert.equal(d.removed.length,0);assert(d.reordered)});
+test("replacement at constant count",()=>{const d=selectionDiff(live,{productIds:["replacement",...ids.slice(1)],prices:{}});assert.deepEqual(d.added,["replacement"]);assert.equal(d.removed[0].id,"0")});
+test("recovery retains product order and amounts",()=>{let r=restoreSelection(live,"GB",new Set(ids));assert.deepEqual(r.productIds,ids);assert.equal(r.prices["10"],110);assert.equal(selectionDiff(live,r).changed.length,0)});
+test("do not partially recover or reuse another country's prices",()=>{assert.equal(restoreSelection(live,"GB",new Set(ids.slice(2))),null);assert.equal(restoreSelection(live,"US",new Set(ids)),null)});
+test("reject duplicates and malformed snapshots",()=>{assert.throws(()=>publication({country:"GB",products:[items[0],items[0]]}));assert.throws(()=>publication({country:"GB",products:[{}]}))});

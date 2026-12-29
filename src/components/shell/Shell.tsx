@@ -64,13 +64,13 @@ export function preloadShell() {
   void loadShell().catch(() => {});
 }
 
-export async function Shell({ children, signInHref, compactMobile }: { children: React.ReactNode; signInHref?: string; compactMobile?: boolean }) {
+export async function Shell({ children, signInHref, compactMobile, studio }: { studio?:boolean; children: React.ReactNode; signInHref?: string; compactMobile?: boolean }) {
   const {user,orgIds,membership,badge,status,selections,personal} = await loadShell();
   return (
     <div className="relative flex min-h-screen">
-      <Sidebar key={user ? "member" : "guest"} signedIn={Boolean(user)} />
+      {!studio && <Sidebar key={user ? "member" : "guest"} signedIn={Boolean(user)} />}
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar compactMobile={compactMobile ?? true} uid={user?.id} badge={badge}
+        {!studio && <TopBar compactMobile={compactMobile ?? true} uid={user?.id} badge={badge}
           role={membership?.data?.member_role?.replaceAll("_"," ") ?? (orgIds.length>1 ? "Multiple companies" : undefined)}
           signInHref={signInHref}
           email={user?.email}
@@ -82,7 +82,7 @@ export async function Shell({ children, signInHref, compactMobile }: { children:
             null
           }
           name={(user?.user_metadata?.full_name as string | undefined) ?? null}
-        />
+        />}
         <SelectionProvider initial={selections?.data??null} scope={user ? user.id+"."+[...orgIds].sort().join(".") : ""} key={user?.id+":"+orgIds.join(".")}>
         <VerificationContent personal={personal} status={status} owner={membership?.data?.member_role === "owner"}>{children}</VerificationContent>
         </SelectionProvider>
