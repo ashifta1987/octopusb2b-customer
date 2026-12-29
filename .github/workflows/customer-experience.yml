@@ -47,7 +47,8 @@ jobs:
         if: github.event_name != 'pull_request'
         run: node qa/portal.cjs
   safari:
-    runs-on: macos-26
+    # Use the alternate Apple silicon pool for PR checks. Keep the normal release matrix.
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
