@@ -62,7 +62,7 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
   const missing = checking ? "Checking…" : "Not known";
   return (
     <details data-testid={"price-" + p.id} className={css.price}>
-      <summary>
+      <summary className="grid">
         <Thumb p={p} size="h-12 w-12" />
         <strong>{p.title}</strong>
         <span>Delivered cost<b>{r.cost == null ? missing : usd(r.cost)}</b></span>
@@ -254,16 +254,18 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   return (
     <LiveRatesProvider key={ratesKey} items={items}>
       {!rest.privatePreview && <div className={css.save}>
-      <h1 className="text-lg font-bold">Store Builder</h1>
-      <p className="flex min-h-11 flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
+      <div className={css.identity}>
+      <h1>Store Builder</h1>
+      <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
         {!initial.canEdit ? "You can look at this store. Ask the account owner if you need to change it."
           : save.state === "saving" ? "Saving…" : save.state === "saved" ? (revision.current ? "Draft saved" : "Autosave on")
           : <><span className="text-red-700">{save.message}</span>
               <button type="button" className="min-h-11 font-semibold text-[#275dab] underline underline-offset-4" onClick={() => { if (save.state === "conflict") { dirty.current = false; location.reload(); } else void flush(); }}>{save.state === "conflict" ? "Reload" : "Try again"}</button></>}
       </p>
+      </div>
       <a className={link} href="/dropship/pushed?tab=import">My Products</a>
       {initial.canEdit && revision.current>0 &&
-        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>{save.state==="saved"?"History":"History unavailable"}</a>}
+        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>History</a>}
       </div>}
       <OptimizationContext.Provider value={{
         scope:rest.memoryScope, revision:revision.current,
@@ -404,7 +406,10 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
 
       {step === 0 && <>
         <details className={css.destination} open={!country || undefined}>
-          <summary>Delivery to {countryLabel || "your market"}{postcode ? " · " + postcode : ""}<span>Change</span></summary>
+          <summary className="flex items-center justify-between gap-3">
+            <span>Delivery to {countryLabel || "your market"}{postcode ? " · " + postcode : ""}</span>
+            <span className="shrink-0 underline underline-offset-4">Change</span>
+          </summary>
           <div id="setup-destination" tabIndex={-1} className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
           <p className="mt-2 text-[13px] text-slate-600" aria-live="polite">{{
             idle: "No live delivery prices for these products.", loading: "Checking live delivery prices to " + countryLabel + "…",
