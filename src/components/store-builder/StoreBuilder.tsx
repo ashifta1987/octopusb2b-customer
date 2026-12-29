@@ -289,7 +289,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   );
 }
 
-function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
+export function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
   addFromCatalogue: (id: string) => Promise<string | null>;
   draft: Draft; set: (patch: Partial<Draft>) => void; flush: () => Promise<boolean>; canEdit: boolean;
 }) {
