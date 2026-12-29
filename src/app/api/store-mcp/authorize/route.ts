@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { callback, issuer, validOAuth } from "@/lib/store-mcp";
 import { consent, live } from "@/lib/store-mcp-server";
 
-const key="__Host-store-consent";
+const key="__Host-store-catalogue-v2";
 const headers={
   "Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY",
   "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
@@ -26,17 +26,17 @@ export async function GET(req:Request){
   if(!live(req))return new Response(null,{status:404});
   const url=new URL(req.url), manage=!url.search;
   if(!manage && (!validOAuth(url.searchParams)||req.url.length>8192))return invalid();
-  const view=await consent("review");
+  const view=await consent("review_catalogue");
   if(!view&&!manage){
     const next=encodeURIComponent(url.pathname+url.search);
-    return page("Sign in to your merchant account",`This pilot requires the eligible store owner. Check your account and selected dispenser before continuing.<br><a href="/sign-in?from=website&amp;next=${next}">Sign in</a>`,403);
+    return page("Sign in to your merchant account",`This pilot requires the eligible store owner. Check your account and selected UK products before continuing.<br><a href="/sign-in?from=website&amp;next=${next}">Sign in</a>`,403);
   }
   const nonce=randomBytes(32).toString("hex");
   (await cookies()).set(key,digest(req.url,nonce),{httpOnly:true,sameSite:"strict",secure:true,path:"/",maxAge:300});
   const form=`<form method="post"><input type="hidden" name="nonce" value="${nonce}">`;
   if(manage)return page("Manage ChatGPT access",`Disconnect all live Store Builder links authorized by your signed-in account. Saved products and drafts stay unchanged.${form}<button name="action" value="revoke">Disconnect live links</button></form>`);
-  return page("Allow ChatGPT to read one product?",`<p>BUYER-1123 · Dish soap dispenser · DS-000056-01</p>
-    <p>For one hour, ChatGPT can read your merchant code, the selected product’s photo, description, UK retail price and current stock. It can propose a design, banner, starter pages and a pricing rule in a private Store Agent preview. Costs and margin calculations stay in your signed-in account.</p>
+  return page("Allow ChatGPT to read your selected UK products?",`<p>BUYER-1123 · My Products · UK retail prices</p>
+    <p>For one hour, ChatGPT can read your merchant code, the SKU, title, category, photo, description, UK retail price and available stock of each eligible variant saved in My Products with a UK price at approval. Removing a selection stops access. Newly added products require a new connection. For the dish soap dispenser when selected in your store draft, it can propose a design, banner, starter pages and a pricing rule in a private Store Agent preview. Costs and margin calculations stay in your signed-in account.</p>
     <p>No orders, payments, publishing or editing. Sign out or disconnect from My Products to stop access.</p>
     ${form}<button name="action" value="approve">Allow read-only access</button><button name="action" value="deny">Cancel</button></form>`);
 }
