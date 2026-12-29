@@ -13,6 +13,7 @@ import {
 } from "@/components/catalogue/parts";
 import { type LiveItem } from "@/components/catalogue/LiveRates";
 import { DropshipNoCompanyState, SignInState } from "@/components/states";
+import { productStock } from "@/components/catalogue/HqFacts";
 import { imageUrl, unitPriceCents } from "@/lib/dropship";
 import type { BrowserProduct } from "@/lib/customer-products";
 import { productPage } from "@/lib/catalogue-page";
@@ -52,12 +53,22 @@ async function discover(client: { rpc: unknown }, ready: Set<string>) {
         p_search: "", p_category: "", p_stock: "", p_sort: "", p_page: batch,
       }), row => row.product_id);
     if (error || !data) return null;
+    const remaining = data.rows.filter(row => !ready.has(row.product_id));
+    const imports = client as { rpc(name: string): PromiseLike<{data: {rows?: {product_id:string}[]} | null}> };
+    const [stock, list] = await Promise.all([
+      productStock(remaining.filter(r => !r.only_for_you).map(r => r.product_id)),
+      Promise.resolve(imports.rpc("ds_import_list")).catch(() => ({ data: null })),
+    ]);
+    const held = new Set(list.data?.rows?.map(r => r.product_id) ?? []);
     return {
       total: data.total,
-      rows: data.rows.filter(row => !ready.has(row.product_id)).map(row => ({
+      rows: remaining.map(row => ({
+        stock: stock.get(row.product_id), held: held.has(row.product_id),
         id: row.product_id, title: row.title, category: row.category ?? "", image: imageUrl(row),
         cents: row.goods_cents ?? unitPriceCents(row),
-        unavailable: ["out", "out_of_stock"].includes(row.stock_status ?? "") || (row.min_order_qty ?? 1) > 1,
+        unavailable: held.has(row.product_id) || stock.get(row.product_id)?.qc_passed === false ||
+          stock.get(row.product_id)?.ready_to_ship === false || stock.get(row.product_id)?.own_units === 0 ||
+          ["out", "out_of_stock"].includes(row.stock_status ?? "") || (row.min_order_qty ?? 1) > 1,
       })),
     };
   } catch {
@@ -249,6 +260,7 @@ export default async function StoreBuilderPage({
     <Shell>
       {head}
         <StoreBuilder
+          warehouse={Object.fromEntries(rows.map(({row,stock}) => [row.product_id,stock]))}
           catalogue={catalogue}
           key={user.id + [...orgIds].sort().join(".")}
           initial={{
