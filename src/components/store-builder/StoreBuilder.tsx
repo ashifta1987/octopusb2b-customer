@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import {RestartStore} from "./RestartStore";
 import {Recovery} from "./Recovery";
 import type {Published} from "@/lib/store-selection";
 import css from "./Workspace.module.css";
@@ -183,6 +184,7 @@ function CatalogueChoices({ catalogue, country, query = "", add, canEdit }: {
 }
 
 type Props = {
+  publishedAt?:string|null;
   published?: Published;
   warehouse?: Record<string, Stock | undefined>;
   catalogue?: Discovery | null;
@@ -269,7 +271,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
       </div>
       <a className={link} href="/dropship/pushed?tab=import">My Products</a>
       {initial.canEdit && revision.current>0 &&
-        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>Design history</a>}
+        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"} aria-label="Design history">History</a>}
       </div>}
       <OptimizationContext.Provider value={{
         scope:rest.memoryScope, revision:revision.current,
@@ -285,6 +287,9 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
       }}>
         <Steps {...rest} addFromCatalogue={addFromCatalogue} canEdit={initial.canEdit && save.state !== "conflict"} draft={draft} set={set} flush={flush} />
       </OptimizationContext.Provider>
+      {!rest.privatePreview && initial.canEdit && revision.current>0 && <RestartStore
+        revision={revision.current} publishedAt={rest.publishedAt??null} count={rest.published?.items.length??0}
+        current={draft.name} disabled={save.state!=="saved"}/>}
     </LiveRatesProvider>
   );
 }
@@ -301,7 +306,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
     return m;
   }, [results]);
   const [step, setStep] = useState(0);
-  const [welcome,showWelcome]=useState(!draft.productIds.length && !draft.name.trim());
+  const [welcome,showWelcome]=useState(!draft.productIds.length && !published?.items.length);
   const [mode,setMode]=useState<"manual"|"ai">("manual");
   const [undo,setUndo]=useState<Draft>();
   const removedBy=(next:Draft)=>draft.productIds.filter(id=>!next.productIds.includes(id));

@@ -166,3 +166,20 @@
  .recovery>button {padding-inline:10px}
  .welcome button {flex:1}
 }
+.restart {margin:24px 0;padding:16px 0;border-top:1px solid #dbe3ee;font-size:14px}
+.restart button {padding:10px 14px;border-radius:10px;border:1px solid #d8e0ee;min-height:48px;font-weight:650;color:#782421;background:white;cursor:pointer}
+.restart dialog {margin:auto;width:min(94vw,520px);max-height:90dvh;overflow:auto;border-radius:18px;color:#152748;padding:22px;overflow-wrap:anywhere}
+.restart dialog::backdrop {background:#0c193bb0}
+.restart h2 {font-size:21px;font-weight:750}
+.restart dialog>*+* {margin-top:14px}
+.restart label {display:block;font-weight:650}
+.restart input,.restart select {width:100%;font-size:16px;min-height:46px;padding:8px 10px;border:1px solid #bdcada;border-radius:10px;margin-top:4px}
+.restart [role=alert] {padding:12px;border-radius:10px;background:#fff0e8;color:#8a2a12}
+.restart footer {display:flex;gap:10px;justify-content:end;flex-wrap:wrap}
+.restart footer button:last-child {background:#a61f2b;color:#fff}
+.restart button:disabled {cursor:default;opacity:.55}
+@media(max-width:480px){
+ .save {column-gap:6px}
+ .save .identity {flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;order:-1}
+ .save a:last-child {margin-left:auto}
+}
