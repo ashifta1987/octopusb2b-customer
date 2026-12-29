@@ -47,7 +47,9 @@ jobs:
         if: github.event_name != 'pull_request'
         run: node qa/portal.cjs
   safari:
-    runs-on: macos-26-intel
+    # The Arm pool was unavailable and Safari failed to start on 26 Intel.
+    # Keep native Safari coverage on the standard 15 Intel image for now.
+    runs-on: macos-15-intel
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +70,7 @@ jobs:
           fi
           sudo safaridriver --enable
           safaridriver --version
+          open -a Safari about:blank
           python3 -m venv "$RUNNER_TEMP/selenium"
           "$RUNNER_TEMP/selenium/bin/pip" install selenium==4.38.0
           "$RUNNER_TEMP/selenium/bin/python" qa/safari.py
