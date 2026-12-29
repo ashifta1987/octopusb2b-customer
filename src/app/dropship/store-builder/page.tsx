@@ -1,3 +1,4 @@
+import {redirect} from "next/navigation";
 import { publication } from "@/lib/store-selection";
 import { consent } from "@/lib/store-mcp-server";
 import { McpStorePreview } from "@/components/store-builder/McpStorePreview";
@@ -101,6 +102,7 @@ export default async function StoreBuilderPage({
       </Shell>
     );
 
+  if(process.env.VERCEL_ENV==="preview" && sp.mcp===undefined)redirect("/dropship/stores?start=1");
   const { saved: store, off } = await savedStore(supabase);
   if (off)
     return (

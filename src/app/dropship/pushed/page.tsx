@@ -89,6 +89,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
         {process.env.VERCEL_ENV==="production" && <a className="underline" href="/api/store-mcp/authorize">Manage ChatGPT access</a>}
         <p>AI Store Builder checks stock, photos and pricing separately from Shopify. Delivery and margin are checked for your selling country.</p></div>
       <Link href="/dropship/store-builder" className="rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white">Build my store with AI</Link>
+       {process.env.VERCEL_ENV==="preview"&&<Link href="/dropship/stores" className="underline">My stores</Link>}
       <Link href="/dropshipping" className="underline">Find products</Link>
       {shopUrl&&(!store||store===shops[0].shop)?<a href={shopUrl} rel="noopener noreferrer" target="_blank" className="rounded-lg bg-navy px-4 py-3 text-white">Review in Shopify ↗</a>:<Link href="/integrations" className="underline">Check store connection</Link>}
     </section>}
