@@ -93,7 +93,41 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
 }
 
 type SaveState = { state: "saved" | "saving" | "failed" | "conflict"; message?: string };
+type Discovery = {
+  rows: { id: string; title: string; category: string; image: string | null }[];
+  total: number;
+};
+
+export function CatalogueChoices({ catalogue, country, query = "" }: {
+  catalogue: Discovery | null; country: string; query?: string;
+}) {
+  const rows = catalogue?.rows.filter(p =>
+    (p.title + " " + p.category).toLowerCase().includes(query.trim().toLowerCase())
+  );
+  return <section className="space-y-3" aria-label="Dropshipping catalogue">
+    <h2 className="text-lg font-bold text-heading">More dropshipping products</h2>
+    <p className="text-sm text-slate-600">{catalogue
+      ? "Review a product and add it to My Products. Return here to check delivery and select it for your store."
+      : "The catalogue could not load. Your saved products are unchanged."}</p>
+    <div className="cc-drop-grid">
+      {rows?.map(p => <article className="cc-drop" key={p.id}>
+        <div className="cc-drop-photo"><Photo src={p.image ?? ""} alt="" /></div>
+        <div className="cc-drop-body">
+          <span className="cc-category">{p.category || "Dropshipping"}</span>
+          <h3 title={p.title}>{cardTitle(p.title)}</h3>
+          <div className="grow" />
+          <a className={"mt-3 w-full " + secondary} href={"/dropshipping/" + encodeURIComponent(p.id) + "?country=" + encodeURIComponent(country) + "#store-import"}>Review product</a>
+        </div>
+      </article>)}
+    </div>
+    <a className="block text-sm font-semibold text-primary underline" href={"/dropshipping?country=" + encodeURIComponent(country) + "&q=" + encodeURIComponent(query.trim())}>
+      {query.trim() ? "Search the full catalogue" : "View full catalogue" + (catalogue ? " (" + catalogue.total + ")" : "")}
+    </a>
+  </section>;
+}
+
 type Props = {
+  catalogue?: Discovery | null;
   privatePreview?: boolean;
   initial: { draft: Draft; revision: number; canEdit: boolean };
   memoryScope: string; products: StoreProduct[]; items: LiveItem[]; country: string; countryLabel: string; postcode: string; ratesKey: string; options: DestinationOption[];
@@ -183,7 +217,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   );
 }
 
-function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
+function Steps({ catalogue, privatePreview, draft, set, flush, canEdit, memoryScope, products, country, countryLabel, postcode, options }: Omit<Props, "initial" | "items" | "ratesKey"> & {
   draft: Draft; set: (patch: Partial<Draft>) => void; flush: () => Promise<boolean>; canEdit: boolean;
 }) {
   const { phase, results } = useContext(RatesContext);
@@ -293,7 +327,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
 
       {step === 0 && <>
         <div className={css.jump}>
-          <button type="button" onClick={() => document.getElementById("setup-products")?.focus()}>Browse products ({products.length}) ↓</button>
+          <button type="button" onClick={() => document.getElementById("setup-products")?.focus()}>Browse products ({products.length + (catalogue?.rows.length ?? 0)}) ↓</button>
           {chosen.length>0 && <button type="button" onClick={()=>goTo(1)}>Edit website · 50 themes →</button>}
         </div>
         <Card title="Where will you sell?">
@@ -313,11 +347,11 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
           }} />
         <div id="setup-products" tabIndex={-1} className={css.tools}>
           <h2>My Products <span role="status">{visible.length} of {products.length} shown · {chosen.length} selected</span></h2>
-          <input type="search" placeholder="Find by name or category" aria-label="Search My Products" value={query} onChange={e => search(e.target.value)} />
+          <input type="search" placeholder="Find by name or category" aria-label="Search products" value={query} onChange={e => search(e.target.value)} />
           <button type="button" aria-pressed={selectedOnly} onClick={() => showSelected(!selectedOnly)}>Selected only</button>
           {(query || selectedOnly) && <button type="button" onClick={clearFilters}>Clear filters</button>}
         </div>
-        {!visible.length && <p role="status">{!products.length ? "No eligible products. Check availability in My Products." : "No matching products. Clear the filters to see all items."}</p>}
+        {!visible.length && <p role="status">{!products.length ? "No eligible products. Check availability in My Products." : "No matching saved products."}</p>}
         <div className="cc-drop-grid">
           {visible.map(p => {
             const on = draft.productIds.includes(p.id);
@@ -338,6 +372,7 @@ function Steps({ privatePreview, draft, set, flush, canEdit, memoryScope, produc
           })}
         </div>
         <div><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Continue ({chosen.length})</button></div>
+        {!selectedOnly && catalogue !== undefined && <CatalogueChoices catalogue={catalogue} country={country} query={query} />}
       </>}
 
       {step === 1 && (!draft.productIds.length
