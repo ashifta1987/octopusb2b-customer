@@ -254,14 +254,16 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
   return (
     <LiveRatesProvider key={ratesKey} items={items}>
       {!rest.privatePreview && <div className={css.save}>
-      <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
+      <h1 className="text-lg font-bold">Store Builder</h1>
+      <p className="flex min-h-11 flex-wrap items-center gap-x-3 text-[13px] text-slate-600" role="status" data-testid="save-state">
         {!initial.canEdit ? "You can look at this store. Ask the account owner if you need to change it."
-          : save.state === "saving" ? "Saving…" : save.state === "saved" ? (revision.current ? "Saved to your account." : "Your changes save to your account as you work.")
+          : save.state === "saving" ? "Saving…" : save.state === "saved" ? (revision.current ? "Draft saved" : "Autosave on")
           : <><span className="text-red-700">{save.message}</span>
               <button type="button" className="min-h-11 font-semibold text-[#275dab] underline underline-offset-4" onClick={() => { if (save.state === "conflict") { dirty.current = false; location.reload(); } else void flush(); }}>{save.state === "conflict" ? "Reload" : "Try again"}</button></>}
       </p>
+      <a className={link} href="/dropship/pushed?tab=import">My Products</a>
       {initial.canEdit && revision.current>0 &&
-        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>{save.state==="saved"?"Design history · Compare & restore":"Save changes to view design history"}</a>}
+        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>{save.state==="saved"?"History":"History unavailable"}</a>}
       </div>}
       <OptimizationContext.Provider value={{
         scope:rest.memoryScope, revision:revision.current,
@@ -293,7 +295,8 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
     return m;
   }, [results]);
   const [step, setStep] = useState(0);
-  const [discover, setDiscover] = useState(false);
+  const [browsing, setDiscover] = useState(false);
+  const discover = browsing && (catalogue === null || !!catalogue?.rows.length);
   const [fee, setFee] = useState(String(draft.feeBp / 100));
   const [allMargin, setAllMargin] = useState("");
   const [applied, setApplied] = useState(0);
@@ -328,12 +331,12 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
     }
     set({ prices }); setApplied(n => n + 1);
   };
-  // Products without a price get the suggested one, so the merchant can go straight to their AI.
-  useEffect(() => {
-    if (step !== 1 || checking || !canEdit) return;
-    const prices = fillPrices(products, draft, shipping);
-    if (prices) { set({ prices }); setApplied(n => n + 1); }
-  }, [step, checking]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Looking at a price must never write it into the merchant draft.
+  const suggestions = step === 1 && phase === "ready" && canEdit
+    ? fillPrices(products, draft, shipping) : null;
+  const missing = suggestions ? chosen.filter(p => !draft.prices[p.id] && suggestions[p.id]) : [];
+  const previewReady = phase === "ready" && review.live.length === draft.productIds.length &&
+    !review.held.length && review.live.length <= 20;
   const copy = async () => {
     try { await navigator.clipboard.writeText(brief); setCopied("Message copied. Paste it into your AI."); return true; }
     catch { setShowMessage(true); setCopied("Copying is blocked in this browser. Select the message below and copy it."); return false; }
@@ -355,7 +358,7 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
       ["setup-destination", "setup-products"].includes(target) ? 0 : 3);
     if (target === "setup-prices") setEditing(true);
     requestAnimationFrame(() => {
-      const element = document.getElementById(target);
+      const element = document.getElementById(target === "setup-prices" ? "price-review" : target);
       const group = element?.closest("details");
       if (group) group.open = true;
       element?.focus({preventScroll:true});
@@ -374,9 +377,9 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
         <div className={css.intro}>
           <p className={css.meta}>{countryLabel} · {chosen.length} selected <span>Catalogue only · Checkout off</span></p>
           <h2>{draft.name.trim() || "Your storefront"}</h2>
-          <p>{!canEdit ? "View only" : step === 3 ? "Verify stock and review the saved version before approving publication." : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>
+          {(step === 3 || !canEdit || route === "shopify" || (guide.ready < guide.total && !checking)) && <p>{!canEdit ? "View only" : step === 3 ? "Verify stock and review the saved version before approving publication." : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>}
         </div>
-        {route === "ai" && canEdit && step < 3 && <div className={css.progress}>
+        {route === "ai" && canEdit && step < 3 && guide.ready < guide.total && !checking && <div className={css.progress}>
           <label>Draft details · {guide.ready} of {guide.total}
             <progress max={guide.total} value={guide.ready}/>
           </label>
@@ -400,15 +403,17 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 
       {step === 0 && <>
-        <Card title="Where will you sell?">
+        <details className={css.destination} open={!country || undefined}>
+          <summary>Delivery to {countryLabel || "your market"}{postcode ? " · " + postcode : ""}<span>Change</span></summary>
           <div id="setup-destination" tabIndex={-1} className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
           <p className="mt-2 text-[13px] text-slate-600" aria-live="polite">{{
             idle: "No live delivery prices for these products.", loading: "Checking live delivery prices to " + countryLabel + "…",
             ready: "Live delivery prices to " + countryLabel + ", per piece.", verification: "Verify your company to see live delivery prices.",
             limited: "Too many price checks. Wait a minute, then reload.", error: "Delivery prices are unavailable right now. Reload to try again.",
           }[phase]}</p>
-        </Card>
-        {catalogue !== undefined && <div className={css.switcher}>
+        </details>
+        {phase !== "ready" && <p role="status" className="text-sm text-slate-700">{checking ? "Checking delivery…" : "Delivery unavailable. Open delivery settings to check the destination."}</p>}
+        {catalogue !== undefined && (catalogue === null || catalogue.rows.length > 0) && <div className={css.switcher}>
           <button type="button" aria-pressed={!discover} onClick={() => setDiscover(false)}>My Products ({products.length})</button>
           <button type="button" aria-pressed={discover} onClick={() => {setDiscover(true); showSelected(false);}}>Discover{catalogue ? " (" + catalogue.rows.length + ")" : ""}</button>
         </div>}
@@ -418,7 +423,7 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
           {!discover && <button type="button" aria-pressed={selectedOnly} onClick={() => showSelected(!selectedOnly)}>Selected only</button>}
           {(query || selectedOnly) && <button type="button" onClick={clearFilters}>Clear filters</button>}
         </div>
-        {discover && catalogue !== undefined ? <CatalogueChoices add={addFromCatalogue} canEdit={canEdit} catalogue={catalogue} country={country} query={query} /> : <>
+        {discover && catalogue !== undefined && (catalogue === null || catalogue.rows.length > 0) ? <CatalogueChoices add={addFromCatalogue} canEdit={canEdit} catalogue={catalogue} country={country} query={query} /> : <>
         {!visible.length && <p role="status">{!products.length ? "No eligible products. Check availability in My Products." : "No matching saved products."}</p>}
         <div className="cc-drop-grid">
           {visible.map(p => {
@@ -456,6 +461,15 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
         : checking ? <Card title="Checking live delivery prices…"><p role="status" className="text-sm">Your products appear here in a moment.</p></Card>
         : <>
           {step === 1 && <>
+          <div id="price-review" tabIndex={-1} className={css.priceIntro}>
+            <strong>Prices in USD · Delivery to {countryLabel} included</strong>
+            {suggestions && missing.length > 0 && <details>
+              <summary>Review {missing.length} suggested {missing.length === 1 ? "price" : "prices"}</summary>
+              <p>Only blank selling prices will change. Applying these suggestions saves your private draft.</p>
+              <ul>{missing.map(p=><li key={p.id}><span>{p.title}</span><b>{usd(suggestions[p.id])}</b></li>)}</ul>
+              <button type="button" className={primary} onClick={() => {set({prices:suggestions});setApplied(n=>n+1)}}>Apply to blank prices</button>
+            </details>}
+          </div>
           {review.live.length > 0 && !editing && <Card title={"Your products (" + review.live.length + ")"} id="saved-products">
             <p className="text-sm">Selling to {countryLabel}. Prices include delivery.</p>
             <ul className="divide-y divide-line">{review.live.map(p => <li key={p.id} className="flex items-center gap-3 py-3 text-sm">
@@ -466,7 +480,7 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
           {review.held.length > 0 && <Card title={"Left out (" + review.held.length + ")"} id="left-out"><ul className="divide-y divide-line">{review.held.map(h => <li key={h.id} className="py-3 text-sm"><strong className="block">{h.title}</strong>{h.reason}</li>)}</ul></Card>}
           {chosen.length > 0 && <div><button type="button" className={secondary} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Show price summary" : "Edit prices"}</button></div>}
           {editing && <>
-            <Card title="Margin and payment fee"><div className="grid max-w-[760px] gap-5 @min-[760px]/workspace:grid-cols-2">
+            <details className={css.extra}><summary>Payment fee · {draft.feeBp/100}% · Set margins in bulk</summary><div className="grid max-w-[760px] gap-5 @min-[760px]/workspace:grid-cols-2">
               <Field label="Fee your payment provider takes (%)" hint="3% is an estimate. Replace it with your provider's rate." error={feeBad && "Enter a fee from 0 to 20."}>
                 <input id="setup-prices" className={INPUT} inputMode="decimal" value={fee} aria-invalid={feeBad} onChange={e => { setFee(e.target.value); const n = hundredths(e.target.value); if (n >= 0 && n <= 2000) { set({ feeBp: n }); } }} />
               </Field>
@@ -476,13 +490,21 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
                 </Field>
                 <button type="button" className={"mt-2 " + secondary} disabled={!marginOf(allMargin)} onClick={applyMargin}>Apply to all products</button>
               </div>
-            </div></Card>
+            </div></details>
             {chosen.map(p => <PriceCard key={p.id + applied} p={p} draft={draft} shipping={shipping} checking={checking} countryLabel={countryLabel} set={c => setPrice(p.id, c)} />)}
           </>}
           <div className={css.next}><button type="button" className={primary} onClick={()=>goTo(2)}>Design website →</button></div>
           </>}
           {step === 2 && <>
-          {route==="ai" && chosen.length>0 && <Studio draft={draft} previewReady={phase==="ready" && review.live.length===draft.productIds.length && !review.held.length && review.live.length<=20} products={chosen} canEdit={canEdit} apply={async changes=>{set(changes);return flush()}}/>}
+          {!previewReady && route === "ai" && <div role="status" className={css.priceIntro}>
+            <strong>Draft preview unavailable</strong>
+            <p>{phase !== "ready" ? "Check delivery for the selected country." : draft.productIds.length > 20
+              ? "Choose up to 20 products." : review.held.length + " of " + draft.productIds.length + " items need attention before preview."}</p>
+            <button type="button" className={secondary} onClick={()=>goTo(phase !== "ready" || draft.productIds.length > 20 ? 0 : 1)}>
+              {phase !== "ready" || draft.productIds.length > 20 ? "Review products" : "Review pricing"}
+            </button>
+          </div>}
+          {route==="ai" && chosen.length>0 && <Studio draft={draft} previewReady={previewReady} products={chosen} canEdit={canEdit} apply={async changes=>{set(changes);return flush()}}/>}
           {route === "ai" && <div className={css.next}><button type="button" className={primary} onClick={()=>goTo(3)}>Review website →</button></div>}
           {review.live.length > 0 && (route === "shopify" ? <ShopifyPanel products={review.live} countryLabel={countryLabel} flush={flush} /> :
           <details className={css.extra}><summary>Export a brief to another AI</summary><Card title="Website brief"><div className="flex flex-col gap-4">

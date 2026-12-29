@@ -258,7 +258,6 @@ export default async function StoreBuilderPage({
 
   return (
     <Shell>
-      {head}
         <StoreBuilder
           warehouse={Object.fromEntries(rows.map(({row,stock}) => [row.product_id,stock]))}
           catalogue={catalogue}
