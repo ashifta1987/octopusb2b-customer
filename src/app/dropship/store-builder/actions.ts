@@ -1,5 +1,7 @@
 "use server";
 
+import { builderRows, savedStore } from "@/lib/builder-catalogue";
+import { addImport } from "@/components/catalogue/import-action";
 import { currentKyc } from "@/lib/current-kyc";
 import { adminLink } from "@/lib/shopify-links";
 import { readDsChannels } from "@/lib/untyped";
@@ -99,4 +101,25 @@ export async function sendToShopify(seen: { shop: string; currency: string; item
   if (sent.error) return refuse(sent.error.message);
   for (const b of (sent.data?.blocked ?? []) as Obj[]) blocked.push({ id: String(b.product_id), reason: shopifyProblem(String(b.code ?? b.error_code ?? "")) });
   return { ok: true, queued: ready.filter(id => !blocked.some(b => b.id === id)), already: Number(sent.data?.already_queued ?? 0), blocked };
+}
+
+// The client appends to the latest draft through its existing revision-aware save queue.
+export async function prepareStoreProduct(id: string): Promise<string | null> {
+  const { user, orgIds, supabase } = await getViewer();
+  if (!user || orgIds.length !== 1 || typeof id !== "string" ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id))
+    return "Check your account and product access.";
+  const before = await savedStore(supabase);
+  if (!before.saved?.can_edit) return "You need permission to edit this store.";
+  const form = new FormData();
+  form.set("product", id);
+  const result = await addImport("", form);
+  if (result === "access") return "Check your verification and dropshipping access.";
+  const { saved } = await savedStore(supabase);
+  const row = saved?.can_edit ? (await builderRows(supabase, saved, new Set([id])))?.[0] : null;
+  if (!row?.status.eligible) {
+    const reason = row?.status.label || "Check the listing, photo and available stock";
+    return (result === "added" ? "Saved to My Products. " : "") + "Not added to the store. " + reason + ".";
+  }
+  return null;
 }
