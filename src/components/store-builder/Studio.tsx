@@ -66,6 +66,8 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     [query, setQuery] = useState("");
   const [mobile, setMobile] = useState(false),
     [detail, setDetail] = useState(0);
+  const previewScroll = useRef<HTMLDivElement>(null);
+  const [previewPage,setPreviewPage] = useState<{detail:number;page?:Slug}>({detail:0});
   const scroll = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<{look:Look;before:boolean;studio?:StudioContent;mark?:React.ReactNode} | null>(null);
   const [busy, setBusy] = useState<"ai" | "save" | "tools" | null>(null),
@@ -93,7 +95,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     setTab(label);
     setError("");
   };
-  const active = pending ? { ...now, studio:pending.studio??now.studio, design: pending.look.design, headline: pending.look.headline } : now;
+  const active = !open ? initial(draft) : pending ? { ...now, studio:pending.studio??now.studio, design: pending.look.design, headline: pending.look.headline } : now;
   const d = active.design,
     t = themes.find((t) => t.id === d.preset)!;
   const items: (HostedItem & {id:string})[] = draft.productIds
@@ -135,6 +137,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
   };
   const start = (tool: "Themes" | "Ask AI" = "Themes") => {
     fromScore.current = tool === "Ask AI";
+    setPreviewPage({detail:0});
     setOpen(true);
     const starting = initial(draft);
     setBaseline(JSON.stringify(starting));
@@ -214,7 +217,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
           <h2>{current ? current.name + " · Website design" : "Design your website"}</h2>
           <p>
             {saved
-              ? "Design saved to your draft. Review it below before publishing."
+              ? "Design saved to your draft. Open Review before publishing."
               : "50 themes, AI logos, reusable brand kits, banners, marketing images, pages and design history."}
           </p>
         </div>
@@ -227,6 +230,20 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
         </button>
         </div>
       </div>
+      {!open && previewReady && <section aria-label="Private draft preview" className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+          <span>Draft preview · Checkout off</span>
+          <button type="button" className="min-h-11 text-blue-800" aria-pressed={mobile}
+            onClick={()=>setMobile(!mobile)}>{mobile ? "Full width" : "Mobile preview"}</button>
+        </div>
+        <div ref={previewScroll} className="overflow-auto border-t border-line bg-slate-100" style={{maxHeight:"62vh"}}>
+          <div className="mx-auto bg-white" style={{maxWidth:mobile ? 390 : "100%"}}>
+            <StoreCanvas key={draft.productIds.join(",")} store={store} privateContacts detail={previewPage.detail} page={previewPage.page}
+              onView={detail=>{setPreviewPage({detail});previewScroll.current?.scrollTo(0,0)}}
+              onPage={page=>{setPreviewPage({page,detail:0});previewScroll.current?.scrollTo(0,0)}} />
+          </div>
+        </div>
+      </section>}
       <dialog
         ref={dialog}
         className={css.dialog}

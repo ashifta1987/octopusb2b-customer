@@ -23,7 +23,7 @@ import type { Stock } from "@/components/catalogue/HqFacts";
 import { usd } from "@/lib/dropship";
 import { aiBrief, fillPrices, priceForMargin, priceProduct, reviewStore, type Draft, type Shipping, type ShippingMap, type StoreProduct } from "@/lib/store-builder";
 
-const STEPS = ["Choose products", "Design & publish"];
+const STEPS = ["Products", "Pricing", "Design", "Review"];
 const ASSISTANTS = [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"], ["Grok", "https://grok.com/"]];
 /** A margin the merchant typed, in basis points. NaN when it is not from 1 to 90%. */
 const marginOf = (s: string) => { const n = hundredths(s); return n >= 100 && n <= 9000 ? n : NaN; };
@@ -61,8 +61,16 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
   const ship = shipping.get(p.id);
   const missing = checking ? "Checking…" : "Not known";
   return (
-    <article data-testid={"price-" + p.id} className="rounded-card border border-line bg-white p-4">
-      <div className="flex items-center gap-3"><Thumb p={p} size="h-14 w-14" /><h2 className="min-w-0 text-[15px] font-bold">{p.title}</h2></div>
+    <details data-testid={"price-" + p.id} className={css.price}>
+      <summary>
+        <Thumb p={p} size="h-12 w-12" />
+        <strong>{p.title}</strong>
+        <span>Delivered cost<b>{r.cost == null ? missing : usd(r.cost)}</b></span>
+        <span>Selling price<b>{r.price ? usd(r.price) : "Set price"}</b></span>
+        <span>Profit<b>{r.profit == null ? "—" : (r.profit < 0 ? "−" : "") + usd(Math.abs(r.profit))}</b></span>
+        <span>Margin<b>{r.marginBp == null ? "—" : (r.marginBp/100).toFixed(1) + "%"}</b></span>
+        <b>{invalid || marginBad ? "Fix input" : r.state === "low" ? "Low" : r.state === "loss" ? "Loss" : "Edit"}</b>
+      </summary>
       <div className="mt-4 grid gap-5 @min-[760px]/workspace:grid-cols-[1fr_220px_190px]">
         <dl className="grid max-w-[380px] grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 self-start text-[14px] [&_dd]:text-end [&_dt]:text-slate-600">
           <dt>Product</dt><dd>{usd(p.goodsCents)}</dd>
@@ -89,7 +97,7 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
           </div>
         </>}
       </div>
-    </article>
+    </details>
   );
 }
 
@@ -146,7 +154,7 @@ function CatalogueChoices({ catalogue, country, query = "", add, canEdit }: {
     (p.title + " " + p.category).toLowerCase().includes(query.trim().toLowerCase())
   );
   return <section className="space-y-3" aria-label="Dropshipping catalogue">
-    <h2 className="text-lg font-bold text-heading">More dropshipping products</h2>
+    {rows?.length === 0 && <p role="status">No more products match this search.</p>}
     <p className="text-sm text-slate-600">{catalogue
       ? "Add to store saves the item to My Products and your private draft. Delivery and handling are calculated separately."
       : "The catalogue could not load. Your saved products are unchanged."}</p>
@@ -267,7 +275,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
           return true;
         }
       }}>
-        <Steps {...rest} addFromCatalogue={addFromCatalogue} canEdit={initial.canEdit} draft={draft} set={set} flush={flush} />
+        <Steps {...rest} addFromCatalogue={addFromCatalogue} canEdit={initial.canEdit && save.state !== "conflict"} draft={draft} set={set} flush={flush} />
       </OptimizationContext.Provider>
     </LiveRatesProvider>
   );
@@ -285,11 +293,12 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
     return m;
   }, [results]);
   const [step, setStep] = useState(0);
+  const [discover, setDiscover] = useState(false);
   const [fee, setFee] = useState(String(draft.feeBp / 100));
   const [allMargin, setAllMargin] = useState("");
   const [applied, setApplied] = useState(0);
   const [copied, setCopied] = useState("");
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(true);
   const [showMessage, setShowMessage] = useState(false);
   const [route, setRoute] = useState<"ai" | "shopify">("ai");
   const setPrice = (id: string, cents: number | null) => {
@@ -308,7 +317,7 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
   const review = reviewStore(products, draft, shipping);
   const brief = aiBrief(review.live, draft, countryLabel);
   const feeBad = !(hundredths(fee) >= 0 && hundredths(fee) <= 2000);
-  const goTo = (i: number) => { if(i===0) setRoute("ai"); setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
+  const goTo = (i: number) => { if(i!==2) setRoute("ai"); setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
   const allBad = allMargin.trim() !== "" && !marginOf(allMargin);
   const applyMargin = () => {
     const prices = { ...draft.prices };
@@ -341,11 +350,14 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
   const guide = setupGuide(draft, review, phase, unavailable);
   const followGuide = () => {
     const target = guide.target;
-    if (target === "setup-products") clearFilters();
-    goTo(["agent-brand", "setup-destination", "setup-products"].includes(target) ? 0 : 1);
+    if (target === "setup-products") { clearFilters(); setDiscover(false); }
+    goTo(target === "agent-brand" ? 4 : target === "setup-prices" ? 1 :
+      ["setup-destination", "setup-products"].includes(target) ? 0 : 3);
     if (target === "setup-prices") setEditing(true);
     requestAnimationFrame(() => {
       const element = document.getElementById(target);
+      const group = element?.closest("details");
+      if (group) group.open = true;
       element?.focus({preventScroll:true});
       element?.scrollIntoView({block:"center"});
     });
@@ -357,15 +369,15 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
     <a className="underline" href="/api/store-mcp/authorize">Manage ChatGPT access</a>
   </div>;
   return (
-    <div data-testid="store-builder" className="mt-1 flex flex-col gap-4">
+    <div data-testid="store-builder" className={css.workspace}>
       <section aria-label="Store setup" className={css.setup}>
         <div className={css.intro}>
           <p className={css.meta}>{countryLabel} · {chosen.length} selected <span>Catalogue only · Checkout off</span></p>
           <h2>{draft.name.trim() || "Your storefront"}</h2>
-          <p>{!canEdit ? "View only" : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>
+          <p>{!canEdit ? "View only" : step === 3 ? "Verify stock and review the saved version before approving publication." : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>
         </div>
-        {route === "ai" && canEdit && <div className={css.progress}>
-          <label>Store setup · {guide.ready} of {guide.total} ready
+        {route === "ai" && canEdit && step < 3 && <div className={css.progress}>
+          <label>Draft details · {guide.ready} of {guide.total}
             <progress max={guide.total} value={guide.ready}/>
           </label>
           <button type="button" onClick={followGuide}>{guide.action}</button>
@@ -379,14 +391,15 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
             </button>
           </li>)}
         </ol>
+        <div className={css.utility}>
+          {["AI assistant", "Analytics", "Orders"].map((label, i) =>
+            (i === 0 || (canEdit && (i !== 2 || memoryScope))) &&
+            <button type="button" key={label} aria-pressed={step === i+4} onClick={() => goTo(i+4)}>{label}</button>)}
+        </div>
       </nav>
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4">
 
       {step === 0 && <>
-        <div className={css.jump}>
-          <button type="button" onClick={() => document.getElementById("setup-products")?.focus()}>Browse products ({products.length + (catalogue?.rows.length ?? 0)}) ↓</button>
-          {chosen.length>0 && <button type="button" onClick={()=>goTo(1)}>Edit website · 50 themes →</button>}
-        </div>
         <Card title="Where will you sell?">
           <div id="setup-destination" tabIndex={-1} className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
           <p className="mt-2 text-[13px] text-slate-600" aria-live="polite">{{
@@ -395,19 +408,17 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
             limited: "Too many price checks. Wait a minute, then reload.", error: "Delivery prices are unavailable right now. Reload to try again.",
           }[phase]}</p>
         </Card>
-        <StoreAgentPanel draft={draft} products={products} shipping={shipping} phase={phase} country={country} countryLabel={countryLabel}
-          canEdit={canEdit} onApply={async next => {
-            set(next); setFee(String(next.feeBp / 100)); setApplied(n => n + 1);
-            const saved = await flush();
-            if (saved) goTo(1);
-            return saved;
-          }} />
+        {catalogue !== undefined && <div className={css.switcher}>
+          <button type="button" aria-pressed={!discover} onClick={() => setDiscover(false)}>My Products ({products.length})</button>
+          <button type="button" aria-pressed={discover} onClick={() => {setDiscover(true); showSelected(false);}}>Discover{catalogue ? " (" + catalogue.rows.length + ")" : ""}</button>
+        </div>}
         <div id="setup-products" tabIndex={-1} className={css.tools}>
-          <h2>My Products <span role="status">{visible.length} of {products.length} shown · {chosen.length} selected</span></h2>
+          <h2>{discover ? "More products" : "Store selection"} <span role="status">{!discover && visible.length + " shown · "}{chosen.length} selected for this store</span></h2>
           <input type="search" placeholder="Find by name or category" aria-label="Search products" value={query} onChange={e => search(e.target.value)} />
-          <button type="button" aria-pressed={selectedOnly} onClick={() => showSelected(!selectedOnly)}>Selected only</button>
+          {!discover && <button type="button" aria-pressed={selectedOnly} onClick={() => showSelected(!selectedOnly)}>Selected only</button>}
           {(query || selectedOnly) && <button type="button" onClick={clearFilters}>Clear filters</button>}
         </div>
+        {discover && catalogue !== undefined ? <CatalogueChoices add={addFromCatalogue} canEdit={canEdit} catalogue={catalogue} country={country} query={query} /> : <>
         {!visible.length && <p role="status">{!products.length ? "No eligible products. Check availability in My Products." : "No matching saved products."}</p>}
         <div className="cc-drop-grid">
           {visible.map(p => {
@@ -429,16 +440,23 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
             </article>;
           })}
         </div>
-        <div><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Continue ({chosen.length})</button></div>
-        {!selectedOnly && catalogue !== undefined && <CatalogueChoices add={addFromCatalogue} canEdit={canEdit} catalogue={catalogue} country={country} query={query} />}
+        </>}
+        <div className={css.next}><button type="button" className={primary} disabled={!chosen.length} onClick={() => goTo(1)}>Review pricing ({chosen.length}) →</button></div>
       </>}
-
-      {step === 1 && (!draft.productIds.length
+      {step === 4 &&
+        <StoreAgentPanel draft={draft} products={products} shipping={shipping} phase={phase} country={country} countryLabel={countryLabel}
+          canEdit={canEdit} onApply={async next => {
+            set(next); setFee(String(next.feeBp / 100)); setApplied(n => n + 1);
+            const saved = await flush();
+            if (saved) goTo(1);
+            return saved;
+          }} />}
+      {(step === 1 || step === 2) && (!draft.productIds.length
         ? <Card title="No products yet"><p className="mb-3 text-sm">Add at least one product first.</p><button type="button" className={primary} onClick={() => goTo(0)}>Choose products</button></Card>
         : checking ? <Card title="Checking live delivery prices…"><p role="status" className="text-sm">Your products appear here in a moment.</p></Card>
         : <>
-          {route==="ai" && chosen.length>0 && <Studio draft={draft} previewReady={phase==="ready" && review.live.length===draft.productIds.length && !review.held.length && review.live.length<=20} products={chosen} canEdit={canEdit} apply={async changes=>{set(changes);return flush()}}/>}
-          {review.live.length > 0 && <Card title={"Your products (" + review.live.length + ")"} id="saved-products">
+          {step === 1 && <>
+          {review.live.length > 0 && !editing && <Card title={"Your products (" + review.live.length + ")"} id="saved-products">
             <p className="text-sm">Selling to {countryLabel}. Prices include delivery.</p>
             <ul className="divide-y divide-line">{review.live.map(p => <li key={p.id} className="flex items-center gap-3 py-3 text-sm">
               <Thumb p={p} size="h-12 w-12" /><strong className="min-w-0 flex-1">{p.title}</strong>
@@ -446,7 +464,7 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
             <p className="text-[13px] text-slate-600">What you earn is after product, delivery and a {draft.feeBp / 100}% payment fee.</p>
           </Card>}
           {review.held.length > 0 && <Card title={"Left out (" + review.held.length + ")"} id="left-out"><ul className="divide-y divide-line">{review.held.map(h => <li key={h.id} className="py-3 text-sm"><strong className="block">{h.title}</strong>{h.reason}</li>)}</ul></Card>}
-          {chosen.length > 0 && <div><button type="button" className={secondary} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Hide prices" : "Change prices"}</button></div>}
+          {chosen.length > 0 && <div><button type="button" className={secondary} aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Show price summary" : "Edit prices"}</button></div>}
           {editing && <>
             <Card title="Margin and payment fee"><div className="grid max-w-[760px] gap-5 @min-[760px]/workspace:grid-cols-2">
               <Field label="Fee your payment provider takes (%)" hint="3% is an estimate. Replace it with your provider's rate." error={feeBad && "Enter a fee from 0 to 20."}>
@@ -461,8 +479,13 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
             </div></Card>
             {chosen.map(p => <PriceCard key={p.id + applied} p={p} draft={draft} shipping={shipping} checking={checking} countryLabel={countryLabel} set={c => setPrice(p.id, c)} />)}
           </>}
+          <div className={css.next}><button type="button" className={primary} onClick={()=>goTo(2)}>Design website →</button></div>
+          </>}
+          {step === 2 && <>
+          {route==="ai" && chosen.length>0 && <Studio draft={draft} previewReady={phase==="ready" && review.live.length===draft.productIds.length && !review.held.length && review.live.length<=20} products={chosen} canEdit={canEdit} apply={async changes=>{set(changes);return flush()}}/>}
+          {route === "ai" && <div className={css.next}><button type="button" className={primary} onClick={()=>goTo(3)}>Review website →</button></div>}
           {review.live.length > 0 && (route === "shopify" ? <ShopifyPanel products={review.live} countryLabel={countryLabel} flush={flush} /> :
-          <Card title="Build your store"><div className="flex flex-col gap-4">
+          <details className={css.extra}><summary>Export a brief to another AI</summary><Card title="Website brief"><div className="flex flex-col gap-4">
             <div className="max-w-[460px]"><Field label="Store name"><input className={INPUT} maxLength={60} value={draft.name} onChange={e => { setCopied(""); set({ name: e.target.value }); }} /></Field></div>
             <div><p className="text-[15px] font-semibold">Choose your AI</p>
               <p className="mb-3 mt-1 text-[13px] text-slate-600">We copy a message with your products and prices, then open the AI. Paste the message there and send it.</p>
@@ -477,18 +500,17 @@ function Steps({ warehouse, addFromCatalogue, catalogue, privatePreview, draft, 
             {showMessage && <Field label="Message for your AI" hint="Your costs and margins are not in it.">
               <textarea readOnly rows={12} className={INPUT + " py-2 font-normal"} value={brief} onFocus={e => e.target.select()} />
             </Field>}
-          </div></Card>)}
+          </div></Card></details>)}
           {review.live.length > 0 && <div><button type="button" className={link} onClick={() => { setCopied(""); setRoute(route === "ai" ? "shopify" : "ai"); }}>{route === "ai" ? "Have a Shopify store? Send your products there" : "Build with AI instead"}</button></div>}
+          </>}
         </>)}
-      {step === 1 && route === "ai" && <HostedStorePanel scope={memoryScope} draft={draft} set={patch => {
+      {step === 3 && route === "ai" && <HostedStorePanel scope={memoryScope} draft={draft} set={patch => {
         set(patch);
         if (patch.prices) setApplied(n => n + 1);
       }} flush={flush} review={review} phase={phase} canEdit={canEdit} />}
       </fieldset>
-      {route==="ai" && canEdit && <div className={css.reports}>
-        <StoreInsights/>
-        {memoryScope && <MerchantOrders key={memoryScope} scope={memoryScope} />}
-      </div>}
+      {canEdit && step === 5 && <div className={css.reports}><StoreInsights/></div>}
+      {canEdit && step === 6 && memoryScope && <MerchantOrders key={memoryScope} scope={memoryScope} />}
     </div>
   );
 }

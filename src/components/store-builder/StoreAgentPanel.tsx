@@ -139,8 +139,10 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
   const removed = proposal ? draft.productIds.filter(id => !proposal.draft.productIds.includes(id)) : [];
   const score = review && designScore(review.store, review.store.products);
   const themeName = themes.find(t => t.id === review?.store.design.preset)?.name;
-  return <Card title="Store Agent">
+  return <Card title="Store assistant">
     {!previewOnly && <StoreConversation draft={draft} products={products} shipping={shipping} phase={phase} countryLabel={countryLabel} canEdit={canEdit&&!generating&&!applying} onApply={async next=>{setReview(undefined);return onApply(next)}}/>}
+    <details open={previewOnly || undefined}>
+    <summary className="my-2 min-h-11 cursor-pointer py-3 text-sm font-semibold">Use a detailed design brief</summary>
     <p className="mb-4 text-sm text-slate-600">Build from the dropshipping items you selected in My Products. Prices include verified delivery to {countryLabel}. Review the proposed store before saving.</p>
     <fieldset disabled={applying} className="grid min-w-0 gap-4 @min-[760px]/workspace:grid-cols-2">
       <label className="text-sm font-semibold">Your brand name
@@ -172,6 +174,7 @@ export function StoreAgentPanel({ previewOnly, draft, products, shipping, phase,
       </label>}
       <div className="flex flex-wrap gap-2 self-end"><button type="button" className={primary} disabled={generating || applying || !canEdit || phase!=="ready"} onClick={() => void prepare(true)}>{generating?"Generating…":"Generate with GPT"}</button><button type="button" className={secondary} disabled={generating||applying||!canEdit||phase!=="ready"} onClick={() => void prepare(false)}>Guided option</button></div>
     </fieldset>
+    </details>
     {generating && <p role="status" className="mt-3 text-sm">Preparing your private concept. Editing this brief will cancel the result.</p>}
     {phase!=="ready" && <p className="mt-3 text-sm text-slate-600" role="status">Waiting for verified delivery quotes. Estimates and missing quotes cannot be used by this pilot.</p>}
     {message && <p role="alert" className="mt-3 text-sm text-red-800">{message}</p>}
