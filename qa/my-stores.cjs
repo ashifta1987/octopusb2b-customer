@@ -42,6 +42,19 @@ module.exports=async function stores(page,width,styles){
     modules["@/lib/store-design"]={themes:[{id:"harbour",name:"Harbour"}]};
     modules["./Stores.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:k});
     modules["./actions"]={saveProject:async(id,revision,data)=>({project:{id,revision:revision+1,data}})};
+    modules["@/components/catalogue/LiveRates"]={
+     LiveRatesProvider:({children})=>children,
+     RatesContext:modules.react.createContext({phase:"ready",results:new Map([["bag",{cheapest:{priceMinor:200}}]])})
+    };
+    modules["@/lib/store-design"].defaults=t=>t;
+    modules["@/lib/store-builder"]={
+     EMPTY_DRAFT:{},priceForMargin:()=>1400,
+     priceProduct:(p,d,rates)=>({cost:rates.has(p.id)?900:null,price:d.prices[p.id],state:d.prices[p.id]>=1200?"ok":"low"})
+    };
+    modules["@/lib/store-conversation"]={previewOf:d=>d};
+    modules["@/components/store-builder/StoreCanvas"]={StoreCanvas:({store})=>h("p",null,store.headline)};
+    modules["../store-builder/hosted-actions"]={suggestDesign:async()=>({ok:true,headline:"Carry less",design:{preset:"harbour"}})};
+    modules["./actions"].marketProducts=async()=>({held:[],items:[],products:[{id:"bag",title:"Travel bag",goodsCents:600,handlingCents:100},{id:"held",title:"Unavailable item"}]});
    `});
    for(const [key,file] of [["./model","model.ts"],["portfolio","Portfolio.tsx"]]){
     const source='import * as React from "react";\n'+fs.readFileSync("src/app/dropship/stores/"+file,"utf8");
@@ -93,6 +106,41 @@ module.exports=async function stores(page,width,styles){
    await page.getByRole("button",{name:"Check again"}).click();
    await page.locator('a[href="https://shop.example.com"]').waitFor({timeout:5000});
    console.log("Domain setup passed",width);
+   const button=name=>page.getByRole("button",{name});
+   await button("Edit store").click();
+   await button("Back to design").click();
+   await page.locator("textarea").fill("Lightweight travel");
+   await button("Suggest theme and headline").click();
+   await page.waitForFunction(()=>document.querySelector('input[placeholder="Optional"]')?.value==="Carry less");
+   await fit();
+   await button(/Save and choose products/).click();
+   assert(await button(/Unavailable item/).isDisabled());
+   const search=page.getByLabel("Search My Products");
+   await search.click();
+   await search.pressSequentially("Travel");
+   await button("Clear search").waitFor();
+   assert.equal(await button(/Unavailable item/).count(),0);
+   await button(/Travel bag/).click();
+   await button("Clear search").click();
+   await button(/Unavailable item/).waitFor();
+   await button(/^Selected/).click();
+   assert.equal(await button(/Unavailable item/).count(),0);
+   await fit();
+   await button(/Review pricing/).click();
+   await page.getByLabel(/Selling price/).fill("1.00");
+   assert(await button(/Save & preview/).isDisabled());
+   await page.getByLabel(/Selling price/).fill("");
+   await button("Suggest missing prices").click();
+   await fit();
+   await button(/Save & preview/).click();
+   await page.getByText("Carry less",{exact:true}).waitFor();
+   if(width>640)await button("Phone width").click();
+   await fit();
+   await button("Review changes").click();
+   await button("Confirm publication").waitFor();
+   await button("Cancel").click();
+   await fit();
+   console.log("Design through publication review passed",width);
   }
   await page.addScriptTag({content:"root.render(h(modules.sites.default));"});
   await page.getByRole("heading",{name:"Review a change from "+client}).waitFor({timeout:5000});
@@ -108,3 +156,4 @@ module.exports=async function stores(page,width,styles){
   console.log(client,"My Stores review passed",width);
  }
 };
+
