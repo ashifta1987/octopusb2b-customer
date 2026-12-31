@@ -14,7 +14,7 @@ import css from "./Stores.module.css";
 const names=new Intl.DisplayNames(["en"],{type:"region"});
 const label=(c:string)=>c?names.of(c)||c:"";
 const countries=[...destinations].sort((a,b)=>label(a).localeCompare(label(b),"en"));
-const steps=["Market","Brand","Products","Pricing","Preview"];
+const steps=["Market","Design","Products","Pricing","Preview"];
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
 type Props={initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
@@ -40,13 +40,13 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  const [key,identify]=useState("");
  const dirty=step>=0&&data!==(row?.data??blank);
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
- function jump(n:number){confirmSite(undefined);flag(false);notify("");go(n);fail("");window.scrollTo(0,0)}
+ function jump(n:number){confirmSite(undefined);flag(false);notify("");go(n);fail("");requestAnimationFrame(()=>{document.getElementById("studio-title")?.focus({preventScroll:true});window.scrollTo(0,0)})}
  function begin(d:Settings=blank){set(d);record(undefined);identify(crypto.randomUUID());load(undefined);jump(0)}
  function exit(){if(!dirty||window.confirm("Leave without saving these changes?"))jump(-1)}
  async function open(p:Project){
   record(p);set(p.data);identify(p.id);load(undefined);jump(2);wait(true);
   try{const c=await marketProducts(p.data.country,p.data.postcode);if(!c)throw Error();load(c)}
-  catch{fail("Unable to check products. Return to My stores and retry.")}finally{wait(false)}
+  catch{fail("Unable to check products. Check your connection and try again.")}finally{wait(false)}
  }
  async function save(next:number){
   if(busy)return;
@@ -77,33 +77,34 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  const pc=validPostcode(data.country,data.postcode);
  const brandOK=!!data.name.trim()&&data.target>=15&&data.target<=70&&Number.isInteger(data.target);
  return <main className={css.stores}>
- <header><div><small>OCTOPUS / DROPSHIPPING</small><h1>{step<0?"My stores":step===0?"Which country will you sell in?":data.name||"Create your store"}</h1></div>
- <div><span>{step<0?"My websites":"Draft"} · Checkout off</span>{step>=0&&<button disabled={busy} onClick={exit}>My websites ({all.length+(legacy?1:0)})</button>}</div></header>
+ <header><div><small>AI STORE BUILDER {step>=0&&<> · STEP {step+1} OF 5</>}</small><h1 id="studio-title" tabIndex={-1}>{step<0?"My stores":step===0?"Which country will you sell in?":data.name||"Create your store"}</h1></div>
+ <div><span>Checkout off</span>{step>=0&&<button disabled={busy} onClick={exit}>My stores ({all.length+(legacy?1:0)})</button>}</div></header>
  {step<0?<><div aria-live="polite">{note}{error&&<p role="alert">{error}</p>}{!sites&&<p>Visibility unavailable. Reload to check live websites.</p>}</div><fieldset disabled={busy}><div className={css.bar}><a href="/dropship/pushed?tab=import">My Products</a><button className={css.primary} onClick={()=>begin()}>＋ Create website</button></div>
- <p>To publish, continue to Preview and review your website.</p><div className={css.grid}>{all.map(p=><section key={p.id}><small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} {p.data.ids.length===1?"product":"products"} · Draft {p.revision}</p>
+ <div className={css.grid}>{all.map(p=><section className={css.card} key={p.id}><small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} {p.data.ids.length===1?"product":"products"} in draft</p>
+ <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{sites?.[p.id]?"Edit store":"Continue setup"}</button><button onClick={()=>begin(copyMarket(p.data))}>Duplicate</button></div>
  {sites?.[p.id]?<div className={css.live}>
- <strong>{sites[p.id].revision===p.revision?"Published":"Published · Draft changes pending"}</strong>
+ <strong className={css.badge}>{sites[p.id].revision===p.revision?"Published":"Published · Unpublished edits"}</strong>
  <a href={links?.[p.id]?.name?"/shop/"+links[p.id].name:"/s/"+sites[p.id].handle} target="_blank" rel="noopener noreferrer">Open website ↗</a>
  <button onClick={()=>void navigator.clipboard.writeText(location.origin+(links?.[p.id]?.name?"/shop/"+links[p.id].name:"/s/"+sites[p.id].handle)).then(()=>notify("Website link copied."),()=>fail("Open the website and copy the address."))}>Copy URL</button>
  {links?<WebsiteAddress p={p} saved={links[p.id]} update={setLinks}/>:<p>Reload to manage addresses.</p>}
- {review?.id===p.id?<div><p>Take this website offline? The draft and URL will be kept.</p><button onClick={()=>void visibility(p,"unpublish")}>Confirm unpublish</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></div>:<button onClick={()=>confirmSite(p)}>Unpublish</button>}
- </div>:sites&&<p>Private draft</p>}
+ <details className={css.offline}><summary>Manage visibility</summary>{review?.id===p.id?<div><p>Take this website offline? The draft and URL will be kept.</p><button onClick={()=>void visibility(p,"unpublish")}>Confirm unpublish</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></div>:<button onClick={()=>confirmSite(p)}>Unpublish</button>}</details>
+ </div>:sites&&<p>Private draft · Not published</p>}
  
- <div className={css.bar}><button className={css.primary} onClick={()=>open(p)}>Continue</button><button onClick={()=>begin(copyMarket(p.data))}>Copy to new website</button></div></section>)}
+ </section>)}
  {legacy&&<section><small>Original workspace · {label(legacy.country)}</small><h2>{legacy.name||"Original store"}</h2><p>{legacy.ids.length} products · Original prices preserved</p><a href="/dropship/store-builder?workspace=original">Open original store →</a> <button onClick={()=>begin(copyMarket(legacy))}>Copy selection</button></section>}
  {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></fieldset></>:<>
- <ol>{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}>{i+1} {s}</li>)}</ol>
- {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small>{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}
+ <ol aria-label="Store setup">{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}><span>{step>i?"✓":i+1}</span> {s}</li>)}</ol>
+ {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small role="status">{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}
  <fieldset disabled={busy}>
- {step===0&&<section><small>01 / SELLING MARKET</small><h2>Choose a delivery destination</h2>
- <p>You can create several websites for the same country or sell in different countries. Each website has its own products, prices and design.</p>
+ {step===0&&<section><h2>Delivery destination</h2>
+ <p>Choose where your customers live. This determines product availability and delivery costs. You can duplicate a store for another country later.</p>
  <div className={css.row}>{["GB","US","AE","AU"].map(c=><button key={c} aria-pressed={data.country===c} onClick={()=>change({country:c,postcode:""})}>{label(c)}</button>)}</div>
  <label>Selling country<select value={data.country} onChange={e=>change({country:e.target.value,postcode:""})}><option value="">Select a country</option>{countries.map(c=><option key={c} value={c}>{label(c)}</option>)}</select></label>
  {data.country&&<><label>Delivery postcode {needsPostcode(data.country)?"(required)":"(optional)"}<input maxLength={20} autoComplete="off" value={data.postcode} onChange={e=>change({postcode:e.target.value})}/></label>
  {!pc&&<p role="alert">Enter a valid postcode for your delivery quote.</p>}</>}
- <p>Prices in US dollars include delivery. Duties may apply. Confirm the market before selecting products.</p>
+ <p>Prices are in USD and include delivery. Duties may apply.</p>
  {data.ids.length>0&&<p>Copying {data.ids.length} products. New delivery prices will be calculated from scratch.</p>}
- <button className={css.primary} disabled={!data.country||!pc} onClick={()=>jump(1)}>Continue to website details →</button></section>}
+ <button className={css.primary} disabled={!data.country||!pc} onClick={()=>jump(1)}>Continue to website design →</button></section>}
  {step===0 && (all.length>0 || legacy) && !dirty && <section>
   <h2>Continue an existing website</h2>
   {all.slice(0,3).map(p=><button className={css.resume} key={p.id} onClick={()=>open(p)}>
@@ -113,31 +114,33 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
   {all.length>3 && <button onClick={exit}>View all websites</button>}
  </section>}
  {step===1&&<section><h2>Name your website</h2><label>Store name<input maxLength={60} value={data.name} onChange={e=>change({name:e.target.value})}/></label>
- <details><summary>Customise design and margin (optional)</summary>
+ <div className={css.assist}><h3>Design with AI</h3><p>Optional. Describe your customers and the look you want, or choose your own theme below.</p>
  <label>Describe your audience and style for AI<textarea maxLength={240} placeholder="Minimal home essentials for busy families" value={data.brief} onChange={e=>change({brief:e.target.value})}/></label>
- <button disabled={!data.name.trim()||data.brief.trim().length<3} onClick={brandIdea}>Suggest a brand with AI</button>
- {note&&<p role="status">{note}</p>}
+ <button disabled={!data.name.trim()||data.brief.trim().length<3} onClick={brandIdea}>Suggest theme and headline</button>
+ {note&&<p role="status">{note}</p>}</div>
  <label>Homepage headline<input maxLength={80} value={data.headline} placeholder="Optional" onChange={e=>change({headline:e.target.value})}/></label>
  <label>Store theme<select value={data.preset} onChange={e=>change({preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
  <label>Target margin after fees (%)<input type="number" min={15} max={70} value={data.target||""} onChange={e=>change({target:Number(e.target.value)})}/></label>
- <p>Choose 15–70%. Suggested prices include a 3% payment fee. AI styling is optional. You can refine it in Preview.</p>
+ <p>Suggested prices include a 3% payment fee. Set a whole number from 15% to 70%.</p>{data.name.trim()&&!brandOK&&<p role="alert">Enter a whole percentage from 15 to 70 to continue.</p>}
  {row&&<p>To change country, copy this store from My stores. Current prices stay intact.</p>}
- </details>
- <div className={css.bar}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK} onClick={()=>save(2)}>{row?"Continue":"Save and choose products"} →</button></div></section>}
- {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}} publish={row&&sites&&!dirty?()=>confirmSite(row):undefined} live={!!(row&&sites?.[row.id])}/></LiveRatesProvider>}
+
+ <div className={css.bar}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK} onClick={()=>save(2)}>Save and choose products →</button></div></section>}
+ {step>=2&&!cat&&row&&<section role="status">{busy?"Loading products…":<button onClick={()=>open(row)}>Retry loading products</button>}</section>}
+ {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}} visibilityKnown={!!sites} publish={row&&sites&&!dirty?()=>confirmSite(row):undefined} live={!!(row&&sites?.[row.id])}/></LiveRatesProvider>}
  {step===4&&review&&row&&!dirty&&<section aria-label="Publication review">
- <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, selected products and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
+ <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, {row.data.ids.length} selected products and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
  <button className={css.primary} onClick={()=>void visibility(row,"publish")}>{busy?"Checking…":"Confirm publication"}</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></section>}
  </fieldset>
  {error&&<p role="alert">{error}</p>}
- {step>0&&<footer><button disabled={busy} onClick={exit}>{dirty?"Discard changes":"Exit"}</button><button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button></footer>}
+ {step>0&&step<4&&<footer><button disabled={busy} onClick={exit}>{dirty?"Discard changes":"Exit"}</button><button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button></footer>}
  </>}
  </main>
 }
 
-function Workbench({cat,data,step,set,jump,save,flag,publish,live:published}:{publish? :()=>void;live:boolean;flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
+function Workbench({cat,data,step,set,jump,save,flag,publish,visibilityKnown,live:published}:{visibilityKnown:boolean;publish? :()=>void;live:boolean;flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
  const {phase,results}=useContext(RatesContext);
  const [query,search]=useState(""),[ai,thinking]=useState(false),[message,tell]=useState("");
+ const [selectedOnly,filterSelected]=useState(false),[compact,setCompact]=useState(false);
  const live=useRef(true);
  useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
  const [detail,view]=useState(0);
@@ -173,40 +176,45 @@ function Workbench({cat,data,step,set,jump,save,flag,publish,live:published}:{pu
    tell("AI suggestion applied to this preview. Save to keep it.");
   }catch{tell("AI unavailable. Choose a theme manually.")}finally{thinking(false)}
  }
- const visible=cat.products.filter(p=>(p.title+" "+p.category).toLowerCase().includes(query.trim().toLowerCase()));
+ const visible=cat.products.filter(p=>(!selectedOnly||ids.includes(p.id))&&(p.title+" "+p.category).toLowerCase().includes(query.trim().toLowerCase()));
  return <>
  {phase!=="ready"&&<p role="status">{phase==="loading"?"Checking delivery…":phase==="verification"?"Verify your business to check delivery.":phase==="limited"?"Rate limit reached. Save, then retry later.":"Delivery unavailable. Check your products and destination."}</p>}
  {step===2&&<>
  <div className={css.bar}><h2>My Products · {ids.length} selected</h2><a href="/dropship/pushed?tab=import" target="_blank" rel="noreferrer">Manage products ↗</a></div>
- <p>Choose up to 20. Removing a selection only affects this draft. Save and reopen to load new imports.</p>
+ <p>Choose up to 20 products. Removing one here keeps it in My Products. Save and reopen to see new imports.</p>
  <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/>
+ <div className={css.row}><button aria-pressed={!selectedOnly} onClick={()=>filterSelected(false)}>All ({cat.products.length})</button><button aria-pressed={selectedOnly} onClick={()=>filterSelected(true)}>Selected ({picked.length})</button>{query&&<button onClick={()=>search("")}>Clear search</button>}</div>
+ {ids.length>=20&&<p role="status">20 product limit reached. Remove a selection to add another.</p>}
+ {phase==="ready"&&rows.some(r=>r.cost==null)&&<p role="alert">Some selections have no delivery quote. Remove them or retry later.</p>}
  {missing.map((id,i)=><p role="alert" key={id}>Unavailable selection {i+1} <button onClick={()=>remove(id)}>Remove unavailable item</button></p>)}
- {!visible.length&&<p>{query?"No matches. Try another search.":"No eligible products. Add products to My Products to continue."}</p>}
+ {!visible.length&&<p>{selectedOnly&&!picked.length?"Choose All to add products.":query?"No matches. Try another search.":"No eligible products. Add products to My Products to continue."}</p>}
  <div className={css.grid}>{visible.map(p=>{
  const on=ids.includes(p.id),cost=priceProduct(p,draft,shipping).cost;
  return <button key={p.id} className={css.product} aria-pressed={on} disabled={!on&&(ids.length>=20||cost==null)} onClick={()=>on?remove(p.id):set({...data,ids:[...ids,p.id]})}>
- {p.image&&<img src={p.image} alt=""/>}<span><strong>{p.title}</strong><small>{cost==null?"Delivery pending or unavailable":usd(cost)+" delivered cost"}</small><b>{on?"✓ Selected":"＋ Add"}</b></span></button>})}</div>
+ {p.image&&<img src={p.image} alt=""/>}<span><strong>{p.title}</strong><small>{cost==null?phase==="ready"?"No delivery quote":"Waiting for delivery quote":usd(cost)+" delivered cost"}</small><b>{on?"✓ Selected":cost==null?"Unavailable":ids.length>=20?"Limit reached":"＋ Add"}</b></span></button>})}</div>
  {cat.held.length>0&&<details><summary>Needs attention ({cat.held.length})</summary>{cat.held.map((l,i)=><p key={i}>{l}</p>)}</details>}
- <div className={css.bar}><button onClick={()=>jump(1)}>Back</button><button className={css.primary} disabled={!complete} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
+ <div className={css.dock}><button onClick={()=>jump(1)}>Back to design</button><button className={css.primary} disabled={!complete} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
  {step===3&&<>
  <h2>Prices with delivery</h2><p>USD · {data.target}% target margin · 3% fee · 15% minimum. Duties and taxes may apply separately.</p>
+ <p className={css.assist} role="status">{rows.filter(r=>r.state==="ok").length} of {ids.length} prices ready. {ready?"Review your storefront next.":"Check the highlighted prices before previewing."}</p>
  <div className={css.row}><button onClick={()=>fill(false)} disabled={!complete||rows.every(r=>r.price)}>Suggest missing prices</button>
  <button disabled={!complete} onClick={()=>{if(window.confirm("Replace every selling price in this draft with your target margin suggestions?"))fill(true)}}>Reprice all to target</button></div>
  {rows.map(r=>{const id=r.p.id;return <section key={id}><h3>{r.p.title}</h3>
  <p>Goods {usd(r.p.goodsCents)} + handling {usd(r.p.handlingCents)} + delivery {shipping.has(id)?usd(shipping.get(id)!.cents):"unavailable"} · Cost {r.cost==null?"Unavailable":usd(r.cost)}</p>
- <div className={css.bar}><label>Selling price (USD)<input inputMode="decimal" value={typed[id]??(prices[id]?(prices[id]/100).toFixed(2):"")} onChange={e=>{
+ <div className={css.bar}><label>Selling price (USD)<input aria-label={"Selling price (USD) for "+r.p.title} aria-invalid={r.state!=="ok"} inputMode="decimal" value={typed[id]??(prices[id]?(prices[id]/100).toFixed(2):"")} onChange={e=>{
  const raw=e.target.value;type({...typed,[id]:raw});const next={...prices};const n=cents(raw);if(n)next[id]=n;else delete next[id];set({...data,prices:next})
  }}/></label><strong>{r.marginBp!=null&&r.profit!=null?usd(r.profit)+" profit · "+(r.marginBp/100).toFixed(2)+"% margin":"Enter a price"}</strong></div>
- {r.state!=="ok"&&<p role="alert">{r.cost==null?"No delivery quote":!r.price?"Enter a positive price with up to two decimals.":"Raise price to meet the 15% minimum."}</p>}</section>})}
- <div className={css.bar}><button disabled={Object.values(typed).some(raw=>!cents(raw))} onClick={()=>{type({});jump(2)}}>Back</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);void save(4)}}>Preview store →</button></div></>}
- {step===4&&<><section><h2>Private preview</h2>
+ {r.state!=="ok"&&<p role="alert">{r.cost==null?"No delivery quote":!r.price?"Enter a positive price with up to two decimals.":"Raise the price to meet the 15% minimum."}</p>}</section>})}
+ <div className={css.dock}><button onClick={()=>{if(Object.values(typed).some(raw=>raw.trim()&&!cents(raw))&&!window.confirm("Clear invalid price entries and go back?"))return;type({});jump(2)}}>Products</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);void save(4)}}>Save & preview →</button></div></>}
+ {step===4&&<><section><h2>Private preview</h2><p>{label(data.country)} · {ids.length} selected · USD including delivery. Checkout is off.</p><details><summary>Edit design with AI or manually</summary>
  <label>Style brief<textarea value={data.brief} maxLength={240} disabled={ai} onChange={e=>set({...data,brief:e.target.value})}/></label>
  <button disabled={ai||data.brief.trim().length<3} onClick={style}>{ai?"Designing…":"Suggest theme and headline with AI"}</button>
  <p role="status">{message||"Enter a style brief or choose a theme below."}</p>
  <label>Theme<select disabled={ai} value={data.preset} onChange={e=>set({...data,preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
- <label>Headline<input disabled={ai} maxLength={80} value={data.headline} placeholder={data.name} onChange={e=>set({...data,headline:e.target.value})}/></label></section>
- <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button className={css.primary} disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{publish?<button disabled={ai||!store||!ready} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Publish changes":"Publish website"}</button>:<button disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
- {store?<div className={css.preview}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} privateContacts detail={detail} onView={view}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
+ <label>Headline<input disabled={ai} maxLength={80} value={data.headline} placeholder={data.name} onChange={e=>set({...data,headline:e.target.value})}/></label></details></section>
+ <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{!visibilityKnown?<p role="alert">Publishing unavailable. Save your draft and reload.</p>:publish?<button disabled={ai||!store||!ready} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Review changes":"Review & publish"}</button>:<button className={css.primary} disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
+ {store&&<div className={css.sizes}><button aria-pressed={!compact} onClick={()=>setCompact(false)}>Full width</button><button aria-pressed={compact} onClick={()=>setCompact(true)}>Phone width</button></div>}
+ {store?<div className={css.preview} data-compact={compact}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} privateContacts detail={detail} onView={view}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
  </>
 }
 function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];update:(value:Addresses)=>void}){
@@ -243,17 +251,18 @@ function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];upd
   </div>;
  }
  return <div className={css.address}>
- {saved?.name&&<a href={"/shop/"+saved.name} target="_blank" rel="noopener noreferrer">/shop/{saved.name}</a>}
+
  <details onToggle={e=>{if(e.currentTarget.open)void checkHosting(p.id).then(availability,()=>availability(false))}}>
- <summary>Website URL & custom domain</summary>
+ <summary>Website URL & custom domain</summary>{saved?.domain&&<small>{saved.domain}</small>}
  <fieldset disabled={busy}>
+ {saved?.name&&<a href={"/shop/"+saved.name} target="_blank" rel="noopener noreferrer">/shop/{saved.name}</a>}
  <label>URL name<input maxLength={60} value={name} onChange={e=>setName(e.target.value)} /></label>
  <small>app.octopusb2b.com/shop/{name}</small>
  <h3>Use your own domain</h3>
  <p>Optional. Keep your existing shop link or connect a domain you own. No domain purchase is needed to use your shop link.</p>
  <label>Custom domain (optional)<input maxLength={240} autoCapitalize="none" spellCheck={false} value={domain} placeholder="shop.yourbrand.com" onChange={e=>{setDomain(e.target.value);show(undefined);say("")}} /></label>
  <small>Use a hostname without https:// or a path. Clear it and save to disconnect.</small>
- <button disabled={!changed} onClick={()=>submit(false)}>Save address</button>
+ <button disabled={!changed} onClick={()=>submit(false)}>{busy?"Working…":"Save address"}</button>
  {ready===false&&<p role="status">Automatic hosting is temporarily unavailable. You can save your address and set up DNS now.</p>}
  {ready===true&&<p>Automatic hosting available</p>}
  {saved?.domain&&!changed&&<div>
@@ -272,3 +281,4 @@ function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];upd
  </fieldset>
  <p role="status">{msg}</p></details></div>
 }
+
