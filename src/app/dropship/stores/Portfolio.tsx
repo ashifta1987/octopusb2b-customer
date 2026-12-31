@@ -7,7 +7,7 @@ import {themes,defaults} from "@/lib/store-design";
 import {previewOf} from "@/lib/store-conversation";
 import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
 import {suggestDesign} from "../store-builder/hosted-actions";
-import {marketProducts,saveProject,changeWebsite,saveAddress,checkAddress} from "./actions";
+import {marketProducts,saveProject,changeWebsite,saveAddress,checkAddress,checkHosting} from "./actions";
 import {blank,copyMarket,selection,cents,type Project,type Settings,type Websites,type Addresses} from "./model";
 import css from "./Stores.module.css";
 
@@ -212,34 +212,63 @@ function Workbench({cat,data,step,set,jump,save,flag,publish,live:published}:{pu
 function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];update:(value:Addresses)=>void}){
  const [name,setName]=useState(saved?.name??p.data.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));
  const [domain,setDomain]=useState(saved?.domain??"");
- const [msg,say]=useState(""),[busy,setBusy]=useState(false),[verified,mark]=useState(false);
+ const [msg,say]=useState(""),[busy,setBusy]=useState(false);
+ const [result,show]=useState<Awaited<ReturnType<typeof checkAddress>>>();
+ const [ready,availability]=useState<boolean>();
+ const changed=domain.trim().toLowerCase()!==(saved?.domain??"")||name.trim().toLowerCase()!==saved?.name;
  async function submit(check:boolean){
   if(busy)return;
-  if(!check&&saved?.domain&&domain.trim().toLowerCase()!==saved.domain&&!window.confirm("Disconnect "+saved.domain+" from this website? Its DNS records will stay in place."))return;
-  setBusy(true);say("");mark(false);
+  if(!check&&saved?.domain&&domain.trim().toLowerCase()!==saved.domain&&!window.confirm("Disconnect "+saved.domain+" from this website? Your DNS records will stay in place."))return;
+  setBusy(true);say("");show(undefined);
   try{
-   if(check){
-    const ok=await checkAddress(p.id);
-    mark(ok);say(ok?"DNS ownership verified. Open the domain to check hosting and HTTPS.":"DNS proof not found. Check the TXT record and allow time for propagation.");
+   if(check&&saved?.domain){
+    const r=await checkAddress(p.id,saved.domain);
+    show(r);if(r.state==="ready")availability(true);
    }else{
-    const result=await saveAddress(p.id,name,domain,(saved?.name??"")+"/"+(saved?.domain??""));
-    if("error" in result){say(result.error);return}
-    update(result.addresses);setName(result.addresses[p.id].name??"");setDomain(result.addresses[p.id].domain??"");say("Website address saved.");
+    const r=await saveAddress(p.id,name,domain,(saved?.name??"")+"/"+(saved?.domain??""));
+    if("error" in r){say(r.error);return}
+    update(r.addresses);setName(r.addresses[p.id].name??"");setDomain(r.addresses[p.id].domain??"");
+    say(r.addresses[p.id].domain?"Address saved. Verify ownership below.":"Website address saved.");
    }
-  }catch{say("Could not check the website address. Please retry.")}finally{setBusy(false)}
+  }catch{say("Could not confirm this address. Reload and try again.")}finally{setBusy(false)}
+ }
+ async function copy(value:string){
+  try{await navigator.clipboard.writeText(value);say("Copied.")}catch{say("Select the record value to copy it.")}
+ }
+ function record(type:string,host:string,value:string){
+  return <div className={css.dns} key={type+host+value}>
+   <strong>{type} record</strong><small>Full record name</small><code>{host}</code>
+   <button onClick={()=>copy(host)}>Copy name</button>
+   <small>Value</small><code>{value}</code><button onClick={()=>copy(value)}>Copy value</button>
+  </div>;
  }
  return <div className={css.address}>
  {saved?.name&&<a href={"/shop/"+saved.name} target="_blank" rel="noopener noreferrer">/shop/{saved.name}</a>}
- <details><summary>Website URL & custom domain</summary>
+ <details onToggle={e=>{if(e.currentTarget.open)void checkHosting(p.id).then(availability,()=>availability(false))}}>
+ <summary>Website URL & custom domain</summary>
+ <fieldset disabled={busy}>
  <label>URL name<input maxLength={60} value={name} onChange={e=>setName(e.target.value)} /></label>
  <small>app.octopusb2b.com/shop/{name}</small>
- <label>Custom domain (optional)<input value={domain} placeholder="shop.yourbrand.com" onChange={e=>setDomain(e.target.value)} /></label>
- <button disabled={busy} onClick={()=>submit(false)}>Save address</button>
- {saved?.domain&&<div><strong>{saved.domain}</strong>
- <p>Add a TXT record at <code>_octopus.{saved.domain}</code> with this value.</p>
- <code>octopus-site={saved.challenge}</code>
- <p>Keep the TXT record. Ask Octopus support to attach this hostname to the customer deployment and confirm the DNS target. Point your subdomain to the supplied CNAME.</p>
- <button disabled={busy} onClick={()=>submit(true)}>Verify DNS</button>
- {verified&&<a href={"https://"+saved.domain} target="_blank" rel="noreferrer"> Open domain ↗</a>}</div>}
+ <h3>Use your own domain</h3>
+ <p>Optional. Keep your existing shop link or connect a domain you own. No domain purchase is needed to use your shop link.</p>
+ <label>Custom domain (optional)<input maxLength={240} autoCapitalize="none" spellCheck={false} value={domain} placeholder="shop.yourbrand.com" onChange={e=>{setDomain(e.target.value);show(undefined);say("")}} /></label>
+ <small>Use a hostname without https:// or a path. Clear it and save to disconnect.</small>
+ <button disabled={!changed} onClick={()=>submit(false)}>Save address</button>
+ {ready===false&&<p role="status">Automatic hosting is temporarily unavailable. You can save your address and set up DNS now.</p>}
+ {ready===true&&<p>Automatic hosting available</p>}
+ {saved?.domain&&!changed&&<div>
+ <h3>1. Prove ownership</h3>
+ <p>Add this TXT record at your DNS provider. If it adds your domain automatically, enter only the part before your domain. Keep this record in place.</p>
+ {record("TXT","_octopus."+saved.domain,"octopus-site="+saved.challenge)}
+ <h3>2. Connect {saved.domain}</h3>
+ <p>Verification connects this domain to {p.data.name} and checks its DNS. It does not change your DNS records or enable checkout.</p>
+ <button className={css.primary} onClick={()=>submit(true)}>{busy?"Checking…":result?"Check again":"Verify & connect"}</button>
+ {result&&<div role="status"><p>{result.message}</p>
+ {result.state==="ready"?<a href={"https://"+saved.domain} target="_blank" rel="noreferrer">Open website ↗</a>:<>
+ {result.records.length>0&&<p>Use the records below only for this website. Check existing records first to avoid interrupting another site.</p>}
+ {result.records.map(item=>record(item.type,item.name,item.value))}</>}
+ </div>}
+ </div>}
+ </fieldset>
  <p role="status">{msg}</p></details></div>
 }
