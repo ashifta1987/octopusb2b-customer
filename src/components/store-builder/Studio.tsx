@@ -219,7 +219,7 @@ export function Studio({ project, draft, products, canEdit, apply, previewReady 
           <p>
             {saved
               ? "Design saved to your draft. Open Review before publishing."
-              : "Choose a theme, edit your brand kit, arrange sections, create pages and improve search listings."}
+              : "Theme, brand, sections, pages and SEO"}
           </p>
         </div>
         <div className={css.entry}>
