@@ -15,6 +15,7 @@ const names=new Intl.DisplayNames(["en"],{type:"region"});
 const label=(c:string)=>c?names.of(c)||c:"";
 const countries=[...destinations].sort((a,b)=>label(a).localeCompare(label(b),"en"));
 const steps=["Market","Design","Products","Pricing","Preview"];
+const countLabel=(count:number,noun:string)=>count+" "+noun+(count===1?"":"s");
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
 type Props={initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
@@ -93,7 +94,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  </div>:sites&&<p>Private draft · Not published</p>}
  
  </section>)}
- {legacy&&<section><small>Original workspace · {label(legacy.country)}</small><h2>{legacy.name||"Original store"}</h2><p>{legacy.ids.length} products · Original prices preserved</p><a href="/dropship/store-builder?workspace=original">Open original store →</a> <button onClick={()=>begin(copyMarket(legacy))}>Copy selection</button></section>}
+ {legacy&&<section><small>Original workspace · {label(legacy.country)}</small><h2>{legacy.name||"Original store"}</h2><p>{countLabel(legacy.ids.length,"product")} · Original prices preserved</p><a href="/dropship/store-builder?workspace=original">Open original store →</a> <button onClick={()=>begin(copyMarket(legacy))}>Copy selection</button></section>}
  {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></fieldset></>:<>
  <ol aria-label="Store setup">{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}><span>{step>i?"✓":i+1}</span> {s}</li>)}</ol>
  {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small role="status">{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}
@@ -105,12 +106,12 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  {data.country&&<><label>Delivery postcode {needsPostcode(data.country)?"(required)":"(optional)"}<input maxLength={20} autoComplete="off" value={data.postcode} onChange={e=>change({postcode:e.target.value})}/></label>
  {!pc&&<p role="alert">Enter a valid postcode for your delivery quote.</p>}</>}
  <p>Prices are in USD and include delivery. Duties may apply.</p>
- {data.ids.length>0&&<p>Copying {data.ids.length} products. New delivery prices will be calculated from scratch.</p>}
+ {data.ids.length>0&&<p>Copying {countLabel(data.ids.length,"product")}. New delivery prices will be calculated from scratch.</p>}
  <button className={css.primary} disabled={!data.country||!pc} onClick={()=>jump(1)}>Continue to website design →</button></section>}
  {step===0 && (all.length>0 || legacy) && !dirty && <section>
   <h2>Continue an existing website</h2>
   {all.slice(0,3).map(p=><button className={css.resume} key={p.id} onClick={()=>open(p)}>
-    <strong>{p.data.name}</strong> <span>{label(p.data.country)} · {p.data.ids.length} products →</span>
+    <strong>{p.data.name}</strong> <span>{label(p.data.country)} · {countLabel(p.data.ids.length,"product")} →</span>
   </button>)}
   {legacy && <a className={css.resume} href="/dropship/store-builder?workspace=original">{legacy.name||"Original store"} · {label(legacy.country)} →</a>}
   {all.length>3 && <button onClick={exit}>View all websites</button>}
@@ -130,7 +131,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  {step>=2&&!cat&&row&&<section role="status">{busy?"Loading products…":<button onClick={()=>open(row)}>Retry loading products</button>}</section>}
  {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}} visibilityKnown={!!sites} publish={row&&sites&&!dirty?()=>confirmSite(row):undefined} live={!!(row&&sites?.[row.id])}/></LiveRatesProvider>}
  {step===4&&review&&row&&!dirty&&<section aria-label="Publication review">
- <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, {row.data.ids.length} selected products and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
+ <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, {countLabel(row.data.ids.length,"selected product")} and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
  <button className={css.primary} onClick={()=>void visibility(row,"publish")}>{busy?"Checking…":"Confirm publication"}</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></section>}
  </fieldset>
  {error&&<p role="alert">{error}</p>}
@@ -198,7 +199,7 @@ function Workbench({cat,data,step,set,jump,save,flag,publish,visibilityKnown,liv
  <div className={css.dock}><button onClick={()=>jump(1)}>Back to design</button><button className={css.primary} disabled={!complete} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
  {step===3&&<>
  <h2>Prices with delivery</h2><p>USD · {data.target}% target margin · 3% fee · 15% minimum. Duties and taxes may apply separately.</p>
- <p className={css.assist} role="status">{rows.filter(r=>r.state==="ok").length} of {ids.length} prices ready. {ready?"Review your storefront next.":"Check the highlighted prices before previewing."}</p>
+ <p className={css.assist} role="status">{rows.filter(r=>r.state==="ok").length} of {countLabel(ids.length,"price")} ready. {ready?"Review your storefront next.":"Check the highlighted prices before previewing."}</p>
  <div className={css.row}><button onClick={()=>fill(false)} disabled={!complete||rows.every(r=>r.price)}>Suggest missing prices</button>
  <button disabled={!complete} onClick={()=>{if(window.confirm("Replace every selling price in this draft with your target margin suggestions?"))fill(true)}}>Reprice all to target</button></div>
  {rows.map(r=>{const id=r.p.id;return <section key={id}><h3>{r.p.title}</h3>
