@@ -1,3 +1,5 @@
+import {StoreTraffic} from "@/components/store-builder/StoreTraffic";
+import {snippet} from "@/lib/store-seo";
 import {headers} from "next/headers";
 import {notFound} from "next/navigation";
 import {createClient} from "@supabase/supabase-js";
@@ -29,14 +31,25 @@ const lookup=cache(async(slug:string)=>{
 export async function generateMetadata({params}:Params){
  const {slug,path}=await params;
  const s=await lookup(slug);
- const item=path?s?.store.products.find(p=>String(p.index)===path[1]):undefined;
- return {title:{absolute:s?(item?item.title+" · ":"")+s.store.name:"Store unavailable"},robots:{index:false,follow:false}};
+ const item=path?.[0]==="p"?s?.store.products.find(p=>String(p.index)===path[1]):undefined;
+ if(!s)return {title:"Store unavailable",robots:{index:false,follow:false}};
+ const info=path?.[0]==="pages"?s.store.studio?.pages?.find(p=>p.slug===path[1]):undefined;
+ const meta=snippet(s.store.name,s.store.headline,s.store.studio,item);
+ const index=!!s.store.studio?.searchable&&(!path||!!info||!!item);
+ const title=info?info.label+" · "+s.store.name:meta.title;
+ const photo=item?.image||s.store.products[0]?.image;
+ return {title:{absolute:title},description:info?.body.slice(0,160)??meta.description,robots:{index,follow:index},
+ ...(s.store.studio?.logo?{icons:{icon:"https://app.octopusb2b.com/s/"+s.handle+"/media/"+s.store.studio.logo+".webp"}}:{}),
+ openGraph:{title,...(photo?{images:[photo]}:{})}};
 }
 export default async function Shop({params}:Params){
  const {slug,path}=await params;
  const s=await lookup(slug);
  if(!s)notFound();
- const detail=path?Number(path[1]):undefined;
- if(path&&(path.length!==2||path[0]!=="p"||!s.store.products.some(p=>String(p.index)===path[1])))notFound();
- return <main><StoreCanvas store={s.store} handle={s.handle} publicRoot={s.root} detail={detail}/></main>;
+ const page=path?.[0]==="pages"?s.store.studio?.pages?.find(p=>p.slug===path[1]):undefined;
+ const item=path?.[0]==="p"?s.store.products.find(p=>String(p.index)===path[1]):undefined;
+ const detail=item?.index;
+ if(path&&(path.length!==2||(!item&&!page)))notFound();
+ return <main><StoreTraffic handle={s.handle} page={page?.slug??(item?"product":"home")} slot={detail??0} photo={item?.image??null}/><StoreCanvas page={page?.slug} store={s.store} handle={s.handle} publicRoot={s.root} detail={detail}/></main>;
 }
+

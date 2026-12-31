@@ -10,6 +10,9 @@ import {quoteBatch} from "@/lib/quote-batch";
 import {priceProduct,type Shipping} from "@/lib/store-builder";
 import {domainName} from "@/lib/store-domains";
 import {connectDomain,hostingReady} from "@/lib/domain-hosting";
+import {issues,feeBp,visibleIds,type Report} from "./model";
+import {readDesign} from "@/lib/store-design";
+import {readStudio} from "@/lib/studio-content";
 import type {Project,Settings,Websites,Addresses} from "./model";
 
 async function access(){
@@ -28,6 +31,15 @@ export async function listProjects(){
 export async function saveProject(id:string,revision:number,data:Settings){
  const {db}=await access();
  if(!destinations.includes(data.country)||!validPostcode(data.country,data.postcode)||!themes.some(t=>t.id===data.preset)||!Number.isInteger(data.target))return {error:"Check your country, postcode, style and margin."} as const;
+ const problem=issues(data);
+ if(problem)return {error:problem};
+ if(data.workspace){
+  const w=data.workspace;
+  const design=readDesign(w.design),studio=readStudio(w.studio,data.ids);
+  if((w.design&&!design)||(w.studio&&!studio))return {error:"Review your design, collections and page content."};
+  const keep=<T,>(v?:Record<string,T>)=>Object.fromEntries(Object.entries(v??{}).filter(([id])=>data.ids.includes(id)));
+  data={...data,workspace:{...w,design,studio,items:keep(w.items),quoted:keep(w.quoted)}};
+ }
  const result=await db.rpc("ds_projects",{p_id:id,p_revision:revision,p_data:data});
  if(result.error||!result.data)return {error:result.error?.message.includes("STORE_CHANGED")?"This store changed in another tab. Reload before editing.":"Could not save. Check your product selection and owner access."} as const;
  return {project:result.data as Project} as const;
@@ -39,10 +51,15 @@ export async function marketProducts(country:string,postcode:string){
  if(!saved?.can_edit)return null;
  const rows=await builderRows(supabase,saved);
  if(!rows)return null;
- const products:StoreProduct[]=[],items:LiveItem[]=[],held:string[]=[];
- for(const {row:r,status,offer} of rows){
+ const gallery:Record<string,string[]>={};
+ for(let i=0;i<rows.length;i+=100){
+  const result=await db.rpc("ds_project_tools",{p_ids:rows.slice(i,i+100).map(x=>x.row.product_id)});
+  if(result.data)Object.assign(gallery,result.data)
+ }
+ const products:(StoreProduct&{units?:number|null;gallery?:string[]})[]=[],items:LiveItem[]=[],held:string[]=[];
+ for(const {row:r,status,offer,stock} of rows){
   if(!status.eligible||!offer||r.processing_cents==null||offer.minQty!==1){held.push((offer?.title||"Item")+" · "+status.label);continue}
-  products.push({id:r.product_id,title:offer.title,category:r.category??"",description:offer.description,minQty:1,goodsCents:offer.goods,handlingCents:r.processing_cents,image:offer.image});
+  products.push({units:stock?.own_units,gallery:gallery[r.product_id]??[offer.image],id:r.product_id,title:offer.title,category:r.category??"",description:offer.description,minQty:1,goodsCents:offer.goods,handlingCents:r.processing_cents,image:offer.image});
   items.push(builderParcel(r,country,postcode));
  }
  return {products,items,held};
@@ -61,6 +78,7 @@ export async function changeWebsite(action:"publish"|"unpublish",id:string,revis
   const p=(await listProjects())?.find(x=>x.id===id&&x.revision===revision);
   if(!p)return {error:"Reload to review the latest draft."};
   const d=p.data;
+  if(issues(d)||!visibleIds(d).length||d.workspace?.archived)return {error:"Check your public details and visible products."};
   const cat=await marketProducts(d.country,d.postcode);
   const items=cat?.items.filter(i=>d.ids.includes(i.id)&&i.parcel);
   if(!cat||!items?.length||items.length!==d.ids.length)return {error:"Review product availability before publishing."};
@@ -74,8 +92,11 @@ export async function changeWebsite(action:"publish"|"unpublish",id:string,revis
   }
   for(const key of d.ids){
    const product=cat.products.find(x=>x.id===key);
-   if(!product||priceProduct(product,{prices:d.prices,feeBp:300},shipping).state!=="ok")
-    return {error:"Check delivery and the 15% minimum margin on every product."};
+   const rate=shipping.get(key);
+   const price=product&&priceProduct(product,{prices:d.prices,feeBp:Math.max(300,feeBp(d))},shipping);
+   if(!product||!rate||!price||price.state!=="ok"||(d.workspace?.quoted?.[key]!=null&&rate.cents!==d.workspace.quoted[key])||
+    (price.profit??0)-Math.round((d.workspace?.ad??0)*100)-Math.ceil((price.price??0)*(d.workspace?.tax??0)/100)<(price.price??0)*(d.workspace?.minimum??15)/100)
+    return {error:"Delivery or profitability changed. Reopen pricing and save the current quotes."};
   }
  }
  const r=await db.rpc("ds_website_manage",{p_action:action,p_project:id,p_revision:revision,p_expected:expected});
@@ -116,4 +137,11 @@ export async function checkAddress(project:string,expected:string){
   const r=await db.rpc("ds_site_lookup",{p_name:null,p_host:a.domain,p_token:a.challenge});
   return !r.error&&r.data===site.handle;
  });
+}
+
+
+export async function projectReport(id:string):Promise<Report|null>{
+ const {db}=await access();
+ const r=await db.rpc("ds_project_tools",{p_project:id});
+ return r.error?null:r.data as Report;
 }

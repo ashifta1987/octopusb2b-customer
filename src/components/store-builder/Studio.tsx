@@ -29,6 +29,7 @@ import css from "./Studio.module.css";
 type Changes = { name: string; headline: string; design: Design;studio:StudioContent;restored?:number;classic?:Draft["theme"] };
 type History = { now: Changes; past: Changes[]; future: Changes[] };
 type Props = {
+  project?:boolean;
   draft: Draft;
   products: StoreProduct[];
   previewReady:boolean;
@@ -51,7 +52,7 @@ const initial = (draft: Draft): Changes => ({
     ),
 });
 
-export function Studio({ draft, products, canEdit, apply, previewReady }: Props) {
+export function Studio({ project, draft, products, canEdit, apply, previewReady }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmClose = useRef<HTMLDialogElement>(null);
   const storeName = useRef<HTMLInputElement>(null);
@@ -218,7 +219,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
           <p>
             {saved
               ? "Design saved to your draft. Open Review before publishing."
-              : "50 themes, AI logos, reusable brand kits, banners, marketing images, pages and design history."}
+              : "Choose a theme, edit your brand kit, arrange sections, create pages and improve search listings."}
           </p>
         </div>
         <div className={css.entry}>
@@ -230,7 +231,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
         </button>
         </div>
       </div>
-      {!open && previewReady && <section aria-label="Private draft preview" className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
+      {!project && !open && previewReady && <section aria-label="Private draft preview" className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
           <span>Draft preview · Checkout off</span>
           <button type="button" className="min-h-11 text-blue-800" aria-pressed={mobile}
@@ -238,7 +239,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
         </div>
         <div ref={previewScroll} className="overflow-auto border-t border-line bg-slate-100" style={{maxHeight:"62vh"}}>
           <div className="mx-auto bg-white" style={{maxWidth:mobile ? 390 : "100%"}}>
-            <StoreCanvas key={draft.productIds.join(",")} store={store} privateContacts detail={previewPage.detail} page={previewPage.page}
+            <StoreCanvas key={draft.productIds.join(",")} store={store} privateContacts={!project} detail={previewPage.detail} page={previewPage.page}
               onView={detail=>{setPreviewPage({detail});previewScroll.current?.scrollTo(0,0)}}
               onPage={page=>{setPreviewPage({page,detail:0});previewScroll.current?.scrollTo(0,0)}} />
           </div>
@@ -320,11 +321,11 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                     disabled={!!busy || !!pending}
                     onChange={(e) => chooseTool(controls[e.currentTarget.selectedIndex])}
                   >
-                    {controls.map((label) => <option key={label}>{label}</option>)}
+                    {controls.filter(label=>!project||label!=="History").map((label) => <option key={label}>{label}</option>)}
                   </select>
                 </label>
                 <div className={css.tabs} role="group" aria-label="Editor tools">
-                  {controls.map((label) => (
+                  {controls.filter(label=>!project||label!=="History").map((label) => (
                     <button
                       type="button"
                       aria-pressed={label === tab}
@@ -596,7 +597,7 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
                     Product
                   </button>
                   <div className={css.spacer} />
-                  <ShopperPreview previewMark={pending?.mark} draft={draft} store={store} ready={previewReady} disabled={!!busy} classic={!!now.classic&&(!pending||pending.before)}/>
+                  {!project && <ShopperPreview previewMark={pending?.mark} draft={draft} store={store} ready={previewReady} disabled={!!busy} classic={!!now.classic&&(!pending||pending.before)}/>}
                   <button type="button" onClick={() => setMobile(!mobile)} aria-pressed={mobile}>
                     {mobile ? "Full width" : "Mobile"}
                   </button>
@@ -618,3 +619,4 @@ export function Studio({ draft, products, canEdit, apply, previewReady }: Props)
     </div>
   );
 }
+

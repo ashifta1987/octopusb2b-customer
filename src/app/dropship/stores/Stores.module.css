@@ -100,3 +100,42 @@
 .stores .address fieldset{gap:0}
 .stores .address fieldset>*{margin-top:12px}
 }
+
+
+.stores .toolbar,.stores .filters{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+.stores .filters{grid-template-columns:1fr 2fr}
+.stores .mast{display:flex;align-items:center;gap:14px;padding:16px;background:#edf4fb;border-radius:13px}
+.mast img,.mast b{width:64px;height:64px;object-fit:contain;background:white;border-radius:10px;display:grid;place-items:center;font-size:20px;color:#174888;flex:none}
+.mast small,.mast strong{display:block;color:inherit}
+.stores .card h2{font-size:19px}
+.stores .groups,.stores .rules,.stores .looks,.stores .review{border:1px solid var(--line);padding:6px 15px;background:white;border-radius:14px;min-width:0}
+.stores .rules>summary,.stores .groups summary,.stores .looks summary{padding:13px 0;color:#174888;min-height:48px}
+.groups details+details{border-top:1px solid var(--line)}
+.stores .fields{display:grid;gap:13px;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));padding:0 0 16px}
+.fields label:has(textarea){grid-column:1/-1}
+.fields textarea{resize:vertical}
+.stores .looks>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(122px,100%),1fr));gap:10px;max-height:360px;overflow:auto;padding:4px}
+.stores .looks button{display:grid;text-align:left;padding:8px;gap:4px}
+.looks button span{padding:12px;font-size:23px;border-radius:7px;display:flex;align-items:center;justify-content:space-between}
+.looks i{display:block;width:18px;height:18px;border-radius:50%}
+.stores .review{background:#f5f9fe;padding:16px;display:grid;gap:10px}
+.review div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stores>ol button{min-height:44px;margin:-10px 0;padding:0;border:0;background:none;color:inherit;font-size:inherit}
+.stores fieldset>.rules,.stores .groups{padding-bottom:10px}
+.stores input,.stores select,.stores textarea{min-width:0}
+.stores .grid>*{min-width:0}
+.stores .card>small{display:block}
+.stores .primary:focus-visible{outline-offset:3px}
+.stores .next{position:sticky;bottom:8px;z-index:1}
+@media(max-width:640px){
+.stores .filters,.stores .toolbar{grid-template-columns:1fr;gap:8px}
+.stores .toolbar button{justify-self:start}
+.stores .groups,.stores .rules{padding-inline:10px}
+.stores .next{width:100%}
+.stores .mast{padding:10px}
+.stores .row{gap:8px}
+.stores .dock{gap:6px}
+.stores .dock button{min-width:0}
+.stores .rules .row button{flex:0 1 auto}
+.stores>ol button{width:100%}
+}
