@@ -51,3 +51,11 @@
 .address code{display:block;white-space:normal;overflow-wrap:anywhere;font-size:13px}
 .address label,.address strong{display:block}
 .address p{margin:10px 0}
+
+.address fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.address fieldset h3{margin-top:14px;font-size:16px}
+.address fieldset button{max-width:100%;white-space:normal}
+.address .dns{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border:1px solid #cbdedb;border-radius:10px;background:#f6faf9;padding:10px}
+.address .dns code{user-select:all;font-size:13px}
+.address .dns button{justify-self:start}
+.address .dns small{margin-top:6px}

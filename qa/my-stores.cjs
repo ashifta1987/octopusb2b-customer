@@ -69,6 +69,30 @@ module.exports=async function stores(page,width,styles){
    }
    assert.equal(await page.getByRole("heading",{name:"First site"}).count(),1);
    console.log("Country-first websites passed",width);
+   await page.addScriptTag({content:`
+    modules["./actions"].checkHosting=async()=>true;
+    let tries=0;
+    modules["./actions"].checkAddress=async(id,host)=>{
+     if(id!=="one"||host!=="shop.example.com")throw Error();
+     if(++tries===1)return {state:"pending",message:"TXT record pending",records:[]};
+     if(tries===2)return {state:"hosting",message:"Routing pending",records:[{type:"CNAME",name:host,value:"example-target.invalid"}]};
+     return {state:"ready",message:"Domain and routing verified.",records:[]};
+    };
+    root.render(h(modules.portfolio.default,{key:"domain",initial:[{id:"one",revision:1,data:{...modules["./model"].blank,name:"First site",country:"GB"}}],published:{one:{handle:"sample",revision:1}},initialAddresses:{one:{name:"first-site",domain:"shop.example.com",challenge:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}},start:false}));
+   `});
+   await page.getByText("Website URL & custom domain",{exact:true}).click({timeout:5000});
+   await page.getByText("Automatic hosting available",{exact:true}).waitFor({timeout:5000});
+   await page.getByText("_octopus.shop.example.com",{exact:true}).waitFor({timeout:5000});
+   await fit();
+   await page.getByRole("button",{name:"Verify & connect"}).click();
+   await page.getByText("TXT record pending").waitFor({timeout:5000});
+   assert.equal(await page.locator('a[href="https://shop.example.com"]').count(),0);
+   await page.getByRole("button",{name:"Check again"}).click();
+   await page.getByText("example-target.invalid").waitFor({timeout:5000});
+   await fit();
+   await page.getByRole("button",{name:"Check again"}).click();
+   await page.locator('a[href="https://shop.example.com"]').waitFor({timeout:5000});
+   console.log("Domain setup passed",width);
   }
   await page.addScriptTag({content:"root.render(h(modules.sites.default));"});
   await page.getByRole("heading",{name:"Review a change from "+client}).waitFor({timeout:5000});

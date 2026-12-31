@@ -9,7 +9,7 @@ import type {LiveItem} from "@/components/catalogue/LiveRates";
 import {quoteBatch} from "@/lib/quote-batch";
 import {priceProduct,type Shipping} from "@/lib/store-builder";
 import {domainName} from "@/lib/store-domains";
-import {domainToken} from "@/lib/site-dns";
+import {connectDomain,hostingReady} from "@/lib/domain-hosting";
 import type {Project,Settings,Websites,Addresses} from "./model";
 
 async function access(){
@@ -101,8 +101,19 @@ export async function saveAddress(project:string,name:string,domain:string,previ
  if(r.error||!r.data)return {error:r.error?.message.includes("NAME_TAKEN")?"This URL name is already reserved. Try another.":"Could not save this address. Reload to check for changes."};
  return {addresses:r.data as Addresses};
 }
-export async function checkAddress(project:string){
+export async function checkHosting(project:string){
+ const sites=await websites();
+ if(!sites||!Object.hasOwn(sites,project))return false;
+ return hostingReady();
+}
+export async function checkAddress(project:string,expected:string){
  const a=(await addresses())?.[project];
- if(!a?.domain||!a.challenge||domainName(a.domain)!==a.domain)return false;
- return (await domainToken(a.domain))===a.challenge;
+ if(!a?.domain||!a.challenge||a.domain!==expected)throw Error("Reload your website address.");
+ return connectDomain(a.domain,a.challenge,async()=>{
+  const {db}=await access();
+  const site=(await websites())?.[project];
+  if(!site)return false;
+  const r=await db.rpc("ds_site_lookup",{p_name:null,p_host:a.domain,p_token:a.challenge});
+  return !r.error&&r.data===site.handle;
+ });
 }
