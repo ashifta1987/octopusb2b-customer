@@ -28,7 +28,7 @@ export function readHostedStore(value:unknown,catalogueOnly=false):HostedStore|n
   const profile:Record<string,string>={};
   if(catalogueOnly&&v.profile&&typeof v.profile==="object"){
     for(const key of ["business","phone","whatsapp","address","hours","social","instagram","facebook","privacy","terms","shipping","announcement","language","customPage","customTitle","zone","description"]){
-      if(typeof v.profile[key]==="string")profile[key]=str(v.profile[key],3000);
+      const field=(v.profile as Record<string,unknown>)[key];if(typeof field==="string")profile[key]=str(field,3000);
     }
   }
   return {...(Object.keys(profile).length?{profile}:{}),studio,design:readDesign(v.design),name:str(v.name,60),headline:str(v.headline,80),theme:v.theme as HostedStore["theme"],country:String(v.country),email:contact,returns:str(v.returns,1000),products,checkoutEnabled:false};

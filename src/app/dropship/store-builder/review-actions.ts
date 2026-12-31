@@ -115,12 +115,18 @@ export async function shopperProducts(
     const { saved, off } = await savedStore(supabase);
     if (off || saved?.can_edit !== true)
       return { error: "Store editing permission is required." };
-    const draft = readDraft(saved.draft);
-    if (!input || draftKey(readDraft(input)) !== draftKey(draft))
-      return {
-        error:
-          "Wait for your draft to save, then retry. Reload if it changed in another window.",
-      };
+    let draft = readDraft(saved.draft);
+    if(input?.projectRef){
+      const {id,revision}=input.projectRef;
+      const {listProjects}=await import("../stores/actions");
+      const project=(await listProjects())?.find(p=>p.id===id&&p.revision===revision);
+      if(!project||project.data.workspace?.archived)return {error:"Reopen the latest version of this store."};
+      const current=project.data;
+      const ids=current.ids.filter(k=>!current.workspace?.items?.[k]?.hidden);
+      if(current.name!==input.name||current.country!==input.country||JSON.stringify(ids)!==JSON.stringify(input.productIds)||ids.some(k=>current.prices[k]!==input.prices[k]))return {error:"Save product and pricing changes before using this tool."};
+      draft={...draft,productIds:ids,prices:current.prices};
+    }else if (!input || draftKey(readDraft(input)) !== draftKey(draft))
+      return {error:"Wait for your draft to save, then retry. Reload if it changed in another window."};
     const ids = draft.productIds;
     if (ids.length < 1 || ids.length > 20 || new Set(ids).size !== ids.length)
       return { error: "Select 1–20 different products." };
@@ -218,3 +224,4 @@ async function checkSelection(input: Draft, ids: string[], fixed: boolean) {
     return null;
   }
 }
+
