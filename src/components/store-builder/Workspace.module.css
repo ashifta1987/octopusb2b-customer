@@ -166,3 +166,51 @@
  .recovery>button {padding-inline:10px}
  .welcome button {flex:1}
 }
+.restart {margin:24px 0;padding:16px 0;border-top:1px solid #dbe3ee;font-size:14px}
+.restart button {padding:10px 14px;border-radius:10px;border:1px solid #d8e0ee;min-height:48px;font-weight:650;color:#782421;background:white;cursor:pointer}
+.restart dialog {margin:auto;width:min(94vw,520px);max-height:90dvh;overflow:auto;border-radius:18px;color:#152748;padding:22px;overflow-wrap:anywhere}
+.restart dialog::backdrop {background:#0c193bb0}
+.restart h2 {font-size:21px;font-weight:750}
+.restart dialog>*+* {margin-top:14px}
+.restart label {display:block;font-weight:650}
+.restart input,.restart select {width:100%;font-size:16px;min-height:46px;padding:8px 10px;border:1px solid #bdcada;border-radius:10px;margin-top:4px}
+.restart [role=alert] {padding:12px;border-radius:10px;background:#fff0e8;color:#8a2a12}
+.restart footer {display:flex;gap:10px;justify-content:end;flex-wrap:wrap}
+.restart footer button:last-child {background:#a61f2b;color:#fff}
+.restart button:disabled {cursor:default;opacity:.55}
+@media(max-width:480px){
+ .save {column-gap:6px}
+ .save .identity {flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;order:-1}
+ .save a:last-child {margin-left:auto}
+}
+
+.restart summary {cursor:pointer;min-height:44px;color:#29456a;font-weight:650}
+.restart details p {margin-bottom:12px}
+.restart .picks {min-width:0}
+.picks legend {font-weight:700}
+.picks div {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.picks div button {border:0;color:#154ba4}
+.picks section {max-height:min(32dvh,280px);overflow:auto;border:1px solid #cedbee;border-radius:12px}
+.restart .picks label {display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;padding:10px;cursor:pointer;font-weight:500}
+.picks label+label {border-top:1px solid #e1e8f2}
+.picks label:has(:checked) {background:#eaf4ff;color:#113d7a}
+.restart .picks input {width:20px;min-height:20px;margin:0;accent-color:#154ba4}
+.workspace .moreTools {display:block;margin:auto;color:#16498b;cursor:pointer;min-height:44px;padding:6px 12px;font-size:14px;font-weight:650}
+.workspace[data-design=true] .utility {display:none}
+@container builder (max-width:700px){
+ .workspace[data-design=true] .setup {padding:8px 12px}
+ .workspace[data-design=true] .setup h2 {font-size:17px}
+ .workspace[data-design=true] .setup .meta {font-size:12px}
+ .workspace[data-design=true] .setup .intro {display:flex;flex-direction:column-reverse}
+ .workspace[data-design=true] .moreTools {margin-right:0}
+}
+@media(max-width:480px){
+ .restart dialog {padding:16px}
+ .restart .picks label {font-size:13px;gap:7px}
+ .save a {font-size:13px;padding-inline:4px}
+}
+@container builder (max-width:600px){
+ .tools input:only-of-type:last-child {grid-column:1/-1}
+ .workspace .switcher button {padding-inline:5px;line-height:1.3}
+ .workspace .switcher button:nth-child(2) {flex-grow:1.35}
+}

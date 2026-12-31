@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import {RestartStore} from "./RestartStore";
 import {Recovery} from "./Recovery";
 import type {Published} from "@/lib/store-selection";
 import css from "./Workspace.module.css";
@@ -183,6 +184,7 @@ function CatalogueChoices({ catalogue, country, query = "", add, canEdit }: {
 }
 
 type Props = {
+  publishedAt?:string|null;
   published?: Published;
   warehouse?: Record<string, Stock | undefined>;
   catalogue?: Discovery | null;
@@ -270,7 +272,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
       <a className={link} href="/dropship/pushed?tab=import">My Products</a>
       <a className={link} href="/dropship/connected-sites">Connected sites</a>
       {initial.canEdit && revision.current>0 &&
-        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"}>Design history</a>}
+        <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-900 hover:bg-blue-100" href="/dropship/store-builder/history" onClick={e=>{if(dirty.current||running.current||stopped.current)e.preventDefault()}} aria-disabled={save.state!=="saved"} aria-label="Design history">History</a>}
       </div>}
       <OptimizationContext.Provider value={{
         scope:rest.memoryScope, revision:revision.current,
@@ -286,6 +288,9 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
       }}>
         <Steps {...rest} addFromCatalogue={addFromCatalogue} canEdit={initial.canEdit && save.state !== "conflict"} draft={draft} set={set} flush={flush} />
       </OptimizationContext.Provider>
+      {!rest.privatePreview && initial.canEdit && revision.current>0 && <RestartStore
+        revision={revision.current} publishedAt={rest.publishedAt??null} items={rest.published?.items??[]}
+        current={draft.name} disabled={save.state!=="saved"}/>}
     </LiveRatesProvider>
   );
 }
@@ -302,7 +307,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
     return m;
   }, [results]);
   const [step, setStep] = useState(0);
-  const [welcome,showWelcome]=useState(!draft.productIds.length && !draft.name.trim());
+  const [welcome,showWelcome]=useState(!draft.productIds.length && !published?.items.length);
   const [mode,setMode]=useState<"manual"|"ai">("manual");
   const [undo,setUndo]=useState<Draft>();
   const removedBy=(next:Draft)=>draft.productIds.filter(id=>!next.productIds.includes(id));
@@ -326,7 +331,9 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
   };
   const chosen = products.filter(p => draft.productIds.includes(p.id));
   const [query, search] = useState("");
-  const [selectedOnly, showSelected] = useState(false);
+  const [filterSelected, showSelected] = useState(chosen.length>0);
+  const selectedOnly=filterSelected && chosen.length>0;
+  const [expanded,expand]=useState(false);
   const needle = query.trim().toLowerCase();
   const visible = (selectedOnly ? chosen : products).filter(p =>
     !needle || (p.title + " " + p.category).toLowerCase().includes(needle)
@@ -335,7 +342,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
   const review = reviewStore(products, draft, shipping);
   const brief = aiBrief(review.live, draft, countryLabel);
   const feeBad = !(hundredths(fee) >= 0 && hundredths(fee) <= 2000);
-  const goTo = (i: number) => { showWelcome(false);setUndo(undefined); if(i!==2) setRoute("ai"); setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
+  const goTo = (i: number) => { expand(false);showWelcome(false);setUndo(undefined); if(i!==2) setRoute("ai"); setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
   const allBad = allMargin.trim() !== "" && !marginOf(allMargin);
   const applyMargin = () => {
     const prices = { ...draft.prices };
@@ -387,21 +394,21 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
     <a className="underline" href="/api/store-mcp/authorize">Manage ChatGPT access</a>
   </div>;
   return (
-    <div data-testid="store-builder" className={css.workspace}>
+    <div data-testid="store-builder" className={css.workspace} data-design={step===2 && route==="ai" && !expanded}>
       <section aria-label="Store setup" className={css.setup}>
         <div className={css.intro}>
           <p className={css.meta}>{countryLabel} · {chosen.length} selected <span>Catalogue only · Checkout off</span></p>
           <h2>{draft.name.trim() || "Your storefront"}</h2>
-          {(step === 3 || !canEdit || route === "shopify" || (!welcome && guide.ready < guide.total && !checking)) && <p>{!canEdit ? "View only" : step === 3 ? "Verify stock and review the saved version before approving publication." : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>}
+          {(step === 3 || !canEdit || route === "shopify" || (step===0 && !welcome && guide.ready < guide.total && !checking)) && <p>{!canEdit ? "View only" : step === 3 ? "Verify stock and review the saved version before approving publication." : route === "shopify" ? "Check prices before sending drafts to your connected Shopify store." : guide.hint}</p>}
         </div>
-        {route === "ai" && canEdit && !welcome && step < 3 && guide.ready < guide.total && !checking && <div className={css.progress}>
-          <label>Draft details · {guide.ready} of {guide.total}
+        {route === "ai" && canEdit && !welcome && step === 0 && !checking && <div className={css.progress}>
+          <label>Launch checks · {guide.ready} of {guide.total}
             <progress max={guide.total} value={guide.ready}/>
           </label>
           <button type="button" onClick={followGuide}>{guide.action}</button>
         </div>}
       </section>
-      {published && !(welcome && !published.items.length) && <Recovery live={published} draft={draft} products={products} canEdit={canEdit} apply={async next=>{
+      {published && (step===0 || step===3 || expanded) && !(welcome && !published.items.length) && <Recovery live={published} draft={draft} products={products} canEdit={canEdit} apply={async next=>{
         setUndo(undefined);
         set({...next,design:next.design,studio:next.studio});
         setFee(String(next.feeBp/100)); setApplied(a=>a+1);clearFilters();setDiscover(false);
@@ -415,6 +422,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
             </button>
           </li>)}
         </ol>
+        {step===2 && route==="ai" && <button type="button" className={css.moreTools} aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?"Hide tools":"Store tools"} {expanded?"−":"+"}</button>}
         <div className={css.utility}>
           {canEdit && <button type="button" aria-pressed={welcome} onClick={()=>{goTo(0);showWelcome(!welcome)}}>Setup guide</button>}
           {["AI assistant", "Analytics", "Orders"].map((label, i) =>
@@ -427,7 +435,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
       {step === 0 && <>
         {welcome && <section className={css.welcome}>
           <h2>Set up your store</h2>
-          <p>Choose a name and market, then select how you want to build. Only your private draft saves as you work.</p>
+          <p>Choose a name and market, then select how you want to build. Changes save privately. Check prices, design your store and review it before publishing.</p>
           <label>Store name<input className={INPUT} placeholder="Your brand" maxLength={60} value={draft.name} onChange={e=>set({name:e.target.value})}/></label>
           <div>{(["manual","ai"] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m==="manual"?"Choose products myself":"Build with AI"}</button>)}</div>
         </section>}
@@ -446,18 +454,19 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
         {phase !== "ready" && <p role="status" className="text-sm text-slate-700">{checking ? "Checking delivery…" : "Delivery unavailable. Open delivery settings to check the destination."}</p>}
         {welcome ? <div className={css.next}><button type="button" className={primary} disabled={!draft.name.trim()||!country} onClick={()=>goTo(mode==="ai"?4:0)}>{mode==="ai"?"Open assistant":"Choose products"} →</button></div> : <>
         {undo && <div className={css.recovery} role="status">Product removed from draft<button type="button" onClick={()=>{set({productIds:undo.productIds,studio:undo.studio});setUndo(undefined)}}>Undo removal</button></div>}
-        {catalogue !== undefined && (catalogue === null || catalogue.rows.length > 0) && <div className={css.switcher}>
-          <button type="button" aria-pressed={!discover} onClick={() => setDiscover(false)}>My Products ({products.length})</button>
-          <button type="button" aria-pressed={discover} onClick={() => {setDiscover(true); showSelected(false);}}>Discover{catalogue ? " (" + catalogue.rows.length + ")" : ""}</button>
-        </div>}
+        <div className={css.switcher} role="group" aria-label="Product lists">
+          {chosen.length>0 && <button type="button" aria-pressed={selectedOnly && !discover} onClick={()=>{setDiscover(false);search("");showSelected(true)}}>Selected ({chosen.length})</button>}
+          <button type="button" aria-pressed={!discover && !selectedOnly} onClick={()=>{setDiscover(false);clearFilters()}}>My Products ({products.length})</button>
+          {catalogue!==undefined && (catalogue===null || catalogue.rows.length>0) && <button type="button" aria-pressed={discover} onClick={()=>{setDiscover(true);clearFilters()}}>Discover</button>}
+        </div>
         <div id="setup-products" tabIndex={-1} className={css.tools}>
-          <h2>{discover ? "More products" : "Store selection"} <span role="status">{!discover && visible.length + " shown · "}{chosen.length} selected for this store</span></h2>
+          <h2>{discover ? "More products" : selectedOnly ? "In your store" : "Choose products"} <span role="status">{discover ? chosen.length+" selected" : chosen.length+" selected from "+products.length+" saved products"}</span></h2>
           <input type="search" placeholder="Find by name or category" aria-label="Search products" value={query} onChange={e => search(e.target.value)} />
-          {!discover && <button type="button" aria-pressed={selectedOnly} onClick={() => showSelected(!selectedOnly)}>Selected only</button>}
-          {(query || selectedOnly) && <button type="button" onClick={clearFilters}>Clear filters</button>}
+
+          {query && <button type="button" onClick={()=>search("")}>Clear search</button>}
         </div>
         {discover && catalogue !== undefined && (catalogue === null || catalogue.rows.length > 0) ? <CatalogueChoices add={id=>{setUndo(undefined);return addFromCatalogue(id)}} canEdit={canEdit} catalogue={catalogue} country={country} query={query} /> : <>
-        {!visible.length && <p role="status">{!products.length ? "No eligible products. Check availability in My Products." : "No matching saved products."}</p>}
+        {!visible.length && <p role="status">{!products.length ? "No eligible products. Check availability in My Products." : selectedOnly ? "No matches in this store. Try My Products to search all saved items." : "No matching saved products."}</p>}
         <div className="cc-drop-grid">
           {visible.map(p => {
             const on = draft.productIds.includes(p.id);

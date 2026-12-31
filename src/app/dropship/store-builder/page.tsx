@@ -260,6 +260,7 @@ export default async function StoreBuilderPage({
   return (
     <Shell studio>
         <StoreBuilder
+          publishedAt={(store as {published_at?:string|null}).published_at??null}
           published={publication(store.published)}
           warehouse={Object.fromEntries(rows.map(({row,stock}) => [row.product_id,stock]))}
           catalogue={catalogue}
