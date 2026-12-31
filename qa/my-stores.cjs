@@ -82,6 +82,15 @@ module.exports=async function stores(page,width,styles){
     if(country==="GB")await page.getByRole("button",{name:/Create website/}).click();
    }
    assert.equal(await page.getByRole("heading",{name:"First site"}).count(),1);
+   const searchStore=page.getByRole("searchbox",{name:"Find a store or market"});
+   await searchStore.fill("Second");
+   await page.getByRole("heading",{name:"First site"}).waitFor({state:"hidden"});
+   await page.getByRole("heading",{name:"Second site"}).waitFor();
+   await searchStore.fill("");
+   await page.getByRole("button",{name:/Archived/}).click();
+   await page.getByRole("heading",{name:"No archived stores"}).waitFor();
+   await page.getByRole("button",{name:/Active/}).click();
+   await page.getByRole("heading",{name:"First site"}).waitFor();
    console.log("Country-first websites passed",width);
    await page.addScriptTag({content:`
     modules["./actions"].checkHosting=async()=>true;
@@ -94,6 +103,8 @@ module.exports=async function stores(page,width,styles){
     };
     root.render(h(modules.portfolio.default,{key:"domain",initial:[{id:"one",revision:1,data:{...modules["./model"].blank,name:"First site",country:"GB"}}],published:{one:{handle:"sample",revision:1}},initialAddresses:{one:{name:"first-site",domain:"shop.example.com",challenge:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}},start:false}));
    `});
+   await page.getByRole("button",{name:"Edit store",exact:true}).waitFor({timeout:5000});
+   await page.getByRole("button",{name:"Manage First site",exact:true}).click({timeout:5000});
    await page.getByText("Website URL & custom domain",{exact:true}).click({timeout:5000});
    await page.getByText("Automatic hosting available",{exact:true}).waitFor({timeout:5000});
    await page.getByText("_octopus.shop.example.com",{exact:true}).waitFor({timeout:5000});
