@@ -8,7 +8,9 @@ import type {StoreProduct} from "@/lib/store-builder";
 import type {LiveItem} from "@/components/catalogue/LiveRates";
 import {quoteBatch} from "@/lib/quote-batch";
 import {priceProduct,type Shipping} from "@/lib/store-builder";
-import type {Project,Settings,Websites} from "./model";
+import {domainName} from "@/lib/store-domains";
+import {domainToken} from "@/lib/site-dns";
+import type {Project,Settings,Websites,Addresses} from "./model";
 
 async function access(){
  if(!(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production"))throw Error("Hosted websites only");
@@ -82,4 +84,25 @@ export async function changeWebsite(action:"publish"|"unpublish",id:string,revis
   return {error:msg.includes("STORE_CHANGED")?"This website changed. Reload before continuing.":msg.includes("CHECK_BRAND")?"Review your website name and headline.":"Could not change visibility. Check access, products and prices."};
  }
  return {sites:r.data as Websites};
+}
+
+export async function addresses(){
+ const {db}=await access();
+ const {data,error}=await db.rpc("ds_site_addresses");
+ return error?null:data as Addresses;
+}
+export async function saveAddress(project:string,name:string,domain:string,previous:string):Promise<{addresses:Addresses}|{error:string}>{
+ const {db}=await access();
+ const slug=name.trim().toLowerCase(),host=domainName(domain);
+ if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length<3||slug.length>60||["domain","admin","support","checkout","login","octopusb2b"].includes(slug))
+  return {error:"Use 3–60 letters, digits or single hyphens. Choose a non-reserved name."};
+ if(domain.trim()&&(!host||host.length>240||host==="zayad.ygasoap.com"))return {error:"Enter a valid custom hostname without https:// or a path."};
+ const r=await db.rpc("ds_site_addresses",{p_project:project,p_name:slug,p_domain:host,p_previous:previous});
+ if(r.error||!r.data)return {error:r.error?.message.includes("NAME_TAKEN")?"This URL name is already reserved. Try another.":"Could not save this address. Reload to check for changes."};
+ return {addresses:r.data as Addresses};
+}
+export async function checkAddress(project:string){
+ const a=(await addresses())?.[project];
+ if(!a?.domain||!a.challenge||domainName(a.domain)!==a.domain)return false;
+ return (await domainToken(a.domain))===a.challenge;
 }

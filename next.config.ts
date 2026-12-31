@@ -42,8 +42,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     // Portal redirects run before the domain allowlist in the request proxy.
     if (process.env.STORE_DOMAIN_ROUTES !== undefined) return [];
+    const portalHost = "(?:localhost|127[.]0[.]0[.]1|(?:[a-z0-9-]+[.])*(?:vercel[.]app|octopusb2b[.]com|hostoctopus[.]com)|zayad[.]ygasoap[.]com)";
     return [
-      { source: "/", destination: "/octo", permanent: false },
+      { source: "/", destination: "/octo", permanent: false, has:[{type:"host" as const,value:portalHost}] },
       { source: "/catalogue", destination: "/sourcing", permanent: false },
       { source: "/product/:slug", destination: "/sourcing/:slug", permanent: false },
     ];

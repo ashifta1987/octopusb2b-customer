@@ -7,8 +7,8 @@ import {themes,defaults} from "@/lib/store-design";
 import {previewOf} from "@/lib/store-conversation";
 import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
 import {suggestDesign} from "../store-builder/hosted-actions";
-import {marketProducts,saveProject,changeWebsite} from "./actions";
-import {blank,copyMarket,selection,cents,type Project,type Settings,type Websites} from "./model";
+import {marketProducts,saveProject,changeWebsite,saveAddress,checkAddress} from "./actions";
+import {blank,copyMarket,selection,cents,type Project,type Settings,type Websites,type Addresses} from "./model";
 import css from "./Stores.module.css";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
@@ -17,8 +17,9 @@ const countries=[...destinations].sort((a,b)=>label(a).localeCompare(label(b),"e
 const steps=["Market","Brand","Products","Pricing","Preview"];
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
-type Props={published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
-export default function Portfolio({initial,start,legacy,published={}}:Props){
+type Props={initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
+export default function Portfolio({initial,start,legacy,published={},initialAddresses={}}:Props){
+ const [links,setLinks]=useState(initialAddresses);
  const [sites,setSites]=useState(published);
  const [review,confirmSite]=useState<Project>();
  async function visibility(p:Project,action:"publish"|"unpublish"){
@@ -82,8 +83,9 @@ export default function Portfolio({initial,start,legacy,published={}}:Props){
  <p>To publish, continue to Preview and review your website.</p><div className={css.grid}>{all.map(p=><section key={p.id}><small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} {p.data.ids.length===1?"product":"products"} · Draft {p.revision}</p>
  {sites?.[p.id]?<div className={css.live}>
  <strong>{sites[p.id].revision===p.revision?"Published":"Published · Draft changes pending"}</strong>
- <a href={"/s/"+sites[p.id].handle} target="_blank" rel="noopener noreferrer">Open website ↗</a>
- <button onClick={()=>void navigator.clipboard.writeText(location.origin+"/s/"+sites[p.id].handle).then(()=>notify("Website link copied."),()=>fail("Open the website and copy the address."))}>Copy URL</button>
+ <a href={links?.[p.id]?.name?"/shop/"+links[p.id].name:"/s/"+sites[p.id].handle} target="_blank" rel="noopener noreferrer">Open website ↗</a>
+ <button onClick={()=>void navigator.clipboard.writeText(location.origin+(links?.[p.id]?.name?"/shop/"+links[p.id].name:"/s/"+sites[p.id].handle)).then(()=>notify("Website link copied."),()=>fail("Open the website and copy the address."))}>Copy URL</button>
+ {links?<WebsiteAddress p={p} saved={links[p.id]} update={setLinks}/>:<p>Reload to manage addresses.</p>}
  {review?.id===p.id?<div><p>Take this website offline? The draft and URL will be kept.</p><button onClick={()=>void visibility(p,"unpublish")}>Confirm unpublish</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></div>:<button onClick={()=>confirmSite(p)}>Unpublish</button>}
  </div>:sites&&<p>Private draft</p>}
  
@@ -206,4 +208,38 @@ function Workbench({cat,data,step,set,jump,save,flag,publish,live:published}:{pu
  <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button className={css.primary} disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{publish?<button disabled={ai||!store||!ready} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Publish changes":"Publish website"}</button>:<button disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
  {store?<div className={css.preview}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} privateContacts detail={detail} onView={view}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
  </>
+}
+function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];update:(value:Addresses)=>void}){
+ const [name,setName]=useState(saved?.name??p.data.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));
+ const [domain,setDomain]=useState(saved?.domain??"");
+ const [msg,say]=useState(""),[busy,setBusy]=useState(false),[verified,mark]=useState(false);
+ async function submit(check:boolean){
+  if(busy)return;
+  if(!check&&saved?.domain&&domain.trim().toLowerCase()!==saved.domain&&!window.confirm("Disconnect "+saved.domain+" from this website? Its DNS records will stay in place."))return;
+  setBusy(true);say("");mark(false);
+  try{
+   if(check){
+    const ok=await checkAddress(p.id);
+    mark(ok);say(ok?"DNS ownership verified. Open the domain to check hosting and HTTPS.":"DNS proof not found. Check the TXT record and allow time for propagation.");
+   }else{
+    const result=await saveAddress(p.id,name,domain,(saved?.name??"")+"/"+(saved?.domain??""));
+    if("error" in result){say(result.error);return}
+    update(result.addresses);setName(result.addresses[p.id].name??"");setDomain(result.addresses[p.id].domain??"");say("Website address saved.");
+   }
+  }catch{say("Could not check the website address. Please retry.")}finally{setBusy(false)}
+ }
+ return <div className={css.address}>
+ {saved?.name&&<a href={"/shop/"+saved.name} target="_blank" rel="noopener noreferrer">/shop/{saved.name}</a>}
+ <details><summary>Website URL & custom domain</summary>
+ <label>URL name<input maxLength={60} value={name} onChange={e=>setName(e.target.value)} /></label>
+ <small>app.octopusb2b.com/shop/{name}</small>
+ <label>Custom domain (optional)<input value={domain} placeholder="shop.yourbrand.com" onChange={e=>setDomain(e.target.value)} /></label>
+ <button disabled={busy} onClick={()=>submit(false)}>Save address</button>
+ {saved?.domain&&<div><strong>{saved.domain}</strong>
+ <p>Add a TXT record at <code>_octopus.{saved.domain}</code> with this value.</p>
+ <code>octopus-site={saved.challenge}</code>
+ <p>Keep the TXT record. Ask Octopus support to attach this hostname to the customer deployment and confirm the DNS target. Point your subdomain to the supplied CNAME.</p>
+ <button disabled={busy} onClick={()=>submit(true)}>Verify DNS</button>
+ {verified&&<a href={"https://"+saved.domain} target="_blank" rel="noreferrer"> Open domain ↗</a>}</div>}
+ <p role="status">{msg}</p></details></div>
 }

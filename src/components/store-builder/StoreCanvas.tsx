@@ -12,6 +12,7 @@ import css from "./StoreCanvas.module.css";
 type Props = {
   store: HostedStore & { design: Design };
   handle?: string;
+  publicRoot?:string;
   previewMark?:ReactNode;
   privateContacts?: boolean;
   detail?: number;
@@ -19,7 +20,7 @@ type Props = {
   onPage?:(slug:Slug)=>void;
   onView?: (index: number) => void;
 };
-export function StoreCanvas({ store, handle, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
+export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
   const catalogueOnly=!!handle&&!store.email;
   const contactText = privateContacts ? "Contact details are hidden in this private preview." : store.email;
   const returnsText = privateContacts ? "Returns information is hidden in this private preview." : store.returns;
@@ -38,7 +39,7 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
   const update=(patch:Partial<Filters>)=>setFilters(old=>({...old,...patch}));
   const results=searching?browse(store.products,filters,d.showCategories):store.products;
   const toggle=()=>{if(searching)setFilters(initialFilters);setSearching(!searching)};
-  const root = "/s/" + handle;
+  const root = publicRoot ?? ("/s/" + handle);
   const [missing, setMissing] = useState<Set<string>>(() => new Set());
   const hasPhoto = (p: HostedItem) => !!p.image && (handle || !missing.has(p.image));
   const photo = (p: HostedItem) =>
@@ -60,7 +61,7 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
     );
   const link = (index: number, children: ReactNode, cl?: string) =>
     handle ? (
-      <a className={cl} href={root + (index ? "/p/" + index : "")}>
+      <a className={cl} href={index ? root+"/p/"+index : root||"/"}>
         {children}
       </a>
     ) : (
