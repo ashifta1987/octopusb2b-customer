@@ -1,6 +1,6 @@
 const options = [
   { title:"Octopus Store Builder", host:"Hosted by OctopusB2B", href:"/dropship/store-builder",
-    detail:"Choose a theme, design your pages and preview a catalogue with built-in AI tools.", action:"Open Store Builder" },
+    detail:process.env.VERCEL_ENV==="preview" ? "Choose a selling country and create multiple private websites. Each has its own products, prices and design." : "Choose a theme, design your pages and preview a catalogue with built-in AI tools.", action:"Open Store Builder" },
   { title:"Independent AI Website", host:"Your own hosting", href:"/dropship/connected-sites",
     detail:"Build with ChatGPT or Claude. Connect one or more websites and choose which products each one shows.", action:"Manage websites" },
 ];
@@ -15,5 +15,6 @@ export function StoreChoices(){
         <span className="mt-auto text-sm font-semibold">{o.action} <span aria-hidden="true">→</span></span>
       </a>)}
     </div>
+    {process.env.VERCEL_ENV==="preview" && <a className="mt-3 inline-block py-2 font-semibold underline" href="/dropship/stores">Manage saved websites →</a>}
   </section>;
 }

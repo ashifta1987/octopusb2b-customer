@@ -9,8 +9,8 @@ export function entryContext(next: unknown) {
   const raw = typeof next === "string" ? next : "";
   const [path, query] = raw.split("?");
   const params = new URLSearchParams(query);
-  if (path === "/dropship/store-builder" || path === "/integrations") {
-    const build = path === "/dropship/store-builder";
+  if ((path === "/dropship/store-builder" || path === "/dropship/stores") || path === "/integrations") {
+    const build = (path === "/dropship/store-builder" || path === "/dropship/stores");
     return {
       kind: "dropshipping", label: build ? "AI Store Builder" : "Shopify",
       title: build ? "Build your storefront" : "Manage your sales channels", detail: "",

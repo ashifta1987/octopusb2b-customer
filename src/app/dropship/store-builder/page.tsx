@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { publication } from "@/lib/store-selection";
 import { consent } from "@/lib/store-mcp-server";
 import { McpStorePreview } from "@/components/store-builder/McpStorePreview";
@@ -84,6 +85,9 @@ export default async function StoreBuilderPage({
 }) {
   preloadShell();
   const sp = await searchParams;
+  if (process.env.VERCEL_ENV === "preview" && sp.mcp === undefined && sp.workspace !== "original") {
+    redirect("/dropship/stores?start=1");
+  }
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead

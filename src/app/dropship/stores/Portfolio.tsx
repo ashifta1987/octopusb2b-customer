@@ -1,0 +1,187 @@
+"use client";
+import {useState,useEffect,useContext,useRef} from "react";
+import {LiveRatesProvider,RatesContext} from "@/components/catalogue/LiveRates";
+import {destinations,validPostcode,needsPostcode} from "@/lib/shipping-parcel";
+import {EMPTY_DRAFT,priceForMargin,priceProduct,type Shipping} from "@/lib/store-builder";
+import {themes,defaults} from "@/lib/store-design";
+import {previewOf} from "@/lib/store-conversation";
+import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
+import {suggestDesign} from "../store-builder/hosted-actions";
+import {marketProducts,saveProject} from "./actions";
+import {blank,copyMarket,selection,cents,type Project,type Settings} from "./model";
+import css from "./Stores.module.css";
+
+const names=new Intl.DisplayNames(["en"],{type:"region"});
+const label=(c:string)=>c?names.of(c)||c:"";
+const countries=[...destinations].sort((a,b)=>label(a).localeCompare(label(b),"en"));
+const steps=["Market","Brand","Products","Pricing","Preview"];
+const usd=(n:number)=>"$"+(n/100).toFixed(2);
+type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
+type Props={initial:Project[];start:boolean;legacy?:Settings};
+export default function Portfolio({initial,start,legacy}:Props){
+ const [all,list]=useState(initial),[step,go]=useState(start?0:-1);
+ const [row,record]=useState<Project>(),[data,set]=useState<Settings>(blank);
+ const [invalid,flag]=useState(false);
+ const [cat,load]=useState<Catalogue>(),[busy,wait]=useState(false),[error,fail]=useState("");
+ const [note,notify]=useState("");
+ const [key,identify]=useState("");
+ const dirty=step>=0&&data!==(row?.data??blank);
+ useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
+ function jump(n:number){flag(false);notify("");go(n);fail("");window.scrollTo(0,0)}
+ function begin(d:Settings=blank){set(d);record(undefined);identify(crypto.randomUUID());load(undefined);jump(0)}
+ function exit(){if(!dirty||window.confirm("Leave without saving these changes?"))jump(-1)}
+ async function open(p:Project){
+  record(p);set(p.data);identify(p.id);load(undefined);jump(2);wait(true);
+  try{const c=await marketProducts(p.data.country,p.data.postcode);if(!c)throw Error();load(c)}
+  catch{fail("Unable to check products. Return to My stores and retry.")}finally{wait(false)}
+ }
+ async function save(next:number){
+  if(busy)return;
+  wait(true);fail("");
+  try{
+   let p=row;
+   if(!p||dirty){
+    const id=key||crypto.randomUUID();identify(id);
+    const result=await saveProject(id,row?.revision??0,data);
+    if(!result.project){fail(result.error);return}
+    p=result.project;record(p);set(p.data);
+    list([p,...all.filter(s=>s.id!==id)]);
+   }
+   if(next===2&&!cat){await open(p);return}
+   jump(next);
+  }catch{fail("Save could not be confirmed. Check My stores before trying again.")}finally{wait(false)}
+ }
+ async function brandIdea(){
+  wait(true);notify("");fail("");
+  try{
+   const result=await suggestDesign(data.name.trim(),data.country,data.brief.trim());
+   if(!result.ok){fail(result.message);return}
+   set({...data,preset:result.design.preset,headline:result.headline});
+   notify("Review the suggested headline and theme. You can edit both before saving.");
+  }catch{fail("AI unavailable. Continue with a manual theme.")}finally{wait(false)}
+ }
+ const change=(patch:Partial<Settings>)=>{set({...data,...patch});fail("")};
+ const pc=validPostcode(data.country,data.postcode);
+ const brandOK=!!data.name.trim()&&data.target>=15&&data.target<=70&&Number.isInteger(data.target);
+ return <main className={css.stores}>
+ <header><div><small>OCTOPUS / DROPSHIPPING</small><h1>{step<0?"My stores":step===0?"Which country will you sell in?":data.name||"Create your store"}</h1></div>
+ <div><span>Private · Checkout off</span>{step>=0&&<button disabled={busy} onClick={exit}>My websites ({all.length+(legacy?1:0)})</button>}</div></header>
+ {step<0?<><div className={css.bar}><a href="/dropship/pushed?tab=import">My Products</a><button className={css.primary} onClick={()=>begin()}>＋ Create website</button></div>
+ <div className={css.grid}>{all.map(p=><section key={p.id}><small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} products · Draft {p.revision}</p>
+ <div className={css.bar}><button className={css.primary} onClick={()=>open(p)}>Continue</button><button onClick={()=>begin(copyMarket(p.data))}>Copy to new website</button></div></section>)}
+ {legacy&&<section><small>Original workspace · {label(legacy.country)}</small><h2>{legacy.name||"Original store"}</h2><p>{legacy.ids.length} products · Original prices preserved</p><a href="/dropship/store-builder?workspace=original">Open original store →</a> <button onClick={()=>begin(copyMarket(legacy))}>Copy selection</button></section>}
+ {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></>:<>
+ <ol>{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}>{i+1} {s}</li>)}</ol>
+ {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small>{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}
+ <fieldset disabled={busy}>
+ {step===0&&<section><small>01 / SELLING MARKET</small><h2>Choose a delivery destination</h2>
+ <p>You can create several websites for the same country or sell in different countries. Each website has its own products, prices and design.</p>
+ <div className={css.row}>{["GB","US","AE","AU"].map(c=><button key={c} aria-pressed={data.country===c} onClick={()=>change({country:c,postcode:""})}>{label(c)}</button>)}</div>
+ <label>Selling country<select value={data.country} onChange={e=>change({country:e.target.value,postcode:""})}><option value="">Select a country</option>{countries.map(c=><option key={c} value={c}>{label(c)}</option>)}</select></label>
+ {data.country&&<><label>Delivery postcode {needsPostcode(data.country)?"(required)":"(optional)"}<input maxLength={20} autoComplete="off" value={data.postcode} onChange={e=>change({postcode:e.target.value})}/></label>
+ {!pc&&<p role="alert">Enter a valid postcode for your delivery quote.</p>}</>}
+ <p>Prices in US dollars include delivery. Duties may apply. Confirm the market before selecting products.</p>
+ {data.ids.length>0&&<p>Copying {data.ids.length} products. New delivery prices will be calculated from scratch.</p>}
+ <button className={css.primary} disabled={!data.country||!pc} onClick={()=>jump(1)}>Continue to website details →</button></section>}
+ {step===0 && (all.length>0 || legacy) && !dirty && <section>
+  <h2>Continue an existing website</h2>
+  {all.slice(0,3).map(p=><button className={css.resume} key={p.id} onClick={()=>open(p)}>
+    <strong>{p.data.name}</strong> <span>{label(p.data.country)} · {p.data.ids.length} products →</span>
+  </button>)}
+  {legacy && <a className={css.resume} href="/dropship/store-builder?workspace=original">{legacy.name||"Original store"} · {label(legacy.country)} →</a>}
+  {all.length>3 && <button onClick={exit}>View all websites</button>}
+ </section>}
+ {step===1&&<section><h2>Name your website</h2><label>Store name<input maxLength={60} value={data.name} onChange={e=>change({name:e.target.value})}/></label>
+ <details><summary>Customise design and margin (optional)</summary>
+ <label>Describe your audience and style for AI<textarea maxLength={240} placeholder="Minimal home essentials for busy families" value={data.brief} onChange={e=>change({brief:e.target.value})}/></label>
+ <button disabled={!data.name.trim()||data.brief.trim().length<3} onClick={brandIdea}>Suggest a brand with AI</button>
+ {note&&<p role="status">{note}</p>}
+ <label>Homepage headline<input maxLength={80} value={data.headline} placeholder="Optional" onChange={e=>change({headline:e.target.value})}/></label>
+ <label>Store theme<select value={data.preset} onChange={e=>change({preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+ <label>Target margin after fees (%)<input type="number" min={15} max={70} value={data.target||""} onChange={e=>change({target:Number(e.target.value)})}/></label>
+ <p>Choose 15–70%. Suggested prices include a 3% payment fee. AI styling is optional. You can refine it in Preview.</p>
+ {row&&<p>To change country, copy this store from My stores. Current prices stay intact.</p>}
+ </details>
+ <div className={css.bar}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK} onClick={()=>save(2)}>{row?"Continue":"Save and choose products"} →</button></div></section>}
+ {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}}/></LiveRatesProvider>}
+ </fieldset>
+ {error&&<p role="alert">{error}</p>}
+ {step>0&&<footer><button disabled={busy} onClick={exit}>{dirty?"Discard changes":"Exit"}</button><button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button></footer>}
+ </>}
+ </main>
+}
+
+function Workbench({cat,data,step,set,jump,save,flag}:{flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
+ const {phase,results}=useContext(RatesContext);
+ const [query,search]=useState(""),[ai,thinking]=useState(false),[message,tell]=useState("");
+ const live=useRef(true);
+ useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
+ const [detail,view]=useState(0);
+ const [typed,type]=useState<Record<string,string>>({});
+ useEffect(()=>{flag(Object.values(typed).some(raw=>!cents(raw)))},[typed,flag]);
+ const shipping=new Map<string,Shipping>();
+ for(const [id,r] of results)if(r.cheapest&&phase==="ready")shipping.set(id,{cents:r.cheapest.priceMinor,daysMin:r.cheapest.daysMin,daysMax:r.cheapest.daysMax});
+ const {ids,prices}=data;
+ const draft={...EMPTY_DRAFT,productIds:ids,country:data.country,name:data.name,headline:data.headline||data.name,prices,design:defaults(themes.find(t=>t.id===data.preset)??themes[0])};
+ const picked=ids.map(id=>cat.products.find(p=>p.id===id)).filter(p=>p!=null);
+ const missing=ids.filter(id=>!cat.products.some(p=>p.id===id));
+ const rows=picked.map(p=>({p,...priceProduct(p,draft,shipping)}));
+ const complete=ids.length>0&&!missing.length&&rows.every(r=>r.cost!=null);
+ const ready=complete&&rows.every(r=>r.state==="ok");
+ function remove(id:string){set(selection(data,ids.filter(x=>x!==id)));type({})}
+ function fill(replace:boolean){
+  const next={...prices};
+  for(const r of rows){
+   if(!replace&&next[r.p.id])continue;
+   const value=r.cost==null?null:priceForMargin(r.cost,300,data.target*100);
+   if(value)next[r.p.id]=Math.ceil((value+1)/100)*100-1;
+  }
+  type({});set({...data,prices:next})
+ }
+ const preview=()=>{try{return ready?previewOf(draft,picked):undefined}catch{return undefined}};
+ const store=step===4?preview():undefined;
+ async function style(){
+  thinking(true);tell("");
+  try{const suggestion=await suggestDesign(data.name,data.country,data.brief);
+   if(!live.current)return;
+   if(!suggestion.ok){tell(suggestion.message);return}
+   set(previous=>({...previous,headline:suggestion.headline,preset:suggestion.design.preset}));
+   tell("AI suggestion applied to this preview. Save to keep it.");
+  }catch{tell("AI unavailable. Choose a theme manually.")}finally{thinking(false)}
+ }
+ const visible=cat.products.filter(p=>(p.title+" "+p.category).toLowerCase().includes(query.trim().toLowerCase()));
+ return <>
+ {phase!=="ready"&&<p role="status">{phase==="loading"?"Checking delivery…":phase==="verification"?"Verify your business to check delivery.":phase==="limited"?"Rate limit reached. Save, then retry later.":"Delivery unavailable. Check your products and destination."}</p>}
+ {step===2&&<>
+ <div className={css.bar}><h2>My Products · {ids.length} selected</h2><a href="/dropship/pushed?tab=import" target="_blank" rel="noreferrer">Manage products ↗</a></div>
+ <p>Choose up to 20. Removing a selection only affects this draft. Save and reopen to load new imports.</p>
+ <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/>
+ {missing.map((id,i)=><p role="alert" key={id}>Unavailable selection {i+1} <button onClick={()=>remove(id)}>Remove unavailable item</button></p>)}
+ {!visible.length&&<p>{query?"No matches. Try another search.":"No eligible products. Add products to My Products to continue."}</p>}
+ <div className={css.grid}>{visible.map(p=>{
+ const on=ids.includes(p.id),cost=priceProduct(p,draft,shipping).cost;
+ return <button key={p.id} className={css.product} aria-pressed={on} disabled={!on&&(ids.length>=20||cost==null)} onClick={()=>on?remove(p.id):set({...data,ids:[...ids,p.id]})}>
+ {p.image&&<img src={p.image} alt=""/>}<span><strong>{p.title}</strong><small>{cost==null?"Delivery pending or unavailable":usd(cost)+" delivered cost"}</small><b>{on?"✓ Selected":"＋ Add"}</b></span></button>})}</div>
+ {cat.held.length>0&&<details><summary>Needs attention ({cat.held.length})</summary>{cat.held.map((l,i)=><p key={i}>{l}</p>)}</details>}
+ <div className={css.bar}><button onClick={()=>jump(1)}>Back</button><button className={css.primary} disabled={!complete} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
+ {step===3&&<>
+ <h2>Prices with delivery</h2><p>USD · {data.target}% target margin · 3% fee · 15% minimum. Duties and taxes may apply separately.</p>
+ <div className={css.row}><button onClick={()=>fill(false)} disabled={!complete||rows.every(r=>r.price)}>Suggest missing prices</button>
+ <button disabled={!complete} onClick={()=>{if(window.confirm("Replace every selling price in this draft with your target margin suggestions?"))fill(true)}}>Reprice all to target</button></div>
+ {rows.map(r=>{const id=r.p.id;return <section key={id}><h3>{r.p.title}</h3>
+ <p>Goods {usd(r.p.goodsCents)} + handling {usd(r.p.handlingCents)} + delivery {shipping.has(id)?usd(shipping.get(id)!.cents):"unavailable"} · Cost {r.cost==null?"Unavailable":usd(r.cost)}</p>
+ <div className={css.bar}><label>Selling price (USD)<input inputMode="decimal" value={typed[id]??(prices[id]?(prices[id]/100).toFixed(2):"")} onChange={e=>{
+ const raw=e.target.value;type({...typed,[id]:raw});const next={...prices};const n=cents(raw);if(n)next[id]=n;else delete next[id];set({...data,prices:next})
+ }}/></label><strong>{r.marginBp!=null&&r.profit!=null?usd(r.profit)+" profit · "+(r.marginBp/100).toFixed(2)+"% margin":"Enter a price"}</strong></div>
+ {r.state!=="ok"&&<p role="alert">{r.cost==null?"No delivery quote":!r.price?"Enter a positive price with up to two decimals.":"Raise price to meet the 15% minimum."}</p>}</section>})}
+ <div className={css.bar}><button disabled={Object.values(typed).some(raw=>!cents(raw))} onClick={()=>{type({});jump(2)}}>Back</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);void save(4)}}>Preview store →</button></div></>}
+ {step===4&&<><section><h2>Private preview</h2>
+ <label>Style brief<textarea value={data.brief} maxLength={240} disabled={ai} onChange={e=>set({...data,brief:e.target.value})}/></label>
+ <button disabled={ai||data.brief.trim().length<3} onClick={style}>{ai?"Designing…":"Suggest theme and headline with AI"}</button>
+ <p role="status">{message||"Enter a style brief or choose a theme below."}</p>
+ <label>Theme<select disabled={ai} value={data.preset} onChange={e=>set({...data,preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+ <label>Headline<input disabled={ai} maxLength={80} value={data.headline} placeholder={data.name} onChange={e=>set({...data,headline:e.target.value})}/></label></section>
+ <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button className={css.primary} disabled={ai} onClick={()=>save(-1)}>Save private store</button></div>
+ {store?<div className={css.preview}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} privateContacts detail={detail} onView={view}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
+ </>
+}
