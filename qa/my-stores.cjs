@@ -103,7 +103,8 @@ module.exports=async function stores(page,width,styles){
     };
     root.render(h(modules.portfolio.default,{key:"domain",initial:[{id:"one",revision:1,data:{...modules["./model"].blank,name:"First site",country:"GB"}}],published:{one:{handle:"sample",revision:1}},initialAddresses:{one:{name:"first-site",domain:"shop.example.com",challenge:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}},start:false}));
    `});
-   await page.getByText("Manage",{exact:true}).click({timeout:5000});
+   await page.getByRole("button",{name:"Edit store",exact:true}).waitFor({timeout:5000});
+   await page.getByRole("button",{name:"Manage First site",exact:true}).click({timeout:5000});
    await page.getByText("Website URL & custom domain",{exact:true}).click({timeout:5000});
    await page.getByText("Automatic hosting available",{exact:true}).waitFor({timeout:5000});
    await page.getByText("_octopus.shop.example.com",{exact:true}).waitFor({timeout:5000});
