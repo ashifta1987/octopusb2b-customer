@@ -36,6 +36,40 @@ module.exports=async function stores(page,width,styles){
   const fit=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),client+" overflow at "+width);
   for(const href of ["store-builder","connected-sites"])await page.locator('a[href="/dropship/'+href+'"]').waitFor({timeout:5000});
   await fit();
+  if(client==="ChatGPT"){
+   await page.addScriptTag({content:`
+    Object.assign(modules["@/lib/shipping-parcel"],{destinations:["GB","US","AE","AU"],needsPostcode:country=>country==="AU",validPostcode:(country,p)=>country!=="AU"||/^\\d{4}$/.test(p)});
+    modules["@/lib/store-design"]={themes:[{id:"harbour",name:"Harbour"}]};
+    modules["./Stores.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:k});
+    modules["./actions"]={saveProject:async(id,revision,data)=>({project:{id,revision:revision+1,data}})};
+   `});
+   for(const [key,file] of [["./model","model.ts"],["portfolio","Portfolio.tsx"]]){
+    const source='import * as React from "react";\n'+fs.readFileSync("src/app/dropship/stores/"+file,"utf8");
+    await define(key,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText);
+   }
+   await page.addStyleTag({content:fs.readFileSync("src/app/dropship/stores/Stores.module.css","utf8")});
+   await page.addScriptTag({content:'root.render(h(modules.portfolio.default,{initial:[],start:true}));'});
+   const market=page.locator("select").first(),next=page.getByRole("button",{name:/Continue to website/});
+   for(const [country,name] of [["GB","First site"],["AU","Second site"]]){
+    await next.waitFor({timeout:5000});
+    assert.equal(await market.inputValue(),"");
+    assert(await next.isDisabled());
+    await market.selectOption(country);
+    if(country==="AU"){
+     assert(await next.isDisabled());
+     await page.getByLabel(/Delivery postcode/).fill("2000");
+    }
+    await fit();
+    await next.click();
+    await page.getByLabel("Store name").fill(name);
+    await page.getByRole("button",{name:"Save & exit"}).click();
+    await page.getByRole("heading",{name}).waitFor({timeout:5000});
+    await fit();
+    if(country==="GB")await page.getByRole("button",{name:/Create website/}).click();
+   }
+   assert.equal(await page.getByRole("heading",{name:"First site"}).count(),1);
+   console.log("Country-first websites passed",width);
+  }
   await page.addScriptTag({content:"root.render(h(modules.sites.default));"});
   await page.getByRole("heading",{name:"Review a change from "+client}).waitFor({timeout:5000});
   await page.getByText("Proposed listing · Visible · US$16.99").waitFor({timeout:5000});
