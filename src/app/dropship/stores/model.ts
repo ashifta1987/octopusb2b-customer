@@ -12,3 +12,4 @@ export function cents(value:string){
 }
 
 export type Websites=Record<string,{handle:string;revision:number}>;
+export type Addresses=Record<string,{name:string|null;domain:string|null;challenge:string|null}>;

@@ -31,6 +31,20 @@ export async function proxy(request: NextRequest) {
       {status:307,headers:{"Cache-Control":"no-store"}});
     return NextResponse.next({request:{headers}});
   }
+  // Never serve the signed-in portal on merchant domains. Domain ownership
+  // and the host-to-website binding are checked again in the public page.
+  const merchantHost=domainName(host);
+  if(merchantHost && merchantHost!=="zayad.ygasoap.com"){
+    if(!["GET","HEAD"].includes(request.method)||!/^\/(?:p\/(?:[1-9]|1[0-9]|20))?$/.test(pathname))
+      return new NextResponse(null,{status:404,headers:{"Cache-Control":"no-store"}});
+    const dest=request.nextUrl.clone();
+    dest.pathname="/shop/domain"+(pathname==="/"?"":pathname);dest.search="";
+    const safe=new Headers(request.headers);
+    safe.delete("cookie");safe.delete("authorization");
+    return NextResponse.rewrite(dest,{request:{headers:safe},headers:{"Cache-Control":"private, no-store"}});
+  }
+  if(/^\/shop\/[a-z0-9-]{3,60}(?:\/p\/(?:[1-9]|1[0-9]|20))?$/.test(pathname))
+    return ["GET","HEAD"].includes(request.method)?NextResponse.next():new NextResponse(null,{status:405});
   if (pathname.endsWith(".webp") && (pathname.startsWith("/s/") || pathname.startsWith("/api/studio-media/"))) return NextResponse.next();
   // Public merchant sites are read-only and use an anonymous database projection.
   if (["GET","HEAD"].includes(request.method) && isHostedStorePath(pathname)) return NextResponse.next();
