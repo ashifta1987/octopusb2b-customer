@@ -20,6 +20,7 @@ type Props = {
   onView?: (index: number) => void;
 };
 export function StoreCanvas({ store, handle, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
+  const catalogueOnly=!!handle&&!store.email;
   const contactText = privateContacts ? "Contact details are hidden in this private preview." : store.email;
   const returnsText = privateContacts ? "Returns information is hidden in this private preview." : store.returns;
   const d = store.design,
@@ -125,7 +126,7 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
                             <h3>{p.title}</h3>
                             {d.showDetails && <p className={css.excerpt}>{p.description}</p>}
                             <strong>{p.priceCents ? money(p.priceCents) : "Price pending"}</strong>
-                            <small>{p.available ? "Available to enquire" : "Currently unavailable"} ↗</small>
+                            <small>{p.available ? (catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"} ↗</small>
                           </div>
                         </>,
                         css.tile,
@@ -153,7 +154,7 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             {searching?"Close search":"Search"}
           </button>}
-          {!menu.some(p=>p.slug==='contact')&&contact}
+          {!catalogueOnly&&!menu.some(p=>p.slug==='contact')&&contact}
         </header>
         {!!menu.length&&<nav className={css.menu} aria-label="Store navigation">
           {link(0,"Home")}
@@ -191,10 +192,10 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
                 {focus.priceCents ? money(focus.priceCents) : "Price pending"}
               </strong>
               <p>
-                {market} · {focus.available ? "Available to enquire" : "Currently unavailable"}
+                {market} · {focus.available ? (catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"}
               </p>
               <p className={css.copy}>{focus.description}</p>
-              {focus.available&&(handle ? (
+              {!catalogueOnly&&focus.available&&(handle ? (
                 <a
                   className={css.cta}
                   href={"mailto:" + store.email + "?subject=" + encodeURIComponent(focus.title)}
@@ -229,6 +230,7 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
         )}
         {
           <footer ref={contactArea} className={css.footer} id={handle ? "contact" : undefined}>
+            {catalogueOnly?<div><strong>{store.name}</strong><p>Catalogue only. This website does not accept orders or payments.</p></div>:<>
             <div>
               <strong>Contact</strong>
               {handle && !privateContacts ? (
@@ -242,6 +244,7 @@ export function StoreCanvas({ store, handle, previewMark, detail, onView,page,on
               <strong>Returns</strong>
               <p className={css.copy}>{returnsText || "Add your returns policy before publishing."}</p>
             </div>
+            </>}
           </footer>
         }
       </div>

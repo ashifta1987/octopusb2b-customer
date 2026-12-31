@@ -42,3 +42,6 @@
 .stores .resume{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;text-align:left;width:100%;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:#f6f9fe}
 .stores .resume:hover{border-color:#1464bf}
 .stores .resume span{font-weight:400}
+
+.live{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#edf9f4;padding:14px;border-radius:12px;color:#105944}
+.live strong{width:100%}

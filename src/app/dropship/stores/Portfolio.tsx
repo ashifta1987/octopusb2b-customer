@@ -7,8 +7,8 @@ import {themes,defaults} from "@/lib/store-design";
 import {previewOf} from "@/lib/store-conversation";
 import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
 import {suggestDesign} from "../store-builder/hosted-actions";
-import {marketProducts,saveProject} from "./actions";
-import {blank,copyMarket,selection,cents,type Project,type Settings} from "./model";
+import {marketProducts,saveProject,changeWebsite} from "./actions";
+import {blank,copyMarket,selection,cents,type Project,type Settings,type Websites} from "./model";
 import css from "./Stores.module.css";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
@@ -17,8 +17,20 @@ const countries=[...destinations].sort((a,b)=>label(a).localeCompare(label(b),"e
 const steps=["Market","Brand","Products","Pricing","Preview"];
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
-type Props={initial:Project[];start:boolean;legacy?:Settings};
-export default function Portfolio({initial,start,legacy}:Props){
+type Props={published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
+export default function Portfolio({initial,start,legacy,published={}}:Props){
+ const [sites,setSites]=useState(published);
+ const [review,confirmSite]=useState<Project>();
+ async function visibility(p:Project,action:"publish"|"unpublish"){
+  if(busy||!sites)return;
+  wait(true);fail("");
+  try{
+   const result=await changeWebsite(action,p.id,p.revision,sites[p.id]?.revision??null);
+   if("error" in result){fail(result.error);return}
+   setSites(result.sites);jump(-1);notify(action==="publish"?"Website published. Checkout is off.":"Website offline. Your draft is saved.");
+  }catch{fail("Could not confirm visibility. Reload to check the website.")}
+  finally{wait(false);confirmSite(undefined)}
+ }
  const [all,list]=useState(initial),[step,go]=useState(start?0:-1);
  const [row,record]=useState<Project>(),[data,set]=useState<Settings>(blank);
  const [invalid,flag]=useState(false);
@@ -27,7 +39,7 @@ export default function Portfolio({initial,start,legacy}:Props){
  const [key,identify]=useState("");
  const dirty=step>=0&&data!==(row?.data??blank);
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
- function jump(n:number){flag(false);notify("");go(n);fail("");window.scrollTo(0,0)}
+ function jump(n:number){confirmSite(undefined);flag(false);notify("");go(n);fail("");window.scrollTo(0,0)}
  function begin(d:Settings=blank){set(d);record(undefined);identify(crypto.randomUUID());load(undefined);jump(0)}
  function exit(){if(!dirty||window.confirm("Leave without saving these changes?"))jump(-1)}
  async function open(p:Project){
@@ -65,12 +77,19 @@ export default function Portfolio({initial,start,legacy}:Props){
  const brandOK=!!data.name.trim()&&data.target>=15&&data.target<=70&&Number.isInteger(data.target);
  return <main className={css.stores}>
  <header><div><small>OCTOPUS / DROPSHIPPING</small><h1>{step<0?"My stores":step===0?"Which country will you sell in?":data.name||"Create your store"}</h1></div>
- <div><span>Private · Checkout off</span>{step>=0&&<button disabled={busy} onClick={exit}>My websites ({all.length+(legacy?1:0)})</button>}</div></header>
- {step<0?<><div className={css.bar}><a href="/dropship/pushed?tab=import">My Products</a><button className={css.primary} onClick={()=>begin()}>＋ Create website</button></div>
- <div className={css.grid}>{all.map(p=><section key={p.id}><small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} products · Draft {p.revision}</p>
+ <div><span>{step<0?"My websites":"Draft"} · Checkout off</span>{step>=0&&<button disabled={busy} onClick={exit}>My websites ({all.length+(legacy?1:0)})</button>}</div></header>
+ {step<0?<><div aria-live="polite">{note}{error&&<p role="alert">{error}</p>}{!sites&&<p>Visibility unavailable. Reload to check live websites.</p>}</div><fieldset disabled={busy}><div className={css.bar}><a href="/dropship/pushed?tab=import">My Products</a><button className={css.primary} onClick={()=>begin()}>＋ Create website</button></div>
+ <p>To publish, continue to Preview and review your website.</p><div className={css.grid}>{all.map(p=><section key={p.id}><small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} {p.data.ids.length===1?"product":"products"} · Draft {p.revision}</p>
+ {sites?.[p.id]?<div className={css.live}>
+ <strong>{sites[p.id].revision===p.revision?"Published":"Published · Draft changes pending"}</strong>
+ <a href={"/s/"+sites[p.id].handle} target="_blank" rel="noopener noreferrer">Open website ↗</a>
+ <button onClick={()=>void navigator.clipboard.writeText(location.origin+"/s/"+sites[p.id].handle).then(()=>notify("Website link copied."),()=>fail("Open the website and copy the address."))}>Copy URL</button>
+ {review?.id===p.id?<div><p>Take this website offline? The draft and URL will be kept.</p><button onClick={()=>void visibility(p,"unpublish")}>Confirm unpublish</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></div>:<button onClick={()=>confirmSite(p)}>Unpublish</button>}
+ </div>:sites&&<p>Private draft</p>}
+ 
  <div className={css.bar}><button className={css.primary} onClick={()=>open(p)}>Continue</button><button onClick={()=>begin(copyMarket(p.data))}>Copy to new website</button></div></section>)}
  {legacy&&<section><small>Original workspace · {label(legacy.country)}</small><h2>{legacy.name||"Original store"}</h2><p>{legacy.ids.length} products · Original prices preserved</p><a href="/dropship/store-builder?workspace=original">Open original store →</a> <button onClick={()=>begin(copyMarket(legacy))}>Copy selection</button></section>}
- {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></>:<>
+ {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></fieldset></>:<>
  <ol>{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}>{i+1} {s}</li>)}</ol>
  {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small>{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}
  <fieldset disabled={busy}>
@@ -103,7 +122,10 @@ export default function Portfolio({initial,start,legacy}:Props){
  {row&&<p>To change country, copy this store from My stores. Current prices stay intact.</p>}
  </details>
  <div className={css.bar}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK} onClick={()=>save(2)}>{row?"Continue":"Save and choose products"} →</button></div></section>}
- {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}}/></LiveRatesProvider>}
+ {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}} publish={row&&sites&&!dirty?()=>confirmSite(row):undefined} live={!!(row&&sites?.[row.id])}/></LiveRatesProvider>}
+ {step===4&&review&&row&&!dirty&&<section aria-label="Publication review">
+ <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, selected products and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
+ <button className={css.primary} onClick={()=>void visibility(row,"publish")}>{busy?"Checking…":"Confirm publication"}</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></section>}
  </fieldset>
  {error&&<p role="alert">{error}</p>}
  {step>0&&<footer><button disabled={busy} onClick={exit}>{dirty?"Discard changes":"Exit"}</button><button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button></footer>}
@@ -111,7 +133,7 @@ export default function Portfolio({initial,start,legacy}:Props){
  </main>
 }
 
-function Workbench({cat,data,step,set,jump,save,flag}:{flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
+function Workbench({cat,data,step,set,jump,save,flag,publish,live:published}:{publish? :()=>void;live:boolean;flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
  const {phase,results}=useContext(RatesContext);
  const [query,search]=useState(""),[ai,thinking]=useState(false),[message,tell]=useState("");
  const live=useRef(true);
@@ -181,7 +203,7 @@ function Workbench({cat,data,step,set,jump,save,flag}:{flag:(n:boolean)=>void;ca
  <p role="status">{message||"Enter a style brief or choose a theme below."}</p>
  <label>Theme<select disabled={ai} value={data.preset} onChange={e=>set({...data,preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
  <label>Headline<input disabled={ai} maxLength={80} value={data.headline} placeholder={data.name} onChange={e=>set({...data,headline:e.target.value})}/></label></section>
- <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button className={css.primary} disabled={ai} onClick={()=>save(-1)}>Save private store</button></div>
+ <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button className={css.primary} disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{publish?<button disabled={ai||!store||!ready} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Publish changes":"Publish website"}</button>:<button disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
  {store?<div className={css.preview}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} privateContacts detail={detail} onView={view}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
  </>
 }
