@@ -17,7 +17,7 @@ export type Addresses=Record<string,{name:string|null;domain:string|null;challen
 
 import type { Design } from "@/lib/store-design";
 import type { StudioContent } from "@/lib/studio-content";
-export type Listing={title?:string;hidden?:boolean;cover?:string;compareAt?:number;target?:number};
+export type Listing={excluded?:string[];title?:string;hidden?:boolean;cover?:string;compareAt?:number;target?:number};
 export type Workspace={
  design?:Design;studio?:StudioContent;profile?:Record<string,string>;items?:Record<string,Listing>;
  archived?:boolean;fee?:number;ad?:number;tax?:number;round?:string;minimum?:number;quoted?:Record<string,number>
@@ -27,6 +27,7 @@ export function visibleIds(data:Settings){return data.ids.filter(id=>!data.works
 export function feeBp(data:Settings){return Math.round((data.workspace?.fee??3)*100)}
 export function issues(data:Settings){
  const w=data.workspace??{},profile=w.profile??{};
+ if(profile.currency&&profile.currency!=="USD"&&(!(Number(profile.rate)>0)||!Number.isFinite(Number(profile.rate))||Number(profile.rate)>1000000))return "Enter a positive exchange rate for the additional display currency.";
  if(profile.email&&!/^[^\s@<>?&#%]+@[^\s@<>?&#%]+\.[^\s@<>?&#%]+$/.test(profile.email))return "Check the public support email.";
  for(const key of ["social","instagram","facebook"])if(profile[key]){
   try{const link=new URL(profile[key]);if(link.protocol!=="https:"||link.username||link.password)throw Error()}catch{return "Use a complete https:// address for each social link."}

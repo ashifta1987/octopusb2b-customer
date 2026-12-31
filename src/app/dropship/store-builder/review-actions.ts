@@ -116,6 +116,8 @@ export async function shopperProducts(
     if (off || saved?.can_edit !== true)
       return { error: "Store editing permission is required." };
     let draft = readDraft(saved.draft);
+    let overrides:Record<string,{title?:string;cover?:string}>={};
+    let photos:Record<string,string[]>={};
     if(input?.projectRef){
       const {id,revision}=input.projectRef;
       const {listProjects}=await import("../stores/actions");
@@ -124,6 +126,11 @@ export async function shopperProducts(
       const current=project.data;
       const ids=current.ids.filter(k=>!current.workspace?.items?.[k]?.hidden);
       if(current.name!==input.name||current.country!==input.country||JSON.stringify(ids)!==JSON.stringify(input.productIds)||ids.some(k=>current.prices[k]!==input.prices[k]))return {error:"Save product and pricing changes before using this tool."};
+      overrides=current.workspace?.items??{};
+      if(ids.some(id=>overrides[id]?.cover)){
+        const rpc=supabase as unknown as {rpc:(n:string,p:object)=>Promise<{data:Record<string,string[]>|null}>};
+        photos=(await rpc.rpc("ds_project_tools",{p_ids:ids})).data??{};
+      }
       draft={...draft,productIds:ids,prices:current.prices};
     }else if (!input || draftKey(readDraft(input)) !== draftKey(draft))
       return {error:"Wait for your draft to save, then retry. Reload if it changed in another window."};
@@ -147,10 +154,10 @@ export async function shopperProducts(
       const category = (item as { category?: unknown }).category;
       products.push({
         index: products.length + 1,
-        title: item.title,
+        title: overrides[id]?.title?.trim()||item.title,
         description: item.description,
         category: typeof category === "string" ? category : "",
-        image: item.image,
+        image: overrides[id]?.cover&&photos[id]?.includes(overrides[id].cover!)?overrides[id].cover!:item.image,
         priceCents,
         available: true,
       });

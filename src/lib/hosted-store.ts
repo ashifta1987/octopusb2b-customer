@@ -1,7 +1,7 @@
 import {readContent,readProductSeo,type ProductSeo,plain,type Content} from "./studio-content.ts";
 import {readDesign,type Design} from "./store-design.ts";
 /** Public storefront projection. No org identity, draft, internal product IDs or supplier costs. */
-export type HostedItem = {gallery?:string[];compareAt?:number;seo?:ProductSeo;collections?:string[];index:number;title:string;description:string;category:string;image:string|null;priceCents:number;available:boolean};
+export type HostedItem = {options?:string[];gallery?:string[];compareAt?:number;seo?:ProductSeo;collections?:string[];index:number;title:string;description:string;category:string;image:string|null;priceCents:number;available:boolean};
 export type HostedStore = {profile?:Record<string,string>;studio?:Content;design?:Design;name:string;headline:string;theme:"sea"|"rose"|"lime"|"clay";country:string;email:string;returns:string;products:HostedItem[];checkoutEnabled:false};
 export const validHandle = (v:unknown): v is string => typeof v==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export const isHostedStorePath=(path:string)=>/^\/s\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/sitemap\.xml|\/p\/(?:[1-9]|1[0-9]|20)|\/pages\/(?:about|faq|shipping|contact))?\/?$/i.test(path);
@@ -20,14 +20,14 @@ export function readHostedStore(value:unknown,catalogueOnly=false):HostedStore|n
     if(!row||typeof row!=="object"||!Number.isInteger(row.index)||row.index!==products.length+1||!Number.isSafeInteger(row.priceCents)||row.priceCents<=0||row.priceCents>999999999||!str(row.title,255)||typeof row.available!=="boolean")return null;
     const seo=readProductSeo(row.seo);
     const gallery:string[]=Array.isArray(row.gallery)?row.gallery.map(image).filter(Boolean).slice(0,12):[];
-    products.push({...(gallery.length?{gallery}:{}),...(Number.isSafeInteger(row.compareAt)&&row.compareAt>row.priceCents&&row.compareAt<1000000000?{compareAt:row.compareAt}:{}),...(seo?{seo}:{}),collections:Array.isArray(row.collections)?row.collections.filter((x:unknown)=>plain(x,48)).slice(0,8):[],index:row.index,title:str(row.title,255),description:str(row.description,20000),category:str(row.category,140),image:image(row.image),priceCents:row.priceCents,available:row.available});
+    products.push({...(Array.isArray(row.options)?{options:row.options.filter((s:unknown)=>plain(s,80)).slice(0,100)}:{}),...(gallery.length?{gallery}:{}),...(Number.isSafeInteger(row.compareAt)&&row.compareAt>row.priceCents&&row.compareAt<1000000000?{compareAt:row.compareAt}:{}),...(seo?{seo}:{}),collections:Array.isArray(row.collections)?row.collections.filter((x:unknown)=>plain(x,48)).slice(0,8):[],index:row.index,title:str(row.title,255),description:str(row.description,20000),category:str(row.category,140),image:image(row.image),priceCents:row.priceCents,available:row.available});
   }
   const contact=email(v.email);if(!catalogueOnly&&(!contact||!str(v.returns,1000)))return null;
   const studio=readContent(v.studio);
   if(studio?.pages) studio.pages=studio.pages.filter(p=>p.enabled);
   const profile:Record<string,string>={};
   if(catalogueOnly&&v.profile&&typeof v.profile==="object"){
-    for(const key of ["business","phone","whatsapp","address","hours","social","instagram","facebook","privacy","terms","shipping","announcement","language","customPage","customTitle","zone","description"]){
+    for(const key of ["business","phone","whatsapp","address","hours","social","instagram","facebook","privacy","terms","shipping","announcement","language","customPage","customTitle","zone","description","rate","currency"]){
       const field=(v.profile as Record<string,unknown>)[key];if(typeof field==="string")profile[key]=str(field,3000);
     }
   }

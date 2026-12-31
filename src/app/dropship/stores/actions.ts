@@ -44,22 +44,27 @@ export async function saveProject(id:string,revision:number,data:Settings){
  if(result.error||!result.data)return {error:result.error?.message.includes("STORE_CHANGED")?"This store changed in another tab. Reload before editing.":"Could not save. Check your product selection and owner access."} as const;
  return {project:result.data as Project} as const;
 }
-export async function marketProducts(country:string,postcode:string){
+export async function marketProducts(country:string,postcode:string,project?:string){
  const {supabase,db}=await access();
  if(!destinations.includes(country)||!validPostcode(country,postcode)||(await db.rpc("ds_projects")).error)return null;
  const {saved}=await savedStore(supabase);
  if(!saved?.can_edit)return null;
  const rows=await builderRows(supabase,saved);
  if(!rows)return null;
+ const options:Record<string,string[]>={};
  const gallery:Record<string,string[]>={};
  for(let i=0;i<rows.length;i+=100){
   const result=await db.rpc("ds_project_tools",{p_ids:rows.slice(i,i+100).map(x=>x.row.product_id)});
-  if(result.data)Object.assign(gallery,result.data)
+  if(result.data)Object.assign(gallery,result.data);
+  if(project){
+   const labels=await db.rpc("ds_project_tools",{p_project:project,p_ids:rows.slice(i,i+100).map(x=>x.row.product_id)});
+   if(labels.data)Object.assign(options,labels.data)
+  }
  }
- const products:(StoreProduct&{units?:number|null;gallery?:string[]})[]=[],items:LiveItem[]=[],held:string[]=[];
+ const products:(StoreProduct&{units?:number|null;options?:string[];gallery?:string[]})[]=[],items:LiveItem[]=[],held:string[]=[];
  for(const {row:r,status,offer,stock} of rows){
   if(!status.eligible||!offer||r.processing_cents==null||offer.minQty!==1){held.push((offer?.title||"Item")+" · "+status.label);continue}
-  products.push({units:stock?.own_units,gallery:gallery[r.product_id]??[offer.image],id:r.product_id,title:offer.title,category:r.category??"",description:offer.description,minQty:1,goodsCents:offer.goods,handlingCents:r.processing_cents,image:offer.image});
+  products.push({options:options[r.product_id],units:stock?.own_units,gallery:gallery[r.product_id]??[offer.image],id:r.product_id,title:offer.title,category:r.category??"",description:offer.description,minQty:1,goodsCents:offer.goods,handlingCents:r.processing_cents,image:offer.image});
   items.push(builderParcel(r,country,postcode));
  }
  return {products,items,held};

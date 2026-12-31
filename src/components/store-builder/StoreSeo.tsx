@@ -44,7 +44,7 @@ export function StoreSeo({
     let active = true;
     setLive(undefined);
     setUsage(undefined);
-    visibility()
+    visibility(draft.projectRef?.id)
       .then((r) => {
         if (active) setLive(r);
       })
@@ -61,7 +61,7 @@ export function StoreSeo({
     return () => {
       active = false;
     };
-  }, [refresh]);
+  }, [refresh,draft.projectRef?.id]);
   const item = items.find((p) => p.id === id);
   const seo = item ? content.productSeo?.[item.id] : undefined;
   const title = item ? (seo?.title ?? "") : content.seoTitle;
@@ -315,3 +315,4 @@ export function StoreSeo({
     </section>
   );
 }
+

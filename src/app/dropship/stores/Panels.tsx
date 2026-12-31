@@ -15,6 +15,10 @@ export function Profile({data,change}:Props){
  const profile=data.workspace?.profile??{};
  return <div className={css.groups}>{groups.map(([title,...fields])=><details key={title}><summary>{title}</summary>
  <p>{title==="Business & market"?"Prices are in USD. Language describes your copy and does not translate it. Category and target customer are private.":"These optional fields appear on the website after publication. Enter only public business information."}</p>
+ {title==="Business & market"&&<div className={css.fields}>
+ <label>Additional display currency<select value={profile.currency??"USD"} onChange={e=>change({profile:{...profile,currency:e.target.value,rate:""}})}>{["USD","GBP","EUR","AED","INR","AUD","CAD","SAR","CNY","SGD","JPY","NZD"].map(code=><option key={code} value={code}>{code==="USD"?"USD only":code+" estimate alongside USD"}</option>)}</select></label>
+ {profile.currency&&profile.currency!=="USD"&&<label>{profile.currency} per USD · manual rate<input inputMode="decimal" value={profile.rate??""} onChange={e=>change({profile:{...profile,rate:e.target.value}})}/><small>Update this estimate when rates change. USD prices stay fixed.</small></label>}
+ </div>}
  <div className={css.fields}>{fields.map(field=>{
  const [key,label]=field;
  const update=(value:string)=>change({profile:{...profile,[key]:value}});
@@ -52,7 +56,7 @@ export function Management({project,restore}:{project:Project;restore:(d:Setting
  {report.history.length?report.history.map(v=><button className={css.resume} key={v.revision} onClick={()=>{if(window.confirm("Restore version "+v.revision+" as a new draft?"))restore(v.data)}}>Restore v{v.revision} · {v.updated.slice(0,10)} · {v.data.name} ({v.data.ids.length})</button>):<p>Earlier versions will appear after your next save.</p>}</>:<button onClick={read}>Retry loading history</button>}
  </details>
 }
-export function Review({data,site}:{data:Settings;site?:Websites[string]}){
+export function Review({data,site,titles}:{data:Settings;site?:Websites[string];titles?:Record<string,string>}){
  const ids=visibleIds(data),profile=data.workspace?.profile??{},list=site?.items??[];
  const diff=(price:number)=>"$"+(price/100).toFixed(2);
  return <div className={css.review}><h3>Publication checklist</h3>
@@ -60,7 +64,7 @@ export function Review({data,site}:{data:Settings;site?:Websites[string]}){
  <p>{profile.email?"Public contact · "+profile.email:"Catalogue only · No support email"} · {profile.returns?"Returns provided":"No returns policy"}</p>
  <p>{data.workspace?.studio?.searchable?"Search indexing requested":"Search indexing off"} · {data.workspace?.studio?.pages?.filter(p=>p.enabled).length??0} menu pages</p>
  {site&&<p>Published version {site.revision} · {list.length} items at publication</p>}
- {ids.map((id,i)=>{const old=list.find(r=>r.id===id);return <div key={id}><strong>{data.workspace?.items?.[id]?.title||old?.title||"Product "+(i+1)}</strong> <span>{old?diff(old.price):"New"} → {diff(data.prices[id])}</span></div>})}
+ {ids.map((id,i)=>{const old=list.find(r=>r.id===id);return <div key={id}><strong>{data.workspace?.items?.[id]?.title||titles?.[id]||old?.title||"Product "+(i+1)}</strong> <span>{old?diff(old.price):"New"} → {diff(data.prices[id])}</span></div>})}
  {list.filter(p=>!ids.includes(p.id)).map(p=><p key={p.id}>Remove from website · {p.title}</p>)}
  <small>Check your copy, photos and policies in the preview. Availability, delivery and margin are checked again on confirmation.</small></div>
 }

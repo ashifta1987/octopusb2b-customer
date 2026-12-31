@@ -6,7 +6,7 @@ import {Fragment} from 'react';
 import {assetUrl,blocks,type Block} from '@/lib/studio-content';
 import type { CSSProperties, ReactNode } from "react";
 import { themes, styleVars, type Design } from "@/lib/store-design";
-import { money, countryLabel, type HostedStore, type HostedItem } from "@/lib/hosted-store";
+import { money as dollars, countryLabel, type HostedStore, type HostedItem } from "@/lib/hosted-store";
 import css from "./StoreCanvas.module.css";
 
 type Props = {
@@ -23,6 +23,11 @@ type Props = {
 export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
   const catalogueOnly=!store.email;
   const profile=store.profile??{};
+  const money=(cents:number)=>{
+    const rate=Number(profile.rate);
+    if(!/^[A-Z]{3}$/.test(profile.currency??"")||profile.currency==="USD"||!Number.isFinite(rate)||rate<=0||rate>1000000)return dollars(cents);
+    return dollars(cents)+" (≈ "+profile.currency+" "+(cents*rate/100).toFixed(2)+")";
+  };
   const media=(id:string)=>(publicRoot===""?"https://app.octopusb2b.com":"")+assetUrl(id,handle);
   const [selectedPhoto,selectPhoto]=useState<{slot:number;src:string}>();
 
@@ -202,6 +207,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
               <p>
                 {market} · {focus.available ? (catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"}
               </p>
+              {!!focus.options?.length&&<p>Options · {focus.options.join(", ")}</p>}
               <p className={css.copy}>{focus.description}</p>
               {!catalogueOnly&&focus.available&&(handle ? (
                 <a

@@ -26,12 +26,28 @@ select coalesce(jsonb_agg(url),'[]'::jsonb) from (
 $gallery$;
 revoke all on function store_studio.gallery(uuid) from public,anon,authenticated;
 
+-- Storefront options are labels only. No inventory, owner or supplier identifiers.
+create function store_studio.option_labels(p_product uuid) returns jsonb language sql stable set search_path='' as $labels$
+ select coalesce(jsonb_agg(label order by label),'[]') from (
+ select distinct concat_ws(' · ',nullif(btrim(dv.options->>'Colour'),''),nullif(btrim(dv.options->>'Size'),'')) as label
+ from public.dropship_variants dv where dv.product_id=p_product and dv.private_owner_id is null and dv.pool_kind is distinct from 'private'
+ and coalesce(dv.price_adjust_cents,0)=0
+ ) q where length(label) between 1 and 80 and label !~ '[<>[:cntrl:]]'
+ and public.ds_text_problems(p_product,jsonb_build_object('option',label))='[]'::jsonb
+$labels$;
+revoke all on function store_studio.option_labels(uuid) from public,anon,authenticated;
 create function public.ds_project_tools(p_project uuid default null,p_ids uuid[] default null) returns jsonb
 language plpgsql security definer set search_path='' as $tools$
 declare o uuid:=public.ds_org_read();
 begin
  perform public.ds_feature_guard('stores');
  if auth.uid() is null or public.ds_team_role(o,auth.uid()) is distinct from 'owner' or (public.ds_store_get()->>'can_edit') is distinct from 'true' then raise exception 'Owner required';end if;
+ if p_ids is not null and cardinality(p_ids)<=100 and p_project is not null then
+ if not exists(select from store_studio.projects where id=p_project and org=o) then raise exception 'Owner required';end if;
+ return coalesce((select jsonb_object_agg(id,store_studio.option_labels(id)) from unnest(p_ids) as req(id)
+ where exists(select from public.dropship_import_list i where i.org_id=o and i.product_id=req.id)
+ and public.ds_store_offer(o,id)->>'minQty'='1'),'{}');
+ end if;
  if p_ids is not null and cardinality(p_ids)<=100 then
  return coalesce((select jsonb_object_agg(id,store_studio.gallery(id)) from unnest(p_ids) as req(id)
  where exists(select from public.dropship_import_list i where i.org_id=o and i.product_id=req.id)
@@ -60,6 +76,9 @@ begin
  if p_id is null or p_revision is null or p_revision<0 or p_data is null or jsonb_typeof(p_data)<>'object' or octet_length((p_data-'workspace')::text)>10000
  or octet_length(p_data::text)>131072
  or (p_data?'workspace' and jsonb_typeof(p_data->'workspace')<>'object')
+ or exists(select from jsonb_each(p_data->'workspace') where key in ('profile','items','design','studio','quoted') and jsonb_typeof(value)<>'object')
+ or exists(select from jsonb_each(p_data#>'{workspace,profile}') where jsonb_typeof(value)<>'string')
+ or exists(select from jsonb_each(p_data#>'{workspace,items}') where jsonb_typeof(value)<>'object' or not (ids ? key))
  or not (p_data ?& array['name','country','postcode','ids','prices','target','brief','headline','preset'])
  or exists(select from jsonb_each(p_data - 'workspace' - 'ids' - 'prices' - 'target') where jsonb_typeof(value)<>'string')
  or p_data - 'workspace' - array['name','country','postcode','ids','prices','target','brief','headline','preset'] <> '{}'
@@ -117,6 +136,7 @@ begin
    extra:=d->'workspace'; studio:=extra->'studio'; info:=extra->'profile';
    if extra->>'archived'='true' then raise exception 'Restore before publishing';end if;
    if extra is not null then
+     if public.ds_text_problems(null,coalesce(info,'{}')-array['category','audience','rate','currency']) is distinct from '[]'::jsonb then raise exception 'CHECK_BRAND';end if;
      if exists(select from jsonb_each_text(studio) where key in ('logo','banner') and value<>'' and not exists(select from store_studio.assets a where a.org=o and a.id=value::uuid)) then raise exception 'Invalid asset';end if;
      if public.ds_text_problems(null,jsonb_build_object('story',studio->'story','seo',studio->'summary','title',studio->'seoTitle','design',extra->'design','pages',studio->'pages','promo',studio#>'{promo,heading}')) is distinct from '[]'::jsonb then raise exception 'CHECK_BRAND';end if;
    end if;
@@ -136,7 +156,7 @@ begin
     if public.ds_text_problems(product::uuid,jsonb_build_object('title',options->'title','description',studio->'copy'->product,'seo',studio->'productSeo'->product)) is distinct from '[]'::jsonb then raise exception 'CHECK_PRODUCT';end if;
     gallery:=store_studio.gallery(product::uuid);
     if coalesce(options->>'cover','')<>'' and not (gallery ? (options->>'cover')) then raise exception 'Invalid cover';end if;
-    items:=items||jsonb_build_array(jsonb_build_object('id',product,'title',offer->'title','description',offer->'description','category',offer->'category','image',offer->'image','priceCents',price,'gallery',gallery,'cover',options->>'cover','customTitle',options->>'title','copy',studio->'copy'->product,'seo',studio->'productSeo'->product,'compareAt',options->'compareAt','collections',coalesce((select jsonb_agg(g->>'title') from jsonb_array_elements(studio->'groups') g where (g->'ids') ? product),'[]')));
+    items:=items||jsonb_build_array(jsonb_build_object('id',product,'title',offer->'title','description',offer->'description','category',offer->'category','image',offer->'image','priceCents',price,'options',coalesce((select jsonb_agg(opt) from jsonb_array_elements_text(store_studio.option_labels(product::uuid)) opt where not coalesce((options->'excluded') ? opt,false)),'[]'),'gallery',gallery,'cover',options->>'cover','customTitle',options->>'title','copy',studio->'copy'->product,'seo',studio->'productSeo'->product,'compareAt',options->'compareAt','collections',coalesce((select jsonb_agg(g->>'title') from jsonb_array_elements(studio->'groups') g where (g->'ids') ? product),'[]')));
    end loop;
    if items='[]'::jsonb then raise exception 'CHECK_PRODUCT';end if;
    insert into store_studio.websites(project,revision,site) values(p.id,p.revision,jsonb_build_object(
@@ -175,13 +195,14 @@ begin
      'index',jsonb_array_length(items)+1,'available',true,'title',coalesce(nullif(product->>'customTitle',''),product->>'title'),
      'description',coalesce(nullif(product->>'copy',''),product->>'description'),'category',product->>'category',
      'priceCents',product->'priceCents','compareAt',product->'compareAt','collections',product->'collections','seo',product->'seo',
+     'options',(select jsonb_agg(opt) from jsonb_array_elements_text(product->'options') opt where store_studio.option_labels((product->>'id')::uuid) ? opt),
      'gallery',gallery,'image',case when gallery ? (product->>'cover') then product->>'cover' else product->>'image' end));
   end if;
  end loop;
  if items='[]'::jsonb then return null;end if;
  return jsonb_build_object('name',d->'name','headline',d->'headline','country',d->'country','preset',d->'preset','theme','sea','checkoutEnabled',false,'products',items,
  'email',info->>'email','returns',info->>'returns',
- 'profile',(select jsonb_object_agg(key,value) from jsonb_each_text(nullif(info,'null'::jsonb)) where key=any(array['business','phone','whatsapp','address','hours','social','instagram','facebook','privacy','terms','shipping','announcement','language','customPage','customTitle','zone','description'])),
+ 'profile',(select jsonb_object_agg(key,value) from jsonb_each_text(nullif(info,'null'::jsonb)) where key=any(array['business','phone','whatsapp','address','hours','social','instagram','facebook','privacy','terms','shipping','announcement','language','customPage','customTitle','zone','description','currency','rate'])),
  'design',(select jsonb_object_agg(key,value) from jsonb_each(nullif(extra->'design','null'::jsonb)) where key=any(array['preset','paper','accent','font','frame','columns','mark','eyebrow','collection','intro','showHero','showCategories','showDetails'])),
  'studio',case when jsonb_typeof(studio)='object' then jsonb_build_object(
  'promo',promo,'order',studio->'order','logo',studio->>'logo','banner',studio->>'banner','story',studio->>'story','seoTitle',studio->>'seoTitle','summary',studio->>'summary','searchable',studio->'searchable',
