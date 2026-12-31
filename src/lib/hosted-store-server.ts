@@ -1,4 +1,4 @@
-import {defaults,themes} from "./store-design";
+import {defaults,themes,readDesign} from "./store-design";
 import { searchUrls, snippet, storeRoot, cleanSnippet } from "./store-seo";
 import { cache } from "react";
 import type { Metadata } from "next";
@@ -29,7 +29,7 @@ export const readPublicStore = cache(async function readPublicStore(
   if (site.error || !site.data || site.data.checkoutEnabled !== false) return null;
   const preset = themes.find(t=>t.id===site.data.preset);
   if (!preset) return null;
-  const catalogue=readHostedStore({...site.data,design:defaults(preset)},true);
+  const catalogue=readHostedStore({...site.data,design:readDesign(site.data.design)??defaults(preset)},true);
   return catalogue?.design ? catalogue : null;
 });
 export async function storefrontMeta(
@@ -78,3 +78,4 @@ export async function storefrontMeta(
     },
   };
 }
+

@@ -39,7 +39,8 @@ module.exports=async function stores(page,width,styles){
   if(client==="ChatGPT"){
    await page.addScriptTag({content:`
     Object.assign(modules["@/lib/shipping-parcel"],{destinations:["GB","US","AE","AU"],needsPostcode:country=>country==="AU",validPostcode:(country,p)=>country!=="AU"||/^\\d{4}$/.test(p)});
-    modules["@/lib/store-design"]={themes:[{id:"harbour",name:"Harbour"}]};
+    modules["@/lib/store-design"]={themes:[{id:"harbour",name:"Harbour",mood:"Coastal",layout:"split"}]};
+    modules["@/components/store-builder/Studio"]={Studio:({project,apply})=>project?h("button",{onClick:()=>apply({headline:"In the studio",design:{preset:"harbour"}})},"Save Studio test"):null};
     modules["./Stores.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:k});
     modules["./actions"]={saveProject:async(id,revision,data)=>({project:{id,revision:revision+1,data}})};
     modules["@/components/catalogue/LiveRates"]={
@@ -56,7 +57,7 @@ module.exports=async function stores(page,width,styles){
     modules["../store-builder/hosted-actions"]={suggestDesign:async()=>({ok:true,headline:"Carry less",design:{preset:"harbour"}})};
     modules["./actions"].marketProducts=async()=>({held:[],items:[],products:[{id:"bag",title:"Travel bag",goodsCents:600,handlingCents:100},{id:"held",title:"Unavailable item"}]});
    `});
-   for(const [key,file] of [["./model","model.ts"],["portfolio","Portfolio.tsx"]]){
+   for(const [key,file] of [["./model","model.ts"],["./Panels","Panels.tsx"],["portfolio","Portfolio.tsx"]]){
     const source='import * as React from "react";\n'+fs.readFileSync("src/app/dropship/stores/"+file,"utf8");
     await define(key,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText);
    }
@@ -108,8 +109,11 @@ module.exports=async function stores(page,width,styles){
    console.log("Domain setup passed",width);
    const button=name=>page.getByRole("button",{name});
    await button("Edit store").click();
-   await button("Back to design").click();
-   await page.locator("textarea").fill("Lightweight travel");
+   await button(/^Back to design/).click();
+   await page.getByText("Contact & social links",{exact:true}).click();
+   await page.getByLabel("Public support email").fill("team@example.com");
+   await page.getByText("Contact & social links",{exact:true}).click();
+   await page.getByLabel("Describe your audience and style for AI").fill("Lightweight travel");
    await button("Suggest theme and headline").click();
    await page.waitForFunction(()=>document.querySelector('input[placeholder="Optional"]')?.value==="Carry less");
    await fit();
@@ -136,7 +140,10 @@ module.exports=async function stores(page,width,styles){
    await page.getByText("Carry less",{exact:true}).waitFor();
    if(width>640)await button("Phone width").click();
    await fit();
+   await button("Save Studio test").click();
+   await page.getByText("In the studio",{exact:true}).waitFor();
    await button("Review changes").click();
+   await page.getByText(/Public contact · team@example.com/).last().waitFor();
    await button("Confirm publication").waitFor();
    await button("Cancel").click();
    await fit();
@@ -156,4 +163,5 @@ module.exports=async function stores(page,width,styles){
   console.log(client,"My Stores review passed",width);
  }
 };
+
 

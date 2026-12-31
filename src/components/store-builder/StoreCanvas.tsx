@@ -6,7 +6,7 @@ import {Fragment} from 'react';
 import {assetUrl,blocks,type Block} from '@/lib/studio-content';
 import type { CSSProperties, ReactNode } from "react";
 import { themes, styleVars, type Design } from "@/lib/store-design";
-import { money, countryLabel, type HostedStore, type HostedItem } from "@/lib/hosted-store";
+import { money as dollars, countryLabel, type HostedStore, type HostedItem } from "@/lib/hosted-store";
 import css from "./StoreCanvas.module.css";
 
 type Props = {
@@ -21,12 +21,22 @@ type Props = {
   onView?: (index: number) => void;
 };
 export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
-  const catalogueOnly=!!handle&&!store.email;
+  const catalogueOnly=!store.email;
+  const profile=store.profile??{};
+  const money=(cents:number)=>{
+    const rate=Number(profile.rate);
+    if(!/^[A-Z]{3}$/.test(profile.currency??"")||profile.currency==="USD"||!Number.isFinite(rate)||rate<=0||rate>1000000)return dollars(cents);
+    return dollars(cents)+" (≈ "+profile.currency+" "+(cents*rate/100).toFixed(2)+")";
+  };
+  const media=(id:string)=>(publicRoot===""?"https://app.octopusb2b.com":"")+assetUrl(id,handle);
+  const [selectedPhoto,selectPhoto]=useState<{slot:number;src:string}>();
+
   const contactText = privateContacts ? "Contact details are hidden in this private preview." : store.email;
   const returnsText = privateContacts ? "Returns information is hidden in this private preview." : store.returns;
   const d = store.design,
     t = themes.find((x) => x.id === d.preset)!;
-  const focus = store.products.find((p) => p.index === detail),
+  const original=store.products.find(p=>p.index===detail);
+  const focus = original&&selectedPhoto&&selectedPhoto.slot===original.index&&original.gallery?.includes(selectedPhoto.src)?{...original,image:selectedPhoto.src}:original,
     first = focus ?? store.products[0];
   const menu=store.studio?.pages?.filter(p=>p.enabled)??[];
   const info=menu.find(p=>p.slug===page);
@@ -97,7 +107,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
         </div>
         <div className={css.promoPhoto}>{photo(featured)}</div>
       </section>}
-      {store.studio?.banner&&<div className={css.banner}><img alt="" src={assetUrl(store.studio.banner,handle)}/></div>}
+      {store.studio?.banner&&<div className={css.banner}><img alt="" src={media(store.studio.banner)}/></div>}
     </>,
     story:store.studio?.story&&<section className={css.story}><p>{store.studio.story}</p></section>,
     collections:groups.length>0&&<section className={css.groups}><h2>Collections</h2>
@@ -145,7 +155,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
           {link(
             0,
             <>
-              {!handle && previewMark ? previewMark : store.studio?.logo ? <img className={css.brandImage} alt="" src={assetUrl(store.studio.logo,handle)}/> : d.mark && <span className={css.mark}>{d.mark}</span>}
+              {!handle && previewMark ? previewMark : store.studio?.logo ? <img className={css.brandImage} alt="" src={media(store.studio.logo)}/> : d.mark && <span className={css.mark}>{d.mark}</span>}
               <strong>{store.name}</strong>
             </>,
             css.logo,
@@ -157,9 +167,10 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
           </button>}
           {!catalogueOnly&&!menu.some(p=>p.slug==='contact')&&contact}
         </header>
+        {profile.announcement&&<p style={{textAlign:"center",padding:"10px",background:d.accent,color:"var(--contrast)"}}>{profile.announcement}</p>}
         {!!menu.length&&<nav className={css.menu} aria-label="Store navigation">
           {link(0,"Home")}
-          {menu.map(p=>handle?<a key={p.slug} href={pageLink(handle,p.slug)} aria-current={p===info?"page":undefined}>{p.label}</a>
+          {menu.map(p=>handle?<a key={p.slug} href={publicRoot!==undefined?root+"/pages/"+p.slug:pageLink(handle,p.slug)} aria-current={p===info?"page":undefined}>{p.label}</a>
            :<button type="button" key={p.slug} aria-current={p===info?"page":undefined} onClick={()=>onPage?.(p.slug)}>{p.label}</button>)}
         </nav>}
         {info?<article className={css.infoPage}>
@@ -170,7 +181,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
             const entry=info.slug==="faq"?faqEntry(line):null;
             return entry?<details key={i}><summary>{entry.question}</summary><p>{entry.answer}</p></details>:<p key={i}>{line}</p>;
           })}
-          {info.slug==="contact"&&(handle&&!privateContacts?<a className={css.email} href={"mailto:"+store.email}>{store.email}</a>:<strong>{contactText||"Add your public support email before publishing."}</strong>)}
+          {info.slug==="contact"&&!!store.email&&(handle&&!privateContacts?<a className={css.email} href={"mailto:"+store.email}>{store.email}</a>:<strong>{contactText||"Add your public support email before publishing."}</strong>)}
           {link(0,"Browse products",css.cta)}
         </article>:focus ? (
           <article className={css.detail}>
@@ -178,6 +189,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
               <button type="button" className={css.zoomPhoto} aria-label="Enlarge product photo" onClick={()=>{setZoom(false);viewer.current?.showModal()}}>
                 <span className={css.image}>{photo(focus)}</span><span>Enlarge photo ↗</span>
               </button>
+              {!!focus.gallery&&focus.gallery.length>1&&<div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:12}}>{focus.gallery.map((src,i)=><button type="button" key={src} aria-label={"View photo "+(i+1)} aria-pressed={focus.image===src} style={{width:62,height:62,border:src===focus.image?"2px solid currentColor":"1px solid #ddd",borderRadius:8,overflow:"hidden"}} onClick={()=>selectPhoto({slot:focus.index,src})}><img style={{width:"100%",height:"100%",objectFit:"contain"}} src={src} alt=""/></button>)}</div>}
               <dialog className={css.lightbox} aria-label="Product photo" ref={viewer}>
                 <div className={css.photoBar}>
                   <button type="button" aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?"Fit photo":"Zoom in"}</button>
@@ -190,11 +202,12 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
               {d.showCategories && <p className={css.label}>{focus.category}</p>}
               <h1>{focus.title}</h1>
               <strong className={css.price}>
-                {focus.priceCents ? money(focus.priceCents) : "Price pending"}
+                {focus.compareAt&&focus.compareAt>focus.priceCents&&<><del>{money(focus.compareAt)}</del>{" "}</>}{focus.priceCents ? money(focus.priceCents) : "Price pending"}
               </strong>
               <p>
                 {market} · {focus.available ? (catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"}
               </p>
+              {!!focus.options?.length&&<p>Options · {focus.options.join(", ")}</p>}
               <p className={css.copy}>{focus.description}</p>
               {!catalogueOnly&&focus.available&&(handle ? (
                 <a
@@ -241,14 +254,23 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
               )}
               <p>Catalogue only. This website does not accept orders or payments.</p>
             </div>
-            <div>
+            {(store.returns||privateContacts)&&<div>
               <strong>Returns</strong>
               <p className={css.copy}>{returnsText || "Add your returns policy before publishing."}</p>
-            </div>
+            </div>}
             </>}
+            {catalogueOnly&&store.returns&&<div><strong>Returns</strong><p className={css.copy}>{returnsText}</p></div>}
+            {!privateContacts&&Object.values(profile).some(Boolean)&&<div style={{gridColumn:"1 / -1",display:"grid",gap:10,overflowWrap:"anywhere"}}>
+             {profile.business&&<strong>{profile.business}</strong>}
+             {["description","address","phone","hours","zone","language"].map(k=>profile[k]&&<p key={k}>{profile[k]}</p>)}
+             {/^[+]?[0-9]{7,15}$/.test(profile.whatsapp??"")&&<a href={"https://wa.me/"+profile.whatsapp.replace("+","")}>WhatsApp</a>}
+             {["instagram","facebook","social"].map(k=>/^https:\/\//i.test(profile[k]??"")&&<a key={k} rel="noopener noreferrer" href={profile[k]}>{k==="instagram"?"Instagram":k==="facebook"?"Facebook":"Social profile"}</a>)}
+             {Object.entries({shipping:"Delivery information",privacy:"Privacy policy",terms:"Terms and conditions",customPage:profile.customTitle||"More information"}).map(([key,name])=>profile[key]&&<details key={key}><summary style={{cursor:"pointer",paddingBlock:8}}>{name}</summary><p style={{whiteSpace:"pre-wrap"}}>{profile[key]}</p></details>)}
+            </div>}
           </footer>
         }
       </div>
     </div>
   );
 }
+

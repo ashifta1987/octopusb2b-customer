@@ -13,7 +13,7 @@ import {
 import { photoAllowed } from "@/lib/store-marketing";
 import type { Draft } from "@/lib/store-builder";
 import type { HostedItem } from "@/lib/hosted-store";
-export async function visibility(): Promise<
+export async function visibility(projectId?:string): Promise<
   | { error: string }
   | {
       root: string;
@@ -25,7 +25,9 @@ export async function visibility(): Promise<
     }
 > {
   try {
-    const status = await hostedStoreStatus();
+    const status = projectId
+      ? {ok:true,handle:(await (await import("../stores/actions")).websites())?.[projectId]?.handle}
+      : await hostedStoreStatus();
     if (!status.ok) return { error: "Could not verify your published site." };
     if (!status.handle)
       return {
@@ -68,3 +70,4 @@ export async function seoIdeas(
   if ("error" in after) return after;
   return { suggestion };
 }
+

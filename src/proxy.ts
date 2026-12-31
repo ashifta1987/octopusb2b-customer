@@ -35,7 +35,7 @@ export async function proxy(request: NextRequest) {
   // and the host-to-website binding are checked again in the public page.
   const merchantHost=domainName(host);
   if(merchantHost && merchantHost!=="zayad.ygasoap.com"){
-    if(!["GET","HEAD"].includes(request.method)||!/^\/(?:p\/(?:[1-9]|1[0-9]|20))?$/.test(pathname))
+    if(!["GET","HEAD"].includes(request.method)||!/^\/(?:p\/(?:[1-9]|1[0-9]|20)|pages\/(?:about|faq|shipping|contact))?$/.test(pathname))
       return new NextResponse(null,{status:404,headers:{"Cache-Control":"no-store"}});
     const dest=request.nextUrl.clone();
     dest.pathname="/shop/domain"+(pathname==="/"?"":pathname);dest.search="";
@@ -43,7 +43,7 @@ export async function proxy(request: NextRequest) {
     safe.delete("cookie");safe.delete("authorization");
     return NextResponse.rewrite(dest,{request:{headers:safe},headers:{"Cache-Control":"private, no-store"}});
   }
-  if(/^\/shop\/[a-z0-9-]{3,60}(?:\/p\/(?:[1-9]|1[0-9]|20))?$/.test(pathname))
+  if(/^\/shop\/[a-z0-9-]{3,60}(?:\/p\/(?:[1-9]|1[0-9]|20)|\/pages\/(?:about|faq|shipping|contact))?$/.test(pathname))
     return ["GET","HEAD"].includes(request.method)?NextResponse.next():new NextResponse(null,{status:405});
   if (pathname.endsWith(".webp") && (pathname.startsWith("/s/") || pathname.startsWith("/api/studio-media/"))) return NextResponse.next();
   // Public merchant sites are read-only and use an anonymous database projection.
@@ -188,4 +188,5 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|shopify-guide\\.mp4$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };
+
 

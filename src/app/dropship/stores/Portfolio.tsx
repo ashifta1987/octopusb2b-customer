@@ -8,7 +8,13 @@ import {previewOf} from "@/lib/store-conversation";
 import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
 import {suggestDesign} from "../store-builder/hosted-actions";
 import {marketProducts,saveProject,changeWebsite,saveAddress,checkAddress,checkHosting} from "./actions";
-import {blank,copyMarket,selection,cents,type Project,type Settings,type Websites,type Addresses} from "./model";
+import {suggestPages} from "../store-builder/content-actions";
+import {freshContent} from "@/lib/studio-content";
+import {Studio} from "@/components/store-builder/Studio";
+import type {Draft} from "@/lib/store-builder";
+import type {Slug} from "@/lib/store-pages";
+import {Profile,Looks,Rules,Management,Review} from "./Panels";
+import {visibleIds,issues,feeBp,type Workspace,type Listing,blank,copyMarket,selection,cents,type Project,type Settings,type Websites,type Addresses} from "./model";
 import css from "./Stores.module.css";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
@@ -20,6 +26,7 @@ const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
 type Props={initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
 export default function Portfolio({initial,start,legacy,published={},initialAddresses={}}:Props){
+ const [archived,showArchived]=useState(false),[filter,findStore]=useState("");
  const [links,setLinks]=useState(initialAddresses);
  const [sites,setSites]=useState(published);
  const [review,confirmSite]=useState<Project>();
@@ -46,19 +53,34 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  useLayoutEffect(()=>{if(previousStep.current!==step){previousStep.current=step;document.getElementById("studio-title")?.focus({preventScroll:true})}},[step]);
  function begin(d:Settings=blank){set(d);record(undefined);identify(crypto.randomUUID());load(undefined);jump(0)}
  function exit(){if(!dirty||window.confirm("Leave without saving these changes?"))jump(-1)}
- async function open(p:Project){
-  record(p);set(p.data);identify(p.id);load(undefined);jump(2);wait(true);
-  try{const c=await marketProducts(p.data.country,p.data.postcode);if(!c)throw Error();load(c)}
+ async function open(p:Project,destination=2){
+  record(p);set(p.data);identify(p.id);load(undefined);jump(destination);wait(true);
+  try{const c=await marketProducts(p.data.country,p.data.postcode,p.id);if(!c)throw Error();load(c)}
   catch{fail("Unable to check products. Check your connection and try again.")}finally{wait(false)}
  }
- async function save(next:number){
+ async function update(p:Project,next:Settings){
+  if(busy)return;
+  wait(true);fail("");notify("");
+  try{
+   const result=await saveProject(p.id,p.revision,next);
+   if(!result.project){fail(result.error);return false}
+   const saved=result.project;
+   list(prev=>prev.map(x=>x.id===p.id?saved:x));
+   if(step>=0){set(saved.data);record(saved);confirmSite(undefined)}
+   notify("Private draft saved.");return true
+  }catch{fail("Save could not be confirmed. Reload to check the draft.");return false}
+  finally{wait(false)}
+ }
+ async function save(next:number,override?:Settings){
+  const payload=override??data;
+  if(issues(payload)){fail(issues(payload));return}
   if(busy)return;
   wait(true);fail("");
   try{
    let p=row;
-   if(!p||dirty){
+   if(!p||dirty||override){
     const id=key||crypto.randomUUID();identify(id);
-    const result=await saveProject(id,row?.revision??0,data);
+    const result=await saveProject(id,row?.revision??0,payload);
     if(!result.project){fail(result.error);return}
     p=result.project;record(p);set(p.data);
     list([p,...all.filter(s=>s.id!==id)]);
@@ -72,31 +94,46 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
   try{
    const result=await suggestDesign(data.name.trim(),data.country,data.brief.trim());
    if(!result.ok){fail(result.message);return}
-   set({...data,preset:result.design.preset,headline:result.headline});
+   set({...data,preset:result.design.preset,headline:result.headline,workspace:{...data.workspace,design:result.design}});
    notify("Review the suggested headline and theme. You can edit both before saving.");
   }catch{fail("AI unavailable. Continue with a manual theme.")}finally{wait(false)}
  }
  const change=(patch:Partial<Settings>)=>{set({...data,...patch});fail("")};
+ const customize=(patch:Workspace)=>change({workspace:{...data.workspace,...patch}});
+ const matches=all.filter(p=>!!p.data.workspace?.archived===archived&&(p.data.name+" "+label(p.data.country)).toLowerCase().includes(filter.trim().toLowerCase()));
  const pc=validPostcode(data.country,data.postcode);
  const brandOK=!!data.name.trim()&&data.target>=15&&data.target<=70&&Number.isInteger(data.target);
  return <main className={css.stores}>
  <header><div><small>AI STORE BUILDER {step>=0&&<> · STEP {step+1} OF 5</>}</small><h1 id="studio-title" tabIndex={-1}>{step<0?"My stores":step===0?"Which country will you sell in?":data.name||"Create your store"}</h1></div>
  <div><span>Checkout off</span>{step>=0&&<button disabled={busy} onClick={exit}>My stores ({all.length+(legacy?1:0)})</button>}</div></header>
  {step<0?<><div aria-live="polite">{note}{error&&<p role="alert">{error}</p>}{!sites&&<p>Visibility unavailable. Reload to check live websites.</p>}</div><fieldset disabled={busy}><div className={css.bar}><a href="/dropship/pushed?tab=import">My Products</a><button className={css.primary} onClick={()=>begin()}>＋ Create website</button></div>
- <div className={css.grid}>{all.map(p=><section className={css.card} key={p.id}><small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} {p.data.ids.length===1?"product":"products"} in draft</p>
+ {all.length>0&&<div className={css.toolbar}><input type="search" value={filter} placeholder="Find a store or market" aria-label="Find a store or market" onChange={e=>findStore(e.target.value)}/><button aria-pressed={archived} onClick={()=>showArchived(!archived)}>{archived?"Active stores":"Archived ("+all.filter(p=>p.data.workspace?.archived).length+")"}</button></div>}
+ {all.length>0&&!matches.length&&<p>No matching stores.</p>}
+ <div className={css.grid}>{matches.map(p=><section className={css.card} key={p.id}>
+ <div className={css.mast} style={{background:p.data.workspace?.design?.paper,color:p.data.workspace?.design?.accent}}>
+ {sites?.[p.id]?.items?.[0]?.image?<img src={sites[p.id].items![0].image} alt=""/>:<b>{p.data.name.slice(0,2).toUpperCase()}</b>}
+ <div><strong>{p.data.name}</strong><small>{p.data.headline||themes.find(t=>t.id===p.data.preset)?.name||"Storefront"}</small></div></div>
+ <small>{label(p.data.country)} · USD</small><h2>{p.data.name}</h2><p>{p.data.ids.length} {p.data.ids.length===1?"product":"products"} in draft</p>
+ <small>Saved {p.updated?.slice(0,10)} · Version {p.revision} · {visibleIds(p.data).filter(id=>p.data.prices[id]).length}/{visibleIds(p.data).length} visible items priced</small>
+ {archived?<button onClick={()=>update(p,{...p.data,workspace:{...p.data.workspace,archived:false}})}>Restore store</button>:<>
  <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{sites?.[p.id]?"Edit store":"Continue setup"}</button><button onClick={()=>begin(copyMarket(p.data))}>Duplicate</button></div>
+ <div className={css.row}><button onClick={()=>{record(p);set(p.data);identify(p.id);load(undefined);jump(1)}}>Business & design</button>
+ {visibleIds(p.data).length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,4)}>Studio & preview</button>}</div>
  {sites?.[p.id]?<div className={css.live}>
  <strong className={css.badge}>{sites[p.id].revision===p.revision?"Published":"Published · Unpublished edits"}</strong>
+ {sites[p.id].items&&<small>{countLabel(sites[p.id].items!.length,"product")} at publication · {sites[p.id].publishedAt?.slice(0,10)}</small>}
  <a href={links?.[p.id]?.name?"/shop/"+links[p.id].name:"/s/"+sites[p.id].handle} target="_blank" rel="noopener noreferrer">Open website ↗</a>
  <button onClick={()=>void navigator.clipboard.writeText(location.origin+(links?.[p.id]?.name?"/shop/"+links[p.id].name:"/s/"+sites[p.id].handle)).then(()=>notify("Website link copied."),()=>fail("Open the website and copy the address."))}>Copy URL</button>
  {links?<WebsiteAddress p={p} saved={links[p.id]} update={setLinks}/>:<p>Reload to manage addresses.</p>}
  <details className={css.offline}><summary>Manage visibility</summary>{review?.id===p.id?<div><p>Take this website offline? The draft and URL will be kept.</p><button onClick={()=>void visibility(p,"unpublish")}>Confirm unpublish</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></div>:<button onClick={()=>confirmSite(p)}>Unpublish</button>}</details>
  </div>:sites&&<p>Private draft · Not published</p>}
  
+ <Management key={p.revision} project={p} restore={next=>void update(p,next)}/>
+ {sites&&!sites[p.id]&&<button onClick={()=>{if(window.confirm("Archive this private draft? You can restore it later."))void update(p,{...p.data,workspace:{...p.data.workspace,archived:true}})}}>Archive draft</button>}</>}
  </section>)}
- {legacy&&<section><small>Original workspace · {label(legacy.country)}</small><h2>{legacy.name||"Original store"}</h2><p>{countLabel(legacy.ids.length,"product")} · Original prices preserved</p><a href="/dropship/store-builder?workspace=original">Open original store →</a> <button onClick={()=>begin(copyMarket(legacy))}>Copy selection</button></section>}
+ {legacy&&!archived&&!filter&&<section><small>Original workspace · {label(legacy.country)}</small><h2>{legacy.name||"Original store"}</h2><p>{countLabel(legacy.ids.length,"product")} · Original prices preserved</p><a href="/dropship/store-builder?workspace=original">Open original store →</a> <button onClick={()=>begin(copyMarket(legacy))}>Copy into Studio</button></section>}
  {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></fieldset></>:<>
- <ol aria-label="Store setup">{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}><span>{step>i?"✓":i+1}</span> {s}</li>)}</ol>
+ <ol aria-label="Store setup">{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}>{i<step&&i>0?<button disabled={busy||invalid} onClick={()=>jump(i)}><span>✓</span> {s}</button>:<><span>{step>i?"✓":i+1}</span> {s}</>}</li>)}</ol>
  {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small role="status">{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}
  <fieldset disabled={busy}>
  {step===0&&<section><h2>Delivery destination</h2>
@@ -107,32 +144,33 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  {!pc&&<p role="alert">Enter a valid postcode for your delivery quote.</p>}</>}
  <p>Prices are in USD and include delivery. Duties may apply.</p>
  {data.ids.length>0&&<p>Copying {countLabel(data.ids.length,"product")}. New delivery prices will be calculated from scratch.</p>}
- <button className={css.primary} disabled={!data.country||!pc} onClick={()=>jump(1)}>Continue to website design →</button></section>}
+ <button className={css.primary+" "+css.next} disabled={!data.country||!pc} onClick={()=>jump(1)}>Continue to website design →</button></section>}
  {step===0 && (all.length>0 || legacy) && !dirty && <section>
   <h2>Continue an existing website</h2>
-  {all.slice(0,3).map(p=><button className={css.resume} key={p.id} onClick={()=>open(p)}>
+  {all.filter(p=>!p.data.workspace?.archived).slice(0,3).map(p=><button className={css.resume} key={p.id} onClick={()=>open(p)}>
     <strong>{p.data.name}</strong> <span>{label(p.data.country)} · {countLabel(p.data.ids.length,"product")} →</span>
   </button>)}
   {legacy && <a className={css.resume} href="/dropship/store-builder?workspace=original">{legacy.name||"Original store"} · {label(legacy.country)} →</a>}
   {all.length>3 && <button onClick={exit}>View all websites</button>}
  </section>}
  {step===1&&<section><h2>Name your website</h2><label>Store name<input maxLength={60} value={data.name} onChange={e=>change({name:e.target.value})}/></label>
- <div className={css.assist}><h3>Design with AI</h3><p>Optional. Describe your customers and the look you want, or choose your own theme below.</p>
+ <Profile data={data} change={customize}/><div className={css.assist}><h3>Design with AI</h3><p>Optional. Describe your customers and the look you want, or choose your own theme below.</p>
  <label>Describe your audience and style for AI<textarea maxLength={240} placeholder="Minimal home essentials for busy families" value={data.brief} onChange={e=>change({brief:e.target.value})}/></label>
  <button disabled={!data.name.trim()||data.brief.trim().length<3} onClick={brandIdea}>Suggest theme and headline</button>
  {note&&<p role="status">{note}</p>}</div>
  <label>Homepage headline<input maxLength={80} value={data.headline} placeholder="Optional" onChange={e=>change({headline:e.target.value})}/></label>
- <label>Store theme<select value={data.preset} onChange={e=>change({preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+ <Looks data={data} choose={preset=>change({preset,workspace:{...data.workspace,design:defaults(themes.find(t=>t.id===preset)!)}})}/>
  <label>Target margin after fees (%)<input type="number" min={15} max={70} value={data.target||""} onChange={e=>change({target:Number(e.target.value)})}/></label>
  <p>Suggested prices include a 3% payment fee. Set a whole number from 15% to 70%.</p>{data.name.trim()&&!brandOK&&<p role="alert">Enter a whole percentage from 15 to 70 to continue.</p>}
  {row&&<p>To change country, copy this store from My stores. Current prices stay intact.</p>}
 
- <div className={css.bar}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK} onClick={()=>save(2)}>Save and choose products →</button></div></section>}
+ {issues(data)&&<p role="alert">{issues(data)}</p>}
+ <div className={css.dock}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK||!!issues(data)} onClick={()=>save(2)}>Save and choose products →</button></div></section>}
  {step>=2&&!cat&&row&&<section role="status">{busy?"Loading products…":<button onClick={()=>open(row)}>Retry loading products</button>}</section>}
- {step>=2&&cat&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench {...{cat,data,step,set,jump,save,flag}} visibilityKnown={!!sites} publish={row&&sites&&!dirty?()=>confirmSite(row):undefined} live={!!(row&&sites?.[row.id])}/></LiveRatesProvider>}
+ {step>=2&&cat&&row&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench project={row} saveStudio={next=>update(row,next).then(Boolean)} site={sites?.[row.id]} {...{cat,data,step,set,jump,save,flag}} visibilityKnown={!!sites} publish={row&&sites&&!dirty?()=>confirmSite(row):undefined} live={!!(row&&sites?.[row.id])}/></LiveRatesProvider>}
  {step===4&&review&&row&&!dirty&&<section aria-label="Publication review">
- <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, {countLabel(row.data.ids.length,"selected product")} and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
- <button className={css.primary} onClick={()=>void visibility(row,"publish")}>{busy?"Checking…":"Confirm publication"}</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></section>}
+ <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, {countLabel(visibleIds(row.data).length,"visible product")} and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
+ <Review data={row.data} site={sites?.[row.id]} titles={Object.fromEntries((cat?.products??[]).map(p=>[p.id,p.title]))}/><button className={css.primary} onClick={()=>void visibility(row,"publish")}>{busy?"Checking…":"Confirm publication"}</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></section>}
  </fieldset>
  {error&&<p role="alert">{error}</p>}
  {step>0&&step<4&&<footer><button disabled={busy} onClick={exit}>{dirty?"Discard changes":"Exit"}</button><button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button></footer>}
@@ -140,53 +178,94 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  </main>
 }
 
-function Workbench({cat,data,step,set,jump,save,flag,publish,visibilityKnown,live:published}:{visibilityKnown:boolean;publish? :()=>void;live:boolean;flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number)=>Promise<void>}){
+function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,publish,visibilityKnown,live:published}:{project:Project;site?:Websites[string];saveStudio:(next:Settings)=>Promise<boolean>;visibilityKnown:boolean;publish? :()=>void;live:boolean;flag:(n:boolean)=>void;cat:Catalogue;data:Settings;step:number;set:React.Dispatch<React.SetStateAction<Settings>>;jump:(n:number)=>void;save:(n:number,override?:Settings)=>Promise<void>}){
  const {phase,results}=useContext(RatesContext);
  const [query,search]=useState(""),[ai,thinking]=useState(false),[message,tell]=useState("");
  const [selectedOnly,filterSelected]=useState(false),[compact,setCompact]=useState(false);
  const live=useRef(true);
  useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
+ const [category,chooseCategory]=useState(""),[page,showPage]=useState<Slug>();
  const [detail,view]=useState(0);
  const [typed,type]=useState<Record<string,string>>({});
  useEffect(()=>{flag(Object.values(typed).some(raw=>!cents(raw)))},[typed,flag]);
  const shipping=new Map<string,Shipping>();
  for(const [id,r] of results)if(r.cheapest&&phase==="ready")shipping.set(id,{cents:r.cheapest.priceMinor,daysMin:r.cheapest.daysMin,daysMax:r.cheapest.daysMax});
  const {ids,prices}=data;
- const draft={...EMPTY_DRAFT,productIds:ids,country:data.country,name:data.name,headline:data.headline||data.name,prices,design:defaults(themes.find(t=>t.id===data.preset)??themes[0])};
- const picked=ids.map(id=>cat.products.find(p=>p.id===id)).filter(p=>p!=null);
+ const w=data.workspace??{},profile=w.profile??{};
+ const customize=(patch:Workspace)=>set(prev=>({...prev,workspace:{...prev.workspace,...patch}}));
+ const item=(id:string,patch:Listing)=>customize({items:{...w.items,[id]:{...w.items?.[id],...patch}}});
+ const shown=visibleIds(data);
+ const draft:Draft={...EMPTY_DRAFT,projectRef:{id:project.id,revision:project.revision},feeBp:feeBp(data),productIds:shown,country:data.country,name:data.name,headline:data.headline||data.name,prices,design:w.design??defaults(themes.find(t=>t.id===data.preset)??themes[0]),studio:w.studio,email:profile.email??"",returns:profile.returns??""};
+ const picked=ids.map(id=>cat.products.find(p=>p.id===id)).filter(p=>p!=null).map(p=>{
+  const opt=w.items?.[p.id];
+  return {...p,title:opt?.title?.trim()||p.title,image:opt?.cover&&p.gallery?.includes(opt.cover)?opt.cover:p.image}
+ });
+ const active=picked.filter(p=>shown.includes(p.id));
  const missing=ids.filter(id=>!cat.products.some(p=>p.id===id));
- const rows=picked.map(p=>({p,...priceProduct(p,draft,shipping)}));
+ const rows=picked.map(p=>{
+  const quote=priceProduct(p,draft,shipping);
+  const reserve=Math.round((w.ad??0)*100)+Math.ceil((quote.price??0)*(w.tax??0)/100);
+  const profit=quote.profit==null?null:quote.profit-reserve;
+  const marginBp=profit!=null&&quote.price?Math.floor(profit*10000/quote.price):quote.marginBp;
+  const floor=priceProduct(p,{prices,feeBp:Math.max(300,draft.feeBp)},shipping);
+  const low=quote.price&&((marginBp??10000)<(w.minimum??15)*100||floor.state!=="ok"||(floor.profit!=null&&floor.profit-reserve<quote.price*(w.minimum??15)/100));
+  return {p,...quote,profit,marginBp,state:low?"low":quote.state};
+ });
  const complete=ids.length>0&&!missing.length&&rows.every(r=>r.cost!=null);
- const ready=complete&&rows.every(r=>r.state==="ok");
+ const ready=complete&&shown.length>0&&!issues(data)&&rows.every(r=>r.state==="ok");
  function remove(id:string){set(selection(data,ids.filter(x=>x!==id)));type({})}
  function fill(replace:boolean){
   const next={...prices};
   for(const r of rows){
    if(!replace&&next[r.p.id])continue;
-   const value=r.cost==null?null:priceForMargin(r.cost,300,data.target*100);
-   if(value)next[r.p.id]=Math.ceil((value+1)/100)*100-1;
+   const value=r.cost==null?null:priceForMargin(r.cost+Math.round((w.ad??0)*100)+(w.tax?1:0),Math.max(300,draft.feeBp)+Math.ceil((w.tax??0)*100),Math.max(w.minimum??15,w.items?.[r.p.id]?.target||data.target)*100);
+   if(value)next[r.p.id]=w.round==="exact"?value:w.round==="00"?Math.ceil(value/100)*100:Math.ceil((value+1)/100)*100-1;
   }
   type({});set({...data,prices:next})
  }
- const preview=()=>{try{return ready?previewOf(draft,picked):undefined}catch{return undefined}};
- const store=step===4?preview():undefined;
+ const preview=()=>{try{return ready?previewOf(draft,active):undefined}catch{return undefined}};
+ const rawStore=step===4?preview():undefined;
+ const store=rawStore?{...rawStore,profile,returns:draft.returns,products:rawStore.products?.map((p,i)=>({...p,gallery:active[i]?.gallery,options:active[i]?.options?.filter(opt=>!w.items?.[active[i].id]?.excluded?.includes(opt)),compareAt:w.items?.[active[i]?.id]?.compareAt}))}:undefined;
+ const changed=ids.filter(id=>w.quoted?.[id]!=null&&shipping.get(id)?.cents!==w.quoted[id]);
+ const priced={...data,workspace:{...w,quoted:Object.fromEntries(ids.map(id=>[id,shipping.get(id)?.cents??0]))}};
+ const reorder=(id:string,to:number)=>{const order=ids.filter(x=>x!==id);order.splice(to,0,id);set({...data,ids:order})};
+ const theme=(preset:string)=>set({...data,preset,workspace:{...w,design:defaults(themes.find(t=>t.id===preset)!)}});
+ async function buildWebsite(){
+  thinking(true);tell("");
+  try{
+   const categories=[...new Set(active.map(p=>p.category).filter(Boolean))].slice(0,8);
+   const prompt=[data.brief,profile.category,profile.audience,"Design a storefront for "+(categories.join(", ")||data.name)].filter(Boolean).join(" · ").slice(0,240);
+   const result=await suggestDesign(data.name,data.country,prompt);
+   if(!result.ok){tell(result.message);return}
+   const studio=w.studio??freshContent();
+   const pages=studio.pages?.length?undefined:await suggestPages("Simple");
+   if(!live.current)return;
+   const generated=pages&&"pages" in pages?pages.pages.map(p=>({...p,enabled:p.slug==="about"&&!!p.body.trim()})):studio.pages;
+   const groups=studio.groups.length?studio.groups:categories.map(title=>({title:title.slice(0,48),ids:active.filter(p=>p.category===title).map(p=>p.id)}));
+   set({...data,headline:result.headline,preset:result.design.preset,workspace:{...w,design:result.design,studio:{...studio,groups,pages:generated,seoTitle:studio.seoTitle||data.name,summary:studio.summary||result.headline}}});
+   view(0);showPage(undefined);
+   tell("Review the design, collections and SEO before saving. "+(pages&&"error" in pages?"Page suggestions unavailable. Add pages in Studio.":"Check pages in Studio before publishing."));
+  }catch{tell("Could not complete generation. Your draft is unchanged.")}finally{thinking(false)}
+ }
  async function style(){
   thinking(true);tell("");
-  try{const suggestion=await suggestDesign(data.name,data.country,data.brief);
+  try{const suggestion=await suggestDesign(data.name,data.country,[data.brief,profile.audience,active.map(p=>p.category).join(", ")].filter(Boolean).join(" · ").slice(0,240));
    if(!live.current)return;
    if(!suggestion.ok){tell(suggestion.message);return}
-   set(previous=>({...previous,headline:suggestion.headline,preset:suggestion.design.preset}));
+   set(previous=>({...previous,headline:suggestion.headline,preset:suggestion.design.preset,workspace:{...previous.workspace,design:suggestion.design}}));
    tell("AI suggestion applied to this preview. Save to keep it.");
   }catch{tell("AI unavailable. Choose a theme manually.")}finally{thinking(false)}
  }
- const visible=cat.products.filter(p=>(!selectedOnly||ids.includes(p.id))&&(p.title+" "+p.category).toLowerCase().includes(query.trim().toLowerCase()));
+ const visible=cat.products.filter(p=>(!category||p.category===category)&&(!selectedOnly||ids.includes(p.id))&&(p.title+" "+p.category).toLowerCase().includes(query.trim().toLowerCase()));
  return <>
  {phase!=="ready"&&<p role="status">{phase==="loading"?"Checking delivery…":phase==="verification"?"Verify your business to check delivery.":phase==="limited"?"Rate limit reached. Save, then retry later.":"Delivery unavailable. Check your products and destination."}</p>}
  {step===2&&<>
  <div className={css.bar}><h2>My Products · {ids.length} selected</h2><a href="/dropship/pushed?tab=import" target="_blank" rel="noreferrer">Manage products ↗</a></div>
  <p>Choose up to 20 products. Removing one here keeps it in My Products. Save and reopen to see new imports.</p>
- <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/>
- <div className={css.row}><button aria-pressed={!selectedOnly} onClick={()=>filterSelected(false)}>All ({cat.products.length})</button><button aria-pressed={selectedOnly} onClick={()=>filterSelected(true)}>Selected ({picked.length})</button>{query&&<button onClick={()=>search("")}>Clear search</button>}</div>
+ <div className={css.filters}><label>Category<select value={category} onChange={e=>chooseCategory(e.target.value)}><option value="">All categories</option>{[...new Set(cat.products.map(p=>p.category).filter(Boolean))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
+ <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/></div>
+ <div className={css.row}><button disabled={ids.length>=20||!visible.some(p=>!ids.includes(p.id)&&shipping.has(p.id))} onClick={()=>set(selection(data,[...new Set([...ids,...visible.filter(p=>shipping.has(p.id)).map(p=>p.id)])].slice(0,20)))}>Add matching</button>
+ <button aria-pressed={!selectedOnly} onClick={()=>filterSelected(false)}>All ({cat.products.length})</button><button aria-pressed={selectedOnly} onClick={()=>{chooseCategory("");search("");filterSelected(true)}}>Selected ({picked.length})</button>{query&&<button onClick={()=>search("")}>Clear search</button>}</div>
  {ids.length>=20&&<p role="status">20 product limit reached. Remove a selection to add another.</p>}
  {phase==="ready"&&rows.some(r=>r.cost==null)&&<p role="alert">Some selections have no delivery quote. Remove them or retry later.</p>}
  {missing.map((id,i)=><p role="alert" key={id}>Unavailable selection {i+1} <button onClick={()=>remove(id)}>Remove unavailable item</button></p>)}
@@ -194,11 +273,27 @@ function Workbench({cat,data,step,set,jump,save,flag,publish,visibilityKnown,liv
  <div className={css.grid}>{visible.map(p=>{
  const on=ids.includes(p.id),cost=priceProduct(p,draft,shipping).cost;
  return <button key={p.id} className={css.product} aria-pressed={on} disabled={!on&&(ids.length>=20||cost==null)} onClick={()=>on?remove(p.id):set({...data,ids:[...ids,p.id]})}>
- {p.image&&<img src={p.image} alt=""/>}<span><strong>{p.title}</strong><small>{cost==null?phase==="ready"?"No delivery quote":"Waiting for delivery quote":usd(cost)+" delivered cost"}</small><b>{on?"✓ Selected":cost==null?"Unavailable":ids.length>=20?"Limit reached":"＋ Add"}</b></span></button>})}</div>
+ {p.image&&<img src={p.image} alt=""/>}<span><strong>{p.title}</strong><small>{cost==null?phase==="ready"?"No delivery quote":"Waiting for delivery quote":usd(cost)+" delivered cost"}</small><small>{p.units!=null?p.units+" in stock":"Stock checked"}{shipping.get(p.id)?.daysMin!=null&&" · "+shipping.get(p.id)?.daysMin+"–"+(shipping.get(p.id)?.daysMax??shipping.get(p.id)?.daysMin)+" days"}</small><b>{on?"✓ Selected":cost==null?"Unavailable":ids.length>=20?"Limit reached":"＋ Add"}</b></span></button>})}</div>
+ {picked.length>0&&<details className={css.rules}><summary>Product names, photos, order & visibility ({picked.length})</summary>
+ <p>Changes apply only to this website. Edit descriptions, collections and SEO in Studio after pricing.</p>
+ {picked.map(p=>{const id=p.id,k=ids.indexOf(id),opt=w.items?.[id]??{};return <section key={id}>
+ <h3>{k+1}. {p.title}</h3><label>Storefront title<input maxLength={160} value={opt.title??""} placeholder={cat.products.find(x=>x.id===id)?.title} onChange={e=>item(id,{title:e.target.value})}/></label>
+ {(p.gallery?.length??0)>1&&<div className={css.row}><strong>Cover photo</strong>{p.gallery?.map((url,i)=><button key={url} aria-pressed={url===p.image} onClick={()=>item(id,{cover:url})}><img width={52} height={52} alt={"Photo "+(i+1)} src={url}/></button>)}</div>}
+ {!!p.options?.length&&<div><strong>Show colour and size labels</strong><p>Same-price catalogue options only. Hiding a label does not modify inventory.</p><div className={css.row}>{p.options.map(option=>{
+  const excluded=opt.excluded??[];
+  return <button key={option} aria-pressed={!excluded.includes(option)} onClick={()=>item(id,{excluded:excluded.includes(option)?excluded.filter(x=>x!==option):[...excluded,option]})}>{option}</button>
+ })}</div></div>}
+ <div className={css.row}><button disabled={!k} onClick={()=>reorder(id,k-1)}>Move up</button><button disabled={k===ids.length-1} onClick={()=>reorder(id,k+1)}>Move down</button>
+ <button onClick={()=>item(id,{hidden:!opt.hidden})}>{opt.hidden?"Show on website":"Hide from website"}</button></div></section>})}</details>}
  {cat.held.length>0&&<details><summary>Needs attention ({cat.held.length})</summary>{cat.held.map((l,i)=><p key={i}>{l}</p>)}</details>}
+ {issues(data)&&<p role="alert">{issues(data)}</p>}
  <div className={css.dock}><button onClick={()=>jump(1)}>Back to design</button><button className={css.primary} disabled={!complete} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
  {step===3&&<>
- <h2>Prices with delivery</h2><p>USD · {data.target}% target margin · 3% fee · 15% minimum. Duties and taxes may apply separately.</p>
+ <h2>Prices with delivery</h2><p>USD · {data.target}% target margin · {w.fee??3}% fee · {w.minimum??15}% minimum. Duties and taxes may apply separately.</p>
+ <Rules data={data} change={customize}/>
+ {changed.length>0&&<p role="alert">Delivery changed for {changed.length} items. Review and save the new costs before publishing.</p>}
+ {issues(data)&&<p role="alert">{issues(data)}</p>}
+ {!shown.length&&<p role="alert">Show at least one item from Products to preview.</p>}
  <p className={css.assist} role="status">{rows.filter(r=>r.state==="ok").length} of {countLabel(ids.length,"price")} ready. {ready?"Review your storefront next.":"Check the highlighted prices before previewing."}</p>
  <div className={css.row}><button onClick={()=>fill(false)} disabled={!complete||rows.every(r=>r.price)}>Suggest missing prices</button>
  <button disabled={!complete} onClick={()=>{if(window.confirm("Replace every selling price in this draft with your target margin suggestions?"))fill(true)}}>Reprice all to target</button></div>
@@ -207,17 +302,35 @@ function Workbench({cat,data,step,set,jump,save,flag,publish,visibilityKnown,liv
  <div className={css.bar}><label>Selling price (USD)<input aria-label={"Selling price (USD) for "+r.p.title} aria-invalid={r.state!=="ok"} inputMode="decimal" value={typed[id]??(prices[id]?(prices[id]/100).toFixed(2):"")} onChange={e=>{
  const raw=e.target.value;type({...typed,[id]:raw});const next={...prices};const n=cents(raw);if(n)next[id]=n;else delete next[id];set({...data,prices:next})
  }}/></label><strong>{r.marginBp!=null&&r.profit!=null?usd(r.profit)+" profit · "+(r.marginBp/100).toFixed(2)+"% margin":"Enter a price"}</strong></div>
- {r.state!=="ok"&&<p role="alert">{r.cost==null?"No delivery quote":!r.price?"Enter a positive price with up to two decimals.":"Raise the price to meet the 15% minimum."}</p>}</section>})}
- <div className={css.dock}><button onClick={()=>{if(Object.values(typed).some(raw=>raw.trim()&&!cents(raw))&&!window.confirm("Clear invalid price entries and go back?"))return;type({});jump(2)}}>Products</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);void save(4)}}>Save & preview →</button></div></>}
- {step===4&&<><section><h2>Private preview</h2><p>{label(data.country)} · {ids.length} selected · USD including delivery. Checkout is off.</p><details><summary>Edit design with AI or manually</summary>
+ <details><summary>Item margin & original price</summary>
+ <label>Target margin (%)<input type="number" min={15} max={70} placeholder={String(data.target)} value={w.items?.[id]?.target||""} onChange={e=>item(id,{target:Number(e.target.value)})}/></label>
+ <label>Original price (USD, optional)<input type="number" min="0" step="0.01" defaultValue={(w.items?.[id]?.compareAt??0)/100||""} onChange={e=>item(id,{compareAt:Math.round(Number(e.target.value)*100)})}/></label>
+ <small>Use a genuine previous price. Set the current selling price above. Reprice all applies margin targets.</small></details>
+ {r.state!=="ok"&&<p role="alert">{r.cost==null?"No delivery quote":!r.price?"Enter a positive price with up to two decimals.":"Raise the price to cover the fee, cost allowances and minimum margin."}</p>}</section>})}
+ <div className={css.dock}><button onClick={()=>{if(Object.values(typed).some(raw=>raw.trim()&&!cents(raw))&&!window.confirm("Clear invalid price entries and go back?"))return;type({});jump(2)}}>Products</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);showPage(undefined);void save(4,changed.length||data!==project.data?priced:undefined)}}>Save & preview →</button></div></>}
+ {step===4&&phase==="loading"&&<p role="status">Preparing Studio…</p>}
+ {step===4&&phase!=="loading"&&<>
+ <div className={css.engine}><Studio project draft={draft} products={active} canEdit={!ai&&!issues(data)} previewReady={ready} apply={async patch=>{
+  const design=patch.design??draft.design;
+  const next={...data,name:patch.name??data.name,headline:patch.headline??data.headline,preset:design?.preset??data.preset,workspace:{...w,studio:patch.studio,design}};
+  const ok=await saveStudio(next);if(ok){showPage(undefined);view(0)}return ok
+ }}/></div>
+ <section><h2>Private preview</h2><p>{label(data.country)} · {shown.length} visible · USD including delivery. Checkout is off.</p><div className={css.assist}><h3>Build from your products</h3><p>AI uses your brief, audience and product categories. This replaces the theme and headline and fills missing collections, pages and SEO. Review before saving.</p>
+ <button disabled={ai||!ready} onClick={buildWebsite}>{ai?"Designing…":"Generate website with AI"}</button>
+ {message&&<p role="status">{message}</p>}</div>
+ <Profile data={data} change={customize}/>
+ <details><summary>Quick style & headline</summary>
  <label>Style brief<textarea value={data.brief} maxLength={240} disabled={ai} onChange={e=>set({...data,brief:e.target.value})}/></label>
  <button disabled={ai||data.brief.trim().length<3} onClick={style}>{ai?"Designing…":"Suggest theme and headline with AI"}</button>
  <p role="status">{message||"Enter a style brief or choose a theme below."}</p>
- <label>Theme<select disabled={ai} value={data.preset} onChange={e=>set({...data,preset:e.target.value})}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+ <label>Theme<select disabled={ai} value={data.preset} onChange={e=>theme(e.target.value)}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
  <label>Headline<input disabled={ai} maxLength={80} value={data.headline} placeholder={data.name} onChange={e=>set({...data,headline:e.target.value})}/></label></details></section>
- <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{!visibilityKnown?<p role="alert">Publishing unavailable. Save your draft and reload.</p>:publish?<button disabled={ai||!store||!ready} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Review changes":"Review & publish"}</button>:<button className={css.primary} disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
+ {changed.length>0&&<p role="alert">Delivery changed. Go back to pricing to review and save the new costs.</p>}
+ {issues(data)&&<p role="alert">{issues(data)}</p>}
+ <details className={css.rules}><summary>Launch checklist & changes</summary><Review data={data} site={site} titles={Object.fromEntries(active.map(p=>[p.id,p.title]))}/></details>
+ <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button><button disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{!visibilityKnown?<p role="alert">Publishing unavailable. Save your draft and reload.</p>:publish?<button disabled={ai||!store||!ready||!!changed.length} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Review changes":"Review & publish"}</button>:<button className={css.primary} disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
  {store&&<div className={css.sizes}><button aria-pressed={!compact} onClick={()=>setCompact(false)}>Full width</button><button aria-pressed={compact} onClick={()=>setCompact(true)}>Phone width</button></div>}
- {store?<div className={css.preview} data-compact={compact}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} privateContacts detail={detail} onView={view}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
+ {store?<div className={css.preview+" "+css.engine} data-compact={compact}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} detail={detail} page={page} onPage={slug=>{view(0);showPage(slug)}} onView={n=>{showPage(undefined);view(n)}}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
  </>
 }
 function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];update:(value:Addresses)=>void}){
@@ -284,4 +397,5 @@ function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];upd
  </fieldset>
  <p role="status">{msg}</p></details></div>
 }
+
 

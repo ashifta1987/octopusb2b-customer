@@ -37,6 +37,7 @@ const THEMES = ["rose", "sea", "lime", "clay"] as const;
 export type Theme = typeof THEMES[number];
 
 export type Draft = {
+  projectRef?:{id:string;revision:number};
   design?:Design;
   studio?:StudioContent;
   productIds: string[];
@@ -207,3 +208,4 @@ export function readDraft(raw: unknown): Draft {
 /** Refusals written for the merchant arrive as "CODE: sentence". Anything else stays private. */
 const SAID = /^(?:STORE_CHANGED|NO_PRODUCTS|INVALID_NAME|INVALID_EMAIL|TEXT_CHECK|NO_FEES|NOT_DROPSHIP|PRODUCT_TEXT|PRICE_TOO_LOW|DROPSHIP_PAUSED|ROLE_FORBIDDEN|FEATURE_OFF): (.+)$/;
 export const storeError = (message: string, fallback: string) => SAID.exec(message)?.[1] ?? fallback;
+
