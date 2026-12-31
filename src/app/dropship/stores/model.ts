@@ -10,3 +10,5 @@ export function cents(value:string){
  if(!/^\d{1,7}(\.\d{1,2})?$/.test(v))return 0;
  return Math.round(Number(v)*100);
 }
+
+export type Websites=Record<string,{handle:string;revision:number}>;

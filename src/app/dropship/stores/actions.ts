@@ -6,7 +6,9 @@ import {destinations,validPostcode} from "@/lib/shipping-parcel";
 import {themes} from "@/lib/store-design";
 import type {StoreProduct} from "@/lib/store-builder";
 import type {LiveItem} from "@/components/catalogue/LiveRates";
-import type {Project,Settings} from "./model";
+import {quoteBatch} from "@/lib/quote-batch";
+import {priceProduct,type Shipping} from "@/lib/store-builder";
+import type {Project,Settings,Websites} from "./model";
 
 async function access(){
  if(!(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production"))throw Error("Hosted websites only");
@@ -42,4 +44,42 @@ export async function marketProducts(country:string,postcode:string){
   items.push(builderParcel(r,country,postcode));
  }
  return {products,items,held};
+}
+
+export async function websites(){
+ const {db}=await access();
+ const {data,error}=await db.rpc("ds_website_manage",{p_action:"list"});
+ return error?null:data as Websites;
+}
+
+export async function changeWebsite(action:"publish"|"unpublish",id:string,revision:number,expected:number|null):Promise<{sites:Websites}|{error:string}>{
+ if(action!=="publish"&&action!=="unpublish")return {error:"Unknown action."};
+ const {db}=await access();
+ if(action==="publish"){
+  const p=(await listProjects())?.find(x=>x.id===id&&x.revision===revision);
+  if(!p)return {error:"Reload to review the latest draft."};
+  const d=p.data;
+  const cat=await marketProducts(d.country,d.postcode);
+  const items=cat?.items.filter(i=>d.ids.includes(i.id)&&i.parcel);
+  if(!cat||!items?.length||items.length!==d.ids.length)return {error:"Review product availability before publishing."};
+  const res=await quoteBatch(JSON.stringify({items}));
+  if(!res.ok)return {error:"Delivery verification failed. Please try again."};
+  const {results}=await res.json();
+  const shipping=new Map<string,Shipping>();
+  for(const r of results){
+   if(r.status===200&&Number.isSafeInteger(r.cheapest?.priceMinor)&&r.cheapest.priceMinor>=0)
+    shipping.set(r.id,{cents:r.cheapest.priceMinor,daysMin:r.cheapest.daysMin,daysMax:r.cheapest.daysMax});
+  }
+  for(const key of d.ids){
+   const product=cat.products.find(x=>x.id===key);
+   if(!product||priceProduct(product,{prices:d.prices,feeBp:300},shipping).state!=="ok")
+    return {error:"Check delivery and the 15% minimum margin on every product."};
+  }
+ }
+ const r=await db.rpc("ds_website_manage",{p_action:action,p_project:id,p_revision:revision,p_expected:expected});
+ if(r.error||!r.data){
+  const msg=r.error?.message||"";
+  return {error:msg.includes("STORE_CHANGED")?"This website changed. Reload before continuing.":msg.includes("CHECK_BRAND")?"Review your website name and headline.":"Could not change visibility. Check access, products and prices."};
+ }
+ return {sites:r.data as Websites};
 }

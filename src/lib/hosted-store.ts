@@ -11,7 +11,7 @@ const image=(v:unknown):string|null=>{
   if(typeof v!=="string"||v.length>1500)return null;
   try { const u=new URL(v);return u.protocol==="https:" && ["qrawnqpxvtjmgncxmffu.supabase.co","ydbxqrizjxpduqbgnwxg.supabase.co"].includes(u.hostname) && /^\/storage\/v1\/object\/public\/dropship-media\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|avif)$/.test(u.pathname) && !u.username && !u.password && !u.search && !u.hash ?u.href:null; } catch {return null;}
 };
-export function readHostedStore(value:unknown):HostedStore|null{
+export function readHostedStore(value:unknown,catalogueOnly=false):HostedStore|null{
   if(!value||typeof value!=="object")return null;
   const v=value as Record<string,unknown>;
   if(!str(v.name,60)||!["sea","rose","lime","clay"].includes(String(v.theme))||!/^[A-Z]{2}$/.test(String(v.country))||!Array.isArray(v.products)||v.products.length<1||v.products.length>20||v.checkoutEnabled!==false)return null;
@@ -21,7 +21,7 @@ export function readHostedStore(value:unknown):HostedStore|null{
     const seo=readProductSeo(row.seo);
     products.push({...(seo?{seo}:{}),collections:Array.isArray(row.collections)?row.collections.filter((x:unknown)=>plain(x,48)).slice(0,8):[],index:row.index,title:str(row.title,255),description:str(row.description,20000),category:str(row.category,140),image:image(row.image),priceCents:row.priceCents,available:row.available});
   }
-  const contact=email(v.email);if(!contact||!str(v.returns,1000))return null;
+  const contact=email(v.email);if(!catalogueOnly&&(!contact||!str(v.returns,1000)))return null;
   const studio=readContent(v.studio);
   if(studio?.pages) studio.pages=studio.pages.filter(p=>p.enabled);
   return {studio,design:readDesign(v.design),name:str(v.name,60),headline:str(v.headline,80),theme:v.theme as HostedStore["theme"],country:String(v.country),email:contact,returns:str(v.returns,1000),products,checkoutEnabled:false};

@@ -11,7 +11,7 @@ export function StoreChoices({preview=false}:{preview?:boolean}={}){
       {options.map((o,i)=><a key={o.href} href={o.href} className={"flex flex-col rounded-2xl border p-5 shadow-sm hover:border-blue-500 focus-visible:outline-2 "+(i?"border-blue-200 bg-blue-50 text-blue-950":"border-slate-800 bg-slate-900 text-white")}>
         <span className={"mb-3 text-xs font-semibold uppercase tracking-wider "+(i?"text-blue-700":"text-blue-200")}>{o.host}</span>
         <h2 className="text-xl font-bold">{o.title}</h2>
-        <p className={"mb-5 mt-2 text-sm leading-6 "+(i?"text-slate-700":"text-slate-200")}>{preview && !i ? "Choose a country and create multiple private websites with separate products, prices and designs." : o.detail}</p>
+        <p className={"mb-5 mt-2 text-sm leading-6 "+(i?"text-slate-700":"text-slate-200")}>{preview && !i ? "Choose a country and publish multiple catalogue websites with separate products, prices and designs." : o.detail}</p>
         <span className="mt-auto text-sm font-semibold">{o.action} <span aria-hidden="true">→</span></span>
       </a>)}
     </div>
