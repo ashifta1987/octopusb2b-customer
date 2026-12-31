@@ -1,5 +1,5 @@
 "use client";
-import {useState,useEffect,useContext,useRef} from "react";
+import {useState,useEffect,useContext,useRef,useLayoutEffect} from "react";
 import {LiveRatesProvider,RatesContext} from "@/components/catalogue/LiveRates";
 import {destinations,validPostcode,needsPostcode} from "@/lib/shipping-parcel";
 import {EMPTY_DRAFT,priceForMargin,priceProduct,type Shipping} from "@/lib/store-builder";
@@ -40,7 +40,9 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  const [key,identify]=useState("");
  const dirty=step>=0&&data!==(row?.data??blank);
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
- function jump(n:number){confirmSite(undefined);flag(false);notify("");go(n);fail("");requestAnimationFrame(()=>{document.getElementById("studio-title")?.focus({preventScroll:true});window.scrollTo(0,0)})}
+ function jump(n:number){confirmSite(undefined);flag(false);notify("");go(n);fail("");window.scrollTo(0,0)}
+ const previousStep=useRef(step);
+ useLayoutEffect(()=>{if(previousStep.current!==step){previousStep.current=step;document.getElementById("studio-title")?.focus({preventScroll:true})}},[step]);
  function begin(d:Settings=blank){set(d);record(undefined);identify(crypto.randomUUID());load(undefined);jump(0)}
  function exit(){if(!dirty||window.confirm("Leave without saving these changes?"))jump(-1)}
  async function open(p:Project){
