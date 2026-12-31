@@ -115,9 +115,14 @@ module.exports=async function stores(page,width,styles){
    await fit();
    await button(/Save and choose products/).click();
    assert(await button(/Unavailable item/).isDisabled());
-   await page.getByRole("searchbox").fill("Travel");
+   const search=page.getByLabel("Search My Products");
+   await search.click();
+   await search.pressSequentially("Travel");
+   await button("Clear search").waitFor();
+   assert.equal(await button(/Unavailable item/).count(),0);
    await button(/Travel bag/).click();
    await button("Clear search").click();
+   await button(/Unavailable item/).waitFor();
    await button(/^Selected/).click();
    assert.equal(await button(/Unavailable item/).count(),0);
    await fit();
