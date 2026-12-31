@@ -8,7 +8,7 @@ import {listProjects} from "./actions";
 import Portfolio from "./Portfolio";
 export const dynamic="force-dynamic";
 export default async function Stores({searchParams}:{searchParams:Promise<{start?:string}>}){
- if(process.env.VERCEL_ENV!=="preview")notFound();
+ if(!(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production"))notFound();
  const {user,supabase,orgIds}=await getViewer();
  if(!user)return <Shell><SignInState what="your stores"/></Shell>;
  const records=orgIds.length===1?await listProjects():null;

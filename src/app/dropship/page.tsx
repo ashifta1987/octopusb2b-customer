@@ -88,7 +88,7 @@ export default async function DropshipStorePage() {
   return (
     <Shell>
       {head}
-      <StoreChoices preview={process.env.VERCEL_ENV==="preview"} />
+      <StoreChoices preview={(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production")} />
       <section id="listing-guide" className="my-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">Sell with Shopify</h2>

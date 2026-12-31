@@ -85,7 +85,7 @@ export default async function StoreBuilderPage({
 }) {
   preloadShell();
   const sp = await searchParams;
-  if (process.env.VERCEL_ENV === "preview" && sp.mcp === undefined && sp.workspace !== "original") {
+  if ((process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production") && sp.mcp === undefined && sp.workspace !== "original") {
     redirect("/dropship/stores?start=1");
   }
   const { supabase, user, orgIds } = await getViewer();

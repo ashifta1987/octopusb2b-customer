@@ -9,7 +9,7 @@ import type {LiveItem} from "@/components/catalogue/LiveRates";
 import type {Project,Settings} from "./model";
 
 async function access(){
- if(process.env.VERCEL_ENV!=="preview")throw Error("Preview only");
+ if(!(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production"))throw Error("Hosted websites only");
  const {supabase,user,orgIds}=await getViewer();
  if(!user||orgIds.length!==1)throw Error("Choose one organisation.");
  const db=supabase as unknown as {rpc:(fn:string,args?:object)=>Promise<{data:unknown;error:{message:string}|null}>};

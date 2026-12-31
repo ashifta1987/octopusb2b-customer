@@ -1,7 +1,7 @@
 -- Independent private workspaces only. No public handle or payment path.
 begin;
 do $$begin
- if (select value #>> '{}' from public.site_settings where key='app_environment') is distinct from 'staging' then raise exception 'Staging only';end if;
+ if coalesce((select value #>> '{}' from public.site_settings where key='app_environment'),'') not in ('staging','production') then raise exception 'Unknown environment';end if;
 end$$;
 create table store_studio.projects(
  id uuid primary key, org uuid not null references public.organizations(id) on delete cascade,
