@@ -114,6 +114,8 @@ test("review shows text and order changes separately", () => {
 // Render the actual storefront component without the Next build or a database.
 registerHooks({
   resolve(name, ctx, next) {
+    if (name === "@/components/store-builder/Shopping")
+      return next(new URL("../src/components/store-builder/Shopping.tsx", import.meta.url).href, ctx);
     if (name.startsWith("@/lib/"))
       return next(
         new URL("../src/lib/" + name.slice(6) + ".ts", import.meta.url).href,
@@ -127,9 +129,9 @@ registerHooks({
     return next(name, ctx);
   },
   load(url, ctx, next) {
-    if (!url.endsWith("StoreCanvas.tsx")) return next(url, ctx);
+    if (!url.endsWith("StoreCanvas.tsx") && !url.endsWith("Shopping.tsx")) return next(url, ctx);
     const source = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
-      fileName: "StoreCanvas.tsx",
+      fileName: new URL(url).pathname,
       compilerOptions: {
         module: ts.ModuleKind.ESNext,
         target: ts.ScriptTarget.ES2022,
@@ -393,6 +395,7 @@ test("all 150 promotion and theme combinations use the real listing, price and p
       products: [{ ...product, ...overrides }],
     });
     assert.ok(!JSON.stringify(store.studio).includes(handle));
+    assert.equal(store.checkoutEnabled, false);
     return renderToStaticMarkup(createElement(StoreCanvas, { store, handle }));
   };
   for (const t of themes)
@@ -411,10 +414,9 @@ test("all 150 promotion and theme combinations use the real listing, price and p
         style,
       ])
         assert.ok(banner.includes(text));
-      assert.doesNotMatch(
-        banner,
-        /other.invalid|checkout|Buy now|Add to cart/i,
-      );
+      // The shopping preview can add an item locally but cannot submit a transaction.
+      assert.doesNotMatch(banner, /other.invalid|checkout|Buy now|<form|type="submit"|formaction=/i);
+      assert.match(banner, /<button type="button" data-shopping="" aria-label="Add to Cart — [^"]+" disabled=""/);
     }
   for (const extra of [{ available: false }, { image: null }])
     assert.doesNotMatch(render(themes[0], "ribbon", extra), /Featured product/);

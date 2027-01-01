@@ -1,0 +1,68 @@
+// PR-only, no live accounts. Mount the production components and call the
+// built HTTP route against the loopback fixture for both MCP client profiles.
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const ts=require("typescript");
+const handle="11111111-1111-4111-8111-111111111111";
+
+exports.mount=async function(define,page){
+  const folder="src/app/dropship/connected-sites/build/";
+  for(const file of ["store-pages","studio-content","store-design","store-builder","shipping-parcel","mcp-brief","mcp-pricing"]){
+    const key=["shipping-parcel","mcp-brief","mcp-pricing"].includes(file)?"@/lib/"+file:"./"+file+".ts";
+    const source=fs.readFileSync("src/lib/"+file+".ts","utf8");
+    await define(key,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText);
+  }
+  await page.addStyleTag({content:fs.readFileSync(folder+"Builder.module.css","utf8")});
+  await page.addScriptTag({content:'modules["./Builder.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:k})'});
+  const source='import * as React from "react";\n'+fs.readFileSync(folder+"Builder.tsx","utf8");
+  await define("./build/Builder",ts.transpileModule(source,{fileName:"Builder.tsx",compilerOptions:{
+    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true
+  }}).outputText);
+};
+
+exports.verify=async function(page,width,client,fit){
+  const origin=client==="ChatGPT"?"https://chatgpt.com":"https://claude.ai";
+  await page.addScriptTag({content:`
+    root.render(h(modules["./build/Builder"].default,{
+      loadAction:async()=>[{id:"abc",title:"Soap tray",category:"Kitchen",goodsCents:800,handlingCents:50,delivery:250}],
+      createAction:async plan=>plan.consent && plan.selected.length===1 && plan.selected[0].price===2342
+        ? {id:"demo",handle:"${handle}",count:1} : {error:"Wrong selection"}
+    }));
+  `});
+  await page.getByRole("heading",{name:"MCP AI Store Builder"}).waitFor({timeout:5000});
+  await page.getByLabel("Selling country").selectOption("GB");
+  await page.getByLabel("Store name").fill("Cove");
+  await fit();
+  await page.getByRole("button",{name:/Choose products/}).click();
+  await page.getByRole("checkbox",{name:/Soap tray/}).check();
+  await page.getByLabel("Margin for Soap tray").fill("50");
+  await page.getByText("$23.42",{exact:true}).waitFor({timeout:5000});
+  const create=page.getByRole("button",{name:/Create MCP link/});
+  assert(await create.isDisabled());
+  await fit();
+  await page.getByRole("checkbox",{name:/Anyone with this link/}).check();
+  await create.click();
+  const url=await page.getByRole("textbox",{name:"MCP link"}).inputValue({timeout:5000});
+  const prompt=await page.getByRole("textbox",{name:"website prompt"}).inputValue();
+  assert.equal(url,"https://app.octopusb2b.com/api/storefront/mcp/"+handle);
+  assert(prompt.includes(url)&&prompt.includes("Cove")&&!prompt.includes("goodsCents"));
+  assert.equal(await page.getByRole("link",{name:"Open "+client}).getAttribute("href"),origin+"/");
+  assert.equal(await page.getByRole("button",{name:/order|checkout|pay now/i}).count(),0);
+  await fit();
+  const endpoint="http://localhost:3000"+new URL(url).pathname;
+  async function call(method,params){
+    const res=await page.request.post(endpoint,{headers:{origin},data:{jsonrpc:"2.0",id:1,method,params}});
+    assert.equal(res.status(),200);
+    return res.json();
+  }
+  const version=client==="ChatGPT"?"2025-06-18":"2025-11-25";
+  assert.equal((await call("initialize",{protocolVersion:version,clientInfo:{name:client,version:"1"},capabilities:{}})).result.protocolVersion,version);
+  assert.deepEqual((await call("tools/list",{})).result.tools.map(x=>x.name),["get_storefront","build_site_brief"]);
+  const tool=name=>call("tools/call",{name,arguments:{}});
+  const data=JSON.parse((await tool("get_storefront")).result.content[0].text);
+  assert.equal(data.checkoutEnabled,false);
+  assert.deepEqual(data.products,[{id:"abc",title:"Soap tray",available:true,priceCents:2342}]);
+  assert.equal((await tool("build_site_brief")).result.content[0].text,prompt);
+  for(const name of ["checkout","submit_order","charge"])assert((await tool(name)).error);
+  console.log("MCP builder and protocol fixture passed",client,width);
+};

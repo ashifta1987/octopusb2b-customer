@@ -9,6 +9,15 @@ const shop = {
   ],
 };
 require("node:http").createServer(async (req,res)=>{
+  if(req.method==="POST" && req.url.split("?")[0]==="/rest/v1/rpc/ds_site_feed"){
+    let body="";
+    for await(const chunk of req) body+=chunk;
+    res.setHeader("Content-Type","application/json");
+    const fixture={...shop,products:[{id:"abc",title:"Soap tray",available:true,priceCents:2342,goodsCents:800},
+      {id:"hidden",title:"Hidden",visible:false}]};
+    res.end(JSON.stringify(JSON.parse(body).p_handle==="11111111-1111-4111-8111-111111111111"?fixture:null));
+    return;
+  }
   if(req.method==="POST" && req.url.split("?")[0]==="/rest/v1/rpc/ds_hosted_store_public"){
     let body="";
     for await(const chunk of req) body+=chunk;

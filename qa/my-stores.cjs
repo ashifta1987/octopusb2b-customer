@@ -54,6 +54,7 @@ module.exports=async function stores(page,width,styles){
    const dir=require("node:path").dirname(require.resolve(name.split("/")[0]+"/package.json"));
    await define(name,fs.readFileSync(dir+"/cjs/"+name.replace("/","-")+".production.js","utf8"));
   }
+  await require("./mcp-builder.cjs").mount(define,page);
   for(const [name,file] of [["choices","components/store-builder/StoreChoices"],["sites","app/dropship/connected-sites/page"]]){
    const source='import * as React from "react";\n'+fs.readFileSync("src/"+file+".tsx","utf8");
    await define(name,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText);
@@ -62,6 +63,7 @@ module.exports=async function stores(page,width,styles){
   const fit=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),client+" overflow at "+width);
   for(const href of ["store-builder","connected-sites"])await page.locator('a[href="/dropship/'+href+'"]').waitFor({timeout:5000});
   await fit();
+  await require("./mcp-builder.cjs").verify(page,width,client,fit);
   if(client==="ChatGPT"){
    await page.addScriptTag({content:`
     Object.assign(modules["@/lib/shipping-parcel"],{destinations:["GB","US","AE","AU"],needsPostcode:country=>country==="AU",validPostcode:(country,p)=>country!=="AU"||/^\\d{4}$/.test(p)});
