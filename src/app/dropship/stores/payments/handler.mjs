@@ -12,14 +12,15 @@ export async function handle(req,env,viewer){
   const url=new URL(req.url),q=url.searchParams
   const callback=q.get('callback')
   let id=q.get('store')
-  if(!['preview','development'].includes(env.VERCEL_ENV) || (!id&&!callback)) return fail(404)
+  if(!['production','preview','development'].includes(env.VERCEL_ENV) || (!id&&!callback)) return fail(404)
+  if(env.VERCEL_ENV==='production' && url.origin!=='https://app.octopusb2b.com')return fail(404)
   const post=req.method==='POST'
   if(post && (req.headers.get('origin')!==url.origin ||
     !req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))) return fail()
   const {user,orgIds,supabase}=await viewer()
   if(!user || orgIds.length!==1) return fail()
   if(callback){
-    if(post || id || url.origin!==env.PG_TEST_ORIGIN || !methods.has(callback))return fail()
+    if(post || id || url.origin!==(env.VERCEL_ENV==='production'?'https://app.octopusb2b.com':env.PG_TEST_ORIGIN) || !methods.has(callback))return fail()
     const nonce=q.get(callback==='paypal'?'merchantId':'state')
     if(!/^[a-f0-9]{48}$/.test(nonce||''))return fail()
     try{
@@ -28,10 +29,17 @@ export async function handle(req,env,viewer){
     if(!id)return fail()
   }
   const {data,error}=await supabase.rpc('ds_projects')
-  const store=!error && Array.isArray(data) && data.find(p=>p.id===id&&!p.data.workspace?.archived)
+  if(error || !Array.isArray(data))return fail()
+  let store=data.find(p=>p.id===id&&!p.data.workspace?.archived)
+  if(id==='original'){
+    const {data:saved,error:legacyError}=await supabase.rpc('ds_store_get')
+    if(legacyError || !saved?.can_edit || !saved.revision || !saved.draft)return fail()
+    store={id,data:{name:saved.draft.name||'Original store',country:saved.draft.country||'GB'}}
+  }
   if(!store) return fail()
   const base=url.origin+path+'?store='+encodeURIComponent(id)
-  const db=url.origin===env.PG_TEST_ORIGIN?vault(env,supabase,user.id,orgIds[0],id):null
+  const allowedOrigin=env.VERCEL_ENV==='production'?'https://app.octopusb2b.com':env.PG_TEST_ORIGIN
+  const db=url.origin===allowedOrigin?vault(env,supabase,user.id,orgIds[0],id):null
   if(post || callback){
     if(!db) return fail()
     try{

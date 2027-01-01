@@ -5,11 +5,12 @@ const money=n=>'$'+(n/100).toFixed(2)
 const cases=new Map([['sale','Successful payment'],['low','Low wallet balance'],['refund','Full refund'],['dispute','Dispute'],['mismatch','Settlement mismatch']])
 export function screen(store,records,env,scenario,message=''){
   const name=escape(store.data.name)
+  const market=escape(new Map([['GB','United Kingdom'],['UK','United Kingdom'],['AE','United Arab Emirates'],['US','United States']]).get(store.data.country)||store.data.country)
   const rows=Array.from(methods,([id,label])=>{
     const cfg=config(id,env), saved=records?.get(id)
     const manual=['cod','bank'].includes(id)
     const status=saved?(manual?'Test preference saved':'Test authorization saved · •••• '+escape(saved.suffix)):
-      !records||!cfg?'Platform setup needed':manual?'Off':'Not connected'
+      !records||!cfg?'Setup pending':manual?'Off':'Not connected'
     const action=saved?'Remove':manual?'Save preference':'Connect'
     return `<form method="post">
       <input type="hidden" name="provider" value="${id}">
@@ -34,10 +35,10 @@ export function screen(store,records,env,scenario,message=''){
   button:disabled{background:#edf0f5;color:#53607a;cursor:default}button:enabled:hover{background:#354883}
   article{border-top:1px solid #e3e8ef}article div{width:46%}output{display:block;padding:12px 0;font-weight:600}
   </style><main><a href="/dropship/stores">← My stores</a><h1>Payments</h1>
-  <p>${name} · ${escape(store.data.country)} · USD</p>
+  <p>${name} · ${market} · USD</p>
   <aside><b>Sandbox only</b> · Checkout is off. No payments or orders can be submitted.</aside>
   ${message?'<output role="status">'+escape(message)+'</output>':''}
-  <h2>Payment gateways</h2><p>Authorize a test account for this store only. Use the provider’s sign-in page.</p>
+  <h2>Payment gateways</h2><p>${rows.slice(0,4).every(r=>r.includes('Setup pending'))?'OctopusB2B must finish provider setup before you can connect a test account.':'Connect a test account for this store only.'}</p>
   <section>${rows.slice(0,4).join('')}</section>
   <h2>Manual payments</h2><p>Save a test preference only. No bank details or delivery instructions are collected.</p>
   <section>${rows.slice(4).join('')}</section>

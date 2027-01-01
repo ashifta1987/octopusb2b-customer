@@ -31,6 +31,7 @@ async function run(){
      if(['manual','save'].includes(op))Object.assign(row,{sealed:payload,pending:null})
      return {data:true}
    }
+   if(fn==='ds_store_get')return {data:{can_edit:true,revision:1,draft:{name:'Original store',country:'GB'}}}
    assert.equal(fn,'ds_projects')
    return {data:['a','b','c'].map((id,i)=>({id,data:{name:'Example <Store> '+id,country:['GB','US','AE'][i],workspace:{archived}}}))}
  }}})
@@ -69,11 +70,21 @@ async function run(){
    assert.equal((await post('cod','a','https://other.example')).status,403)
    assert.equal((await get('unknown')).status,403)
    archived=true;assert.equal((await get('a')).status,403);archived=false
-   env.VERCEL_ENV='production';assert.equal((await get('a')).status,404);env.VERCEL_ENV='preview'
+   env.VERCEL_ENV='production'
+   assert.equal((await get('a')).status,404)
+   for(const site of ['original','a','b','c']){
+     const liveUrl='https://app.octopusb2b.com/dropship/stores/payments?store='+site
+     const res=await handle(new Request(liveUrl),env,viewer)
+     assert.equal(res.status,200)
+     assert.match(await res.text(),/Checkout is off/)
+     const bad=await handle(new Request(liveUrl,{method:'POST',headers:{origin:'https://app.octopusb2b.com'},body:new URLSearchParams({action:'charge',provider:'stripe'})}),env,viewer)
+     assert.equal(bad.status,403)
+   }
+   env.VERCEL_ENV='preview'
    const db=env.PG_TEST_SEAL
    delete env.PG_TEST_SEAL
    assert.equal((await post('stripe')).status,403)
-   assert.match(await (await get('a')).text(),/Platform setup needed/)
+   assert.match(await (await get('a')).text(),/Setup pending/)
    env.PG_TEST_SEAL=db
    for(const p of ['stripe','airwallex','razorpay','paypal']){
      const link=new URL(location(await post(p)))
@@ -117,7 +128,7 @@ async function run(){
        await page.getByRole('article').getByText(expected,{exact:true}).waitFor()
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
      }
-     for(const [site,country] of [['b','US'],['c','AE']]){
+     for(const [site,country] of [['b','United States'],['c','United Arab Emirates'],['original','United Kingdom']]){
        await page.goto(base+site)
        await page.getByText(new RegExp(' · '+country+' · USD')).waitFor()
        assert.equal(await page.getByText('Not connected',{exact:true}).count(),4)
