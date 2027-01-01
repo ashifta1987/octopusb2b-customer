@@ -1,4 +1,5 @@
 "use client";
+import {SellingCountry} from "@/components/country/country-picker";
 import {useState,useEffect} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {Handoff} from "./build/Builder";
@@ -111,10 +112,7 @@ export default function Sites(){
   }}>
    <h2 className="font-bold">Connect a website</h2>
    <div className="flex flex-wrap gap-3">
-    <select required name="country" aria-label="Selling country" defaultValue="" className={field}>
-     <option disabled value="">Selling country</option>
-     {destinations.map(c=><option key={c} value={c}>{new Intl.DisplayNames(["en"],{type:"region"}).of(c)}</option>)}
-    </select>
+    <SellingCountry name="country" codes={destinations}/>
     <input required name="name" maxLength={60} placeholder="Website name" aria-label="Website name" className={field}/>
    </div>
    <label className="block"><input type="checkbox" name="auto"/> Automatically include current and future eligible My Products</label>
