@@ -40,6 +40,11 @@ export async function saveProject(id:string,revision:number,data:Settings){
   const keep=<T,>(v?:Record<string,T>)=>Object.fromEntries(Object.entries(v??{}).filter(([id])=>data.ids.includes(id)));
   data={...data,workspace:{...w,design,studio,items:keep(w.items),quoted:keep(w.quoted)}};
  }
+ if(data.workspace?.archived){
+  const live=await websites();
+  if(!live)return {error:"Could not check publication status. Reload and try again."} as const;
+  if(live[id])return {error:"This website is published. Unpublish it before deleting the draft."} as const;
+ }
  const result=await db.rpc("ds_projects",{p_id:id,p_revision:revision,p_data:data});
  if(result.error||!result.data)return {error:result.error?.message.includes("STORE_CHANGED")?"This store changed in another tab. Reload before editing.":"Could not save. Check your product selection and owner access."} as const;
  return {project:result.data as Project} as const;
