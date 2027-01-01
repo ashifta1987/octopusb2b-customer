@@ -3,29 +3,39 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV, sectionFor, matchesPage } from "./nav";
+import { type NavItem, NAV, sectionFor, matchesPage } from "./nav";
 import { Icon } from "./Icon";
+
+// Keep My Stores as one global search result. Its shortcuts belong to the rail.
+const storeLinks: NavItem[] = [
+  { href: "/dropship/stores", label: "AI Store Builder" },
+  { href: "/dropship/pushed?tab=import", label: "My Products" },
+  { href: "/dropship/connected-sites", label: "Connected websites" },
+];
+const rail = NAV.map(group=>({
+  ...group, items: group.items.flatMap(item=>item.href==="/dropship" ? [item,...storeLinks] : [item]),
+}));
 
 export function Sidebar({signedIn}: {signedIn: boolean}) {
   const pathname = usePathname();
 
-  const selected=sectionFor(pathname).href;
-  const [closed,setClosed]=useState<string[]>(() => NAV.flatMap(({ group, items }) =>
+  const selected=storeLinks.find(item=>item.href.split("?")[0]===pathname)?.href ?? sectionFor(pathname).href;
+  const [closed,setClosed]=useState<string[]>(() => rail.flatMap(({ group, items }) =>
     group && !["Home", "Catalogues", "Commerce", "Sourcing"].includes(group) &&
     !items.some(item => item.href === selected) ? [group] : []
   ));
   const [filter, setFilter] = useState("");
   const filtering = Boolean(filter.trim());
-  const visible = filtering ? NAV.map(group => ({
+  const visible = filtering ? rail.map(group => ({
     ...group, items: group.items.filter(item => matchesPage(item,group.group,filter)),
-  })).filter(group => group.items.length) : NAV;
+  })).filter(group => group.items.length) : rail;
   // Leave room for the form and summary on laptops.
   const focused = /^\/(?:rfq|cart|turnkey-projects\/new|(?:dropshipping|dropship-catalogue)\/[^/]+\/sample(?:\/checkout)?)\/?$/.test(pathname);
   const [preference,setCompact] = useState<boolean | null>(null);
   const compact = preference ?? focused;
   const drawer = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const activeGroup = NAV.find(g=>g.items.some(i=>i.href===selected))?.group;
+  const activeGroup = rail.find(g=>g.items.some(i=>i.href===selected))?.group;
   useEffect(()=>{
     if(activeGroup)setClosed(current=>current.filter(group=>group!==activeGroup));
   },[activeGroup,pathname]);
@@ -103,7 +113,7 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
                 selected === it.href;
               return (
                 <Link
-                  key={it.href}
+                  key={it.href} data-store-link={storeLinks.includes(it) || undefined}
                   href={it.href} prefetch={false} onClick={()=>setFilter("")}
                   aria-current={on ? "page" : undefined}
                   className={[

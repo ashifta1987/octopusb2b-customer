@@ -517,3 +517,6 @@
   .customer-header[data-compact] {padding-right:2px;gap:1px}
   .customer-header[data-compact] details.portal-actions summary {padding-inline:4px}
 }
+@media screen {
+  .customer-rail nav a[data-store-link] {margin-inline-start:14px;padding-inline-start:10px;font-size:13px}
+}

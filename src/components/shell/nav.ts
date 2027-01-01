@@ -22,9 +22,6 @@ export const NAV: NavGroup[] = [
     { href: "/orders", label: "Orders" },
     { href: "/orders/approvals", label: "Approvals & limits" },
     { href: "/dropship", label: "My Stores" },
-    { href: "/dropship/stores", label: "AI Store Builder" },
-    { href: "/dropship/pushed?tab=import", label: "My Products" },
-    { href: "/dropship/connected-sites", label: "Connected websites" },
     { href: "/integrations", label: "Shopify" },
   ] },
   { group: "Manufacturing", items: [
@@ -68,10 +65,7 @@ const keywords: Record<string,string> = {
   "/warehouse": "inbound stock inventory",
   "/requests": "rfq history",
   "/settings/team": "members invite invitations",
-  "/dropship": "dropship stores overview",
-  "/dropship/stores": "build my store with ai hosted studio website design",
-  "/dropship/pushed?tab=import": "inventory listings import pricing",
-  "/dropship/connected-sites": "independent website connected sites chatgpt claude gemini grok",
+  "/dropship": "dropship store listings import build my store with ai builder independent website connected sites chatgpt claude gemini grok",
   "/turnkey": "turnkey projects",
   "/turnkey-projects": "turnkey enquiries",
   "/plan": "billing plan",
@@ -89,7 +83,7 @@ const modules = NAV.flatMap(g => g.items).sort((a,b)=>b.href.length-a.href.lengt
 export const SECTION: Record<string,{label:string;href:string}> = Object.fromEntries(modules.map(m=>[m.href,m]));
 export const PINNED = ["/octo","/dashboard","/sourcing","/quotes","/orders","/wallet"].map(p=>SECTION[p]);
 export function sectionFor(path:string) {
-  const aliases:Record<string,string> = {"/dropship/pushed":"/dropship/pushed?tab=import","/dropship/store-builder":"/dropship/stores","/rfq":"/requests","/products":"/sourcing","/dropship-catalogue":"/dropshipping","/account/invitations":"/settings/team","/terms":"/settings","/verify-account":"/settings/security"};
+  const aliases:Record<string,string> = {"/rfq":"/requests","/products":"/sourcing","/dropship-catalogue":"/dropshipping","/account/invitations":"/settings/team","/terms":"/settings","/verify-account":"/settings/security"};
   const first = Object.keys(aliases).find(k=>path===k||path.startsWith(k+"/"));
   if(first)return SECTION[aliases[first]];
   if(path==="/search")return {href:path,label:"Search"};
