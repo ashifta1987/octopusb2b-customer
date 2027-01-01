@@ -50,7 +50,7 @@ module.exports=async function stores(page,width,styles){
     modules["@/lib/store-design"].defaults=t=>t;
     modules["@/lib/store-builder"]={
      EMPTY_DRAFT:{},priceForMargin:()=>1400,
-     priceProduct:(p,d,rates)=>({cost:rates.has(p.id)?900:null,price:d.prices[p.id],state:d.prices[p.id]>=1200?"ok":"low"})
+     priceProduct:(p,d,rates)=>({cost:rates.has(p.id)?900:null,price:d.prices[p.id],profit:d.prices[p.id]?d.prices[p.id]-900-Math.ceil(d.prices[p.id]*d.feeBp/10000):null,state:d.prices[p.id]>=1200?"ok":"low"})
     };
     modules["@/lib/store-conversation"]={previewOf:d=>d};
     modules["@/components/store-builder/StoreCanvas"]={StoreCanvas:({store})=>h("p",null,store.headline)};
@@ -130,13 +130,21 @@ module.exports=async function stores(page,width,styles){
    await fit();
    await button(/Save and choose products/).click();
    assert(await button(/Unavailable item/).isDisabled());
-   const bag=button(/Travel bag/);
+   const bag=page.getByRole("article",{name:"Travel bag"});
+   const price=bag.getByRole("textbox");
    const costBox=await bag.getByText("Delivered cost",{exact:true}).boundingBox();
    const sellingBox=await bag.getByText("Selling price",{exact:true}).boundingBox();
    assert(costBox&&sellingBox&&Math.abs(costBox.y-sellingBox.y)<2&&costBox.x+costBox.width<=sellingBox.x,"Cost and selling price should be side by side");
    assert.match(await bag.innerText(),/Delivered cost\s*\$9\.00/);
-   assert.match(await bag.innerText(),/Selling price\s*\$14\.99\s*Suggested/);
-   assert.doesNotMatch(await button(/Unavailable item/).innerText(),/Suggested/);
+   assert.equal(await price.inputValue(),"14.99");
+   await bag.getByText("Suggested price").waitFor();
+   await bag.getByText("$5.54").waitFor();
+   await bag.getByText("36.95%").waitFor();
+   assert(await page.getByLabel("Selling price (USD) for Unavailable item").isDisabled());
+   await price.fill("18.50");
+   await bag.getByText("$8.94").waitFor();
+   await bag.getByText("48.32%").waitFor();
+   await bag.getByRole("button",{name:"Reset"}).click();
    const search=page.getByLabel("Search My Products");
    await search.click();
    await search.pressSequentially("Travel");
@@ -152,9 +160,16 @@ module.exports=async function stores(page,width,styles){
    assert.equal(await page.getByLabel(/Selling price/).inputValue(),"");
    await page.getByLabel(/Selling price/).fill("18.50");
    await button(/^Products$/).click();
-   assert.match(await bag.innerText(),/Selling price\s*\$18\.50/);
-   assert.doesNotMatch(await bag.innerText(),/Suggested/);
+   assert.equal(await price.inputValue(),"18.50");
+   await price.fill("0");
+   assert(await button(/Review pricing/).isDisabled());
+   await price.fill("1");
+   await bag.getByText("−$8.03").waitFor();
+   await price.fill("20.00");
+   await bag.getByText("$10.40").waitFor();
+   await bag.getByText("52.00%").waitFor();
    await button(/Review pricing/).click();
+   assert.equal(await page.getByLabel(/Selling price/).inputValue(),"20.00");
    await page.getByLabel(/Selling price/).fill("1.00");
    assert(await button(/Save & preview/).isDisabled());
    await page.getByLabel(/Selling price/).fill("");
