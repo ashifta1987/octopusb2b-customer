@@ -1,5 +1,5 @@
 "use client";
-import { Shopping, Purchase, CartLink } from "@/components/store-builder/Shopping";
+import { Shopping, CardAdd, Purchase, CartLink } from "@/components/store-builder/Shopping";
 import {useRef,useState} from "react";
 import {browse,initialFilters,type Filters} from "@/lib/store-discovery";
 import {pageLink,faqEntry,type Slug} from "@/lib/store-pages";
@@ -105,6 +105,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
           <h2>{promo.heading}</h2>
           <p className={css.promotedName}>{featured.title}</p>
           <div>{link(featured.index,"View details ↗",css.promoLink)}<strong>{money(featured.priceCents)}</strong></div>
+          <CardAdd product={featured}/>
         </div>
         <div className={css.promoPhoto}>{photo(featured)}</div>
       </section>}
@@ -113,8 +114,9 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
     story:store.studio?.story&&<section className={css.story}><p>{store.studio.story}</p></section>,
     collections:groups.length>0&&<section className={css.groups}><h2>Collections</h2>
       {groups.map(group=><div key={group}><h3>{group}</h3><div className={css.groupRow}>
-       {store.products.filter(p=>p.collections?.includes(group)).map(p=><div key={p.index}>
+       {store.products.filter(p=>p.collections?.includes(group)).map(p=><div key={p.index} className="flex min-w-0 flex-col">
         {link(p.index,<><div className={css.image}>{photo(p)}</div><span>{p.title}</span><strong>{p.priceCents?money(p.priceCents):"Price pending"}</strong></>,css.groupLink)}
+        <CardAdd product={p}/>
        </div>)}
       </div></div>)}
     </section>,
@@ -128,7 +130,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
                 {d.intro && <p className={css.intro}>{d.intro}</p>}
                 <div className={css.grid} data-single={results.length === 1 || undefined}>
                   {results.map((p) => (
-                    <div key={p.index}>
+                    <div key={p.index} className="flex min-w-0 flex-col">
                       {link(
                         p.index,
                         <>
@@ -138,11 +140,12 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
                             <h3>{p.title}</h3>
                             {d.showDetails && <p className={css.excerpt}>{p.description}</p>}
                             <strong>{p.priceCents ? money(p.priceCents) : "Price pending"}</strong>
-                            <small>{p.available ? (catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"} ↗</small>
+                            <small>{p.available ? (handle?"View details":catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"} ↗</small>
                           </div>
                         </>,
                         css.tile,
                       )}
+                      <CardAdd product={p}/>
                     </div>
                   ))}
                 </div>

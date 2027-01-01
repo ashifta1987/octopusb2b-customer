@@ -59,20 +59,112 @@ const field =
 const Basket = createContext<{
   count: number;
   ready: boolean;
-  choose: (line: Line, buy: boolean) => void;
+  choose: (line: Line, buy: boolean, stay?: boolean) => void;
+  lines: Item[];
   error: string;
 } | null>(null);
-export function CartLink() {
-  const cart = useContext(Basket);
-  return cart ? (
+function CartIcon({ count }: { count: number }) {
+  return (
     <a
       data-shopping=""
+      aria-label={"Cart (" + count + ")"}
       href="#cart"
-      className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-current px-4 text-sm font-semibold"
+      className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-full border border-current px-3"
+      style={{ textDecoration: "none" }}
     >
-      Cart ({cart.count})
+      <svg
+        aria-hidden="true"
+        width="23"
+        height="23"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M2 3h3l3 12h11l2.5-9H6" />
+        <circle cx="9" cy="20" r="1.3" />
+        <circle cx="18" cy="20" r="1.3" />
+      </svg>
+      <span
+        aria-live="polite"
+        className="inline-flex min-w-6 h-6 items-center justify-center rounded-full bg-slate-900 px-1.5 text-xs font-bold text-white tabular-nums"
+      >
+        {count}
+      </span>
     </a>
-  ) : null;
+  );
+}
+export function CartLink() {
+  const cart = useContext(Basket);
+  return cart ? <CartIcon count={cart.count} /> : null;
+}
+export function CardAdd({ product: p }: { product: HostedItem }) {
+  const cart = useContext(Basket);
+  const opts = choices(p);
+  const [selection, setSelection] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  if (!cart) return null;
+  const option = opts.includes(selection) ? selection : (opts[0] ?? "");
+  const line = { slot: p.index, title: p.title, qty: 1, option };
+  const qty = cart.lines.find((i) => same(i, line))?.qty ?? 0;
+  const available = p.available && p.priceCents > 0;
+  return (
+    <div className="mt-auto grid min-w-0 gap-2 pt-2">
+      {available && opts.length > 1 && (
+        <select
+          aria-label={"Option for " + p.title}
+          value={option}
+          onChange={(e) => {
+            setSelection(e.target.value);
+            setAttempted(false);
+          }}
+          className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-base text-slate-900"
+        >
+          {opts.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+      )}
+      <button
+        type="button"
+        data-shopping=""
+        aria-label={
+          (available ? "Add to Cart" : "Unavailable") + " — " + p.title
+        }
+        disabled={!cart.ready || !available || qty >= 99}
+        onClick={() => {
+          setAttempted(true);
+          cart.choose(line, false, true);
+        }}
+        className="min-h-12 w-full cursor-pointer rounded-xl bg-slate-900 px-2 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-default disabled:opacity-60"
+        style={{
+          backgroundColor: "var(--accent, #0f172a)",
+          color: "var(--contrast, white)",
+        }}
+      >
+        {!available
+          ? "Unavailable"
+          : qty >= 99
+            ? "Limit reached"
+            : "Add to Cart"}
+      </button>
+      <div role="status" className="min-h-11 text-center text-sm">
+        {attempted && cart.error ? (
+          cart.error
+        ) : qty > 0 ? (
+          <a
+            data-shopping=""
+            className="inline-flex min-h-11 items-center underline"
+            href="#cart"
+          >
+            {qty} in cart · View cart
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 function Quantity({
   value,
@@ -83,7 +175,8 @@ function Quantity({
 }) {
   return (
     <div className="inline-flex items-center rounded-xl border border-slate-300 bg-white text-slate-900">
-      <button data-shopping=""
+      <button
+        data-shopping=""
         type="button"
         aria-label="Decrease quantity"
         className="size-11 cursor-pointer disabled:opacity-30"
@@ -93,7 +186,8 @@ function Quantity({
         −
       </button>
       <strong className="w-8 text-center tabular-nums">{value}</strong>
-      <button data-shopping=""
+      <button
+        data-shopping=""
         type="button"
         aria-label="Increase quantity"
         className="size-11 cursor-pointer disabled:opacity-30"
@@ -138,7 +232,8 @@ export function Purchase({ product: p }: { product: HostedItem }) {
         <strong>{money(qty * p.priceCents)}</strong>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <button data-shopping=""
+        <button
+          data-shopping=""
           type="button"
           className={secondary}
           disabled={!cart.ready}
@@ -146,7 +241,8 @@ export function Purchase({ product: p }: { product: HostedItem }) {
         >
           Add to Cart
         </button>
-        <button data-shopping=""
+        <button
+          data-shopping=""
           type="button"
           className={primary}
           disabled={!cart.ready}
@@ -236,7 +332,7 @@ export function Shopping({
     setError("");
     return true;
   }
-  function choose(line: Line, buy: boolean) {
+  function choose(line: Line, buy: boolean, stay = false) {
     const found = lines.find((i) => same(i, line));
     if (!buy && found && found.qty + line.qty > 99) {
       setError("Maximum 99 per option. Adjust your cart quantity.");
@@ -252,7 +348,8 @@ export function Shopping({
               )
             : [...lines, line],
         buy,
-      )
+      ) &&
+      !stay
     )
       location.hash = buy ? "buy-now" : "cart";
   }
@@ -264,6 +361,7 @@ export function Shopping({
         value={{
           count: lines.reduce((n, i) => n + i.qty, 0),
           ready,
+          lines,
           choose,
           error,
         }}
@@ -283,6 +381,7 @@ export function Shopping({
           <a href={root || "/"} className="py-2 text-sm underline">
             Continue shopping
           </a>
+          <CartIcon count={lines.reduce((n, i) => n + i.qty, 0)} />
         </header>
         <h1
           tabIndex={-1}
@@ -345,7 +444,8 @@ export function Shopping({
                             )
                           }
                         />
-                        <button data-shopping=""
+                        <button
+                          data-shopping=""
                           className="min-h-11 cursor-pointer text-sm underline"
                           onClick={() => save(lines.filter((l) => l !== i))}
                         >
@@ -445,7 +545,8 @@ function Delivery({ country }: { country: string }) {
               </label>
             ))}
             <p>Country · {country}</p>
-            <button data-shopping=""
+            <button
+              data-shopping=""
               type="button"
               className={primary}
               onClick={(e) => {
