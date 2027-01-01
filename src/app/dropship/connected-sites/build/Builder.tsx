@@ -3,7 +3,7 @@ import {SellingCountry} from "@/components/country/country-picker";
 import {useState,useRef,useLayoutEffect} from "react";
 import {destinations,needsPostcode,validPostcode} from "@/lib/shipping-parcel";
 import {publicLink,storeBrief,styles,type Style} from "@/lib/mcp-brief";
-import {calculate,validTarget,type Market,type Offer,type Created,type RequestPlan,type Selection} from "@/lib/mcp-pricing";
+import {calculate,feeBp,validTarget,type Market,type Offer,type Created,type RequestPlan,type Selection} from "@/lib/mcp-pricing";
 import {ThemeBank,themeRPC,SavedTheme} from "./ThemeBank";
 import {type Theme,type Sample,forStyle,themePrompt} from "@/lib/theme-bank";
 import css from "./Builder.module.css";
@@ -166,7 +166,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     }catch{consent(false);warn("Check Connected websites before retrying. We could not confirm creation.")}
     finally{wait(false)}
   }
-  return <main className={css.builder}>
+  return <main className={css.builder} data-products={step===1}>
     <div className={css.row}>
       {preview?<b>OctopusB2B · Local preview</b>:<a href="/dropshipping">← Dropshipping</a>}
       <span className={css.badge}>Read-only MCP · Payments and orders off</span>
@@ -229,31 +229,46 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
             }}>Deselect results</button>
           </div>}
           {!offers.length?<p>No eligible single-unit products. {!preview&&<a href="/dropship/pushed?tab=import">Review My Products</a>}</p>:!visible.length?<p>No products match this view.</p>:null}
+          {visible.length>0&&<p>Choose products for your website, then adjust each margin. Prices are in USD per item and include delivery to {names.of(country)}.</p>}
+          <div className={css.cards}>
           {visible.map(item=>{
             const checked=Object.hasOwn(targets,item.id);
             const target=checked?targets[item.id]:bulk;
             const quote=calculate(item,Number(target));
             const available=!!calculate(item,15);
             return <article className={css.product} key={item.id} data-selected={checked}>
-              <label className={css.pick}>
-                <input type="checkbox" checked={checked} disabled={!available||(!checked&&!bulkValid)}
-                  onChange={()=>change(item.id,checked?undefined:bulk)}/>
-                {item.image&&<img alt="" src={item.image} loading="lazy" referrerPolicy="no-referrer"/>}
-                <span><strong>{item.title}</strong><small>{item.category}</small></span>
+              <label className={css.photo} htmlFor={"pick-"+item.id}>
+                {item.image?<img alt={item.title} src={item.image} loading="lazy" referrerPolicy="no-referrer"/>:<span>Image unavailable</span>}
+                {checked&&<span className={css.mark}>✓ Selected</span>}
               </label>
+              <div className={css.caption}>
+                <small>{item.category||"My Products"}</small>
+                <h3>{item.title}</h3>
+              </div>
               {!available?<p>Unavailable for this market. Check stock and shipping.</p>:<>
                 <div className={css.figures}>
+                  <span>Retail price<b>{quote?usd(quote.price):"—"}</b></span>
+                  <span>Est. profit<b>{quote?usd(quote.profit):"—"}</b></span>
                   <span>Delivered cost<b>{usd(item.goodsCents+item.handlingCents+item.delivery!)}</b></span>
                   <label>Margin %<input type="number" min={15} max={70} step={1} id={"margin-"+item.id} inputMode="numeric" aria-label={"Margin for "+item.title} value={target}
                     aria-invalid={checked&&!quote} disabled={!checked} onChange={e=>change(item.id,e.target.value)}/></label>
-                  <span>Retail price<b>{quote?usd(quote.price):"—"}</b></span>
-                  <span>Est. profit<b>{quote?usd(quote.profit):"—"}</b></span>
                 </div>
                 {checked&&!quote&&<p role="alert">Use a whole margin from 15% to 70% within the price limit.</p>}
-                <small>Goods {usd(item.goodsCents)} · Handling {usd(item.handlingCents)} · Delivery {usd(item.delivery!)}{quote && <> · Est. fee {usd(quote.fee)}</>}</small>
+                <dl className={css.costs}>
+                  <div><dt>Goods</dt><dd>{usd(item.goodsCents)}</dd></div>
+                  <div><dt>Handling</dt><dd>{usd(item.handlingCents)}</dd></div>
+                  <div className={css.delivery}><dt>Delivery included</dt><dd>{usd(item.delivery!)}</dd></div>
+                  <div><dt>Est. fee ({feeBp/100}%)</dt><dd>{quote?usd(quote.fee):"—"}</dd></div>
+                </dl>
               </>}
+              <label className={css.pick}>
+                <input id={"pick-"+item.id} type="checkbox" aria-label={"Select "+item.title} checked={checked} disabled={!available||(!checked&&!bulkValid)}
+                  onChange={()=>change(item.id,checked?undefined:bulk)}/>
+                {!available?"Unavailable":checked?"Selected · Deselect":bulkValid?"Select product":"Set margin first"}
+              </label>
             </article>
           })}
+          </div>
           {offers.length>0&&<div className={css.quick}>
             <strong>{count} selected</strong>
             <button onClick={()=>invalid&&bulkValid?fixMargin():jump(review.current)}>{!bulkValid?"Set margin ↓":invalid?"Fix margins":count?"Review prices ↓":"Set margin ↓"}</button>
