@@ -15,7 +15,7 @@
 .steps span{display:grid;place-items:center;border-radius:50%;height:26px;flex:0 0 26px;background:#e8edf5}
 .steps [aria-current=step],.steps [data-done=true]{border-color:var(--accent);color:var(--accent)}
 .steps [aria-current=step] span,.steps [data-done=true] span{background:var(--accent);color:white}
-.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr);align-items:start;gap:22px;margin-top:18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr);align-items:start;gap:22px;margin-top:18px}
 .panel,.info{background:white;border:1px solid var(--line);border-radius:16px;display:grid;gap:16px;padding:clamp(15px,2.3vw,28px);box-shadow:0 4px 15px #15305005}
 .info{padding:30px;background:#102447;color:white;border:none}
 .info h2{font-size:27px;line-height:1.22;color:white}
@@ -46,6 +46,43 @@
 .handoff{display:grid;gap:13px}
 .copy textarea{font-size:14px;line-height:1.55;resize:vertical;background:#f4f7fb}
 .copy [role=status]{color:#0a6849;font-size:13px}
-@media(min-width:880px){.grid aside.panel{position:sticky;top:24px}}
+@media(min-width:880px){.grid aside.panel{position:sticky;top:84px;max-height:calc(100dvh - 100px);overflow:auto;scroll-padding:12px}}
 @media(max-width:879px){.grid{grid-template-columns:1fr}.info{padding:21px}.info h2{font-size:22px}}
 @media(max-width:570px){.steps{gap:6px}.steps li{flex-direction:column;align-items:flex-start;font-size:12px;gap:6px}.steps span{width:24px;flex-basis:24px}.figures{grid-template-columns:1fr 1fr}.product{padding:12px}.builder .pick{gap:9px}.pick img{width:44px;height:44px}.panel{padding:13px}.copy button{font-size:13px;padding:7px 10px}.grid{gap:14px}}
+
+.builder :is(section,aside,[role=alert]){scroll-margin-top:94px}
+.builder .primary{background:#1454bf;border-color:#1454bf}
+.builder .primary:enabled:hover{background:#0c398c}
+.builder .primary:disabled{opacity:1;background:#e3e9f2;color:#53647e;border-color:#d7dfeb}
+.builder .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:14px}
+.builder .issue,.builder .hint{margin-top:6px;font-weight:400}
+.builder .issue{color:#a62321}
+.builder input[aria-invalid=true]{border-color:#bb452e}
+.builder .note{background:#eef5ff;color:#19487e;border-radius:10px;padding:12px;font-size:14px}
+.info{background:linear-gradient(145deg,#12284c,#153d76)}
+.info ul,.summary ul{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+.info li{display:flex;gap:9px;color:#edf5ff}
+.info li::before{content:"✓";color:#79e2c4}
+.summary{display:grid;gap:8px}
+.summary ul{max-height:184px;overflow:auto;padding-right:4px}
+.summary li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.summary b{flex:none;font-variant-numeric:tabular-nums}
+.summary button{border:none;padding:4px 6px}
+.handoff h3{font-size:18px;font-weight:700;margin:10px 0 0;letter-spacing:-.02em}
+.handoff label{display:grid;gap:5px;font-size:14px;font-weight:650}
+.handoff select{display:block;background:white;color:var(--ink);padding:10px 12px;min-height:44px;border:1px solid #b0bfd3;border-radius:9px;font-size:16px}
+.handoff .buttons a{padding:12px 16px;background:#1454bf;color:white;border-radius:10px;text-decoration:none}
+.handoff .buttons a:last-child{background:#143059}
+.quick{display:none}
+@media(max-width:879px){
+  .grid section.panel{display:flex;flex-direction:column}
+  .quick{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px 8px 14px;background:#102447;color:white;border-radius:13px;box-shadow:0 5px 22px #0c214433;z-index:2;font-size:14px}
+  .quick button{padding:8px 12px}
+  .product :is(input,button){scroll-margin-bottom:94px}
+  .builder .panel{scroll-margin-top:84px}
+  .builder .steps{margin:16px 0}
+  .builder h1{margin:16px 0}
+  .builder .badge{font-size:11px}
+}
+@media(min-width:880px) and (max-width:1150px){.figures{grid-template-columns:1fr 1fr}}
+@media(max-height:640px){.grid aside.panel{position:static;max-height:none;overflow:visible}}
