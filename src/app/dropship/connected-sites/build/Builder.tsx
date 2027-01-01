@@ -31,7 +31,7 @@ export function Handoff({name,country,handle,style="Minimal",preview=false}:{
     <CopyField label="MCP link" value={url}/>
     <p>In ChatGPT on the web, add a custom MCP server under Plugins. In Claude, add a custom connector in Settings. Choose no sign-in for this public catalogue. Each app needs its own setup and access may depend on your account.</p>
     <CopyField label="website prompt" large value={storeBrief(name,country,url,style)}/>
-    <p>Start a chat with the connector selected and paste the prompt. Review the preview before publishing. Automatic refresh needs server hosting.</p>
+    <p>Select the connector in your chat and paste the prompt. Review the plan before building. Checkout starts in simulation. A gateway sandbox needs separate setup and approval. No real payments or orders. Automatic refresh needs server hosting.</p>
     {!preview&&<div className={css.buttons}><a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT ↗</a>
       <a href="https://claude.ai/" target="_blank" rel="noreferrer">Open Claude ↗</a></div>}
   </div>;
@@ -100,7 +100,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   return <main className={css.builder}>
     <div className={css.row}>
       {preview?<b>OctopusB2B · Local preview</b>:<a href={route}>← Connected sites</a>}
-      <span className={css.badge}>Catalogue only · Checkout off</span>
+      <span className={css.badge}>Read-only MCP · Live payments off</span>
     </div>
     <h1 ref={top} tabIndex={-1}>MCP AI Store Builder</h1>
     {preview&&<p className={css.preview}>Sample products and prices. The example link is inactive. Nothing is saved or published.</p>}
@@ -121,7 +121,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       <aside className={css.info}><small>CHATGPT  /  CLAUDE</small><h2>One catalogue for both AI tools</h2>
         <p>Choose products and set margins in one place. Your AI tool gets retail prices and product details. Your costs stay private.</p>
         <hr/><strong>What you’ll get</strong>
-        <p>A read-only MCP link and a ready-to-copy website prompt. You control when to share the catalogue.</p>
+        <p>A read-only MCP link and a prompt for a storefront with a cart, guest checkout and a payment demo.</p>
       </aside>
     </div>}
     {offers&&!created&&<>

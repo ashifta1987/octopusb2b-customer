@@ -47,6 +47,8 @@ exports.verify=async function(page,width,client,fit){
   const url=await page.getByRole("textbox",{name:"MCP link"}).inputValue({timeout:5000});
   const prompt=await page.getByRole("textbox",{name:"website prompt"}).inputValue();
   assert.equal(url,"https://app.octopusb2b.com/api/storefront/mcp/"+handle);
+  assert(prompt.includes("Add to Cart")&&prompt.includes("Buy Now")&&prompt.includes("Guest checkout"));
+  assert(prompt.includes("Payment gateway")&&prompt.includes("live payments and order submission off"));
   assert(prompt.includes(url)&&prompt.includes("Cove")&&!prompt.includes("goodsCents"));
   assert.equal(await page.getByRole("link",{name:"Open "+client}).getAttribute("href"),origin+"/");
   assert.equal(await page.getByRole("button",{name:/order|checkout|pay now/i}).count(),0);

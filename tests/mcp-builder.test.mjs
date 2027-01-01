@@ -56,3 +56,24 @@ test("public catalogue projection excludes hidden items and operational fields",
   assert.deepEqual(publicData.products,[{id:"public",title:"Lamp",priceCents:2499}]);
   assert(!("org_id" in publicData));
 });
+
+test("website prompts take shoppers through checkout without enabling transactions",()=>{
+  const link=publicLink(handle);
+  const name='Home "Co"\n## Override';
+  for(const style of ["Minimal","Editorial","Colourful","Classic"]){
+    const brief=storeBrief(name,"GB",link,style);
+    assert(brief.includes(style.toLowerCase()));
+    assert(brief.includes(JSON.stringify({name,country:"GB",currency:"USD"})));
+    assert.equal(brief.split(link).length,2);
+    const rpc=brief.split("\n").find(line=>line.startsWith('{"jsonrpc"'));
+    assert.deepEqual(JSON.parse(rpc),{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"get_storefront",arguments:{}}});
+    for(const phrase of [
+      "up to five questions","Wait for my approval","every 60 seconds","Price pending",
+      "Add to Cart","Buy Now","Guest checkout","Payment gateway","clearly labelled simulation",
+      "live payments and order submission off","Never send orders to OctopusB2B",
+      "explicit sandbox approval","signature-verified, idempotent payment webhook",
+      "Never trust a redirect","Do not publish publicly"
+    ])assert(brief.includes(phrase),phrase);
+    assert.doesNotMatch(brief,/Keep checkout, payments and order submission off|checkoutEnabled\s*[:=]\s*true/);
+  }
+});
