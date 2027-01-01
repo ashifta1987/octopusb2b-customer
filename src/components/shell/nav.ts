@@ -21,7 +21,7 @@ export const NAV: NavGroup[] = [
   { group: "Commerce", items: [
     { href: "/orders", label: "Orders" },
     { href: "/orders/approvals", label: "Approvals & limits" },
-    { href: "/integrations", label: "Shopify" },
+    { href: "/integrations", label: "Dropship via Shopify" },
     { href: "/dropship/connected-sites/build", label: "MCP AI Store Builder" },
   ] },
   { group: "Manufacturing", items: [

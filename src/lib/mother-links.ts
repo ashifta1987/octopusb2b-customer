@@ -14,12 +14,12 @@ const PAGES: Record<string, string> = {
   support: "/support", warehouse: "/warehouse", shipping: "/shipping", brand: "/brand", pools: "/pools",
   sourcing: "/requests", rfqs: "/requests", requests: "/requests", quotes: "/quotes",
   turnkey: "/turnkey-projects", "turnkey/new": "/turnkey-projects/new",
-  dropship: "/dropship", "dropship/catalogue": "/dropship-catalogue", "dropship/orders": "/dropship#orders",
+  dropship: "/dropship", "dropship/catalogue": "/dropship-catalogue", "dropship/orders": "/dropship?view=activity#orders",
   "dropship/packing": "/shipments", "dropship/reports": "/dashboard", "dropship/import": "/dropship/pushed?tab=import",
   "dropship/settings": "/settings", "dropship/wallet": "/wallet", "dropship/billing": "/plan",
   "dropship/private-stock": "/warehouse", "dropship/stores": "/integrations", "dropship/integrations": "/integrations",
   "dropship/pushed": "/dropship/pushed", "dropship/push": "/dropship/pushed", "dropship/pricing": "/dropship/pushed?tab=pricing",
-  "dropship/support": "/support", "dropship/join": "/account/invitations", "dropship/onboarding": "/dropship/new",
+  "dropship/support": "/support", "dropship/join": "/account/invitations", "dropship/onboarding": "/dropshipping",
 };
 
 /** Portal path for a Mother customer path; unchanged for a portal-native path; null for anything unsafe. */
@@ -50,7 +50,7 @@ export function portalHref(href: string | null | undefined): string | null {
     return project ? "/brand?project=" + encodeURIComponent(project) : "/brand";
   }
   if (/^(orders|quotes|pools|shipments|documents|dropship\/orders)\/[a-zA-Z0-9_-]+$/.test(key)) return "/" + key;
-  if (key.startsWith("dropship/orders/")) return "/dropship#orders";
+  if (key.startsWith("dropship/orders/")) return "/dropship?view=activity#orders";
   const detail = /^(support|dropship\/catalogue)\/([a-zA-Z0-9_-]+)$/.exec(key);
   if (detail) return (detail[1] === "support" ? "/support/" : "/dropship-catalogue/") + detail[2];
   if (key.startsWith("dropship/integrations/")) return "/integrations";

@@ -276,16 +276,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     href: `/brand/new?product=${product.id}`,
                     sub: "Add your logo, box and instructions.",
                   },
-                  {
-                    title: "Private dropshipping",
-                    href: `/dropship/new?product=${product.id}&private=1`,
-                    sub: "Store your own stock in our warehouse.",
-                  },
-                  {
-                    title: "Request dropshipping",
-                    href: `/dropship/new?product=${product.id}`,
-                    sub: "Ask Octopus to buy and stock this item for a new dropshipping listing.",
-                  },
+
                 ].map(({ title, href, sub }) => (
                   <Link key={href} href={href} className="block">
                     <strong>{title} →</strong>
