@@ -1,5 +1,5 @@
 const P: Record<string, string> = {
-  "AI Store Builder":"M3 5h18v15H3zM3 10h18M10 10v10M6 7.5h1",
+  "MCP AI Store Builder":"M3 5h18v15H3zM3 10h18M10 10v10M6 7.5h1",
   "Connected websites":"M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
   "My Products":"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5",
   "Ask Octo": "M4 4h16v13H9l-5 4zM8 10h1M12 10h1M16 10h1",
