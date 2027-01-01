@@ -1,3 +1,4 @@
+import {TableFrame} from "./TableFrame";
 import Link from "next/link";
 
 /** Small building blocks for detail pages (product, project, shipment, quote). */
@@ -13,7 +14,7 @@ export function Breadcrumb({ items }: { items: { label: string; href?: string }[
               {it.label}
             </Link>
           ) : (
-            <span className="text-heading">{it.label}</span>
+            <span aria-current={i===items.length-1?"page":undefined} className="text-heading">{it.label}</span>
           )}
         </span>
       ))}
@@ -81,7 +82,7 @@ export function Table({
   caption?: string;
 }) {
   return (
-    <div className="min-w-0 max-w-full overflow-x-auto rounded-card border border-line bg-white">
+    <TableFrame label={caption || head.map(h=>h.label).join(", ")}>
       <table className="w-full border-collapse text-[13px] text-[#374151]">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
@@ -103,7 +104,7 @@ export function Table({
           {children}
         </tbody>
       </table>
-    </div>
+    </TableFrame>
   );
 }
 
@@ -153,7 +154,7 @@ export function PageHead({
     <div data-catalogue-title={sourcing ? "sourcing" : undefined} className="customer-title flex flex-wrap items-center gap-3">
       <h1 className="text-[19px] leading-7 font-bold text-heading">{title}</h1>
       {chips}
-      <div className="grow" />
+      <div className="grow hidden sm:block" />
       {actions}
     </div>
   );

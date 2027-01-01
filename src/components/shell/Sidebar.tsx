@@ -25,10 +25,15 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
   const compact = preference ?? focused;
   const drawer = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  const activeGroup = NAV.find(g=>g.items.some(i=>i.href===selected))?.group;
+  useEffect(()=>{
+    if(activeGroup)setClosed(current=>current.filter(group=>group!==activeGroup));
+  },[activeGroup,pathname]);
   useEffect(() => {
     function shortcut(e:KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==="k") {
-        e.preventDefault(); drawer.current?.close(); router.push("/search");
+      if (!e.defaultPrevented && !document.querySelector("dialog[open]") && (e.metaKey || e.ctrlKey) && e.key.toLowerCase()==="k") {
+        e.preventDefault();
+        document.querySelector<HTMLAnchorElement>('header a[href="/search"]')?.click();
       }
     }
     window.addEventListener("keydown",shortcut);
@@ -73,18 +78,19 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
           onKeyDown={e=>{
             if (e.key === "Escape" && filter) { e.preventDefault(); setFilter(""); }
             if (e.key === "Enter" && filtering && visible.length === 1 && visible[0].items.length === 1) {
-              router.push(visible[0].items[0].href);
+              e.currentTarget.closest(".customer-rail")?.querySelector<HTMLAnchorElement>("nav a")?.click();
               drawer.current?.close();
               setFilter("");
             }
           }}
           aria-label="Find a page" placeholder="Find a page" autoComplete="off"
-          className="min-h-10 w-full rounded-lg border border-white/25 bg-white/10 px-3 text-base text-white placeholder:text-blue-100 lg:text-sm" />
-        {filtering && <p role="status" className="mt-2 px-1 text-xs text-blue-100">{visible.length ? `${visible.flatMap(g=>g.items).length} matching pages` : "No matching pages"}</p>}
+          className="min-h-11 w-full rounded-lg border border-white/25 bg-white/10 px-3 text-base text-white placeholder:text-blue-100 lg:text-sm" />
+        {filtering && <p role="status" className="mt-2 px-1 text-xs text-blue-100">{visible.flatMap(g=>g.items).length===1 ? "1 matching page · Enter to open" : visible.length ? `${visible.flatMap(g=>g.items).length} matching pages` : "No matching pages"}</p>}
       </div>
+      {filtering && !visible.length && <button type="button" className="mx-3 mb-2 min-h-11 rounded-lg bg-white/10 text-sm font-semibold" onClick={e=>{setFilter("");e.currentTarget.closest(".customer-rail")?.querySelector<HTMLInputElement>("input")?.focus()}}>Clear search</button>}
       <nav aria-label="Customer workspace" className="px-2.5 pb-3 min-h-0 flex-1 overflow-y-auto" ref={node=>{ if(node){const item=node.querySelector('[aria-current="page"]');if(item && item instanceof HTMLElement && item.offsetTop>node.scrollTop+node.clientHeight) node.scrollTop=item.offsetTop-100;} }}>
-        {visible.map((g, gi) => (
-          <div key={gi} className="mb-1">
+        {visible.map((g) => (
+          <div key={g.group} className="mb-1">
             {filtering && g.group && <p className="px-3 pt-3 text-xs font-semibold text-blue-200">{g.group}</p>}
             {!filtering && g.group && (
               <button type="button" aria-expanded={!closed.includes(g.group)} onClick={()=>setClosed(old=>old.includes(g.group!)?old.filter(x=>x!==g.group):[...old,g.group!])}
@@ -130,6 +136,7 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
   );
   return (
     <>
+      <a className="portal-skip" href="#portal-content">Skip to content</a>
       {signedIn && <aside data-expanded={!compact} className={`sticky top-0 hidden h-dvh shrink-0 bg-navy lg:block ${compact ? "w-14" : "w-[232px]"}`}>
         {compact ? <button type="button" aria-label="Expand navigation" title="Expand navigation"
           aria-expanded="false" className="flex min-h-20 w-14 flex-col items-center justify-center gap-1 text-xl text-white hover:bg-white/10"

@@ -257,7 +257,7 @@ export default async function Dashboard({
                 {name(org)} · {user.email}
               </span>
               {customerId && (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#EAB308] bg-[#FDE047] px-2.5 py-1 text-xs font-semibold text-[#102F52]">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#102F52]">
                   Customer ID
                   <strong className="select-all tabular-nums">{customerId}</strong>
                 </span>

@@ -1,4 +1,7 @@
 const P: Record<string, string> = {
+  "AI Store Builder":"M3 5h18v15H3zM3 10h18M10 10v10M6 7.5h1",
+  "Connected websites":"M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
+  "My Products":"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5",
   "Ask Octo": "M4 4h16v13H9l-5 4zM8 10h1M12 10h1M16 10h1",
   Tracking:"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0zM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   Payments:"M2 5h20v14H2zM2 10h20M6 15h3",

@@ -1,3 +1,4 @@
+import {RetryLoad} from "../RetryLoad";
 import Link from "next/link";
 
 /** Shared pieces of the three catalogue pages (sourcing, dropship, turnkey). */
@@ -99,9 +100,9 @@ export function FilterTabs({
 }
 
 const BTN_SECONDARY =
-  "inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-navy hover:border-navy hover:bg-blue-50";
+  "inline-flex min-h-11 items-center justify-center text-center whitespace-normal rounded-button border border-[#CBD2DC] bg-white px-[13px] text-[13px] font-semibold text-navy hover:border-navy hover:bg-blue-50";
 const BTN_PRIMARY =
-  "inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover";
+  "inline-flex min-h-11 items-center justify-center text-center whitespace-normal rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover";
 
 export function ButtonLink({
   href,
@@ -164,14 +165,11 @@ export function Pager({
 export function LoadFailed({ what }: { what: string }) {
   return (
     <div className="mt-4 rounded-card border border-line bg-white p-4">
-      <p className="text-[13px] font-semibold text-heading">{what} could not be loaded just now.</p>
-      <p className="mt-1 text-[13px] text-[#6B7280]">
-        Nothing is wrong with your account. Refresh the page, or{" "}
-        <Link href="/support" className="text-primary">
-          tell us
-        </Link>{" "}
-        if it keeps happening.
-      </p>
+      <p role="alert" className="text-sm font-semibold text-heading">{what} could not be loaded just now.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <RetryLoad />
+        <Link href="/support" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Contact support</Link>
+      </div>
     </div>
   );
 }
@@ -187,7 +185,7 @@ export function EmptyState({
   action?: { label: string; href: string };
 }) {
   return (
-    <div className="mt-4 rounded-card border border-line bg-white px-6 py-9 text-center">
+    <div className="mt-4 rounded-card border border-line bg-white px-6 py-8 text-center portal-empty">
       <p className="text-base font-semibold text-heading">{title}</p>
       {body && <p className="mx-auto mt-2 max-w-lg text-[13px] leading-5 text-slate-600">{body}</p>}
       {action && (
