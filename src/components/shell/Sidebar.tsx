@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 
 // Keep My Stores as one global search result. Its shortcuts belong to the rail.
 const storeLinks: NavItem[] = [
-  { href: "/dropship/stores", label: "MCP AI Store Builder" },
+  { href: "/dropship/connected-sites/build", label: "MCP AI Store Builder" },
   { href: "/dropship/pushed?tab=import", label: "My Products" },
   { href: "/dropship/connected-sites", label: "Connected websites" },
 ];
