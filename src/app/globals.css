@@ -415,3 +415,108 @@
   .customer-content .portal-performance .grid {gap:6px}
   .customer-content .portal-tabs a {padding-inline:10px}
 }
+
+/* Shared customer workspace. Public store themes live outside this scope. */
+@media screen {
+  .portal-skip {
+    position:fixed;inset:8px auto auto 8px;z-index:100;
+    padding:12px 18px;border-radius:8px;background:white;color:var(--color-navy);
+    font-weight:700;transform:translateY(-160%);
+  }
+  .portal-skip:focus {transform:none}
+  .customer-content:focus {outline:none}
+  .customer-rail nav {overscroll-behavior:contain;scroll-padding-block:12px}
+  .customer-rail nav a {min-height:42px;font-size:14px;border-radius:8px}
+  .customer-rail nav button {letter-spacing:.08em;color:#b9cee9}
+  .customer-rail nav a[aria-current] {background:#164fa9;border-color:#92cfff}
+  .customer-header .portal-search,
+  .customer-header .portal-actions summary,
+  .customer-header .portal-identity button {border-radius:8px;min-height:44px}
+  .customer-header .portal-actions summary {display:flex;align-items:center;justify-content:center}
+  .customer-header .portal-actions[open] summary {background:#173d81}
+  .portal-actions>div {border-radius:12px;padding:6px;box-shadow:0 8px 28px #12264420}
+  .customer-header :is(a[aria-label="Quote cart"],a[href="/notifications"],button[aria-label="My account"]) {
+    display:grid;place-items:center;flex:none;min-width:44px;min-height:44px;
+    border-radius:8px;color:#32476a;
+  }
+  .customer-header :is(a[href="/cart"],a[href="/notifications"],button[aria-label="My account"]):hover {background:#edf4ff}
+  .customer-header a[href="/notifications"]>span {top:0;right:0}
+  .customer-content {--radius-button:8px;--radius-control:8px;--radius-card:12px}
+  .customer-content :is(.customer-title,.flex:has(>h1.text-heading)),.customer-content>h1:not(.sr-only) {
+    padding:14px clamp(14px,1.4vw,20px);border-radius:12px;border-inline-start-width:4px;gap:10px;
+  }
+  .customer-content .customer-title+.customer-intro {border-inline-start-width:4px;padding-inline:clamp(14px,1.4vw,20px)}
+  .customer-content .customer-title h1:not(.sr-only),.customer-content h1.text-heading:not(.sr-only),
+  .customer-content>h1:not(.sr-only) {font-size:clamp(22px,2vw,28px);line-height:1.22;letter-spacing:-.025em}
+  .customer-content :is(button,a).rounded-button,
+  .customer-content :is(button,a).bg-primary:not(.rounded-card),
+  .customer-content :is(.cc-sample-buy,.cc-sample-pitch a),
+  .customer-content .customer-title>:is(button,a)[class*="rounded"],
+  .customer-content :is(.portal-tabs,.portal-shortcuts)>a {
+    min-height:44px;border-radius:8px;font-weight:650;line-height:1.35;
+  }
+  .customer-content :is(button,a).rounded-button {font-size:14px;max-width:100%;white-space:normal;text-align:center}
+  .customer-content :is(.portal-tabs,.portal-shortcuts)>a {display:inline-flex;align-items:center;justify-content:center}
+  .customer-content .portal-tabs {scrollbar-width:thin;overscroll-behavior-inline:contain}
+  .customer-content .portal-card-heading {border-radius:11px 11px 0 0}
+  .customer-content .portal-card-heading h2 {font-size:16px;line-height:1.4}
+  .customer-content .portal-empty>p:first-child {font-size:17px;line-height:1.4}
+  .customer-content .portal-empty>p+p {font-size:14px;line-height:1.55}
+  .customer-content :is(input,textarea,select).rounded-control:not([type=checkbox],[type=radio],[type=range],[type=color]) {
+    border-radius:8px;min-width:0;min-height:44px;line-height:1.4;
+  }
+  .customer-content :is(input,textarea,select).rounded-control:focus-visible {
+    outline:2px solid var(--journey);outline-offset:2px;
+  }
+  .customer-content :is(input,textarea,select)[aria-invalid=true] {border-color:#b42318}
+  .customer-content [aria-busy=true] button:disabled {cursor:progress}
+  .customer-content .portal-table thead tr,.customer-content .portal-table th {
+    color:var(--journey);background:var(--wash);font-size:13px;font-weight:700;
+  }
+  .customer-content .portal-table [tabindex]:focus-visible {outline-offset:-3px}
+  .customer-content .portal-table td {line-height:1.5;vertical-align:middle}
+  .customer-content nav[aria-label="Breadcrumb"] {font-size:13px;line-height:1.5}
+  .customer-content nav[aria-label="Breadcrumb"] a {font-weight:600;color:var(--journey)}
+  .entry-panel {border-radius:14px}
+  .entry-panel :is(input,select,button):not([type=checkbox],[type=radio]) {min-height:44px;border-radius:8px}
+}
+@media screen and (min-width:640px) and (max-width:1279px) {
+  .customer-header {gap:6px}
+  .customer-header .portal-search {order:0;flex:1 1 100px;width:auto;margin:0}
+  .customer-header .portal-search kbd,.customer-header .portal-identity>span.hidden {display:none}
+  .customer-header .portal-badge {padding-inline:8px}
+  .customer-header .portal-badge span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media screen and (max-width:1023px) {
+  .customer-rail nav :is(button,a) {min-height:44px}
+  .customer-content nav[aria-label="Breadcrumb"] a {padding-block:12px}
+}
+@media screen and (max-width:639px) {
+  .customer-header[data-compact] .portal-actions>div {
+    position:absolute;left:0;right:auto;top:calc(100% + 5px);width:min(230px,100vw - 80px);
+  }
+  .customer-header[data-compact] .portal-actions summary {min-width:60px;min-height:44px}
+  .customer-header[data-compact] .portal-search {flex:0 0 44px;max-width:44px}
+  .customer-header[data-compact] .portal-identity {display:none}
+  .customer-content .customer-title {gap:8px}
+  .customer-content .customer-title>h1.text-heading {flex-basis:100%}
+  .customer-content .customer-title>a.rounded-button {flex:1 1 120px}
+  .customer-content .portal-tabs {scroll-snap-type:x proximity}
+  .customer-content .portal-tabs a {scroll-snap-align:start}
+  .entry-panel input {font-size:16px}
+}
+@media screen and (min-width:640px) {
+  .customer-header button[aria-label="My account"] {display:none}
+}
+@media screen {
+  .customer-content .customer-title:has(>h1):has(+.customer-intro) {border-radius:12px 12px 0 0;border-bottom:0;margin-bottom:0;padding-bottom:8px}
+  .customer-content .customer-title+.customer-intro {border-radius:0 0 12px 12px;margin-top:0}
+  .customer-content .customer-title .rounded-button {align-self:stretch}
+}
+@media screen and (max-width:349px) {
+  .customer-header[data-compact] {padding-right:2px;gap:1px}
+  .customer-header[data-compact] details.portal-actions summary {padding-inline:4px}
+}
+@media screen {
+  .customer-rail nav a[data-store-link] {margin-inline-start:14px;padding-inline-start:10px;font-size:13px}
+}

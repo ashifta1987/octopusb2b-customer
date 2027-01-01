@@ -35,18 +35,18 @@ export function ActionForm({
   const [state, run, pending] = useActionState<FormState, FormData>(action, null);
   if (state?.ok && done) return <>{done}<p role="status" className="mt-2 text-[12px] text-[#166534]">{state.message}</p></>;
   return (
-    <form data-kyc={requireVerification ? "request" : undefined} action={run} className={className}>
+    <form aria-busy={pending} data-kyc={requireVerification ? "request" : undefined} action={run} className={className}>
       {requireDelivery ? <DeliveryGate.Provider value={setConfirmed}>{children}</DeliveryGate.Provider> : children}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={pending || blocked || (requireDelivery && !confirmed)}
-          className="inline-flex h-9 items-center rounded-button bg-primary px-[13px] text-[13px] font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+          className="inline-flex min-h-11 items-center rounded-button bg-primary px-[13px] text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? "Sending…" : submit}
         </button>
-        {state && (
-          <span role="status" className={`text-[12px] ${state.ok ? "text-[#166534]" : "text-[#854D0E]"}`}>
+        {state && !pending && (
+          <span role="status" className={`rounded-md px-3 py-2 text-sm ${state.ok ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-950"}`}>
             {state.message}
           </span>
         )}
@@ -55,9 +55,9 @@ export function ActionForm({
   );
 }
 
-export const field = "h-9 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]";
-export const area = "w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 py-2 text-[13px]";
-export const lbl = "block text-[13px] font-semibold text-heading";
+export const field = "min-h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 text-sm";
+export const area = "min-h-24 w-full rounded-control border border-[#CBD2DC] bg-white px-2.5 py-2 text-sm";
+export const lbl = "block text-sm font-semibold text-heading";
 export const hint = "text-xs leading-5 text-slate-600";
 
 export function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
