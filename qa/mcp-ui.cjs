@@ -49,7 +49,7 @@ async function run(){
   await click(one("aside input[type=checkbox]"));
   await click(button("Preview link"));
   assert.deepEqual(errors,[]);
-  const [link,prompt]=all("textarea").map(x=>x.value);
+  const [link,prompt]=["MCP link","website prompt"].map(x=>one('textarea[aria-label="'+x+'"]').value);
   assert(link.startsWith("https://example.invalid/"));
   assert(prompt.includes("Add to Cart")&&prompt.includes("Buy Now")&&prompt.includes("Guest checkout"));
   assert(prompt.includes("Payment gateway")&&prompt.includes("live payments and order submission off"));

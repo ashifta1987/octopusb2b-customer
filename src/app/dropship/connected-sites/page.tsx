@@ -137,7 +137,7 @@ export default function Sites(){
     <p>For one hour, your AI app can see eligible items, including hidden ones. Ask it to show or hide a listing or suggest a USD price. Review the link it returns before making the change.</p>
     <button type="button" className="min-h-11 font-semibold underline" disabled={busy} onClick={()=>decide("disconnect")}>Disconnect AI access</button>
    </section>
-   {active.handle?<><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle}/>
+   {active.handle?<><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle} site={active.id} items={items.filter(i=>i.visible)}/>
     <button className={btn} onClick={()=>run("private",selected)}>Disable public MCP</button></>:
     <button className={btn} onClick={()=>{if(confirm("Anyone with this link can read all visible products and future additions. Enable public access?"))void run("public",selected)}}>Enable public MCP link</button>}
    <h3 className="font-bold">My Products</h3>

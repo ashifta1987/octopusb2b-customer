@@ -3,7 +3,7 @@ import {priceForMargin, type StoreProduct} from "./store-builder.ts";
 export type Offer=Pick<StoreProduct,"id"|"title"|"image"|"category"|"goodsCents"|"handlingCents"> & {delivery:number|null};
 export type Market={country:string; postcode:string; name:string};
 export type Selection={id:string; target:number; cost:number; price:number};
-export type RequestPlan=Market & {request:string; selected:Selection[]; consent:boolean};
+export type RequestPlan=Market & {theme?:import("./theme-bank.ts").Theme;request:string; selected:Selection[]; consent:boolean};
 export type Created={handle:string;id:string;count:number};
 export const feeBp=300;
 export const validTarget=(x:number)=>Number.isInteger(x)&&x>=15&&x<=70;

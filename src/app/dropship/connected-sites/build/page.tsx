@@ -9,11 +9,13 @@ export default async function BuildSite(){
   const {supabase,user,orgIds}=await getViewer();
   if(!user) redirect("/sign-in?next=%2Fdropship%2Fconnected-sites%2Fbuild");
   const db=supabase as unknown as {rpc:(n:string,a:object)=>Promise<{data:unknown;error:unknown}>};
+  const admin=await db.rpc("is_admin",{});
+  const manage=admin.data===true?<a href="/dropship/connected-sites/build/themes">Manage Theme Bank</a>:null;
   const access=orgIds.length===1?await db.rpc("ds_site_manage",{op:"list"}):null;
   if(!access||access.error||!Array.isArray(access.data))return <Shell>
-    <h1>MCP AI Store Builder</h1>
+    <h1>MCP AI Store Builder</h1>{manage}
     <p>Sign in as the owner of one verified dropshipping company to build an independent store.</p>
     <a href="/dropship/connected-sites">Connected sites</a>
   </Shell>;
-  return <Shell><Builder loadAction={loadOffers} createAction={buildCatalogue}/></Shell>;
+  return <Shell>{manage}<Builder loadAction={loadOffers} createAction={buildCatalogue}/></Shell>;
 }
