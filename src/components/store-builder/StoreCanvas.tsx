@@ -13,6 +13,7 @@ import css from "./StoreCanvas.module.css";
 type Props = {
   store: HostedStore & { design: Design };
   handle?: string;
+  shoppingPreview?: boolean;
   publicRoot?:string;
   previewMark?:ReactNode;
   privateContacts?: boolean;
@@ -21,7 +22,7 @@ type Props = {
   onPage?:(slug:Slug)=>void;
   onView?: (index: number) => void;
 };
-export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
+export function StoreCanvas({ store, shoppingPreview, handle, publicRoot, previewMark, detail, onView,page,onPage,privateContacts }: Props) {
   const catalogueOnly=!store.email;
   const profile=store.profile??{};
   const money=(cents:number)=>{
@@ -140,7 +141,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
                             <h3>{p.title}</h3>
                             {d.showDetails && <p className={css.excerpt}>{p.description}</p>}
                             <strong>{p.priceCents ? money(p.priceCents) : "Price pending"}</strong>
-                            <small>{p.available ? (handle?"View details":catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"} ↗</small>
+                            <small>{p.available ? (handle||shoppingPreview?"View details":catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"} ↗</small>
                           </div>
                         </>,
                         css.tile,
@@ -210,9 +211,9 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
                 {focus.compareAt&&focus.compareAt>focus.priceCents&&<><del>{money(focus.compareAt)}</del>{" "}</>}{focus.priceCents ? money(focus.priceCents) : "Price pending"}
               </strong>
               <p>
-                {market} · {focus.available ? (catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"}
+                {market} · {focus.available ? (shoppingPreview?"Available in preview":catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"}
               </p>
-              {!!focus.options?.length&&<p>Options · {focus.options.join(", ")}</p>}
+              {!shoppingPreview&&!!focus.options?.length&&<p>Options · {focus.options.join(", ")}</p>}
               <Purchase key={focus.index} product={focus}/>
               <p className={css.copy}>{focus.description}</p>
               {!catalogueOnly&&focus.available&&(handle ? (
@@ -250,7 +251,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
         )}
         {
           <footer ref={contactArea} className={css.footer} id={handle ? "contact" : undefined}>
-            {catalogueOnly?<div><strong>{store.name}</strong><p>{handle?"Checkout preview only. No orders or payments.":"Catalogue only. This website does not accept orders or payments."}</p></div>:<>
+            {catalogueOnly?<div><strong>{store.name}</strong><p>{handle||shoppingPreview?"Checkout preview only. No orders or payments.":"Catalogue only. This website does not accept orders or payments."}</p></div>:<>
             <div>
               <strong>Contact</strong>
               {handle && !privateContacts ? (
@@ -258,7 +259,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
               ) : (
                 <p>{contactText || "Add your support email before publishing."}</p>
               )}
-              <p>{handle?"Checkout preview only. No orders or payments.":"Catalogue only. This website does not accept orders or payments."}</p>
+              <p>{handle||shoppingPreview?"Checkout preview only. No orders or payments.":"Catalogue only. This website does not accept orders or payments."}</p>
             </div>
             {(store.returns||privateContacts)&&<div>
               <strong>Returns</strong>
