@@ -101,7 +101,7 @@
 .bank button[aria-pressed=true],.handoff .bank .primary{background:#112a55;color:white}
 .bank button[aria-pressed=true]:enabled:hover,.handoff .bank .primary:enabled:hover{background:#1754bf;color:white}
 .bank button[aria-pressed=true]:disabled{background:#112a55;color:white}
-.bank button[aria-pressed=true]{border-color:#112a55}
+.bank button[aria-pressed=true]{border-color:#112a55;transition:none}
 .filters,.studio,.tint{display:grid;grid-template-columns:2fr 1fr;gap:12px}
 .studio{grid-template-columns:minmax(0,1fr) minmax(286px,30%);gap:20px}
 .tint{grid-template-columns:1fr 1fr}

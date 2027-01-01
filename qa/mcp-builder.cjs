@@ -85,8 +85,12 @@ exports.verify=async function(page,width,client,fit){
   await page.getByRole("button",{name:"Mobile",exact:true}).click();
   const mobile=page.getByRole("button",{name:"Mobile",exact:true});
   await mobile.hover();
-  const colours=await mobile.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).color]);
-  assert(["rgb(23, 84, 191)","rgb(17, 42, 85)"].includes(colours[0])&&colours[1]==="rgb(255, 255, 255)");
+  await page.getByRole("button",{name:"Mobile",pressed:true,exact:true}).waitFor({timeout:5000});
+  const colours=await mobile.evaluate(async el=>{
+    await Promise.allSettled(el.getAnimations().map(a=>a.finished));
+    return [getComputedStyle(el).backgroundColor,getComputedStyle(el).color];
+  });
+  assert(["rgb(23, 84, 191)","rgb(17, 42, 85)"].includes(colours[0])&&colours[1]==="rgb(255, 255, 255)",JSON.stringify(colours));
   await page.getByRole("dialog").getByText("Soap tray",{exact:true}).waitFor({timeout:5000});
   await fit();
   for(const tab of ["Product","Cart","Checkout"]){
