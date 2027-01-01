@@ -40,6 +40,8 @@ exports.verify=async function(page,width,client,fit){
   await page.getByLabel("Store name").fill("Cove");
   await fit();
   await page.getByRole("button",{name:/Choose products/}).click();
+  await page.getByRole("button",{name:"Available only"}).click();
+  await page.getByRole("button",{name:"Include unavailable"}).click();
   await page.getByRole("checkbox",{name:/Soap tray/}).check();
   await page.getByLabel("Margin for Soap tray").fill("50");
   await page.locator("article").getByText("$23.42",{exact:true}).waitFor({timeout:5000});
@@ -63,11 +65,15 @@ exports.verify=async function(page,width,client,fit){
   if(width<880) await page.getByRole("button",{name:/Review prices/}).click();
   const create=page.getByRole("button",{name:/Create MCP link/});
   assert(await create.isDisabled());
+  await page.getByLabel("Default margin (%)").fill("71");
+  assert(await review.getByRole("checkbox").isDisabled());
+  await page.getByLabel("Default margin (%)").fill("30");
   await fit();
   await page.getByRole("checkbox",{name:/Anyone with this link/}).check();
   await create.click();
   const url=await page.getByRole("textbox",{name:"MCP link"}).inputValue({timeout:5000});
   await page.getByText(/Your website has not been published/).waitFor({timeout:5000});
+  await page.getByRole("heading",{name:"4. Check before publishing"}).waitFor({timeout:5000});
   const prompt=await page.getByRole("textbox",{name:"website prompt"}).inputValue();
   assert.equal(url,"https://app.octopusb2b.com/api/storefront/mcp/"+handle);
   assert(prompt.includes("Add to Cart")&&prompt.includes("Buy Now")&&prompt.includes("Guest checkout"));
