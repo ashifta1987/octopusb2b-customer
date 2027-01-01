@@ -318,7 +318,7 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
       <Link prefetch={false} href={href} aria-label={p.title} className="cc-drop-photo">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <Photo sizes="(max-width: 600px) 46vw, (max-width: 1024px) 25vw, 16vw" src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
+          <Photo sizes="(max-width: 640px) 95vw, 384px" src={img} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]" fetchPriority={priority?"high":"auto"} loading="lazy" decoding="async" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-[12px] text-[#6B7280]">{p.category ?? "Product photo"}</span>
         )}

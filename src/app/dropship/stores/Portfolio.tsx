@@ -20,7 +20,7 @@ import css from "./Stores.module.css";
 const names=new Intl.DisplayNames(["en"],{type:"region"});
 const label=(c:string)=>c?names.of(c)||c:"";
 const countries=[...destinations].sort((a,b)=>label(a).localeCompare(label(b),"en"));
-const steps=["Market","Design","Products","Pricing","Preview"];
+const steps=["Market","Design","Products","Preview"];
 const countLabel=(count:number,noun:string)=>count+" "+noun+(count===1?"":"s");
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
@@ -119,7 +119,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  {step<0?<><a href="/dropship">← My dropship store</a><a href="/dropship/pushed?tab=import">My Products</a></>:<button disabled={busy} onClick={exit}>← My stores</button>}
  <span>Checkout off</span></nav>
  <header className="customer-title"><h1 id="studio-title" tabIndex={-1}>{step<0?"My stores":step===0?"Choose your market":data.name||"Create your store"}</h1>
- {step<0?<button disabled={busy} className={css.primary} onClick={()=>begin()}>＋ Create website</button>:step>0&&step<4?<button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button>:null}</header>
+ {step<0?<button disabled={busy} className={css.primary} onClick={()=>begin()}>＋ Create website</button>:step>0&&step<3?<button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button>:null}</header>
  {step<0?<><div aria-live="polite">{note}{error&&<p role="alert">{error}</p>}{!sites&&<p>Visibility unavailable. Reload to check live websites.</p>}</div><fieldset disabled={busy}>
  {(all.length>0||legacy)&&<div className={css.toolbar}>
  <div className={css.row}><button aria-pressed={!archived} onClick={()=>{expand(undefined);showArchived(false)}}>Active ({all.length-archivedCount+(legacy?1:0)})</button>
@@ -136,7 +136,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  <small>{sites?.[p.id]?.items?sites[p.id].items!.length+" at publication":visibleIds(p.data).filter(id=>p.data.prices[id]).length+"/"+visibleIds(p.data).length+" visible items priced"}</small></div>
  <div className={css.actions}>
  {archived?<button onClick={()=>update(p,{...p.data,workspace:{...p.data.workspace,archived:false}})}>Restore store</button>:<>
- <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{sites?.[p.id]?"Edit store":"Continue setup"}</button> {visibleIds(p.data).length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,4)}>Studio & preview</button>}</div></>}</div>
+ <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{sites?.[p.id]?"Edit store":"Continue setup"}</button> {visibleIds(p.data).length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,3)}>Studio & preview</button>}</div></>}</div>
  <button aria-expanded={expanded===p.id} onClick={()=>expand(expanded===p.id?undefined:p.id)} aria-label={"Manage "+p.data.name}>Manage</button>
  {expanded===p.id&&
  <div className={css.options}><small>Saved {p.updated?.slice(0,10)} · Version {p.revision} · {visibleIds(p.data).filter(id=>p.data.prices[id]).length}/{visibleIds(p.data).length} visible items priced</small>
@@ -193,7 +193,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  <div className={css.dock}>{!row&&<button onClick={()=>jump(0)}>Back</button>}<button className={css.primary} disabled={!brandOK||!!issues(data)} onClick={()=>save(2)}>Save and choose products →</button></div></section>}
  {step>=2&&!cat&&row&&<section role="status">{busy?"Loading products…":<button onClick={()=>open(row)}>Retry loading products</button>}</section>}
  {step>=2&&cat&&row&&<LiveRatesProvider key={row?.id} items={cat.items}><Workbench project={row} saveStudio={next=>update(row,next).then(Boolean)} site={sites?.[row.id]} {...{cat,data,step,set,jump,save,flag}} visibilityKnown={!!sites} publish={row&&sites&&!dirty?()=>confirmSite(row):undefined} live={!!(row&&sites?.[row.id])}/></LiveRatesProvider>}
- {step===4&&review&&row&&!dirty&&<section aria-label="Publication review">
+ {step===3&&review&&row&&!dirty&&<section aria-label="Publication review">
  <h2>Publish {row.data.name}?</h2><p>Anyone with the link will see the website name, design, {countLabel(visibleIds(row.data).length,"visible product")} and USD prices for {label(row.data.country)}. {sites?.[row.id]?"This replaces the current public version.":""} Checkout stays off.</p>
  <Review data={row.data} site={sites?.[row.id]} titles={Object.fromEntries((cat?.products??[]).map(p=>[p.id,p.title]))}/><button className={css.primary} onClick={()=>void visibility(row,"publish")}>{busy?"Checking…":"Confirm publication"}</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></section>}
  </fieldset>
@@ -237,9 +237,17 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
   const low=quote.price&&((marginBp??10000)<(w.minimum??15)*100||floor.state!=="ok"||(floor.profit!=null&&floor.profit-reserve<quote.price*(w.minimum??15)/100));
   return {...quote,profit,marginBp,state:low?"low":quote.state};
  }
- const rows=picked.map(p=>({p,...economics(p,prices)}));
+ const displayed={...prices};
+ if(step===2)for(const p of picked){
+  if(displayed[p.id]||typed[p.id]!=null)continue;
+  const value=suggestedSellingPrice(p.id,priceProduct(p,draft,shipping).cost);
+  if(value)displayed[p.id]=value;
+ }
+ const usesSuggestions=ids.some(id=>!prices[id]&&displayed[id]);
+ const rows=picked.map(p=>({p,...economics(p,displayed)}));
  const complete=ids.length>0&&!missing.length&&rows.every(r=>r.cost!=null);
- const ready=complete&&shown.length>0&&!issues(data)&&rows.every(r=>r.state==="ok");
+ const priceIssue=issues({...data,prices:displayed});
+ const ready=complete&&shown.length>0&&!priceIssue&&rows.every(r=>r.state==="ok");
  function remove(id:string){
   set(selection(data,ids.filter(x=>x!==id)));
   const rest={...typed};delete rest[id];type(rest);
@@ -247,8 +255,10 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  function add(nextIds:string[]){
   const next={...prices};
   for(const id of nextIds){
-   if(!ids.includes(id)&&typed[id]!=null){
-    const value=cents(typed[id]);if(value)next[id]=value;
+   if(!ids.includes(id)){
+    const product=cat.products.find(p=>p.id===id);
+    if(!product)continue;
+    const value=typed[id]!=null?cents(typed[id]):suggestedSellingPrice(id,priceProduct(product,draft,shipping).cost);if(value)next[id]=value;
    }
   }
   set({...data,ids:nextIds,prices:next});
@@ -258,7 +268,7 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
   if(!ids.includes(id))return;
   const value=cents(raw);
   if(value)set({...data,prices:{...prices,[id]:value}});
-  else if(step===3){const next={...prices};delete next[id];set({...data,prices:next})}
+
  }
  function restorePrice(id:string){
   const next={...typed};delete next[id];type(next);
@@ -287,10 +297,10 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
   type({});set({...data,prices:next})
  }
  const preview=()=>{try{return ready?previewOf(draft,active):undefined}catch{return undefined}};
- const rawStore=step===4?preview():undefined;
+ const rawStore=step===3?preview():undefined;
  const store=rawStore?{...rawStore,profile,returns:draft.returns,products:rawStore.products?.map((p,i)=>({...p,gallery:active[i]?.gallery,options:active[i]?.options?.filter(opt=>!w.items?.[active[i].id]?.excluded?.includes(opt)),compareAt:w.items?.[active[i]?.id]?.compareAt}))}:undefined;
  const changed=ids.filter(id=>w.quoted?.[id]!=null&&shipping.get(id)?.cents!==w.quoted[id]);
- const priced={...data,workspace:{...w,quoted:Object.fromEntries(ids.map(id=>[id,shipping.get(id)?.cents??0]))}};
+ const priced={...data,prices:displayed,workspace:{...w,quoted:Object.fromEntries(ids.map(id=>[id,shipping.get(id)?.cents??0]))}};
  const reorder=(id:string,to:number)=>{const order=ids.filter(x=>x!==id);order.splice(to,0,id);set({...data,ids:order})};
  const theme=(preset:string)=>set({...data,preset,workspace:{...w,design:defaults(themes.find(t=>t.id===preset)!)}});
  async function buildWebsite(){
@@ -324,7 +334,11 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  {phase!=="ready"&&<p role="status">{phase==="loading"?"Checking delivery…":phase==="verification"?"Verify your business to check delivery.":phase==="limited"?"Rate limit reached. Save, then retry later.":"Delivery unavailable. Check your products and destination."}</p>}
  {step===2&&<>
  <div className={css.bar}><h2>My Products · {ids.length} selected</h2><a href="/dropship/pushed?tab=import" target="_blank" rel="noreferrer">Manage products ↗</a></div>
- <p>Select up to 20 items for this store. Edit a USD price, then add the product to keep it. Profit and margin include delivery, fees and your cost allowances.</p>
+ <p>Choose up to 20 products. Add a product at the displayed USD price or edit it here. Save & preview uses the displayed suggestions for any missing prices.</p>
+ <p>Profit includes delivery, fees and cost allowances. Target {data.target}% · Fee {w.fee??3}% · Minimum margin {w.minimum??15}%. Duties and taxes may apply.</p>
+ <Rules data={data} change={customize}/>
+ {ids.length>0&&<div className={css.row}><button onClick={()=>fill(false)} disabled={!complete||!usesSuggestions||hasInvalid}>Apply suggested prices</button>
+ <button disabled={!complete||hasInvalid} onClick={()=>{if(window.confirm("Replace every selling price in this draft with your target margin suggestions?"))fill(true)}}>Reprice all to target</button></div>}
  <div className={css.filters}><label>Category<select value={category} onChange={e=>chooseCategory(e.target.value)}><option value="">All categories</option>{[...new Set(cat.products.map(p=>p.category).filter(Boolean))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
  <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/></div>
  <div className={css.row}><button disabled={ids.length>=20||!visible.some(p=>!ids.includes(p.id)&&shipping.has(p.id))} onClick={()=>add([...new Set([...ids,...visible.filter(p=>shipping.has(p.id)).map(p=>p.id)])].slice(0,20))}>Add matching</button>
@@ -333,7 +347,7 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  {phase==="ready"&&rows.some(r=>r.cost==null)&&<p role="alert">Some selections have no delivery quote. Remove them or retry later.</p>}
  {missing.map((id,i)=><p role="alert" key={id}>Unavailable selection {i+1} <button onClick={()=>remove(id)}>Remove unavailable item</button></p>)}
  {!visible.length&&<p>{selectedOnly&&!picked.length?"Choose All to add products.":query?"No matches. Try another search.":"No eligible products. Add products to My Products to continue."}</p>}
- <div className={css.grid}>{visible.map(p=>{
+ <div className={css.grid+" cc-products"}>{visible.map(p=>{
  const on=ids.includes(p.id),delivery=shipping.get(p.id);
  const {cost,price}=priceProduct(p,draft,shipping);
  const raw=typed[p.id];
@@ -382,7 +396,12 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
    {raw!=null?<button type="button" onClick={()=>restorePrice(p.id)}>Reset</button>:
     estimated&&on&&<button type="button" onClick={()=>editPrice(p.id,(selling!/100).toFixed(2))}>Use price</button>}
   </div>
-  <div className={css.productMeta}>
+  {on&&<details><summary>Costs & price settings</summary>
+ <p>Goods {usd(p.goodsCents)} + handling {usd(p.handlingCents)} + delivery {delivery?usd(delivery.cents):"unavailable"}</p>
+  <label>Target margin (%)<input type="number" min={15} max={70} placeholder={String(data.target)} value={w.items?.[p.id]?.target||""} onChange={e=>item(p.id,{target:Number(e.target.value)})}/></label>
+ <label>Original price (USD, optional)<input type="number" min="0" step="0.01" defaultValue={(w.items?.[p.id]?.compareAt??0)/100||""} onChange={e=>item(p.id,{compareAt:Math.round(Number(e.target.value)*100)})}/></label>
+ <small>Use a genuine previous price. Set the current selling price above. Reprice all applies margin targets.</small></details>}
+ <div className={css.productMeta}>
    <span>{p.units!=null?p.units+" in stock":"Stock checked"}</span>
    {delivery?.daysMin!=null&&<span>{delivery.daysMin}–{delivery.daysMax??delivery.daysMin} days</span>}
   </div>
@@ -392,7 +411,7 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  {hasInvalid&&<p role="alert">Correct or reset the price for {picked.filter(p=>invalidCards.includes(p.id)).map(p=>p.title).join(", ")} before continuing.
  <button onClick={()=>{chooseCategory("");search("");filterSelected(true)}}>Show selected</button></p>}
  {picked.length>0&&<details className={css.rules}><summary>Product names, photos, order & visibility ({picked.length})</summary>
- <p>Changes apply only to this website. Edit descriptions, collections and SEO in Studio after pricing.</p>
+ <p>Changes apply only to this website. Edit descriptions, collections and SEO in Preview.</p>
  {picked.map(p=>{const id=p.id,k=ids.indexOf(id),opt=w.items?.[id]??{};return <section key={id}>
  <h3>{k+1}. {p.title}</h3><label>Storefront title<input maxLength={160} value={opt.title??""} placeholder={cat.products.find(x=>x.id===id)?.title} onChange={e=>item(id,{title:e.target.value})}/></label>
  {(p.gallery?.length??0)>1&&<div className={css.row}><strong>Cover photo</strong>{p.gallery?.map((url,i)=><button key={url} aria-pressed={url===p.image} onClick={()=>item(id,{cover:url})}><img width={52} height={52} alt={"Photo "+(i+1)} src={url}/></button>)}</div>}
@@ -403,28 +422,16 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  <div className={css.row}><button disabled={!k} onClick={()=>reorder(id,k-1)}>Move up</button><button disabled={k===ids.length-1} onClick={()=>reorder(id,k+1)}>Move down</button>
  <button onClick={()=>item(id,{hidden:!opt.hidden})}>{opt.hidden?"Show on website":"Hide from website"}</button></div></section>})}</details>}
  {cat.held.length>0&&<details><summary>Needs attention ({cat.held.length})</summary>{cat.held.map((l,i)=><p key={i}>{l}</p>)}</details>}
- {issues(data)&&<p role="alert">{issues(data)}</p>}
- <div className={css.dock}><button disabled={hasInvalid} onClick={()=>jump(1)}>Back to design</button><button className={css.primary} disabled={!complete||hasInvalid} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
- {step===3&&<>
- <h2>Prices with delivery</h2><p>USD · {data.target}% target margin · {w.fee??3}% fee · {w.minimum??15}% minimum. Duties and taxes may apply separately.</p>
- <Rules data={data} change={customize}/>
- {changed.length>0&&<p role="alert">Delivery changed for {changed.length} items. Review and save the new costs before publishing.</p>}
- {issues(data)&&<p role="alert">{issues(data)}</p>}
- {!shown.length&&<p role="alert">Show at least one item from Products to preview.</p>}
- <p className={css.assist} role="status">{rows.filter(r=>r.state==="ok").length} of {countLabel(ids.length,"price")} ready. {ready?"Review your storefront next.":"Check the highlighted prices before previewing."}</p>
- <div className={css.row}><button onClick={()=>fill(false)} disabled={!complete||rows.every(r=>r.price)}>Suggest missing prices</button>
- <button disabled={!complete} onClick={()=>{if(window.confirm("Replace every selling price in this draft with your target margin suggestions?"))fill(true)}}>Reprice all to target</button></div>
- {rows.map(r=>{const id=r.p.id;return <section className={css.priceRow} key={id}><div><h3>{r.p.title}</h3>
- <p>Goods {usd(r.p.goodsCents)} + handling {usd(r.p.handlingCents)} + delivery {shipping.has(id)?usd(shipping.get(id)!.cents):"unavailable"} · Cost {r.cost==null?"Unavailable":usd(r.cost)}</p></div>
- <div className={css.bar}><label>Selling price (USD)<input aria-label={"Selling price (USD) for "+r.p.title} aria-invalid={r.state!=="ok"} inputMode="decimal" value={typed[id]??(prices[id]?(prices[id]/100).toFixed(2):"")} onChange={e=>editPrice(id,e.target.value)}/></label><strong>{r.marginBp!=null&&r.profit!=null?usd(r.profit)+" profit · "+(r.marginBp/100).toFixed(2)+"% margin":"Enter a price"}</strong></div>
- <details><summary>Item margin & original price</summary>
- <label>Target margin (%)<input type="number" min={15} max={70} placeholder={String(data.target)} value={w.items?.[id]?.target||""} onChange={e=>item(id,{target:Number(e.target.value)})}/></label>
- <label>Original price (USD, optional)<input type="number" min="0" step="0.01" defaultValue={(w.items?.[id]?.compareAt??0)/100||""} onChange={e=>item(id,{compareAt:Math.round(Number(e.target.value)*100)})}/></label>
- <small>Use a genuine previous price. Set the current selling price above. Reprice all applies margin targets.</small></details>
- {r.state!=="ok"&&<p role="alert">{r.cost==null?"No delivery quote":!r.price?"Enter a positive price with up to two decimals.":"Raise the price to cover the fee, cost allowances and minimum margin."}</p>}</section>})}
- <div className={css.dock}><button onClick={()=>{if(Object.values(typed).some(raw=>raw.trim()&&!cents(raw))&&!window.confirm("Clear invalid price entries and go back?"))return;type({});jump(2)}}>Products</button><button className={css.primary} disabled={!ready} onClick={()=>{view(0);showPage(undefined);void save(4,changed.length||data!==project.data?priced:undefined)}}>Save & preview →</button></div></>}
- {step===4&&phase==="loading"&&<p role="status">Preparing Studio…</p>}
- {step===4&&phase!=="loading"&&<>
+ {priceIssue&&<p role="alert">{priceIssue}</p>}
+ {ids.length>0&&<>
+ {shown.length===0&&<p role="alert">Show at least one product to preview.</p>}
+ {changed.length>0&&phase==="ready"&&<p role="alert">Delivery changed. Check the updated costs before saving.</p>}
+ {phase==="ready"&&!hasInvalid&&<p role="status">{rows.filter(r=>r.state==="ok").length} of {countLabel(ids.length,"price")} ready. {ready?"Save to preview your store.":"Check selected products for missing quotes or low margins."}</p>}
+ </>}
+ <div className={css.dock}><button disabled={hasInvalid} onClick={()=>jump(1)}>Back to design</button>
+ <button className={css.primary} disabled={!ready||hasInvalid} onClick={()=>{type({});view(0);showPage(undefined);void save(3,changed.length||data!==project.data||usesSuggestions?priced:undefined)}}>Save & preview →</button></div></>}
+ {step===3&&phase==="loading"&&<p role="status">Preparing Studio…</p>}
+ {step===3&&phase!=="loading"&&<>
  <div className={css.engine}><Studio project draft={draft} products={active} canEdit={!ai&&!issues(data)} previewReady={ready} apply={async patch=>{
   const design=patch.design??draft.design;
   const next={...data,name:patch.name??data.name,headline:patch.headline??data.headline,preset:design?.preset??data.preset,workspace:{...w,studio:patch.studio,design}};
@@ -441,10 +448,10 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  <label>Theme<select disabled={ai} value={data.preset} onChange={e=>theme(e.target.value)}>{themes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
  <label>Headline<input disabled={ai} maxLength={80} value={data.headline} placeholder={data.name} onChange={e=>set({...data,headline:e.target.value})}/></label></details></details>
  <details className={css.rules}><summary>Launch checklist & changes</summary><Review data={data} site={site} titles={Object.fromEntries(active.map(p=>[p.id,p.title]))}/></details></div>
- {changed.length>0&&<p role="alert">Delivery changed. Go back to pricing to review and save the new costs.</p>}
+ {changed.length>0&&<p role="alert">Delivery changed. Go back to Products to review and save the new costs.</p>}
  {issues(data)&&<p role="alert">{issues(data)}</p>}
 
- <div className={css.bar}><button disabled={ai} onClick={()=>jump(3)}>Back to pricing</button> {store&&<div className={css.sizes}><strong>Private preview</strong><button aria-pressed={!compact} onClick={()=>setCompact(false)}>Full width</button><button aria-pressed={compact} onClick={()=>setCompact(true)}>Phone width</button></div>}<button disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{!visibilityKnown?<p role="alert">Publishing unavailable. Save your draft and reload.</p>:publish?<button disabled={ai||!store||!ready||!!changed.length} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Review changes":"Review & publish"}</button>:<button className={css.primary} disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
+ <div className={css.bar}><button disabled={ai} onClick={()=>jump(2)}>Back to products</button> {store&&<div className={css.sizes}><strong>Private preview</strong><button aria-pressed={!compact} onClick={()=>setCompact(false)}>Full width</button><button aria-pressed={compact} onClick={()=>setCompact(true)}>Phone width</button></div>}<button disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{!visibilityKnown?<p role="alert">Publishing unavailable. Save your draft and reload.</p>:publish?<button disabled={ai||!store||!ready||!!changed.length} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Review changes":"Review & publish"}</button>:<button className={css.primary} disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
 
  {store?<div className={css.preview+" "+css.engine} data-compact={compact}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} detail={detail} page={page} onPage={slug=>{view(0);showPage(slug)}} onView={n=>{showPage(undefined);view(n)}}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
  </>
@@ -513,5 +520,3 @@ function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];upd
  </fieldset>
  <p role="status">{msg}</p></details></div>
 }
-
-

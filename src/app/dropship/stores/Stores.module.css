@@ -14,23 +14,23 @@
 .stores .primary:not(:where(.engine *)){background:var(--color-primary,#090e36);color:white;border-color:var(--color-primary,#090e36)}
 .stores [aria-pressed=true]:not(:where(.engine *)){background:#edf6ff;border-color:#165dcc;box-shadow:inset 0 0 0 1px #165dcc}
 .stores a:not(:where(.engine *)){text-decoration:underline;color:#164c9d}
-.stores>ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.stores>ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .stores>ol li{padding:10px 0;font-weight:650;text-align:center;color:#536680;border-bottom:3px solid var(--line)}
 .stores>ol [aria-current]{border-color:#185dbd;color:#185dbd}
 .stores>ol [data-done=true]{border-color:#128571;color:#126650}
 .row{justify-content:flex-start}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(294px,100%),1fr));gap:16px}
+.grid{min-width:0}
 .stores .product:not(:where(.engine *)){
  display:flex;flex-direction:column;gap:12px;text-align:left;
  padding:0 16px 16px;border-radius:12px;color:#090e36;box-shadow:0 2px 6px #15275008;
- font:500 14px/1.4 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;
+ font:var(--product-type,500 14px/1.4 var(--font-sans,system-ui));font-variant-numeric:tabular-nums;
 }
 .stores .product[data-selected=true]{border-color:#165dcc;box-shadow:0 0 0 1px #165dcc}
-.product .photo{display:grid;place-items:center;margin-inline:-16px;height:205px;overflow:hidden;background:#f4f7fc;border-radius:12px 12px 0 0;border-bottom:1px solid var(--line);color:#52637a}
+.product .photo{display:grid;place-items:center;margin-inline:-16px;height:var(--product-photo,205px);overflow:hidden;background:#f4f7fc;border-radius:12px 12px 0 0;border-bottom:1px solid var(--line);color:#52637a}
 .photo img{width:100%;height:100%;object-fit:contain;min-height:0;padding:12px;mix-blend-mode:multiply}
 .photo img:not([hidden])+span{display:none}
 .productHeading{margin-bottom:auto}
-.stores .productHeading h3{font-size:clamp(16px,1.55cqi,20px);line-height:1.35;font-weight:650;letter-spacing:-.01em;color:#090e36;margin:0}
+.stores .productHeading h3{font:var(--product-title,650 16px/1.35 var(--font-sans,system-ui));letter-spacing:-.01em;color:#090e36;margin:0}
 .productPrices,.returns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .productPrices,.stores .productPrices label,.returns{font-size:13px;line-height:1.4;font-weight:600;color:#485b76}
 .productPrices strong,.returns strong{display:block;font-size:19px;font-weight:700;line-height:1.25;letter-spacing:-.015em;color:#090e36}
@@ -47,7 +47,7 @@
 .stores .priceNote [role=alert]{padding:5px 7px}
 .productMeta{flex-wrap:wrap;font-size:14px}
 .productMeta span:first-child{color:#086349}
-.stores .product button.pick{background:#a1211b;border-color:#a1211b;color:white;font:inherit;font-weight:700;min-height:48px;border-radius:6px}
+.stores .product button.pick{background:var(--product-action,#a1211b);border-color:var(--product-action,#a1211b);color:white;font:inherit;font-weight:700;min-height:48px;border-radius:6px}
 .stores .product button.pick:hover:enabled{background:#851c18;border-color:#851c18}
 .stores .product button.pick[aria-pressed=true]{background:#edf5ff;color:#114aa0;border-color:#165dcc;box-shadow:none}
 .stores .product button.pick[aria-pressed=true]:hover{background:#dfedff}
@@ -183,11 +183,6 @@
 .stores .card button[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
 .options{grid-column:1/-1;display:grid;gap:12px;padding:16px;background:#f7faff;border-radius:10px;min-width:0}
 .options>*{min-width:0}
-.stores .priceRow{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
-.stores .priceRow .bar{margin:0}
-.stores .priceRow .bar label{max-width:155px}
-.stores .priceRow>details,.stores .priceRow>p{grid-column:1/-1;margin:0}
-.stores .priceRow summary{color:#174888}
 .stores .sizes strong{margin-right:auto}
 .stores .preview{background:white}
 .stores>ol{background:white;border-radius:10px 10px 0 0}
@@ -207,14 +202,13 @@
 .actions .row button{flex:auto}
 }
 @media(max-width:800px){
-.stores .toolbar:not(:where(.engine *)),.stores .priceRow{grid-template-columns:minmax(0,1fr)}
+.stores .toolbar:not(:where(.engine *)){grid-template-columns:minmax(0,1fr)}
 .stores .toolbar button{justify-self:stretch}
 .stores .toolbar .row button{flex:1}
 .stores .trail{gap:8px;font-size:13px}
 .stores>header{padding:10px;gap:6px}
 .stores>header h1[id]{flex-basis:94px}
 .stores>header button{font-size:13px;padding:8px}
-.stores .priceRow .bar label{max-width:none}
 }
 .setup{max-width:760px}
 .stores fieldset.setup{margin-inline:auto}

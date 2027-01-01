@@ -156,25 +156,28 @@ module.exports=async function stores(page,width,styles){
    await button(/^Selected/).click();
    assert.equal(await button(/Unavailable item/).count(),0);
    await fit();
-   await button(/Review pricing/).click();
-   assert.equal(await page.getByLabel(/Selling price/).inputValue(),"");
-   await page.getByLabel(/Selling price/).fill("18.50");
-   await button(/^Products$/).click();
+   assert.equal(await price.inputValue(),"14.99");
+   assert(await button(/Save & preview/).isEnabled());
+   assert.equal(await page.getByText("Pricing",{exact:true}).count(),0);
+   await price.fill("18.50");
+
+
+
    assert.equal(await price.inputValue(),"18.50");
    await price.fill("0");
-   assert(await button(/Review pricing/).isDisabled());
+   assert(await button(/Save & preview/).isDisabled());
    await price.fill("1");
    await bag.getByText("−$8.03").waitFor();
    await price.fill("20.00");
    await bag.getByText("$10.40").waitFor();
    await bag.getByText("52.00%").waitFor();
-   await button(/Review pricing/).click();
-   assert.equal(await page.getByLabel(/Selling price/).inputValue(),"20.00");
-   await page.getByLabel(/Selling price/).fill("1.00");
+   await price.fill("1.00");
    assert(await button(/Save & preview/).isDisabled());
-   await page.getByLabel(/Selling price/).fill("");
-   await button("Suggest missing prices").click();
-   assert.equal(await page.getByLabel(/Selling price/).inputValue(),"14.99");
+   await price.fill("");
+   assert(await button(/Save & preview/).isDisabled());
+   await bag.getByRole("button",{name:"Reset"}).click();
+   assert.equal(await price.inputValue(),"14.99");
+   await price.fill("20.00");
    await fit();
    await button(/Save & preview/).click();
    await page.getByText("Carry less",{exact:true}).waitFor();

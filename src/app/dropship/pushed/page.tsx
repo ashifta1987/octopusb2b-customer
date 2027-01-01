@@ -1,3 +1,4 @@
+import {Photo} from "@/components/catalogue/Photo";
 import {builderRows,savedStore} from "@/lib/builder-catalogue";
 import {snapshot,retryPush,retryTarget} from "@/lib/channel-snapshot";
 import {adminLink} from "@/lib/shopify-links";
@@ -63,11 +64,23 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
   const byProduct=new Map(checked?.map(item=>[item.row.product_id,item] as const));
   const rules=isObj(info.rules)?info.rules:null;
   const store=isObj(info.store)?str(info.store.shop_domain):"";
+  function productHeader(id:string) {
+    const item=byProduct.get(id);
+    const image=item?.offer?.image;
+    const verified=image && item?.row.images?.includes(image);
+    return <>
+      <div className="cc-drop-photo">
+        {verified?<Photo src={image} alt="" sizes="(max-width: 640px) 95vw, 384px" />:"Photo unavailable"}
+      </div>
+      <span className="cc-category">{item?.row.category || "Dropshipping"}</span>
+    </>;
+  }
   function builderInfo(id:string) {
     const item=byProduct.get(id);
     const stock=item?.stock;
     const label=item?.status.label ?? (checked?"Unavailable in the current catalogue":"Status unavailable");
-    return <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    return <div className="cc-saved-facts">
+      {item?.offer&&<div className="cc-goods">Goods cost <strong>US$ {(item.offer.goods/100).toFixed(2)}</strong></div>}
       <span className={item?.status.eligible?"rounded-md bg-emerald-50 px-3 py-2 text-emerald-900":"rounded-md bg-amber-50 px-3 py-2 text-amber-950"}>
         <strong>AI Store Builder</strong> · {label}
       </span>
@@ -97,7 +110,8 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     {info.store_needs_reconnect===true && <Link className="text-primary" href="/integrations">Review store connection →</Link>}
     {error || !isObj(data) ? <p role="alert">Could not load listings. Check your store access or <Link href="/support/new?topic=channel" className="text-primary">contact Support</Link>.</p> :
     tab==="pricing" ? (rules?<Pricing data={info} rules={rules}/>:<p>Pricing settings unavailable.</p>) : !list.length?<p className="rounded border bg-white p-4">{tab==="issues"?"No unresolved failed pushes.":"No products in this list."}</p>:
-    <div className="space-y-3">{tab==="issues" && <p className="text-sm text-slate-700">{list.length} listing {list.length===1?"issue":"issues"} across stores</p>}{list.map((j,i)=><article key={str(j.id)||i} className="rounded-md border border-blue-200 bg-white p-4">
+    <div className={imports?"cc-drop-grid":"space-y-3"}>{tab==="issues" && <p className="text-sm text-slate-700">{list.length} listing {list.length===1?"issue":"issues"} across stores</p>}{list.map((j,i)=><article key={str(j.id)||i} className={imports?"cc-drop cc-saved":"rounded-md border border-blue-200 bg-white p-4"}>
+      {imports&&productHeader(str(j.product_id))}
       <h2 className="font-semibold text-heading">{str(j.title)||str(j.model_no)||"Product"}</h2>{str(j.shop)&&<p className="break-all text-sm">{str(j.shop)}</p>}
       <p className="my-1 text-sm">{str(j.model_no)} · {imports?"Shopify listing · ":""}{str(j.status)||str(j.store_status)||(j.ready===true?"Ready":"Review needed")} {str(j.sync_state)}</p>
       {imports&&builderInfo(str(j.product_id))}
@@ -105,7 +119,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
       <p className="break-words text-sm text-red-800">{str(j.error_code)} {str(j.error_message)||str(j.sync_message)}</p>
       {Array.isArray(j.problems) && <p className="text-sm">{j.problems.map(p=>isObj(p)?str(p.message)||str(p.code):str(p)).filter(Boolean).join(" · ")}</p>}
       {j.error_code==="METAFIELD_MISMATCH" && <p className="my-2 rounded bg-amber-50 p-3 text-sm text-amber-950">Shopify rejected the listing identifier on the last attempt. Check the product and the retry status below.</p>}
-      <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-primary">
+      <div className={imports?"cc-saved-action":"mt-3 flex flex-wrap gap-4 text-sm font-semibold text-primary"}>
         {str(j.product_id) && <Link href={"/dropshipping/"+encodeURIComponent(str(j.product_id))}>Review product</Link>}
         {tab==="issues" && <Link href={"/support/new?push="+encodeURIComponent(str(j.id))}>Get help</Link>}
       </div>
