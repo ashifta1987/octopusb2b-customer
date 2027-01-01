@@ -7,7 +7,7 @@ import {themes,defaults} from "@/lib/store-design";
 import {previewOf} from "@/lib/store-conversation";
 import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
 import {suggestDesign} from "../store-builder/hosted-actions";
-import {marketProducts,saveProject,changeWebsite,saveAddress,checkAddress,checkHosting} from "./actions";
+import {deleteArchivedProject,marketProducts,saveProject,changeWebsite,saveAddress,checkAddress,checkHosting} from "./actions";
 import {suggestPages} from "../store-builder/content-actions";
 import {freshContent} from "@/lib/studio-content";
 import {Studio} from "@/components/store-builder/Studio";
@@ -112,6 +112,21 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  const matches=all.filter(p=>!!p.data.workspace?.archived===archived&&includesStore(p.data,p.id));
  const original=legacy&&!archived&&includesStore(legacy)?legacy:undefined;
  const archivedCount=all.filter(p=>p.data.workspace?.archived).length;
+ async function permanentlyDelete(p:Project,confirmation:string){
+  if(busy||!sites||sites[p.id]||!p.data.workspace?.archived)return;
+  wait(true);fail("");notify("");
+  try{
+   if(!await deleteArchivedProject(p.id,p.revision,confirmation)){
+    fail("Could not delete this store. Reload to check its status and your owner access.");
+    return;
+   }
+   list(prev=>prev.filter(x=>x.id!==p.id));
+   expand(undefined);
+   if(all.length===1&&!legacy){showArchived(false);findStore("")}
+   notify(p.data.name+" · #"+p.id.slice(0,8)+" permanently deleted.");
+  }catch{fail("Deletion could not be confirmed. Reload to check Archived before trying again.")}
+  finally{wait(false);document.getElementById("studio-title")?.focus()}
+ }
  async function moveStore(p:Project,toArchive:boolean){
   if(!sites||sites[p.id]||busy)return;
   const ok=await update(p,{...p.data,workspace:{...p.data.workspace,archived:toArchive}});
@@ -134,7 +149,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  <div className={css.row}><button aria-pressed={!archived} onClick={()=>{expand(undefined);showArchived(false)}}>Active ({all.length-archivedCount+(legacy?1:0)})</button>
  <button aria-pressed={archived} onClick={()=>{expand(undefined);showArchived(true)}}>Archived ({archivedCount})</button></div>
  <input type="search" value={filter} placeholder="Search by store, market or ID" aria-label="Search by store, market or ID" onChange={e=>findStore(e.target.value)}/></div>}
- {(!!all.length||legacy)&&!matches.length&&!original&&<section><h2>{filter.trim()?"No matching stores":archived?"No archived stores":"No active stores"}</h2>{!filter.trim()&&<p>{archived?"Deleted drafts appear here. You can restore them at any time.":"Create a website or restore a store from Archived."}</p>}{filter&&<button onClick={()=>findStore("")}>Clear search</button>}</section>}
+ {(!!all.length||legacy)&&!matches.length&&!original&&<section><h2>{filter.trim()?"No matching stores":archived?"No archived stores":"No active stores"}</h2>{!filter.trim()&&<p>{archived?"Archived drafts can be restored or permanently deleted.":"Create a website or restore a store from Archived."}</p>}{filter&&<button onClick={()=>findStore("")}>Clear search</button>}</section>}
  <div className={css.directory}>{matches.map(p=>{
  const visible=visibleIds(p.data);
  const priced=visible.filter(id=>p.data.prices[id]).length;
@@ -155,7 +170,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  {visible.length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,3)}>Preview</button>}</div>}</div>
  <div className={css.controls}>
  <button aria-expanded={expanded===p.id} onClick={()=>expand(expanded===p.id?undefined:p.id)} aria-label={"Manage "+p.data.name+" "+reference}>Manage</button>
- {!archived&&<DeleteStore project={p} known={!!sites} published={!!live} remove={()=>void moveStore(p,true)} unpublish={()=>void visibility(p,"unpublish")}/>}
+ {archived?<EraseStore project={p} disabled={!sites||!!live} erase={code=>void permanentlyDelete(p,code)}/>:<DeleteStore project={p} known={!!sites} published={!!live} remove={()=>void moveStore(p,true)} unpublish={()=>void visibility(p,"unpublish")}/>}
  </div>
  {expanded===p.id&&
  <div className={css.options}><small>Version {p.revision} · {summary}</small>
@@ -561,6 +576,36 @@ function DeleteStore({project,known,published,remove,unpublish}:{
      dialog.current?.close();
      if(published)unpublish();else remove();
     }}>{published?"Unpublish website":"Delete draft"}</button>
+   </div>
+  </dialog>
+ </>
+}
+
+function EraseStore({project,disabled,erase}:{project:Project;disabled:boolean;erase:(code:string)=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [code,setCode]=useState("");
+ const {id,data}=project;
+ const reference=id.slice(0,8);
+ const title="erase-"+id;
+ const confirmed=!disabled&&code.trim().toLowerCase()===reference;
+ return <>
+  <button className={css.danger} disabled={disabled} aria-haspopup="dialog"
+   aria-label={"Delete permanently "+data.name+" #"+reference}
+   onClick={()=>{setCode("");dialog.current?.showModal()}}>Delete permanently</button>
+  <dialog ref={dialog} className={css.confirm} aria-labelledby={title} aria-describedby={title+"-warning"}>
+   <h2 id={title}>Permanently delete this store?</h2>
+   <p><strong>{data.name} · #{reference}</strong><br/>{label(data.country)} · {countLabel(data.ids.length,"product")}</p>
+   <p id={title+"-warning"}>This cannot be undone. The draft, prices, saved versions, traffic history and website links will be deleted. Store addresses may become available to others. My Products and your DNS records are unchanged.</p>
+   <label>Type <strong>{reference}</strong> to confirm
+    <input value={code} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/>
+   </label>
+   <div className={css.row}>
+    <button onClick={()=>dialog.current?.close()}>Cancel</button>
+    <button className={css.destructive} disabled={!confirmed} onClick={()=>{
+     if(!confirmed)return;
+     dialog.current?.close();
+     erase(code.trim().toLowerCase());
+    }}>Delete permanently</button>
    </div>
   </dialog>
  </>
