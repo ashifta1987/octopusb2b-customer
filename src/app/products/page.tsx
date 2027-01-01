@@ -292,7 +292,7 @@ export default async function SourcingCatalogue({ searchParams }: { searchParams
             <article key={p.id} className="cc-card">
               <Link prefetch={false} href={`/sourcing/${p.slug ?? p.id}`} className="cc-main">
                 <div className="cc-photo">
-                  {p.image_url ? <Photo sizes="(max-width: 600px) 46vw, (max-width: 1024px) 25vw, 16vw" src={p.image_url} alt="" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" /> : "Photo unavailable"}
+                  {p.image_url ? <Photo sizes="(max-width: 640px) 95vw, 384px" src={p.image_url} alt="" loading="lazy" fetchPriority={i===0?"high":"auto"} decoding="async" /> : "Photo unavailable"}
                 </div>
                 <h2 title={p.title}>{cardTitle(p.title)}</h2>
                 <dl className="cc-terms">
