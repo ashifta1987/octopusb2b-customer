@@ -12,8 +12,10 @@ exports.mount=async function(define,page){
     const source=fs.readFileSync("src/lib/"+file+".ts","utf8");
     await define(key,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText);
   }
-  await page.addStyleTag({content:fs.readFileSync(folder+"Builder.module.css","utf8")});
-  await page.addScriptTag({content:'modules["./Builder.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:k})'});
+  // Match CSS-module isolation so .grid cannot change the hosted shopping preview.
+  const scoped=fs.readFileSync(folder+"Builder.module.css","utf8").replace(/\.([a-zA-Z][\w-]*)/g,".mcpQA_$1");
+  await page.addStyleTag({content:scoped});
+  await page.addScriptTag({content:'modules["./Builder.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:"mcpQA_"+k})'});
   const source='import * as React from "react";\n'+fs.readFileSync(folder+"Builder.tsx","utf8");
   await define("./build/Builder",ts.transpileModule(source,{fileName:"Builder.tsx",compilerOptions:{
     target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true
