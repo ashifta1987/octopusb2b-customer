@@ -61,7 +61,9 @@ module.exports=async function stores(page,width,styles){
   }
   await page.addScriptTag({content:'const h=modules.react.createElement;const root=modules["react-dom/client"].createRoot(document.getElementById("stores"));root.render(h(modules.choices.StoreChoices));'});
   const fit=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),client+" overflow at "+width);
-  for(const href of ["store-builder","connected-sites"])await page.locator('a[href="/dropship/'+href+'"]').waitFor({timeout:5000});
+  const options=page.locator('#stores a');
+  await options.first().waitFor({timeout:5000});
+  assert.deepEqual(await options.evaluateAll(links=>links.map(link=>link.getAttribute("href"))),["/integrations","/dropship/connected-sites/build"]);
   await fit();
   await require("./mcp-builder.cjs").verify(page,width,client,fit);
   if(client==="ChatGPT"){
