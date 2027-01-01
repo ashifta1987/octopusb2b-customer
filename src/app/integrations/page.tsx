@@ -128,10 +128,16 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           </section>;
         })}
         {active && <>
+          <section aria-label="Shopify publishing" className="my-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-950">
+            <h2 className="text-base font-bold">From product to Shopify draft</h2>
+            <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+              <li><Link className="inline-flex min-h-11 items-center font-semibold underline" href="/dropshipping?channel=shopify">1. Choose products</Link><p>Check stock and delivery, then save items to My Products.</p></li>
+              <li><Link className="inline-flex min-h-11 items-center font-semibold underline" href="/dropship/pushed?tab=pricing">2. Review pricing</Link><p>Check your market, currency, minimum margin and rounding.</p></li>
+              <li><Link className="inline-flex min-h-11 items-center font-semibold underline" href="/dropship/pushed?tab=import">3. Review My Products</Link><p>Open the correct Shopify store. Check variants and prices in Draft before choosing Active.</p></li>
+            </ol>
+          </section>
           <nav aria-label="Shopify tools" className="my-4 flex flex-wrap gap-2 text-sm font-semibold text-blue-800 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:rounded-lg [&_a]:bg-blue-50 [&_a]:px-3">
-            <Link href="/dropshipping?channel=shopify">Browse products</Link>
-            <Link href="/dropship/pushed?tab=import">My Products</Link>
-            <Link href="/dropship/pushed?tab=pricing">Pricing rules</Link>
+            <Link href="/dropship/pushed?tab=issues">Listing issues</Link>
             <Link href="/dropship/pushed?tab=linked">Linked products</Link>
             <Link href="/dropship?view=activity#orders">Orders</Link>
           </nav>

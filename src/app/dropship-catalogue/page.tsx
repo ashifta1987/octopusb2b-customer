@@ -365,7 +365,7 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
             prefetch={false} href={(soldOut || held)?`${href}#profit`:`${href}#store-import`}
             className="inline-flex min-h-11 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-            {(soldOut || held)?"Check margin":"Review product"}
+            {(soldOut || held)?"Check margin":"Review & save"}
           </Link>
           {!soldOut && !held && availability?.samples_available !== false && <Link
             prefetch={false} href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}

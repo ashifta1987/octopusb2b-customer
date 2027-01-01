@@ -6,6 +6,8 @@ import {adminLink,storeDestination,destinations} from "../src/lib/shopify-links.
 const shop = "sample.myshopify.com";
 const store = {platform:"shopify",status:"active",shop};
 test("Shopify tasks resolve only to customer routes",()=>{
+  assert.equal(storeDestination([store],shop,"orders"),"/dropship?view=activity#orders");
+  assert.equal(storeDestination([store],shop,"products"),"/dropship-catalogue?channel=shopify");
   for(const [key,path] of destinations){
     assert.equal(storeDestination([store],shop,key),path);
     assert.ok(existsSync("src/app"+path.split(/[?#]/)[0]+"/page.tsx"),key);
@@ -24,9 +26,9 @@ test("reject mismatches and avoid implicit store selection",()=>{
 });
 
 import { readFileSync } from "node:fs";
-test("Shopify setup shows coming soon without a dead install link and includes local media", () => {
+test("Shopify setup explains install availability without a dead install link and includes local media", () => {
   const page = readFileSync(new URL("../src/app/integrations/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /Coming soon to the Shopify App Store/);
+  assert.match(page, /New installations are currently unavailable/);
   assert.doesNotMatch(page, /apps\.shopify\.com/);
   assert.match(page, /<ShopifyAdminLink/);
   assert.match(page, /Get setup help/);
