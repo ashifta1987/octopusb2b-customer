@@ -31,8 +31,9 @@ exports.verify=async function(page,width,client,fit){
         ? {id:"demo",handle:"${handle}",count:1} : {error:"Wrong selection"}
     }));
   `});
-  await page.getByRole("heading",{name:"MCP AI Store Builder"}).waitFor({timeout:5000});
+  await page.getByRole("heading",{name:"MCP AI Store Builder",level:1}).waitFor({timeout:5000});
   const tools=page.getByRole("navigation",{name:"Website tools"});
+  await tools.getByRole("link",{name:"Find products"}).waitFor({timeout:5000});
   assert.deepEqual(await tools.locator("a").evaluateAll(links=>links.map(link=>link.getAttribute("href"))),
     ["/dropship/connected-sites","/dropship/pushed?tab=import","/dropshipping?view=products"]);
   await fit();
