@@ -9,6 +9,10 @@ const shop = {
   ],
 };
 require("node:http").createServer(async (req,res)=>{
+  if(req.method==="POST" && req.url.split("?")[0]==="/rest/v1/rpc/ds_theme_public"){
+    res.setHeader("Content-Type","application/json");
+    return res.end(JSON.stringify({id:"linen",base:"linen",name:"Linen",paper:"#f4efe5",accent:"#705336",font:"serif",mark:"",logo:""}));
+  }
   if(req.method==="POST" && req.url.split("?")[0]==="/rest/v1/rpc/ds_site_feed"){
     let body="";
     for await(const chunk of req) body+=chunk;

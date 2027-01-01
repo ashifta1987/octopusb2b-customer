@@ -142,7 +142,7 @@ export default function Sites(){
     <button type="button" className="min-h-11 font-semibold underline" disabled={busy} onClick={()=>decide("disconnect")}>Disconnect AI access</button>
    </section>
    <p className="font-semibold">{active.handle?"Public catalogue link enabled":"Public catalogue link disabled"} · Website publishing is separate</p>
-   {active.handle?<><details><summary className="cursor-pointer py-3 font-semibold">Get MCP link and website prompt</summary><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle}/></details>
+   {active.handle?<><details><summary className="cursor-pointer py-3 font-semibold">Get MCP link and website prompt · Change theme</summary><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle} site={active.id} items={items.filter(i=>i.visible)}/></details>
     <button className={btn} onClick={()=>{if(confirm("Disable the public catalogue link? Connected websites may stop showing products."))void run("private",selected)}}>Disable public MCP</button></>:
     <button className={btn} onClick={()=>{if(confirm("Anyone with this link can read all visible products and future additions. Enable public access?"))void run("public",selected)}}>Enable public MCP link</button>}
    <h3 className="font-bold">My Products</h3>

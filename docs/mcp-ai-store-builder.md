@@ -2,11 +2,19 @@
 
 ## Merchant workflow
 
-From My stores, open MCP AI Store Builder. The independent website manager also links to it. Enter the country first, delivery postcode as needed, store name and style. The product list uses eligible single-unit items from My Products. Choose products with individual margins or apply a margin to the selection. Search and selection changes preserve choices outside the filter.
+From Dropshipping, open MCP AI Store Builder. The independent website manager also links to it. Enter the country first, delivery postcode as needed, store name and style. The product list uses eligible single-unit items from My Products. Choose products with individual margins or apply a margin to the selection. Search and selection changes preserve choices outside the filter.
 
-Prices are USD cents. The existing 15–70% target and estimated 3% fee follow the hosted builder. The calculation includes goods, handling and a quoted delivery service. It excludes tax and advertising. A final server check recomputes each selected price before calling the database. Prices are fixed at creation. Future cost changes need a merchant review. The selected design style personalizes the first prompt. Reopening the link in Connected sites builds a fresh minimal prompt. Existing sites retain their individual visibility and retail price controls.
+Prices are USD cents. The existing 15–70% target and estimated 3% fee follow the hosted builder. The calculation includes goods, handling and a quoted delivery service. It excludes tax and advertising. A final server check recomputes each selected price before calling the database. Prices are fixed at creation. Future cost changes need a merchant review. The Theme Bank saves a separate design snapshot per site. Reopening a connected website restores its snapshot. Sites created before Theme Bank use their original default prompt until a theme is explicitly saved. Existing sites retain their individual visibility and retail price controls.
 
 Only after explicit approval, the owner creates a new public read-only catalogue. Anyone with the URL can read visible products, including subsequent visible additions. Disable the link in Connected sites to stop future reads. A client may retain data it has already copied. The same URL works as the connection target for each supported client. Each client requires separate setup. The public connector has two read-only tools. The private owner assistant remains separate. The website prompt requests server-side catalogue refresh and preview before publication. Actual sync depends on the generated site and its hosting.
+
+## Theme Bank
+
+Choose a theme on the market screen or after choosing products. The 50 free designs use the original presets. Recommendations run locally with a small text classifier trained on product families. Preview a selection on desktop or mobile, then edit colours, typography, a monogram and an optional logo. Reference screenshot processing only samples colours locally. Public logos are downscaled PNGs and share the same availability rules as the catalogue. Only upload artwork intended for sharing.
+
+Copy the complete prompt to include the public link and visual instructions. Changing a theme in Connected websites saves a new brief without changing the public handle. Paste it in the same AI conversation to update an independent website. Design changes do not automatically rewrite external websites. Favourites and recent saved themes belong to the authenticated user.
+
+Admins can open /dropship/connected-sites/build/themes to add a new design or edit an existing preset. Review the draft and explicitly publish to make it available to merchants. Publishing does not change saved store snapshots.
 
 ## Checkout in the website prompt
 
@@ -16,7 +24,7 @@ The MCP feed supplies product availability and retail prices. It cannot reserve 
 
 ## Deployment and verification
 
-Review the migration in database/mcp-builder.sql after independent-sites.sql and site-assistant.sql. It adds a request identifier, unique index and owner RPC. The RPC saves the site, listings and public handle atomically and checks the public feed before commit. It issues no checkout, payment, wallet or order operation. Owner rights, KYC, eligibility and public visibility use existing policies. Price suggestions are workflow checks. Existing owners still have their existing ability to set manual prices through the independent-site API.
+Review the migration in database/mcp-builder.sql after independent-sites.sql and site-assistant.sql. Apply database/mcp-theme-bank.sql last, before deploying the theme UI. The new wrapper saves the selected design in the same transaction as catalogue creation. The previous RPC and handles continue working unchanged. It adds a request identifier, unique index and owner RPC. The RPC saves the site, listings and public handle atomically and checks the public feed before commit. It issues no checkout, payment, wallet or order operation. Owner rights, KYC, eligibility and public visibility use existing policies. Price suggestions are workflow checks. Existing owners still have their existing ability to set manual prices through the independent-site API.
 
 Apply the database change before releasing the customer code in an approved environment. Run the production build and verify a signed-in owner can open /dropship/connected-sites/build. Use an approved test catalogue to check both remote clients, stock changes, access revocation and real mobile and desktop layout. Confirm that other websites remain unchanged. Revert the application first if needed. Disable individual public links through the owner interface. Retain site records.
 

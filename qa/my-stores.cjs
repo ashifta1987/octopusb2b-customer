@@ -44,6 +44,8 @@ module.exports=async function stores(page,width,styles){
    let approved=false;
    modules["@/lib/shipping-parcel"]={destinations:["GB"]};
    modules["@/lib/supabase/client"]={createClient:()=>({rpc:async (name,{op})=>{
+     if(op==="library")return {data:{themes:[],stars:[],recent:[]}};
+     if(op==="save"||op==="star"||op==="unstar")return {data:true};
      if(op==="approve")approved=true;
      return {data:({list:[site],items:[approved?after:before],review:{site:site.name,country:site.country,
      client:"${client}",before,after,expires:Date.now()+60000},approve:{approved}})[op]};

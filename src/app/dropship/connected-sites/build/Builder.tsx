@@ -3,6 +3,8 @@ import {useState,useRef,useLayoutEffect} from "react";
 import {destinations,needsPostcode,validPostcode} from "@/lib/shipping-parcel";
 import {publicLink,storeBrief,styles,type Style} from "@/lib/mcp-brief";
 import {calculate,validTarget,type Market,type Offer,type Created,type RequestPlan,type Selection} from "@/lib/mcp-pricing";
+import {ThemeBank,themeRPC,SavedTheme} from "./ThemeBank";
+import {type Theme,type Sample,forStyle,themePrompt} from "@/lib/theme-bank";
 import css from "./Builder.module.css";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
@@ -36,19 +38,34 @@ function CopyField({label,value,large=false}:{label:string;value:string;large?:b
   </div>;
 }
 
-export function Handoff({name,country,handle,style="Minimal",preview=false}:{
-  name:string;country:string;handle:string;style?:Style;preview?:boolean
-}){
+type Delivery={name:string;country:string;handle:string;style?:Style;preview?:boolean;site?:string;theme?:Theme;items?:Sample[]};
+export function Handoff(props:Delivery){
+  if(props.site&&!props.theme)return <SavedTheme site={props.site}>{t=><Prompts {...props} theme={t??undefined}/>}</SavedTheme>;
+  return <Prompts {...props}/>;
+}
+function Prompts({name,country,handle,style="Minimal",preview=false,site,theme,items=[]}:Delivery){
   const url=preview?"https://example.invalid/api/storefront/mcp/"+handle:publicLink(handle);
   const [design,setDesign]=useState<Style>(style);
+  const [look,apply]=useState(theme);
+  const [updated,notify]=useState(false);
   return <div className={css.handoff}>
     <h3>1. Connect your catalogue</h3>
     <CopyField label="MCP link" value={url}/>
     <p>Add this link as a custom MCP connector in ChatGPT or Claude. Choose no authentication. Anyone with the link can read the shared catalogue. Connector availability depends on your account.</p>
-    <h3>2. Copy your website prompt</h3>
+    <h3>2. Copy the complete prompt</h3>
+    <ThemeBank editing value={look??forStyle(design)} items={items} name={name} offline={preview}
+     onApply={async t=>{
+       if(site&&!preview&&await themeRPC("save",site,t)!==true)throw Error();
+       apply(t);notify(true);
+     }}/>
+    {updated&&<p role="status">Prompt updated. Paste it in your original AI conversation to redesign the website. Your MCP link stays the same.</p>}
+    <CopyField key={JSON.stringify(look)+design} label="complete prompt" large value={storeBrief(name,country,url,design,look)}/>
+    <details><summary>Copy the theme or website instructions separately</summary>
+    <CopyField label="theme prompt" value={themePrompt(look??forStyle(design),url)}/>
     <label>Prompt style<select value={design} onChange={e=>setDesign(e.target.value as Style)}>{styles.map(s=><option key={s}>{s}</option>)}</select></label>
-    <small>{styleNotes[design]} Changing this updates the prompt below only.</small>
+    <small>{styleNotes[design]} This style affects only the separate website prompt.</small>
     <CopyField key={design} label="website prompt" large value={storeBrief(name,country,url,design)}/>
+    </details>
     <h3>3. Build a private preview</h3>
     <p>Select the connector in your chat, paste the prompt and review the plan. Checkout is simulated. A gateway sandbox requires separate approval and setup. Real payments and order submission stay off.</p>
     <h3>4. Check before publishing</h3>
@@ -66,6 +83,7 @@ type Props={
 const route="/dropship/connected-sites";
 export default function Builder({loadAction,createAction,preview=false}:Props){
   const [name,setName]=useState(""),[country,setCountry]=useState(""),[postcode,setPostcode]=useState("");
+  const [theme,choose]=useState<Theme>();
   const [style,setStyle]=useState<Style>(styles[0]);
   const [offers,setOffers]=useState<Offer[]|null>(null);
   const [bulk,setBulk]=useState("30"),[targets,setTargets]=useState<Record<string,string>>({});
@@ -102,6 +120,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   const invalid=count-selected.length;
   const byId=new Map(selected.map(row=>[row.id,row.price]));
   const chosen=offers?.filter(i=>Object.hasOwn(targets,i.id))??[];
+  const samples=chosen.map(i=>({title:i.title,category:i.category,image:i.image,priceCents:byId.get(i.id)}));
   const [focusMargin,setFocusMargin]=useState("");
   function fixMargin(){
     const first=chosen.find(i=>!byId.has(i.id));
@@ -148,7 +167,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     wait(true);warn("");
     try{
       request.current ||= crypto.randomUUID();
-      const r=await createAction({...market,request:request.current,selected,consent:shared});
+      const r=await createAction({...market,request:request.current,selected,consent:shared,theme:theme??forStyle(style)});
       if("error" in r){consent(false);warn(r.error);return}
       finish(r);
     }catch{consent(false);warn("Check Connected websites before retrying. We could not confirm creation.")}
@@ -181,14 +200,16 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
         {badPostcode&&<small id="postal-help" className={css.issue}>{postcode.trim()?"Use letters, numbers, spaces or hyphens.":"Enter a postcode to check delivery."}</small>}</label>}
         </div>
         <label>Store name<input aria-invalid={badName} aria-describedby={badName?"name-help":undefined} required placeholder="e.g. Tide & Timber" value={name} maxLength={60} onChange={e=>setName(e.target.value)}/>{badName&&<small className={css.issue} id="name-help">Enter a name without angle brackets or control characters.</small>}</label>
-        <label>Website style<select aria-label="Website style" value={style} onChange={e=>setStyle(e.target.value as Style)}>{styles.map(s=><option key={s}>{s}</option>)}</select><small className={css.hint}>{styleNotes[style]}</small></label>
+        <label>Starting style<select aria-label="Website style" value={style} onChange={e=>{choose(undefined);setStyle(e.target.value as Style)}}>{styles.map(s=><option key={s}>{s}</option>)}</select><small className={css.hint}>{theme?"Changing the style resets your theme selection.":styleNotes[style]}</small></label>
+        <ThemeBank name={market.name||"Your store"} items={samples} value={theme??forStyle(style)} offline={preview} onApply={async t=>{choose(t);consent(false)}}/>
+        <small>Choose a free design now or preview it with your products in the next step.</small>
         {error&&<p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
         <button className={css.primary} disabled={!valid} type="submit">{busy?"Checking delivery…":"Choose products →"}</button>
       </form>
       <aside className={css.info}><small>CHATGPT  /  CLAUDE</small><h2>Build your store with AI</h2>
         <p>Choose products and set your margins. Your AI tool sees retail prices and product details. Your costs stay private.</p>
         <hr/><strong>What you’ll get</strong>
-        <ul><li>A read-only catalogue link</li><li>A website prompt in your chosen style</li><li>A plan for a cart and simulated checkout</li></ul>
+        <ul><li>A read-only catalogue link</li><li>Theme Bank with 50 free designs and live previews</li><li>A complete website prompt in your chosen style</li><li>A plan for a cart and simulated checkout</li></ul>
       </aside>
     </div>}
     {offers&&!created&&<>
@@ -260,10 +281,11 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
             })}</ul>
             {invalid>0&&<p role="alert">Correct {invalid} invalid {invalid===1?"margin":"margins"} before sharing. <button type="button" onClick={fixMargin}>Go to invalid margin</button></p>}
           </div>:<button onClick={()=>jump(list.current)}>Choose items from My Products ↑</button>}
+          <ThemeBank name={market.name} items={samples} value={theme??forStyle(style)} offline={preview} onApply={async t=>{choose(t);consent(false)}}/>
           {count>0&&<p className={css.note}><strong>{market.name} · {names.of(country)} · USD</strong><br/>{count} {count===1?"item":"items"} selected{count>visible.filter(i=>Object.hasOwn(targets,i.id)).length?" including items outside this filter":""}. Creating the link shares the catalogue, not a published website.</p>}
           <small>We’ll recheck prices before creating your public link.</small>
           <label className={css.pick}><input type="checkbox" disabled={!count||!!invalid||!bulkValid} checked={shared} onChange={e=>consent(e.target.checked)}/>
-            Anyone with this link can read selected products, retail prices and future visible additions. I agree to share them.</label>
+            Anyone with this link can read selected products, retail prices, your design, logo and future visible additions. I agree to share them.</label>
           <button className={css.primary} disabled={!shared||!count||selected.length!==count||!bulkValid} onClick={generate}>
             {busy?"Checking prices…":preview?"Preview link & prompt →":"Create MCP link & prompt →"}</button>
           {error&&<p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
@@ -275,7 +297,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       <p>{created.count} selected · USD · Read-only catalogue</p>
       {preview&&<p>Example only. Use a live connection from OctopusB2B to connect your AI app.</p>}
       <p role="status">Your catalogue link is ready. Your website has not been published. Follow the steps below to build a private preview.</p>
-      <Handoff name={market.name} country={country} handle={created.handle} style={style} preview={preview}/>
+      <Handoff name={market.name} country={country} handle={created.handle} style={style} theme={theme??forStyle(style)} site={created.id} items={samples} preview={preview}/>
       {!preview?<a href={route+"?site="+created.id}>Manage products or disable this link →</a>:
         <button onClick={()=>{finish(null);consent(false)}}>Back to products</button>}
     </section>}

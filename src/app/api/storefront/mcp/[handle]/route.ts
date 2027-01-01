@@ -1,4 +1,4 @@
-import {feed,json} from "@/lib/site-feed";
+import {feed,json,publicDesign} from "@/lib/site-feed";
 import {reply} from "@/lib/site-tools";
 
 // Only explicitly public catalogues. Never accept credentials on this route.
@@ -16,6 +16,8 @@ export async function POST(req:Request,ctx:{params:Promise<{handle:string}>}){
  try{
    const data=await feed({p_handle:handle});
    if(!data)return json({},404);
+   const call=msg as {method?:string;params?:{name?:string}};
+   if(call?.method==="tools/call"&&call.params?.name==="build_site_brief")data.design=await publicDesign(handle);
    const response=reply(msg,data,handle);
    return response?json(response):new Response(null,{status:202});
  }catch{return json({},503)}

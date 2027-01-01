@@ -7,15 +7,19 @@ const handle="11111111-1111-4111-8111-111111111111";
 
 exports.mount=async function(define,page){
   const folder="src/app/dropship/connected-sites/build/";
-  for(const file of ["store-pages","studio-content","store-design","store-builder","shipping-parcel","mcp-brief","mcp-pricing"]){
+  for(const file of ["store-pages","studio-content","store-design","store-builder","shipping-parcel","theme-bank","mcp-brief","mcp-pricing"]){
     const key=["shipping-parcel","mcp-brief","mcp-pricing"].includes(file)?"@/lib/"+file:"./"+file+".ts";
     const source=fs.readFileSync("src/lib/"+file+".ts","utf8");
     await define(key,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText);
   }
+  await page.addScriptTag({content:'modules["@/lib/theme-bank"]=modules["./theme-bank.ts"];modules["@/lib/store-design"]=modules["./store-design.ts"];'});
   // Match CSS-module isolation so .grid cannot change the hosted shopping preview.
   const scoped=fs.readFileSync(folder+"Builder.module.css","utf8").replace(/\.([a-zA-Z][\w-]*)/g,".mcpQA_$1");
   await page.addStyleTag({content:scoped});
   await page.addScriptTag({content:'modules["./Builder.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:"mcpQA_"+k})'});
+  await define("./ThemeBank",ts.transpileModule('import * as React from "react";\n'+fs.readFileSync(folder+"ThemeBank.tsx","utf8"),{fileName:"ThemeBank.tsx",compilerOptions:{
+    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true
+  }}).outputText);
   const source='import * as React from "react";\n'+fs.readFileSync(folder+"Builder.tsx","utf8");
   await define("./build/Builder",ts.transpileModule(source,{fileName:"Builder.tsx",compilerOptions:{
     target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true
@@ -31,6 +35,7 @@ exports.verify=async function(page,width,client,fit){
         ? {id:"demo",handle:"${handle}",count:1} : {error:"Wrong selection"}
     }));
   `});
+  // StoreChoices also has a heading with the same text. Wait for the builder mount.
   await page.getByRole("heading",{name:"MCP AI Store Builder",level:1}).waitFor({timeout:5000});
   const tools=page.getByRole("navigation",{name:"Website tools"});
   await tools.getByRole("link",{name:"Find products"}).waitFor({timeout:5000});
@@ -70,12 +75,29 @@ exports.verify=async function(page,width,client,fit){
   assert(await review.getByRole("checkbox").isDisabled());
   await page.getByLabel("Default margin (%)").fill("30");
   await fit();
+  await page.getByRole("button",{name:/Choose theme/}).click();
+  assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),50);
+  await page.getByRole("button",{name:"Favourite Linen",exact:true}).click();
+  await page.getByLabel("Theme category").selectOption("Favourites");
+  assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),1);
+  await page.getByLabel("Search themes").fill("linen");
+  await page.getByRole("button",{name:"Preview Linen"}).click();
+  await page.getByRole("button",{name:"Mobile",exact:true}).click();
+  await page.getByRole("dialog").getByText("Soap tray",{exact:true}).waitFor({timeout:5000});
+  await fit();
+  for(const tab of ["Product","Cart","Checkout"]){
+    await page.getByRole("dialog").getByRole("button",{name:tab,exact:true}).click();
+    await fit();
+  }
+  await page.getByRole("button",{name:"Use this theme"}).click();
   await page.getByRole("checkbox",{name:/Anyone with this link/}).check();
   await create.click();
   const url=await page.getByRole("textbox",{name:"MCP link"}).inputValue({timeout:5000});
   await page.getByText(/Your website has not been published/).waitFor({timeout:5000});
+  const prompt=await page.getByRole("textbox",{name:"complete prompt"}).inputValue();
+  assert(prompt.includes("Theme Bank · Linen"));
+  await page.locator("summary").filter({hasText:"Copy the theme"}).click();
   await page.getByRole("heading",{name:"4. Check before publishing"}).waitFor({timeout:5000});
-  const prompt=await page.getByRole("textbox",{name:"website prompt"}).inputValue();
   assert.equal(url,"https://app.octopusb2b.com/api/storefront/mcp/"+handle);
   assert(prompt.includes("Add to Cart")&&prompt.includes("Buy Now")&&prompt.includes("Guest checkout"));
   assert(prompt.includes("Payment gateway")&&prompt.includes("live payments and order submission off"));
@@ -100,5 +122,13 @@ exports.verify=async function(page,width,client,fit){
   assert.deepEqual(data.products,[{id:"abc",title:"Soap tray",available:true,priceCents:2342}]);
   assert.equal((await tool("build_site_brief")).result.content[0].text,prompt);
   for(const name of ["checkout","submit_order","charge"])assert((await tool(name)).error);
+  await page.getByRole("button",{name:/Change theme/}).click();
+  await page.getByRole("button",{name:"Preview Circuit",exact:true}).click();
+  await page.getByLabel("Monogram").fill("CV");
+  await page.getByRole("button",{name:/Save theme/}).click();
+  await page.getByText(/Prompt updated/).waitFor({timeout:5000});
+  const revised=await page.getByRole("textbox",{name:"complete prompt"}).inputValue();
+  assert(revised.includes("Circuit")&&revised.includes("CV")&&revised.includes(url));
+  assert.equal(await page.getByRole("textbox",{name:"MCP link"}).inputValue(),url);
   console.log("MCP builder and protocol fixture passed",client,width);
 };

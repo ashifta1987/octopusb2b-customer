@@ -1,4 +1,5 @@
 "use server";
+import {validTheme} from "../../../../lib/theme-bank.ts";
 import {getViewer} from "@/lib/viewer";
 import {destinations,validPostcode} from "@/lib/shipping-parcel";
 import {quoteBatch} from "@/lib/quote-batch";
@@ -45,7 +46,7 @@ export async function buildCatalogue(plan:RequestPlan):Promise<Created|{error:st
   const changed={error:"Stock or costs changed. Refresh prices and review your selection."};
   const uncertain={error:"Creation could not be confirmed. Check Connected sites before retrying."};
   try{
-    if(!valid(plan)||plan.consent!==true||!uuidPattern.test(plan.request)||
+    if((plan?.theme!==undefined&&!validTheme(plan.theme))||!valid(plan)||plan.consent!==true||!uuidPattern.test(plan.request)||
       !Array.isArray(plan.selected)||!plan.selected.length||
       plan.selected.some(p=>!p||!uuidPattern.test(p.id)))return invalid;
     const ids=new Set(plan.selected.map(i=>i.id));
@@ -53,7 +54,8 @@ export async function buildCatalogue(plan:RequestPlan):Promise<Created|{error:st
     const {db,rows}=await catalogue(plan,ids);
     const products=validateSelection(rows,plan.selected);
     if(!products)return changed;
-    const {data,error}=await db.rpc("ds_build_catalogue",{
+    const {data,error}=await db.rpc(plan.theme?"ds_theme_build":"ds_build_catalogue",{
+      ...(plan.theme?{p_theme:plan.theme}:{}),
       p_request:plan.request,p_name:plan.name.trim(),p_country:plan.country,p_products:products,p_public:true
     });
     const saved=data as Created|null;
