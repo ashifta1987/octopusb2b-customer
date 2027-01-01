@@ -57,23 +57,16 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
   const stats = isObj(data) && isObj(data.activity) ? data.activity : {};
   const issues = isObj(data) && Array.isArray(data.issues) ? data.issues.filter(isObj) : [];
   const prefs = isObj(data) && isObj(data.settings) ? data.settings.shopify : null;
-  const enabled = (key:string) => isObj(prefs) ? prefs[key] === true : key === "sync_stock";
-  return (
-    <Shell>
-      {head}
-      {shopify === "mismatch" && <p role="alert">This store is not linked to the current company. Check your Octopus account before continuing.</p>}
-      {shopify === "multiple" && <p role="status">You have several active stores. Review each store below. Other dashboard totals cover the whole company.</p>}
-      {shopify === "unavailable" && <p role="alert">We could not verify the store. Reopen Octopus Dropship in Shopify to try again.</p>}
-      {result === "saved" && <p role="status">Shopify preferences saved.</p>}
-      {result === "failed" && <p role="alert">Could not save. Check your setup permissions and plan or contact Support.</p>}
+  const active = !error && isObj(data) && stores.some(store => store.status === "active");
+  const guide = (
       <section className="my-4 grid min-w-0 items-center gap-5 rounded-2xl border border-blue-100 bg-white p-3 sm:p-5 xl:grid-cols-[.85fr_1.15fr]">
         <div className="min-w-0">
           <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-blue-600" />Coming soon to the Shopify App Store
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-blue-600" />New installations are currently unavailable
           </p>
           <h2 className="text-2xl font-bold text-heading">Octopus Dropship</h2>
           <p className="mt-2 text-sm leading-6 text-slate-700">Choose products, set your prices and send drafts to your Shopify store.</p>
-          <p className="mt-3 text-sm leading-6 text-slate-600">Installation opens at launch. Existing users can open the app in Shopify Admin.</p>
+          <p className="mt-3 text-sm leading-6 text-slate-600">If you already installed Octopus Dropship, open it from Apps in Shopify Admin. For a new store, contact support about availability.</p>
           <Link href="/support/new?topic=channel" className="mt-2 inline-flex items-center py-2 text-sm font-semibold text-blue-800 underline">Get setup help</Link>
         </div>
         <div className="min-w-0">
@@ -81,7 +74,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           <details className="mt-2 text-sm">
             <summary className="cursor-pointer font-semibold text-blue-800">Shopify setup guide</summary>
             <ol className="mt-2 list-decimal space-y-2 pl-5 leading-5">
-              <li>Once the app launches, search the Shopify App Store for Octopus Dropship.</li>
+              <li>When installation is available, open the Octopus Dropship listing using the link from OctopusB2B.</li>
               <li>Check the app name, store, permissions and charges before installing. If you can’t find the listing, ask us for help.</li>
               <li>Open the app in Shopify and follow the prompts to link the right OctopusB2B company.</li>
               <li>Choose a product. Check its variants, shipping cost and selling price in your import list.</li>
@@ -90,6 +83,18 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           </details>
         </div>
       </section>
+  );
+  const enabled = (key:string) => isObj(prefs) ? prefs[key] === true : key === "sync_stock";
+  return (
+    <Shell>
+      <Link href="/dropshipping" className="inline-flex min-h-11 items-center font-semibold text-blue-800">← Dropshipping</Link>
+      {head}
+      {shopify === "mismatch" && <p role="alert">This store is not linked to the current company. Check your Octopus account before continuing.</p>}
+      {shopify === "multiple" && <p role="status">You have several active stores. Review each store below. Other dashboard totals cover the whole company.</p>}
+      {shopify === "unavailable" && <p role="alert">We could not verify the store. Reopen Octopus Dropship in Shopify to try again.</p>}
+      {result === "saved" && <p role="status">Shopify preferences saved.</p>}
+      {result === "failed" && <p role="alert">Could not save. Check your setup permissions and plan or contact Support.</p>}
+      {!active && !error && isObj(data) && guide}
       {error || !isObj(data) ? <LoadFailed what="Your Shopify stores" /> : <>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold text-heading">Your Shopify stores</h2>
@@ -122,10 +127,10 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
             </details>}
           </section>;
         })}
-        {stores.some(store => store.status === "active") && <>
-          <nav aria-label="Shopify tools" className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-blue-800">
+        {active && <>
+          <nav aria-label="Shopify tools" className="my-4 flex flex-wrap gap-2 text-sm font-semibold text-blue-800 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:rounded-lg [&_a]:bg-blue-50 [&_a]:px-3">
             <Link href="/dropshipping?channel=shopify">Browse products</Link>
-            <Link href="/dropship/pushed?tab=import">Import list</Link>
+            <Link href="/dropship/pushed?tab=import">My Products</Link>
             <Link href="/dropship/pushed?tab=pricing">Pricing rules</Link>
             <Link href="/dropship/pushed?tab=linked">Linked products</Link>
             <Link href="/dropship#orders">Orders</Link>
@@ -138,6 +143,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
               <button className="w-fit rounded bg-blue-800 px-4 py-2 text-white" name="action" value="save">Save settings</button>
             </form> : <p className="text-sm">View only · {fields.filter(([k]) => enabled(k)).map(([,label]) => label).join(", ") || "Sync off"}</p>}
           </details>
+          <details className="my-4 rounded-xl border border-blue-100 bg-white p-4"><summary className="cursor-pointer font-semibold">Installation and setup help</summary>{guide}</details>
         </>}
       </>}
     </Shell>

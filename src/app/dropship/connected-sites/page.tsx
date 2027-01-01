@@ -85,9 +85,9 @@ export default function Sites(){
    finally{wait(false)}
  }
  return <main className="mx-auto max-w-4xl space-y-5 p-5 text-slate-900">
-  <a href="/dropship/stores" className="text-sm underline">← My Stores</a>
-  <h1 className="text-3xl font-bold">Independent AI Website</h1>
-  <p>Manage independent websites alongside your hosted store. Each has its own selection, USD prices and access key. Catalogue only · Checkout off</p>
+  <a href="/dropshipping" className="text-sm underline">← Dropshipping</a>
+  <h1 className="text-3xl font-bold">Connected websites</h1>
+  <p>Manage products, USD prices and access for each MCP website. Live checkout is off.</p>
   <p role="status">{busy?"Updating…":notice}</p>
   {proposal?<section className={panel}>
    <h2 className="text-xl font-bold">Review a change from {proposal.review.client}</h2>
@@ -141,7 +141,7 @@ export default function Sites(){
     <button className={btn} onClick={()=>run("private",selected)}>Disable public MCP</button></>:
     <button className={btn} onClick={()=>{if(confirm("Anyone with this link can read all visible products and future additions. Enable public access?"))void run("public",selected)}}>Enable public MCP link</button>}
    <h3 className="font-bold">My Products</h3>
-   {!items.length&&<p>No eligible single-unit products. Check My Products, approved photos and stock.</p>}
+   {!items.length&&<p>No eligible single-unit products. <a className="underline" href="/dropship/pushed?tab=import">Review My Products</a> for approved photos and stock.</p>}
    {items.map(i=><form key={i.id} className="flex flex-wrap items-center gap-3 border-t py-3" onSubmit={e=>{
      e.preventDefault();const f=new FormData(e.currentTarget);
      void run("item",selected,{id:i.id,visible:f.has("visible"),priceCents:f.get("price")?Math.round(Number(f.get("price"))*100):null});

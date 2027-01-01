@@ -13,7 +13,6 @@ import {Refine,Filters} from "@/components/catalogue/Refine";
 import {Suspense} from "react";
 import { Shell, loadShell } from "@/components/shell/Shell";
 import {
-  CatalogueSwitcher,
   Chip,
   EmptyState,
   LoadFailed,
@@ -57,8 +56,8 @@ export default async function DropshipCatalogue({
   searchParams: Promise<Search>;
 }) {
   const sp = await searchParams;
-  // Keep filtered catalogue links and pagination working inside the Shopify flow.
-  if (sp.channel !== "shopify" && !["country","q","category","stock","sort","page"].some(key => sp[key] !== undefined)) {
+  // Keep filtered catalogue links and pagination working inside both selling workflows.
+  if (sp.channel !== "shopify" && sp.view !== "products" && !["country","q","category","stock","sort","page"].some(key => sp[key] !== undefined)) {
     return <Shell>
       <h1 className="mt-5 text-2xl font-bold text-heading">Dropshipping</h1>
       <p className="mt-2 text-sm text-slate-600">How would you like to sell?</p>
@@ -79,7 +78,12 @@ export default async function DropshipCatalogue({
   return (
     <Shell>
       <Header guest={!user} />
-      <div className="my-3"><CatalogueSwitcher active="dropship" /></div>
+      <nav aria-label="Dropshipping tools" className="my-3 flex flex-wrap gap-x-5 text-sm font-semibold text-blue-800 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+        <Link href="/dropshipping">← Dropshipping</Link>
+        <Link href="/dropship/pushed?tab=import">My Products</Link>
+        <Link href="/integrations">Shopify</Link>
+        <Link href="/dropship/connected-sites/build">MCP AI Store Builder</Link>
+      </nav>
       <TestingNotice />
       {sp.timings==="1" && <CatalogueTiming shipping/>}
 
@@ -361,7 +365,7 @@ function DropshipCard({ p, availability, country, estimate, priority, liveParcel
             prefetch={false} href={(soldOut || held)?`${href}#profit`:`${href}#store-import`}
             className="inline-flex min-h-11 grow items-center justify-center rounded-control bg-primary px-2.5 text-[12px] font-semibold text-white hover:bg-primary-hover"
           >
-            {(soldOut || held)?"Check margin":"Store import"}
+            {(soldOut || held)?"Check margin":"Review product"}
           </Link>
           {!soldOut && !held && availability?.samples_available !== false && <Link
             prefetch={false} href={`${PATH}/${encodeURIComponent(p.product_id)}/sample?country=${country}`}

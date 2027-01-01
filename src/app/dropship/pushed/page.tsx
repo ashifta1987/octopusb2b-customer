@@ -89,7 +89,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     </div>;
   }
   return <Shell>
-    <Link className="text-sm text-primary" href="/dropship">← My dropship store</Link>
+    <Link className="text-sm text-primary" href="/dropshipping">← Dropshipping</Link>
     <h1 className="my-3 text-xl font-bold text-heading">{imports?"My Products":"Store listings"}</h1>
     {info.limited === true && <p role="status" className="mb-3 rounded-md bg-blue-50 p-3 text-sm">Read-only review. Retry and per-store diagnostics are unavailable here.</p>}
     {store && <p className="mb-3 break-all text-sm">{store}</p>}
@@ -102,8 +102,8 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
         {process.env.VERCEL_ENV==="production" && <a className="underline" href="/api/store-mcp/authorize">Manage ChatGPT access</a>}
         <p>MCP AI Store Builder checks stock, photos and pricing separately from Shopify. Delivery and margin are checked for your selling country.</p></div>
       <Link href="/dropship/connected-sites/build" className="rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white">Build my store with AI</Link>
-      {(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production") && <Link href="/dropship/stores" className="underline">Saved websites</Link>}
-      <Link href="/dropshipping" className="underline">Find products</Link>
+      {(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production") && <Link href="/dropship/connected-sites" className="underline">Saved websites</Link>}
+      <Link href="/dropshipping?view=products" className="underline">Find products</Link>
       {shopUrl&&(!store||store===shops[0].shop)?<a href={shopUrl} rel="noopener noreferrer" target="_blank" className="rounded-lg bg-navy px-4 py-3 text-white">Review in Shopify ↗</a>:<Link href="/integrations" className="underline">Check store connection</Link>}
     </section>}
     {result && <p role="status" className="mb-3 rounded border bg-white p-3">{result==="submitted"?"Retry request submitted. Check the linked product before assuming it is published.":"Retry unavailable. Review the product, connection and pricing rules."}</p>}
