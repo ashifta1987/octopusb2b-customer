@@ -82,7 +82,7 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     return <div className="cc-saved-facts">
       {item?.offer&&<div className="cc-goods">Goods cost <strong>US$ {(item.offer.goods/100).toFixed(2)}</strong></div>}
       <span className={item?.status.eligible?"rounded-md bg-emerald-50 px-3 py-2 text-emerald-900":"rounded-md bg-amber-50 px-3 py-2 text-amber-950"}>
-        <strong>AI Store Builder</strong> · {label}
+        <strong>MCP AI Store Builder</strong> · {label}
       </span>
       {stock?.own_units!=null&&<span>{stock.own_units} available in warehouse</span>}
       {stock&&<span>{stock.qc_passed===null?"QC pending verification":stock.qc_passed?"QC passed":"QC failed"}</span>}
@@ -100,8 +100,8 @@ export default async function Listings({searchParams}:{searchParams:Promise<{tab
     {imports&&<section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4 text-sm">
       <div className="min-w-0 grow basis-56"><h2 className="font-bold">Selected dropshipping products</h2>
         {process.env.VERCEL_ENV==="production" && <a className="underline" href="/api/store-mcp/authorize">Manage ChatGPT access</a>}
-        <p>AI Store Builder checks stock, photos and pricing separately from Shopify. Delivery and margin are checked for your selling country.</p></div>
-      <Link href="/dropship/store-builder" className="rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white">Build my store with AI</Link>
+        <p>MCP AI Store Builder checks stock, photos and pricing separately from Shopify. Delivery and margin are checked for your selling country.</p></div>
+      <Link href="/dropship/connected-sites/build" className="rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white">Build my store with AI</Link>
       {(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production") && <Link href="/dropship/stores" className="underline">Saved websites</Link>}
       <Link href="/dropshipping" className="underline">Find products</Link>
       {shopUrl&&(!store||store===shops[0].shop)?<a href={shopUrl} rel="noopener noreferrer" target="_blank" className="rounded-lg bg-navy px-4 py-3 text-white">Review in Shopify ↗</a>:<Link href="/integrations" className="underline">Check store connection</Link>}
