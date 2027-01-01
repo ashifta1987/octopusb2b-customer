@@ -211,7 +211,9 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  const [category,chooseCategory]=useState(""),[page,showPage]=useState<Slug>();
  const [detail,view]=useState(0);
  const [typed,type]=useState<Record<string,string>>({});
- useEffect(()=>{flag(Object.values(typed).some(raw=>!cents(raw)))},[typed,flag]);
+ const invalidCards=data.ids.filter(id=>typed[id]!=null&&!cents(typed[id]));
+ const hasInvalid=invalidCards.length>0;
+ useEffect(()=>{flag(hasInvalid)},[hasInvalid,flag]);
  const shipping=new Map<string,Shipping>();
  for(const [id,r] of results)if(r.cheapest&&phase==="ready")shipping.set(id,{cents:r.cheapest.priceMinor,daysMin:r.cheapest.daysMin,daysMax:r.cheapest.daysMax});
  const {ids,prices}=data;
@@ -226,18 +228,46 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  });
  const active=picked.filter(p=>shown.includes(p.id));
  const missing=ids.filter(id=>!cat.products.some(p=>p.id===id));
- const rows=picked.map(p=>{
-  const quote=priceProduct(p,draft,shipping);
+ function economics(p:Catalogue["products"][number],values:Settings["prices"]){
+  const quote=priceProduct(p,{prices:values,feeBp:draft.feeBp},shipping);
   const reserve=Math.round((w.ad??0)*100)+Math.ceil((quote.price??0)*(w.tax??0)/100);
   const profit=quote.profit==null?null:quote.profit-reserve;
   const marginBp=profit!=null&&quote.price?Math.floor(profit*10000/quote.price):quote.marginBp;
-  const floor=priceProduct(p,{prices,feeBp:Math.max(300,draft.feeBp)},shipping);
+  const floor=priceProduct(p,{prices:values,feeBp:Math.max(300,draft.feeBp)},shipping);
   const low=quote.price&&((marginBp??10000)<(w.minimum??15)*100||floor.state!=="ok"||(floor.profit!=null&&floor.profit-reserve<quote.price*(w.minimum??15)/100));
-  return {p,...quote,profit,marginBp,state:low?"low":quote.state};
- });
+  return {...quote,profit,marginBp,state:low?"low":quote.state};
+ }
+ const rows=picked.map(p=>({p,...economics(p,prices)}));
  const complete=ids.length>0&&!missing.length&&rows.every(r=>r.cost!=null);
  const ready=complete&&shown.length>0&&!issues(data)&&rows.every(r=>r.state==="ok");
- function remove(id:string){set(selection(data,ids.filter(x=>x!==id)));type({})}
+ function remove(id:string){
+  set(selection(data,ids.filter(x=>x!==id)));
+  const rest={...typed};delete rest[id];type(rest);
+ }
+ function add(nextIds:string[]){
+  const next={...prices};
+  for(const id of nextIds){
+   if(!ids.includes(id)&&typed[id]!=null){
+    const value=cents(typed[id]);if(value)next[id]=value;
+   }
+  }
+  set({...data,ids:nextIds,prices:next});
+ }
+ function editPrice(id:string,raw:string){
+  type({...typed,[id]:raw});
+  if(!ids.includes(id))return;
+  const value=cents(raw);
+  if(value)set({...data,prices:{...prices,[id]:value}});
+  else if(step===3){const next={...prices};delete next[id];set({...data,prices:next})}
+ }
+ function restorePrice(id:string){
+  const next={...typed};delete next[id];type(next);
+  if(ids.includes(id)){
+   const restored={...prices};
+   if(project.data.prices[id])restored[id]=project.data.prices[id];else delete restored[id];
+   set({...data,prices:restored});
+  }
+ }
  function suggestedSellingPrice(id:string,cost:number|null){
   if(cost==null)return null;
   const base=cost+Math.round((w.ad??0)*100)+(w.tax?1:0);
@@ -294,10 +324,10 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  {phase!=="ready"&&<p role="status">{phase==="loading"?"Checking delivery…":phase==="verification"?"Verify your business to check delivery.":phase==="limited"?"Rate limit reached. Save, then retry later.":"Delivery unavailable. Check your products and destination."}</p>}
  {step===2&&<>
  <div className={css.bar}><h2>My Products · {ids.length} selected</h2><a href="/dropship/pushed?tab=import" target="_blank" rel="noreferrer">Manage products ↗</a></div>
- <p>Select up to 20 items for this store. Prices are in USD. Review suggestions in Pricing before applying them.</p>
+ <p>Select up to 20 items for this store. Edit a USD price, then add the product to keep it. Profit and margin include delivery, fees and your cost allowances.</p>
  <div className={css.filters}><label>Category<select value={category} onChange={e=>chooseCategory(e.target.value)}><option value="">All categories</option>{[...new Set(cat.products.map(p=>p.category).filter(Boolean))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
  <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/></div>
- <div className={css.row}><button disabled={ids.length>=20||!visible.some(p=>!ids.includes(p.id)&&shipping.has(p.id))} onClick={()=>set(selection(data,[...new Set([...ids,...visible.filter(p=>shipping.has(p.id)).map(p=>p.id)])].slice(0,20)))}>Add matching</button>
+ <div className={css.row}><button disabled={ids.length>=20||!visible.some(p=>!ids.includes(p.id)&&shipping.has(p.id))} onClick={()=>add([...new Set([...ids,...visible.filter(p=>shipping.has(p.id)).map(p=>p.id)])].slice(0,20))}>Add matching</button>
  <button aria-pressed={!selectedOnly} onClick={()=>filterSelected(false)}>All ({cat.products.length})</button><button aria-pressed={selectedOnly} onClick={()=>{chooseCategory("");search("");filterSelected(true)}}>Selected ({picked.length})</button>{query&&<button onClick={()=>search("")}>Clear search</button>}</div>
  {ids.length>=20&&<p role="status">20 product limit reached. Remove a selection to add another.</p>}
  {phase==="ready"&&rows.some(r=>r.cost==null)&&<p role="alert">Some selections have no delivery quote. Remove them or retry later.</p>}
@@ -306,22 +336,61 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  <div className={css.grid}>{visible.map(p=>{
  const on=ids.includes(p.id),delivery=shipping.get(p.id);
  const {cost,price}=priceProduct(p,draft,shipping);
- const selling=price??suggestedSellingPrice(p.id,cost);
+ const raw=typed[p.id];
+ const suggested=suggestedSellingPrice(p.id,cost);
+ const selling=raw!=null?cents(raw):price??suggested;
+ const estimated=raw==null&&price==null&&selling!=null;
+ const invalid=raw!=null&&!selling;
+ const locked=!on&&(ids.length>=20||cost==null);
+ const quote=selling&&cost!=null?economics(p,{[p.id]:selling}):null;
+ const profit=quote?.profit,margin=quote?.marginBp;
  const pending=phase==="loading";
- const status=on?"✓ Selected":cost==null?pending?"Checking…":"Unavailable":ids.length>=20?"Limit reached":"＋ Add";
- return <button key={p.id} className={css.product} aria-pressed={on} disabled={!on&&(ids.length>=20||cost==null)} onClick={()=>on?remove(p.id):set({...data,ids:[...ids,p.id]})}>
- <span className={css.productHeading}>
-  {p.image&&<img key={p.image} src={p.image} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
-  <strong>{p.title}</strong>
- </span>
- <span className={css.productPrices}>
-  <span><small>Delivered cost</small><strong>{cost==null?pending?"Checking…":"No quote":usd(cost)}</strong></span>
-  <span><small>Selling price</small><strong>{selling==null?"—":usd(selling)}</strong>{selling!=null&&<small className={price==null?css.estimate:undefined}>{price==null?"Suggested":"In draft"}</small>}</span>
- </span>
- <span className={css.productMeta}>
-  <small>{p.units!=null?p.units+" in stock":"Stock checked"}{delivery?.daysMin!=null&&" · "+delivery.daysMin+"–"+(delivery.daysMax??delivery.daysMin)+" days"}</small>
-  <b>{status}</b>
- </span></button>})}</div>
+ const status=on?"✓ Selected":cost==null?pending?"Checking…":"Unavailable":ids.length>=20?"Limit reached":"＋ Add to store";
+ const title=w.items?.[p.id]?.title?.trim()||p.title;
+ const cover=w.items?.[p.id]?.cover;
+ const image=cover&&p.gallery?.includes(cover)?cover:p.image;
+ return <article key={p.id} aria-label={title} className={css.product} data-selected={on}>
+  <div className={css.photo}>
+   {image&&<img key={image} loading="lazy" src={image} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
+   <span>Image unavailable</span>
+  </div>
+  <div className={css.productHeading}>
+   {p.category&&<span className="cc-category">{p.category}</span>}
+   <h3>{title}</h3>
+  </div>
+  <div className={css.productPrices}>
+   <div><span>Delivered cost</span><strong>{cost==null?pending?"Checking…":"No quote":usd(cost)}</strong></div>
+   <div>
+    <label><span>Selling price</span>
+     <span className={css.money}><span aria-hidden="true">$</span><input
+      aria-label={"Selling price (USD) for "+title} inputMode="decimal" autoComplete="off"
+      disabled={locked} aria-invalid={invalid} placeholder="—"
+      value={raw??(selling!=null?(selling/100).toFixed(2):"")}
+      onFocus={e=>e.currentTarget.select()} onChange={e=>editPrice(p.id,e.target.value)}
+      onBlur={()=>{if(raw!=null&&selling)type(prev=>({...prev,[p.id]:(selling/100).toFixed(2)}))}}/></span>
+    </label>
+   </div>
+  </div>
+  <div className={css.returns} data-low={quote!=null&&quote.state!=="ok"} aria-live="polite">
+   <div>Profit<strong>{profit==null?"—":(profit<0?"−":"")+usd(Math.abs(profit))}</strong></div>
+   <div>Margin<strong>{margin==null?"—":(margin/100).toFixed(2)+"%"}</strong></div>
+  </div>
+  <div className={css.priceNote}>
+   {invalid?<span role="alert">Enter a positive price with up to two decimals.</span>:
+    quote&&quote.state!=="ok"?<span className={css.low}>Below minimum margin</span>:
+    estimated?"Suggested price":price!=null?"Draft price":selling!=null?"Add to keep this price":cost!=null?"Set a price":"Waiting for delivery cost"}
+   {raw!=null?<button type="button" onClick={()=>restorePrice(p.id)}>Reset</button>:
+    estimated&&on&&<button type="button" onClick={()=>editPrice(p.id,(selling!/100).toFixed(2))}>Use price</button>}
+  </div>
+  <div className={css.productMeta}>
+   <span>{p.units!=null?p.units+" in stock":"Stock checked"}</span>
+   {delivery?.daysMin!=null&&<span>{delivery.daysMin}–{delivery.daysMax??delivery.daysMin} days</span>}
+  </div>
+  <button type="button" className={css.pick} aria-label={status+" · "+title} aria-pressed={on}
+   disabled={locked||(!on&&invalid)} onClick={()=>on?remove(p.id):add([...ids,p.id])}>{status}</button>
+ </article>})}</div>
+ {hasInvalid&&<p role="alert">Correct or reset the price for {picked.filter(p=>invalidCards.includes(p.id)).map(p=>p.title).join(", ")} before continuing.
+ <button onClick={()=>{chooseCategory("");search("");filterSelected(true)}}>Show selected</button></p>}
  {picked.length>0&&<details className={css.rules}><summary>Product names, photos, order & visibility ({picked.length})</summary>
  <p>Changes apply only to this website. Edit descriptions, collections and SEO in Studio after pricing.</p>
  {picked.map(p=>{const id=p.id,k=ids.indexOf(id),opt=w.items?.[id]??{};return <section key={id}>
@@ -335,7 +404,7 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  <button onClick={()=>item(id,{hidden:!opt.hidden})}>{opt.hidden?"Show on website":"Hide from website"}</button></div></section>})}</details>}
  {cat.held.length>0&&<details><summary>Needs attention ({cat.held.length})</summary>{cat.held.map((l,i)=><p key={i}>{l}</p>)}</details>}
  {issues(data)&&<p role="alert">{issues(data)}</p>}
- <div className={css.dock}><button onClick={()=>jump(1)}>Back to design</button><button className={css.primary} disabled={!complete} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
+ <div className={css.dock}><button disabled={hasInvalid} onClick={()=>jump(1)}>Back to design</button><button className={css.primary} disabled={!complete||hasInvalid} onClick={()=>save(3)}>Review pricing ({ids.length}) →</button></div></>}
  {step===3&&<>
  <h2>Prices with delivery</h2><p>USD · {data.target}% target margin · {w.fee??3}% fee · {w.minimum??15}% minimum. Duties and taxes may apply separately.</p>
  <Rules data={data} change={customize}/>
@@ -347,9 +416,7 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  <button disabled={!complete} onClick={()=>{if(window.confirm("Replace every selling price in this draft with your target margin suggestions?"))fill(true)}}>Reprice all to target</button></div>
  {rows.map(r=>{const id=r.p.id;return <section className={css.priceRow} key={id}><div><h3>{r.p.title}</h3>
  <p>Goods {usd(r.p.goodsCents)} + handling {usd(r.p.handlingCents)} + delivery {shipping.has(id)?usd(shipping.get(id)!.cents):"unavailable"} · Cost {r.cost==null?"Unavailable":usd(r.cost)}</p></div>
- <div className={css.bar}><label>Selling price (USD)<input aria-label={"Selling price (USD) for "+r.p.title} aria-invalid={r.state!=="ok"} inputMode="decimal" value={typed[id]??(prices[id]?(prices[id]/100).toFixed(2):"")} onChange={e=>{
- const raw=e.target.value;type({...typed,[id]:raw});const next={...prices};const n=cents(raw);if(n)next[id]=n;else delete next[id];set({...data,prices:next})
- }}/></label><strong>{r.marginBp!=null&&r.profit!=null?usd(r.profit)+" profit · "+(r.marginBp/100).toFixed(2)+"% margin":"Enter a price"}</strong></div>
+ <div className={css.bar}><label>Selling price (USD)<input aria-label={"Selling price (USD) for "+r.p.title} aria-invalid={r.state!=="ok"} inputMode="decimal" value={typed[id]??(prices[id]?(prices[id]/100).toFixed(2):"")} onChange={e=>editPrice(id,e.target.value)}/></label><strong>{r.marginBp!=null&&r.profit!=null?usd(r.profit)+" profit · "+(r.marginBp/100).toFixed(2)+"% margin":"Enter a price"}</strong></div>
  <details><summary>Item margin & original price</summary>
  <label>Target margin (%)<input type="number" min={15} max={70} placeholder={String(data.target)} value={w.items?.[id]?.target||""} onChange={e=>item(id,{target:Number(e.target.value)})}/></label>
  <label>Original price (USD, optional)<input type="number" min="0" step="0.01" defaultValue={(w.items?.[id]?.compareAt??0)/100||""} onChange={e=>item(id,{compareAt:Math.round(Number(e.target.value)*100)})}/></label>
