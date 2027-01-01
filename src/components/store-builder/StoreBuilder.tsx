@@ -27,8 +27,8 @@ import { aiBrief, fillPrices, priceForMargin, priceProduct, reviewStore, type Dr
 
 const STEPS = ["Products", "Pricing", "Design", "Review"];
 const ASSISTANTS = [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"], ["Grok", "https://grok.com/"]];
-/** A margin the merchant typed, in basis points. NaN when it is not from 1 to 90%. */
-const marginOf = (s: string) => { const n = hundredths(s); return n >= 100 && n <= 9000 ? n : NaN; };
+/** A margin the merchant typed, in basis points. NaN when it is not from 15 to 70%. */
+const marginOf = (s: string) => { const n = hundredths(s); return n >= 1500 && n <= 7000 ? n : NaN; };
 const INPUT = "mt-1 min-h-11 w-full rounded-control border border-[#CBD2DC] bg-white px-3 text-[15px]";
 const disabled = " disabled:cursor-not-allowed disabled:opacity-50";
 const primary = buttonClass.primary + " min-h-11" + disabled;
@@ -82,7 +82,7 @@ function PriceCard({ p, draft, shipping, checking, countryLabel, set }: {
         </dl>
         {r.cost == null ? <p className="text-[14px] text-slate-600 @min-[760px]/workspace:col-span-2">{checking ? "Checking the live delivery price…" : "You can price this once the delivery cost to " + countryLabel + " is known. It stays off your store until then."}</p> : <>
           <div>
-            <Field label="Margin (%)" error={marginBad && "Enter a margin from 1 to 90."}>
+            <Field label="Margin (%)" error={marginBad && "Enter a margin from 15 to 70."}>
               <input className={INPUT} inputMode="decimal" value={margin ?? (r.marginBp != null && r.profit! > 0 ? String(Math.round(r.marginBp / 10) / 10) : "")} aria-invalid={marginBad} onChange={e => typeMargin(e.target.value)} onBlur={() => setMargin(null)} />
             </Field>
             <div className="h-3" />
@@ -193,7 +193,6 @@ type Props = {
 
 /** Keeps the draft and saves it to the account. It sits above the price provider, which restarts for every new country. */
 export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
-  const { country } = rest;
   const [draft, setDraft] = useState(initial.draft);
   const [save, setSave] = useState<SaveState>({ state: "saved" });
   const latest = useRef(initial.draft);
@@ -239,6 +238,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
 
   const addFromCatalogue = async (id: string) => {
     if (rest.privatePreview || !initial.canEdit || !await flush()) return "Save your changes before adding a product.";
+    if(latest.current.productIds.length>=20)return "Select up to 20 products per store.";
     const problem = await prepareStoreProduct(id);
     if (problem) return problem;
     const ids = latest.current.productIds;
@@ -246,8 +246,7 @@ export function StoreBuilder({ initial, items, ratesKey, ...rest }: Props) {
     return await flush() ? null : "Saved to My Products. Check the draft save warning above.";
   };
 
-  // The prices belong to a country, so choosing another one is a change to the store.
-  useEffect(() => { if (latest.current.country !== country) set({ country, prices: {} }); }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Copy to a new market in My stores. Navigation must never erase prices.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current || running.current) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
@@ -303,7 +302,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
   }, [results]);
   const [step, setStep] = useState(0);
   const [welcome,showWelcome]=useState(!draft.productIds.length && !draft.name.trim());
-  const [mode,setMode]=useState<"manual"|"ai">("manual");
+  const [mode,setMode]=useState<"manual"|"ai">("ai");
   const [undo,setUndo]=useState<Draft>();
   const removedBy=(next:Draft)=>draft.productIds.filter(id=>!next.productIds.includes(id));
   const approveReplacement=(next:Draft)=>{
@@ -338,6 +337,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
   const goTo = (i: number) => { showWelcome(false);setUndo(undefined); if(i!==2) setRoute("ai"); setStep(i); setCopied(""); window.scrollTo({ top: 0 }); };
   const allBad = allMargin.trim() !== "" && !marginOf(allMargin);
   const applyMargin = () => {
+    if (chosen.some(p => draft.prices[p.id]) && !window.confirm("Replace saved prices for products with delivery quotes?")) return;
     const prices = { ...draft.prices };
     for (const p of chosen) {
       const { cost } = priceProduct(p, draft, shipping);
@@ -434,7 +434,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
         <details className={css.destination} open={welcome || !country || undefined}>
           <summary className="flex items-center justify-between gap-3">
             <span>Delivery to {countryLabel || "your market"}{postcode ? " · " + postcode : ""}</span>
-            <span className="shrink-0 underline underline-offset-4">Change</span>
+            <span className="shrink-0 underline underline-offset-4">Delivery details</span>
           </summary>
           <div id="setup-destination" tabIndex={-1} className="max-w-[460px]"><DestinationPicker scope={memoryScope} label="Selling country" current={country} postcode={postcode} options={options} /></div>
           <p className="mt-2 text-[13px] text-slate-600" aria-live="polite">{{
@@ -444,7 +444,8 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
           }[phase]}</p>
         </details>
         {phase !== "ready" && <p role="status" className="text-sm text-slate-700">{checking ? "Checking delivery…" : "Delivery unavailable. Open delivery settings to check the destination."}</p>}
-        {welcome ? <div className={css.next}><button type="button" className={primary} disabled={!draft.name.trim()||!country} onClick={()=>goTo(mode==="ai"?4:0)}>{mode==="ai"?"Open assistant":"Choose products"} →</button></div> : <>
+        {!products.length && <p role="status">Add an eligible product first. <a className={link} href="/dropshipping">Find products</a></p>}
+        {welcome ? <div className={css.next}><button type="button" className={primary} disabled={!draft.name.trim()||!country||(mode==="ai" && (!products.length||phase!=="ready"))} onClick={()=>goTo(mode==="ai"?4:0)}>{mode==="ai"?"Open assistant":"Choose products"} →</button></div> : <>
         {undo && <div className={css.recovery} role="status">Product removed from draft<button type="button" onClick={()=>{set({productIds:undo.productIds,studio:undo.studio});setUndo(undefined)}}>Undo removal</button></div>}
         {catalogue !== undefined && (catalogue === null || catalogue.rows.length > 0) && <div className={css.switcher}>
           <button type="button" aria-pressed={!discover} onClick={() => setDiscover(false)}>My Products ({products.length})</button>
@@ -472,7 +473,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
                 <ProductFacts stock={warehouse?.[p.id]} cents={p.goodsCents}/>
                 <p className="mt-3 border-t border-line pt-2.5 text-[13px] text-slate-600"><strong className="block text-[15px] text-heading">{cost != null ? usd(cost) : checking ? "Checking…" : "Not known"}</strong>Your cost with delivery</p>
                 {ship?.daysMin != null && ship.daysMax != null && <p className="mt-1 text-[12px] text-slate-600">{ship.daysMin}–{ship.daysMax} days</p>}
-                <button type="button" aria-pressed={on} aria-label={(on ? "Remove " : "Add ") + p.title} className={on ? "mt-3 w-full " + secondary : storeAction}
+                <button type="button" disabled={!on && draft.productIds.length>=20} aria-pressed={on} aria-label={(on ? "Remove " : "Add ") + p.title} className={on ? "mt-3 w-full " + secondary : storeAction}
                   onClick={() => {
                     if(on && !window.confirm("Remove "+p.title+" from your private draft? The public catalogue stays unchanged."))return;
                     setUndo(on?draft:undefined);
@@ -522,7 +523,7 @@ function Steps({ published, warehouse, addFromCatalogue, catalogue, privatePrevi
                 <input id="setup-prices" className={INPUT} inputMode="decimal" value={fee} aria-invalid={feeBad} onChange={e => { setFee(e.target.value); const n = hundredths(e.target.value); if (n >= 0 && n <= 2000) { set({ feeBp: n }); } }} />
               </Field>
               <div>
-                <Field label="Margin for all products (%)" hint="Your profit as a share of the selling price, after every cost." error={allBad && "Enter a margin from 1 to 90."}>
+                <Field label="Margin for all products (%)" hint="Your profit as a share of the selling price, after every cost." error={allBad && "Enter a margin from 15 to 70."}>
                   <input className={INPUT} inputMode="decimal" value={allMargin} aria-invalid={allBad} onChange={e => setAllMargin(e.target.value)} />
                 </Field>
                 <button type="button" className={"mt-2 " + secondary} disabled={!marginOf(allMargin)} onClick={applyMargin}>Apply to all products</button>

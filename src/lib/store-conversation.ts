@@ -81,7 +81,7 @@ export function checkMessage(message: string) {
 export function chosenItems(base: Draft, products: StoreProduct[]) {
   const ids = base.productIds.length
     ? base.productIds
-    : products.map((p) => p.id);
+    : products.slice(0, 20).map((p) => p.id);
   if (!ids.length || ids.length > 20 || new Set(ids).size !== ids.length)
     throw Error(
       "Choose 1 to 20 different dropshipping items for your store first.",

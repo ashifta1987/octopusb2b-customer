@@ -9,14 +9,15 @@ module.exports=async function stores(page,width,styles){
   await page.goto(url+"?site=fixture&review=change");
   for(const content of styles)await page.addStyleTag({content});
   await page.addScriptTag({content:`
-   const modules={};
+   const modules={}; const process={env:{NEXT_PUBLIC_PORTAL_ENV:"production"}};
    const require=k=>modules[k];
    function define(name,factory){const m={exports:{}};factory(m,m.exports,require);modules[name]=m.exports}
    const site={name:"UK Demo",country:"GB",id:"fixture",auto:false,handle:null};
    const before={id:"123",title:"Braided cable",priceCents:1499,visible:false};
    const after={...before,priceCents:1699,visible:true};
    let approved=false;
-   modules["@/lib/shipping-parcel"]={destinations:["GB"]};
+   modules["@/lib/shipping-parcel"]={destinations:["GB"],needsPostcode:()=>false,validPostcode:()=>true};
+   modules["./pricing"]={sitePrices:async()=>[{id:"123",minimum:1200,cost:900,suggested:1399,pending:false}]};
    modules["@/lib/supabase/client"]={createClient:()=>({rpc:async (name,{op})=>{
      if(op==="approve")approved=true;
      return {data:({list:[site],items:[approved?after:before],review:{site:site.name,country:site.country,
@@ -28,7 +29,7 @@ module.exports=async function stores(page,width,styles){
    const dir=require("node:path").dirname(require.resolve(name.split("/")[0]+"/package.json"));
    await define(name,fs.readFileSync(dir+"/cjs/"+name.replace("/","-")+".production.js","utf8"));
   }
-  for(const [name,file] of [["choices","components/store-builder/StoreChoices"],["sites","app/dropship/connected-sites/page"]]){
+  for(const [name,file] of [["choices","components/store-builder/StoreChoices"],["@/components/store-builder/IndependentStarter","components/store-builder/IndependentStarter"],["sites","app/dropship/connected-sites/page"]]){
    const source='import * as React from "react";\n'+fs.readFileSync("src/"+file+".tsx","utf8");
    await define(name,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText);
   }
@@ -165,6 +166,8 @@ module.exports=async function stores(page,width,styles){
   await page.getByText("Proposed listing · Visible · US$16.99").waitFor({timeout:5000});
   assert.equal(await page.evaluate(()=>approved),false);
   await fit();
+  assert(await page.getByRole("button",{name:"Approve change"}).isDisabled());
+  await page.getByRole("button",{name:"Check delivery and suggest prices"}).click();
   await page.getByRole("button",{name:"Approve change"}).click();
   await page.getByText("Listing updated. Checkout is off.").waitFor({timeout:5000});
   assert.equal(await page.getByLabel("USD for Braided cable").inputValue(),"16.99");

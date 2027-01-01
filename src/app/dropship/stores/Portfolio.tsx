@@ -14,7 +14,7 @@ import {Studio} from "@/components/store-builder/Studio";
 import type {Draft} from "@/lib/store-builder";
 import type {Slug} from "@/lib/store-pages";
 import {Profile,Looks,Rules,Management,Review} from "./Panels";
-import {visibleIds,issues,feeBp,type Workspace,type Listing,blank,copyMarket,selection,cents,type Project,type Settings,type Websites,type Addresses} from "./model";
+import {shortlist,visibleIds,issues,feeBp,type Workspace,type Listing,blank,copyMarket,selection,cents,type Project,type Settings,type Websites,type Addresses} from "./model";
 import css from "./Stores.module.css";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
@@ -237,7 +237,7 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  });
  const complete=ids.length>0&&!missing.length&&rows.every(r=>r.cost!=null);
  const ready=complete&&shown.length>0&&!issues(data)&&rows.every(r=>r.state==="ok");
- function remove(id:string){set(selection(data,ids.filter(x=>x!==id)));type({})}
+ function remove(id:string){set(selection(data,ids.filter(x=>x!==id)));if(ids.length===1)filterSelected(false);type({})}
  function fill(replace:boolean){
   const next={...prices};
   for(const r of rows){
@@ -280,12 +280,19 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
    tell("AI suggestion applied to this preview. Save to keep it.");
   }catch{tell("AI unavailable. Choose a theme manually.")}finally{thinking(false)}
  }
+ const suggestions=step===2 && !category && !query && !selectedOnly && ids.length<20 && phase==="ready" ? shortlist(
+  cat.products.map(p=>({id:p.id,title:p.title,category:p.category,
+   cost:priceProduct(p,draft,shipping).cost,days:shipping.get(p.id)?.daysMax??null})),data.brief,ids,5
+ ) : [];
  const visible=cat.products.filter(p=>(!category||p.category===category)&&(!selectedOnly||ids.includes(p.id))&&(p.title+" "+p.category).toLowerCase().includes(query.trim().toLowerCase()));
  return <>
  {phase!=="ready"&&<p role="status">{phase==="loading"?"Checking delivery…":phase==="verification"?"Verify your business to check delivery.":phase==="limited"?"Rate limit reached. Save, then retry later.":"Delivery unavailable. Check your products and destination."}</p>}
  {step===2&&<>
  <div className={css.bar}><h2>My Products · {ids.length} selected</h2><a href="/dropship/pushed?tab=import" target="_blank" rel="noreferrer">Manage products ↗</a></div>
  <p>Select up to 20 items for this store. Your My Products list stays unchanged.</p>
+ {suggestions.length>0&&<div className={css.assist}>
+ <p>Suggestions use your brief, delivery time and delivered cost. Your selections and prices stay in place.</p>
+ <button onClick={()=>{set({...data,ids:[...ids,...suggestions]});filterSelected(true)}}>Add {suggestions.length} suggested {suggestions.length===1?"product":"products"}</button></div>}
  <div className={css.filters}><label>Category<select value={category} onChange={e=>chooseCategory(e.target.value)}><option value="">All categories</option>{[...new Set(cat.products.map(p=>p.category).filter(Boolean))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
  <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/></div>
  <div className={css.row}><button disabled={ids.length>=20||!visible.some(p=>!ids.includes(p.id)&&shipping.has(p.id))} onClick={()=>set(selection(data,[...new Set([...ids,...visible.filter(p=>shipping.has(p.id)).map(p=>p.id)])].slice(0,20)))}>Add matching</button>

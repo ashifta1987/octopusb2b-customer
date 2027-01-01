@@ -42,6 +42,9 @@ async function run(){
  create function ds_store_offer(uuid,uuid) returns jsonb language sql as $$select '{"title":"Lamp","goods":200,"minQty":1}'::jsonb$$;`);
  await q(require('node:fs').readFileSync(__dirname+'/independent-sites.sql','utf8').replace(/^begin;|^commit;/gm,''));
  await q(require('node:fs').readFileSync(__dirname+'/site-assistant.sql','utf8').replace(/^begin;|^commit;/gm,''));
+ await q('create schema store_studio');
+ await q(require('node:fs').readFileSync(__dirname+'/site-pricing.sql','utf8').replace(/^begin;|^commit;/gm,''));
+ assert.equal(await val("select has_function_privilege('anon','ds_site_pricing(uuid)','execute') v"),false);
  const manage=(op,site=null,p={})=>val('select ds_site_manage($1,$2,$3) v',[op,site,p]);
  const read=(key=null,handle=null)=>val('select ds_site_feed($1,$2) v',[key,handle]);
  const a=await manage('create',null,{name:'UK',country:'GB',auto:true});
@@ -49,15 +52,21 @@ async function run(){
  assert.equal((await read(a.key)).products.length,0);
  await q("insert into dropship_import_list select id,$1,1 from dropship_products",[org]);
  const feed=await read(a.key);
- assert.equal(feed.products.length,1);
+ assert.equal(feed.products.length,0);
  assert.equal(feed.checkoutEnabled,false);
- assert.equal(feed.products[0].priceCents,null);
+ const queued=(await manage('items',a.id))[0];
+ assert.equal(queued.visible,false);
+ assert.equal(queued.priceCents,null);
+ assert.equal((await val("select ds_site_pricing($1) v",[a.id])).rows[0].pending,true);
+ await q("savepoint price");
+ await assert.rejects(manage('item',a.id,{id:queued.id,visible:true,priceCents:null}),/REVIEW_PRICE/);
+ await q('rollback to price');
  assert(!JSON.stringify(feed).includes('goods'));
  assert.equal((await read(b.key)).products.length,0);
  const item=(await manage('items',b.id))[0];
  await manage('item',b.id,{...item,visible:true,priceCents:1499});
  assert.equal((await read(b.key)).products[0].priceCents,1499);
- assert.equal((await read(a.key)).products[0].priceCents,null);
+ assert.equal((await read(a.key)).products.length,0);
  const ownerOp=(op,site,p={})=>val('select ds_site_owner($1,$2,$3) v',[op,site,p]);
  const exchange=(code,v,c)=>val('select ds_site_exchange($1,$2,$3) v',[code,v,c]);
  const tool=(t,op,p={})=>val('select ds_site_assist($1,$2,$3) v',[t,op,p]);
@@ -78,7 +87,7 @@ async function run(){
    assert.equal((await tool(token,'list_products')).products.length,1);
    assert.equal((await tool(token,'whoami')).checkoutEnabled,false);
    const propose=p=>tool(token,'propose_product_change',{id:item.id,...p});
-   for(const bad of [{},{id:feed.products[0].id,visible:false},{visible:'no'},{priceCents:0},{priceCents:1.5},{priceCents:999999999},{visible:true,org}]){
+   for(const bad of [{},{id:queued.id,visible:false},{visible:'no'},{priceCents:0},{priceCents:1.5},{priceCents:999999999},{visible:true,org}]){
      assert.equal(await propose(bad),null);
    }
    const d=await propose({priceCents:1899});
@@ -89,7 +98,7 @@ async function run(){
    assert((await ownerOp('approve',b.id,ref)).approved);
    assert.equal(await ownerOp('approve',b.id,ref),null);
    assert.equal((await read(b.key)).products[0].priceCents,1899);
-   assert.equal((await read(a.key)).products[0].priceCents,null);
+   assert.equal((await read(a.key)).products.length,0);
    const stale=await propose({visible:false});
    await manage('item',b.id,{id:item.id,visible:true,priceCents:1499});
    assert.equal(await ownerOp('approve',b.id,{id:stale.proposal}),null);
