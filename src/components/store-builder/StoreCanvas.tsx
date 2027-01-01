@@ -1,4 +1,5 @@
 "use client";
+import { Shopping, Purchase, CartLink } from "@/components/store-builder/Shopping";
 import {useRef,useState} from "react";
 import {browse,initialFilters,type Filters} from "@/lib/store-discovery";
 import {pageLink,faqEntry,type Slug} from "@/lib/store-pages";
@@ -148,7 +149,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
               </section>
   };
   const market = countryLabel(store.country) + " · USD";
-  return (
+  const canvas = (
     <div className={css.canvas} style={styleVars(d) as CSSProperties} data-layout={t.layout} data-art={t.art}>
       <div className={css.sheet}>
         <header className={css.nav}>
@@ -166,6 +167,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
             {searching?"Close search":"Search"}
           </button>}
           {!catalogueOnly&&!menu.some(p=>p.slug==='contact')&&contact}
+          <CartLink/>
         </header>
         {profile.announcement&&<p style={{textAlign:"center",padding:"10px",background:d.accent,color:"var(--contrast)"}}>{profile.announcement}</p>}
         {!!menu.length&&<nav className={css.menu} aria-label="Store navigation">
@@ -208,6 +210,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
                 {market} · {focus.available ? (catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"}
               </p>
               {!!focus.options?.length&&<p>Options · {focus.options.join(", ")}</p>}
+              <Purchase key={focus.index} product={focus}/>
               <p className={css.copy}>{focus.description}</p>
               {!catalogueOnly&&focus.available&&(handle ? (
                 <a
@@ -244,7 +247,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
         )}
         {
           <footer ref={contactArea} className={css.footer} id={handle ? "contact" : undefined}>
-            {catalogueOnly?<div><strong>{store.name}</strong><p>Catalogue only. This website does not accept orders or payments.</p></div>:<>
+            {catalogueOnly?<div><strong>{store.name}</strong><p>{handle?"Checkout preview only. No orders or payments.":"Catalogue only. This website does not accept orders or payments."}</p></div>:<>
             <div>
               <strong>Contact</strong>
               {handle && !privateContacts ? (
@@ -252,7 +255,7 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
               ) : (
                 <p>{contactText || "Add your support email before publishing."}</p>
               )}
-              <p>Catalogue only. This website does not accept orders or payments.</p>
+              <p>{handle?"Checkout preview only. No orders or payments.":"Catalogue only. This website does not accept orders or payments."}</p>
             </div>
             {(store.returns||privateContacts)&&<div>
               <strong>Returns</strong>
@@ -272,5 +275,5 @@ export function StoreCanvas({ store, handle, publicRoot, previewMark, detail, on
       </div>
     </div>
   );
+  return handle ? <Shopping key={handle} store={store} handle={handle} root={root}>{canvas}</Shopping> : canvas;
 }
-
