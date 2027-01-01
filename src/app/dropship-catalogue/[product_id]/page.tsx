@@ -107,7 +107,7 @@ export default async function DropshipProductPage({
 
   const { error, markets, country, postcode, parcelData, p } = d;
   // Back to the list on the same market, so the merchant does not lose their place.
-  const crumbs = [{ label: "Dropship catalogue", href: country ? `/dropshipping?country=${country}` : "/dropshipping" }];
+  const crumbs = [{ label: "Dropship catalogue", href: country ? `/dropshipping?country=${country}` : "/dropshipping?view=products" }];
 
   if (error || !country || !p) {
     return (
@@ -217,7 +217,7 @@ export default async function DropshipProductPage({
             {sampleAllowed && <p className="my-2 text-sm text-slate-600">Samples include an extra fee. Review the full price before checkout.</p>}
             <div className={ui.actions}>
               {sampleAllowed && <a id="buy-sample" className={confirmedSample ? "cc-sample-buy" : ui.primary} href={sampleHref}>{confirmedSample ? "Buy a Sample" : "Check samples"}</a>}
-              <a href="/dropship#listing-guide">Store setup <span aria-hidden>→</span></a>
+              <a href="/dropshipping">Dropshipping options <span aria-hidden>→</span></a>
             </div>
             {!soldOut && !held && <div id="store-import" className="scroll-mt-32"><ImportProduct id={id}/></div>}
 

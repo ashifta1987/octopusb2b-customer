@@ -124,15 +124,20 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       const r=await createAction({...market,request:request.current,selected,consent:shared});
       if("error" in r){consent(false);warn(r.error);return}
       finish(r);move();
-    }catch{consent(false);warn("Check Connected sites before retrying. We could not confirm creation.")}
+    }catch{consent(false);warn("Check Connected websites before retrying. We could not confirm creation.")}
     finally{wait(false);requestAnimationFrame(()=>jump(feedback.current))}
   }
   return <main className={css.builder}>
     <div className={css.row}>
-      {preview?<b>OctopusB2B · Local preview</b>:<a href={route}>← Connected sites</a>}
+      {preview?<b>OctopusB2B · Local preview</b>:<a href="/dropshipping">← Dropshipping</a>}
       <span className={css.badge}>Read-only MCP · Payments and orders off</span>
     </div>
     <h1 ref={top} tabIndex={-1}>MCP AI Store Builder</h1>
+    {!preview && <nav aria-label="Website tools" className="mb-4 flex flex-wrap gap-x-5 text-sm font-semibold text-blue-800 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:underline">
+      <a href={route}>Connected websites</a>
+      <a href="/dropship/pushed?tab=import">My Products</a>
+      <a href="/dropshipping?view=products">Find products</a>
+    </nav>}
     {preview&&<p className={css.preview}>Sample products and prices. The example link is inactive. Nothing is saved or published.</p>}
     <ol aria-label="Builder progress" className={css.steps}>{["Market","Products & margins","Link & prompt"].map((s,i)=>
       <li key={s} aria-current={i===step?"step":undefined} data-done={i<step}><span>{i<step?"✓":i+1}</span>{s}</li>)}</ol>
@@ -140,7 +145,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     {step===0&&<div className={css.grid}>
       <form className={css.panel} onSubmit={e=>{e.preventDefault();void load()}}>
         <h2>Where will you sell?</h2>
-        <p>We’ll check delivery and calculate USD prices for your products. Nothing is shared until you create a link.</p>
+        <p>We’ll check delivery and calculate USD prices for items in My Products. Nothing is shared until you create a link.</p>
         {count>0&&<p className={css.note}>We’ll recheck your {count} selected products and keep margins for eligible items.</p>}
         <div className={css.fields}>
         <label>Selling country<select required value={country} onChange={e=>{setCountry(e.target.value);setPostcode("")}}>

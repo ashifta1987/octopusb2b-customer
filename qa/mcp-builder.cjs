@@ -32,6 +32,10 @@ exports.verify=async function(page,width,client,fit){
     }));
   `});
   await page.getByRole("heading",{name:"MCP AI Store Builder"}).waitFor({timeout:5000});
+  const tools=page.getByRole("navigation",{name:"Website tools"});
+  assert.deepEqual(await tools.locator("a").evaluateAll(links=>links.map(link=>link.getAttribute("href"))),
+    ["/dropship/connected-sites","/dropship/pushed?tab=import","/dropshipping?view=products"]);
+  await fit();
   await page.getByLabel("Selling country").selectOption("GB");
   await page.getByLabel("Store name").fill("Cove");
   await fit();
