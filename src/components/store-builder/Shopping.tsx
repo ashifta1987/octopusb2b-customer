@@ -1,0 +1,465 @@
+"use client";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
+import {
+  countryLabel,
+  money,
+  type HostedStore,
+  type HostedItem,
+} from "@/lib/hosted-store";
+
+type Line = { slot: number; title: string; option: string; qty: number };
+type Item = Line & { product: HostedItem };
+const same = (a: Line, b: Line) => a.slot === b.slot && a.option === b.option;
+const choices = (p: HostedItem) =>
+  Array.from(new Set(p.options?.filter((x) => x.trim()) ?? []));
+// Rebuild prices and availability from the public catalogue. Slots can be reused.
+function resolve(raw: unknown, store: HostedStore) {
+  const items: Item[] = [];
+  if (Array.isArray(raw))
+    for (const line of raw) {
+      const product = store.products.find((p) => p.index === line?.slot);
+      if (
+        !product?.available ||
+        product.priceCents <= 0 ||
+        product.title !== line.title ||
+        !Number.isInteger(line.qty) ||
+        line.qty < 1 ||
+        line.qty > 99
+      )
+        continue;
+      const opts = choices(product);
+      if (
+        (opts.length ? !opts.includes(line.option) : line.option !== "") ||
+        items.some((i) => same(i, line))
+      )
+        continue;
+      items.push({
+        product,
+        qty: line.qty,
+        option: line.option,
+        title: product.title,
+        slot: product.index,
+      });
+    }
+  return items;
+}
+const primary =
+  "inline-flex min-h-12 items-center justify-center rounded-xl bg-slate-900 px-5 font-semibold text-white hover:bg-slate-700 disabled:opacity-50 cursor-pointer";
+const secondary =
+  "inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-400 bg-white px-5 font-semibold text-slate-900 cursor-pointer";
+const field =
+  "mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-3 text-base text-slate-900";
+const Basket = createContext<{
+  count: number;
+  ready: boolean;
+  choose: (line: Line, buy: boolean) => void;
+  error: string;
+} | null>(null);
+export function CartLink() {
+  const cart = useContext(Basket);
+  return cart ? (
+    <a
+      data-shopping=""
+      href="#cart"
+      className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-current px-4 text-sm font-semibold"
+    >
+      Cart ({cart.count})
+    </a>
+  ) : null;
+}
+function Quantity({
+  value,
+  change,
+}: {
+  value: number;
+  change: (n: number) => void;
+}) {
+  return (
+    <div className="inline-flex items-center rounded-xl border border-slate-300 bg-white text-slate-900">
+      <button data-shopping=""
+        type="button"
+        aria-label="Decrease quantity"
+        className="size-11 cursor-pointer disabled:opacity-30"
+        disabled={value <= 1}
+        onClick={() => change(value - 1)}
+      >
+        −
+      </button>
+      <strong className="w-8 text-center tabular-nums">{value}</strong>
+      <button data-shopping=""
+        type="button"
+        aria-label="Increase quantity"
+        className="size-11 cursor-pointer disabled:opacity-30"
+        disabled={value >= 99}
+        onClick={() => change(value + 1)}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+export function Purchase({ product: p }: { product: HostedItem }) {
+  const cart = useContext(Basket);
+  const [qty, setQty] = useState(1);
+  const opts = choices(p);
+  const [option, setOption] = useState(opts[0] ?? "");
+  if (!cart || !p.available || p.priceCents <= 0) return null;
+  const select = (buy: boolean) =>
+    cart.choose({ slot: p.index, title: p.title, qty, option }, buy);
+  return (
+    <section
+      aria-label="Shopping options"
+      className="my-5 grid min-w-0 gap-3 text-base"
+    >
+      {opts.length > 0 && (
+        <label className="min-w-0">
+          Option
+          <select
+            className={field}
+            value={option}
+            onChange={(e) => setOption(e.target.value)}
+          >
+            {opts.map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="flex flex-wrap items-center gap-4">
+        <span>Quantity</span>
+        <Quantity value={qty} change={setQty} />
+        <strong>{money(qty * p.priceCents)}</strong>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button data-shopping=""
+          type="button"
+          className={secondary}
+          disabled={!cart.ready}
+          onClick={() => select(false)}
+        >
+          Add to Cart
+        </button>
+        <button data-shopping=""
+          type="button"
+          className={primary}
+          disabled={!cart.ready}
+          onClick={() => select(true)}
+        >
+          Buy Now
+        </button>
+      </div>
+      <small>Checkout preview only. No orders or payments.</small>
+      {cart.error && <span role="alert">{cart.error}</span>}
+    </section>
+  );
+}
+export function Shopping({
+  store,
+  handle,
+  root,
+  children,
+}: {
+  store: HostedStore;
+  handle: string;
+  root: string;
+  children: ReactNode;
+}) {
+  const key = "hosted-cart:v1:" + handle.toLowerCase();
+  const [lines, setLines] = useState<Item[]>([]);
+  const [direct, setDirect] = useState<Item[]>([]);
+  const [screen, setScreen] = useState("");
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const read = (suffix: string) => {
+      try {
+        return resolve(
+          JSON.parse(sessionStorage.getItem(key + suffix) ?? "[]"),
+          store,
+        );
+      } catch {
+        return [];
+      }
+    };
+    const sync = () => {
+      setLines(read(""));
+      setDirect(read(":buy"));
+      setReady(true);
+    };
+    const navigate = () => {
+      setScreen(location.hash);
+      setError("");
+    };
+    sync();
+    navigate();
+    window.addEventListener("hashchange", navigate);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, [key, store]);
+  useEffect(() => {
+    if (heading.current) {
+      heading.current.focus();
+      window.scrollTo(0, 0);
+    }
+  }, [screen]);
+  function save(next: Line[], buy = false) {
+    const items = resolve(next, store);
+    try {
+      sessionStorage.setItem(
+        key + (buy ? ":buy" : ""),
+        JSON.stringify(
+          items.map(({ slot, title, option, qty }) => ({
+            slot,
+            title,
+            option,
+            qty,
+          })),
+        ),
+      );
+    } catch {
+      setError("Allow browser storage to keep items in this cart.");
+      return false;
+    }
+    if (buy) setDirect(items);
+    else setLines(items);
+    setError("");
+    return true;
+  }
+  function choose(line: Line, buy: boolean) {
+    const found = lines.find((i) => same(i, line));
+    if (!buy && found && found.qty + line.qty > 99) {
+      setError("Maximum 99 per option. Adjust your cart quantity.");
+      return;
+    }
+    if (
+      save(
+        buy
+          ? [line]
+          : found
+            ? lines.map((i) =>
+                i === found ? { ...i, qty: i.qty + line.qty } : i,
+              )
+            : [...lines, line],
+        buy,
+      )
+    )
+      location.hash = buy ? "buy-now" : "cart";
+  }
+  const cart = screen === "#cart";
+  const buy = screen === "#buy-now";
+  if (!cart && !buy && screen !== "#checkout")
+    return (
+      <Basket.Provider
+        value={{
+          count: lines.reduce((n, i) => n + i.qty, 0),
+          ready,
+          choose,
+          error,
+        }}
+      >
+        {children}
+      </Basket.Provider>
+    );
+  const items = buy ? direct : lines;
+  const total = items.reduce((n, i) => n + i.qty * i.product.priceCents, 0);
+  return (
+    <div className="min-h-screen bg-slate-50 text-base text-slate-900 [overflow-wrap:anywhere]">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
+          <a href={root || "/"} className="text-xl font-bold">
+            {store.name}
+          </a>
+          <a href={root || "/"} className="py-2 text-sm underline">
+            Continue shopping
+          </a>
+        </header>
+        <h1
+          tabIndex={-1}
+          ref={heading}
+          className="mt-8 text-3xl font-bold tracking-tight outline-none"
+        >
+          {cart ? "Your cart" : "Checkout preview"}
+        </h1>
+        <p className="mt-3 mb-6 text-sm text-slate-600">
+          Delivery to {countryLabel(store.country)} · USD · Orders and payments
+          are disabled.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        {!items.length ? (
+          <div className="rounded-2xl bg-white p-6">
+            <p className="mb-4">
+              No items available. Products may have changed.
+            </p>
+            <a href={root || "/"} className={primary}>
+              Browse products
+            </a>
+          </div>
+        ) : (
+          <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
+            <section
+              aria-label="Items"
+              className="min-w-0 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5"
+            >
+              {items.map((i) => (
+                <article
+                  className="flex gap-3 py-5"
+                  key={JSON.stringify([i.slot, i.option])}
+                >
+                  {i.product.image && (
+                    <img
+                      src={i.product.image}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="size-16 shrink-0 rounded-lg object-contain sm:size-24"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <a className="font-semibold" href={root + "/p/" + i.slot}>
+                      {i.title}
+                    </a>
+                    {i.option && <p>{i.option}</p>}
+                    <div className="my-2 flex flex-wrap justify-between gap-2">
+                      <span>
+                        {money(i.product.priceCents)} × {i.qty}
+                      </span>
+                      <strong>{money(i.product.priceCents * i.qty)}</strong>
+                    </div>
+                    {cart && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Quantity
+                          value={i.qty}
+                          change={(qty) =>
+                            save(
+                              lines.map((l) => (l === i ? { ...l, qty } : l)),
+                            )
+                          }
+                        />
+                        <button data-shopping=""
+                          className="min-h-11 cursor-pointer text-sm underline"
+                          onClick={() => save(lines.filter((l) => l !== i))}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </section>
+            <section className="grid min-w-0 gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap justify-between gap-2 text-lg font-bold">
+                <span>Subtotal</span>
+                <span>{money(total)} USD</span>
+              </div>
+              {cart ? (
+                <a className={primary} href="#checkout">
+                  Checkout
+                </a>
+              ) : (
+                <>
+                  <a
+                    href={buy ? root + "/p/" + items[0].slot : "#cart"}
+                    className="text-sm underline"
+                  >
+                    {buy ? "Back to product" : "Edit cart"}
+                  </a>
+                  <Delivery
+                    key={screen}
+                    country={countryLabel(store.country)}
+                  />
+                </>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+function Delivery({ country }: { country: string }) {
+  const [review, setReview] = useState(false);
+  const [values, setValues] = useState(["", "", "", "", ""]);
+  const labels = [
+    "Full name",
+    "Email",
+    "Street address",
+    "City",
+    "Postal code (optional)",
+  ];
+  return (
+    <>
+      <h2 className="text-xl font-semibold">
+        {review ? "Review delivery details" : "Delivery details"}
+      </h2>
+      {review ? (
+        <>
+          <div>
+            {values.map((v, i) => v && <p key={i}>{v}</p>)}
+            <p>{country}</p>
+          </div>
+          <button className={secondary} onClick={() => setReview(false)}>
+            Edit details
+          </button>
+          <div role="status" className="rounded-xl bg-slate-100 p-4">
+            <strong>Payment unavailable</strong>
+            <p>No order has been placed or payment taken.</p>
+          </div>
+          <button className={primary} disabled>
+            Place order unavailable
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-slate-600">
+            Use sample details only. This preview keeps them on this page.
+          </p>
+          <div className="grid gap-3">
+            {labels.map((label, i) => (
+              <label key={label} className="text-sm font-medium">
+                {label}
+                <input
+                  className={field}
+                  type={i === 1 ? "email" : "text"}
+                  autoComplete="off"
+                  required={i !== 4}
+                  maxLength={160}
+                  pattern={i === 1 || i === 4 ? undefined : ".*\\S.*"}
+                  value={values[i]}
+                  onChange={(e) =>
+                    setValues(
+                      values.map((v, j) => (i === j ? e.target.value : v)),
+                    )
+                  }
+                />
+              </label>
+            ))}
+            <p>Country · {country}</p>
+            <button data-shopping=""
+              type="button"
+              className={primary}
+              onClick={(e) => {
+                const inputs =
+                  e.currentTarget.parentElement!.querySelectorAll("input");
+                if (Array.from(inputs).every((i) => i.reportValidity()))
+                  setReview(true);
+              }}
+            >
+              Review order
+            </button>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

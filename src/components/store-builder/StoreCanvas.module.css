@@ -39,7 +39,7 @@
   text-wrap: balance;
   text-transform: var(--case);
 }
-.canvas :is(button, a) {
+.canvas :is(button, a):not([data-shopping]) {
   font: inherit;
   text-align: inherit;
   color: inherit;

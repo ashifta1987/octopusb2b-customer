@@ -17,6 +17,27 @@ module.exports = async function storefront(page, base) {
       for (const product of cases.slice(1,3))
         assert.equal(await page.locator('a[href="'+product.path+'"]').count(), 1);
     }
+    if(path===cases[1].path){
+      const click=name=>page.getByRole('button',{name,exact:true}).click();
+      await click("Add to Cart");
+      await click("Increase quantity");
+      await page.getByText("$51.98 USD",{exact:true}).waitFor();
+      await page.getByRole("link",{name:"Checkout",exact:true}).click();
+      await page.getByLabel("Full name").fill("Preview");
+      await page.getByLabel("Email",{exact:true}).fill("sample@example.invalid");
+      await page.getByLabel("Street address").fill("1 Test Street");
+      await page.getByLabel("City").fill("London");
+      await click("Review order");
+      assert.ok(await page.getByRole("button",{name:"Place order unavailable"}).isDisabled());
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.goto(base+path);
+      await click("Buy Now");
+      await page.getByText("$25.99 USD",{exact:true}).waitFor();
+      await page.getByText("Back to product",{exact:true}).click();
+      await page.getByText("Cart (2)",{exact:true}).click();
+      await click("Remove");
+      await page.getByText("Browse products",{exact:true}).waitFor();
+    }
     console.log("Storefront", page.viewportSize().width, path, "ok");
   }
 };
