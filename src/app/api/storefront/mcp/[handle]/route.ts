@@ -16,7 +16,7 @@ export async function POST(req:Request,ctx:{params:Promise<{handle:string}>}){
  try{
    const data=await feed({p_handle:handle});
    if(!data)return json({},404);
-   const response=reply(msg,data);
+   const response=reply(msg,data,handle);
    return response?json(response):new Response(null,{status:202});
  }catch{return json({},503)}
 }

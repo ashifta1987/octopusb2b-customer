@@ -1,0 +1,71 @@
+const {JSDOM,VirtualConsole}=require("jsdom");
+const assert=require("node:assert/strict");
+const html=require("node:fs").readFileSync(process.argv[2]||"MCP-Store-Builder.html","utf8");
+const errors=[];
+const vc=new VirtualConsole();
+vc.on("jsdomError",err=>errors.push(err.message));
+const sleep=()=>new Promise(r=>setTimeout(r,40));
+async function run(){
+  const {window:w}=new JSDOM(html,{runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
+    beforeParse(win){win.HTMLElement.prototype.scrollIntoView=()=>{};}});
+  const all=sel=>Array.from(w.document.querySelectorAll(sel));
+  const one=sel=>w.document.querySelector(sel);
+  const button=text=>all("button").find(x=>x.textContent.includes(text));
+  async function change(el,value){
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,value);
+    el.dispatchEvent(new w.Event(el.tagName==="SELECT"?"change":"input",{bubbles:true}));
+    await sleep();
+  }
+  async function click(el){assert(el);assert(!el.disabled);el.click();await sleep()}
+  await sleep();
+  assert.deepEqual(errors,[]);
+  assert(button("Choose products").disabled);
+  await change(one("select"),"AU");
+  await change(one("[placeholder^='e.g.']"),"Tide Home");
+  assert(button("Choose products").disabled);
+  await change(one("select"),"GB");
+  await change(all("select")[1],"Editorial");
+  await click(button("Choose products"));
+  assert.equal(all("article").length,5);
+  const boxes=all("article input[type=checkbox]");
+  assert(boxes[4].disabled);
+  await click(button("Select available results"));
+  assert.equal(all("article input:checked").length,4);
+  await click(button("Deselect results"));
+  assert.equal(all("article input:checked").length,0);
+  await click(boxes[0]); await click(boxes[1]);
+  await change(one("aside input[type=number]"),"42");
+  await click(button("Apply to selected"));
+  assert.equal(one("article input[type=number]").value,"42");
+  await change(one("article input[type=number]"),"14");
+  assert(one("[role=alert]"));
+  assert(button("Preview link").disabled);
+  await change(one("article input[type=number]"),"50");
+  assert.equal(all("article input[type=number]")[1].value,"42");
+  await change(one("input[type=search]"),"soap");
+  assert.equal(all("article").length,1);
+  assert(one("article").textContent.includes("$23.42"));
+  assert(button("Preview link").disabled);
+  await click(one("aside input[type=checkbox]"));
+  await click(button("Preview link"));
+  assert.deepEqual(errors,[]);
+  const [link,prompt]=all("textarea").map(x=>x.value);
+  assert(link.startsWith("https://example.invalid/"));
+  assert(prompt.includes(link)&&prompt.includes("Tide Home")&&prompt.includes("editorial"));
+  assert(!prompt.includes("23.42"));
+  assert(one("section").textContent.includes("2 selected"));
+  await click(button("Copy MCP link"));
+  assert(one("section").textContent.includes("Selected."));
+  let copied;
+  w.navigator.clipboard={writeText:async value=>{copied=value}};
+  await click(button("Copy website prompt"));
+  assert.equal(copied,prompt);
+  await click(button("Back to products"));
+  assert(!one("aside input[type=checkbox]").checked);
+  await click(button("Refresh prices"));
+  assert.equal(one("article input[type=number]").value,"50");
+  assert.deepEqual(errors,[]);
+  w.close();
+  console.log("UI checks passed for market, postcode, selection, search, delivery, margins, permission, handoff, copy and refresh.");
+}
+run().catch(err=>{console.error(err,errors);process.exitCode=1});

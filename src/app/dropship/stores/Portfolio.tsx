@@ -141,7 +141,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  const brandOK=!!data.name.trim()&&data.target>=15&&data.target<=70&&Number.isInteger(data.target);
  return <div className={css.stores}>
  <nav className={css.trail} aria-label="Store navigation">
- {step<0?<><a href="/dropship">← My dropship store</a><a href="/dropship/pushed?tab=import">My Products</a></>:<button disabled={busy} onClick={exit}>← My stores</button>}
+ {step<0?<><a href="/dropship">← My dropship store</a><a href="/dropship/pushed?tab=import">My Products</a><a href="/dropship/connected-sites/build">MCP AI Store Builder</a></>:<button disabled={busy} onClick={exit}>← My stores</button>}
  <span>Checkout off</span></nav>
  <header className="customer-title"><h1 id="studio-title" tabIndex={-1}>{step<0?"My stores":step===0?"Choose your market":data.name||"Create your store"}</h1>
  {step<0?<button disabled={busy} className={css.primary} onClick={()=>begin()}>＋ Create website</button>:step>0&&step<3?<button disabled={busy||!brandOK||invalid} onClick={()=>save(-1)}>Save & exit</button>:null}</header>

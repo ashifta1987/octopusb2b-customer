@@ -1,6 +1,7 @@
 "use client";
 import {useState,useEffect} from "react";
 import {createClient} from "@/lib/supabase/client";
+import {Handoff} from "./build/Builder";
 import {destinations} from "@/lib/shipping-parcel";
 
 type Site={id:string;name:string;country:string;auto:boolean;handle:string|null};
@@ -41,6 +42,10 @@ export default function Sites(){
    rpc<Site[]>("list").then(async x=>{
      if(!live)return;
      setSites(x);setAllowed(true);
+     if(target&&!id&&x.some(s=>s.id===target)){
+       const rows=await rpc<Item[]>("items",target);
+       if(live){setItems(rows);select(target)}
+     }
      if(target&&id){
        try{
          const review=await owner<Review>("review",target,id);
@@ -80,7 +85,7 @@ export default function Sites(){
    finally{wait(false)}
  }
  return <main className="mx-auto max-w-4xl space-y-5 p-5 text-slate-900">
-  <a href="/dropship" className="text-sm underline">← My Stores</a>
+  <a href="/dropship/stores" className="text-sm underline">← My Stores</a>
   <h1 className="text-3xl font-bold">Independent AI Website</h1>
   <p>Manage independent websites alongside your hosted store. Each has its own selection, USD prices and access key. Catalogue only · Checkout off</p>
   <p role="status">{busy?"Updating…":notice}</p>
@@ -96,6 +101,8 @@ export default function Sites(){
     <button disabled={busy} onClick={()=>decide("dismiss")}>Dismiss</button>
    </div>
   </section>:allowed&&<>
+  <a href="/dropship/connected-sites/build" className={btn+" inline-block"}>Open MCP AI Store Builder</a>
+  <details><summary className="cursor-pointer py-3 font-semibold">Advanced setup with a private website key</summary>
   <form className={panel} onSubmit={e=>{
     e.preventDefault();const f=new FormData(e.currentTarget);
     if(!confirm("Create a new independent website connection?"))return;
@@ -112,7 +119,7 @@ export default function Sites(){
    <label className="block"><input type="checkbox" name="auto"/> Automatically include current and future eligible My Products</label>
    <p className="text-sm">Leave unchecked to choose products manually. Items without a retail price show Price pending. Verify delivery costs before setting prices.</p>
    <button className={btn} disabled={busy}>Generate website key</button>
-  </form>
+  </form></details>
 
   {key&&<section className={panel}><strong>Save this key now. It appears only once.</strong>
    <p>Set OCTOPUS_STORE_KEY in your hosting server’s secrets. Keep it out of chat and browser code.</p>
@@ -130,7 +137,7 @@ export default function Sites(){
     <p>For one hour, your AI app can see eligible items, including hidden ones. Ask it to show or hide a listing or suggest a USD price. Review the link it returns before making the change.</p>
     <button type="button" className="min-h-11 font-semibold underline" disabled={busy} onClick={()=>decide("disconnect")}>Disconnect AI access</button>
    </section>
-   {active.handle?<><p className="break-all">Public read-only MCP link for ChatGPT or Claude · {root}mcp/{active.handle}</p>
+   {active.handle?<><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle}/>
     <button className={btn} onClick={()=>run("private",selected)}>Disable public MCP</button></>:
     <button className={btn} onClick={()=>{if(confirm("Anyone with this link can read all visible products and future additions. Enable public access?"))void run("public",selected)}}>Enable public MCP link</button>}
    <h3 className="font-bold">My Products</h3>
