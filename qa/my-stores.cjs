@@ -82,7 +82,7 @@ module.exports=async function stores(page,width,styles){
     if(country==="GB")await page.getByRole("button",{name:/Create website/}).click();
    }
    assert.equal(await page.getByRole("heading",{name:"First site"}).count(),1);
-   const searchStore=page.getByRole("searchbox",{name:"Find a store or market"});
+   const searchStore=page.getByRole("searchbox",{name:"Search by store, market or ID"});
    await searchStore.fill("Second");
    await page.getByRole("heading",{name:"First site"}).waitFor({state:"hidden"});
    await page.getByRole("heading",{name:"Second site"}).waitFor();
@@ -91,6 +91,21 @@ module.exports=async function stores(page,width,styles){
    await page.getByRole("heading",{name:"No archived stores"}).waitFor();
    await page.getByRole("button",{name:/Active/}).click();
    await page.getByRole("heading",{name:"First site"}).waitFor();
+   const removeSecond=page.getByRole("button",{name:/^Delete Second site/});
+   const dialog=page.getByRole("dialog");
+   await removeSecond.click();
+   await fit();
+   await dialog.getByRole("button",{name:"Cancel"}).click();
+   await removeSecond.click();
+   await dialog.getByRole("button",{name:"Delete draft"}).click();
+   await page.getByRole("button",{name:"Archived (1)"}).click();
+   await page.getByRole("heading",{name:"Second site"}).waitFor();
+   assert.equal(await page.getByRole("heading",{name:"First site"}).count(),0);
+   await fit();
+   await page.getByRole("button",{name:"Restore store"}).click();
+   await page.getByRole("button",{name:"Active (2)"}).click();
+   await removeSecond.waitFor();
+   console.log("Delete, cancel and restore passed",width);
    console.log("Country-first websites passed",width);
    await page.addScriptTag({content:`
     modules["./actions"].checkHosting=async()=>true;
@@ -104,7 +119,11 @@ module.exports=async function stores(page,width,styles){
     root.render(h(modules.portfolio.default,{key:"domain",initial:[{id:"one",revision:1,data:{...modules["./model"].blank,name:"First site",country:"GB"}}],published:{one:{handle:"sample",revision:1}},initialAddresses:{one:{name:"first-site",domain:"shop.example.com",challenge:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}},start:false}));
    `});
    await page.getByRole("button",{name:"Edit store",exact:true}).waitFor({timeout:5000});
-   await page.getByRole("button",{name:"Manage First site",exact:true}).click({timeout:5000});
+   await page.getByRole("button",{name:/^Delete First site/}).click();
+   await dialog.getByRole("button",{name:"Unpublish website"}).waitFor();
+   assert.equal(await dialog.getByRole("button",{name:"Delete draft"}).count(),0);
+   await dialog.getByRole("button",{name:"Cancel"}).click();
+   await page.getByRole("button",{name:"Manage First site #one",exact:true}).click({timeout:5000});
    await page.getByText("Website URL & custom domain",{exact:true}).click({timeout:5000});
    await page.getByText("Automatic hosting available",{exact:true}).waitFor({timeout:5000});
    await page.getByText("_octopus.shop.example.com",{exact:true}).waitFor({timeout:5000});
