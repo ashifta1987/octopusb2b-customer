@@ -2,19 +2,19 @@ import css from "./BuilderBanner.module.css";
 
 export function BuilderBanner({ channels = false }: { channels?: boolean }) {
   return (
-    <section className={css.wrap} aria-label="AI Store Builder">
+    <section className={css.wrap} aria-label="MCP AI Store Builder">
       <div className={css.banner}>
         <div className={css.copy}>
           <span className={css.eyebrow}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M10 3Q11 12 19 13Q11 14 10 23Q9 14 1 13Q9 12 10 3M19 0Q19.5 5 24 6Q19.5 6.5 19 12Q18 7 14 6Q18 5 19 0"/>
             </svg>
-            AI Store Builder
+            MCP AI Store Builder
           </span>
           <h2>Turn your products into a storefront.</h2>
-          <p>Build a hosted store or connect your own AI website using My Products. Checkout stays off.</p>
+          <p>Use the Shopify app or build an independent dropshipping website with AI.</p>
           <div className={css.links}>
-            <a href="/dropship">My Stores <span aria-hidden="true">→</span></a>
+            <a href="/dropship/connected-sites/build">MCP AI Store Builder <span aria-hidden="true">→</span></a>
             {!channels && <a href="/integrations">Shopify setup</a>}
           </div>
         </div>

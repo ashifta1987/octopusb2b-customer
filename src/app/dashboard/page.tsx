@@ -307,7 +307,7 @@ export default async function Dashboard({
             {(priorities.length?priorities:[
               {label:"Browse products",href:"/sourcing",count:0},
               {label:"Request a quote",href:"/rfq",count:0},
-              {label:"Manage my store",href:"/dropship",count:0}
+              {label:"Dropshipping",href:"/dropshipping",count:0}
             ]).map(item=><Link key={item.href} href={item.href} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm font-semibold hover:bg-indigo-50">
               {item.label}<span>{item.count||""} →</span></Link>)}
           </div>

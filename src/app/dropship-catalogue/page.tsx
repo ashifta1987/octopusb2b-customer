@@ -1,3 +1,4 @@
+import { StoreChoices } from "@/components/store-builder/StoreChoices";
 import { PRODUCT_PAGE as PAGE_SIZE, HQ_BATCH, productPage } from "@/lib/catalogue-page";
 import { Availability, productStock, type Stock } from "@/components/catalogue/HqFacts";
 import { cardTitle } from '@/lib/catalogue-copy';
@@ -56,6 +57,14 @@ export default async function DropshipCatalogue({
   searchParams: Promise<Search>;
 }) {
   const sp = await searchParams;
+  // Keep filtered catalogue links and pagination working inside the Shopify flow.
+  if (sp.channel !== "shopify" && !["country","q","category","stock","sort","page"].some(key => sp[key] !== undefined)) {
+    return <Shell>
+      <h1 className="mt-5 text-2xl font-bold text-heading">Dropshipping</h1>
+      <p className="mt-2 text-sm text-slate-600">How would you like to sell?</p>
+      <StoreChoices />
+    </Shell>;
+  }
   const q = firstParam(sp.q)?.trim().slice(0,80) ?? "";
   const category=firstParam(sp.category)?.trim().slice(0,200)??"";
   const stock=["available","low"].includes(firstParam(sp.stock)??"")?firstParam(sp.stock)!:"";

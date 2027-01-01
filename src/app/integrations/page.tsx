@@ -1,4 +1,3 @@
-import { BuilderBanner } from "@/components/store-builder/BuilderBanner";
 import { SetupGuide } from "./SetupGuide";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import {snapshot} from "@/lib/channel-snapshot";
@@ -91,7 +90,6 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
           </details>
         </div>
       </section>
-      <BuilderBanner channels />
       {error || !isObj(data) ? <LoadFailed what="Your Shopify stores" /> : <>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold text-heading">Your Shopify stores</h2>
@@ -126,7 +124,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
         })}
         {stores.some(store => store.status === "active") && <>
           <nav aria-label="Shopify tools" className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-blue-800">
-            <Link href="/dropshipping">Browse products</Link>
+            <Link href="/dropshipping?channel=shopify">Browse products</Link>
             <Link href="/dropship/pushed?tab=import">Import list</Link>
             <Link href="/dropship/pushed?tab=pricing">Pricing rules</Link>
             <Link href="/dropship/pushed?tab=linked">Linked products</Link>

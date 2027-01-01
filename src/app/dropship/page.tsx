@@ -34,7 +34,7 @@ export default async function DropshipStorePage() {
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
           <ButtonLink href="/integrations">Shopify setup</ButtonLink>
-          <ButtonLink href="/dropshipping" primary>
+          <ButtonLink href="/dropshipping?channel=shopify" primary>
             Find products
           </ButtonLink>
         </>
@@ -88,7 +88,7 @@ export default async function DropshipStorePage() {
   return (
     <Shell>
       {head}
-      <StoreChoices preview={(process.env.VERCEL_ENV === "preview" || process.env.VERCEL_ENV === "production")} />
+      <StoreChoices />
       <section id="listing-guide" className="my-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">Sell with Shopify</h2>
@@ -141,9 +141,6 @@ export default async function DropshipStorePage() {
                 </ul>
               </Card>
             )}
-            <Card title="Product sourcing">
-              <ButtonLink href="/dropship/new">Request dropshipping</ButtonLink>
-            </Card>
             <Card title="Private stock">
               <p className="text-[12px] leading-5 text-[#6B7280]">
                 Stock you bought yourself and we store for you, kept separate from Octopus-owned stock.
