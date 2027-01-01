@@ -38,7 +38,18 @@ exports.verify=async function(page,width,client,fit){
   await page.getByRole("button",{name:/Choose products/}).click();
   await page.getByRole("checkbox",{name:/Soap tray/}).check();
   await page.getByLabel("Margin for Soap tray").fill("50");
-  await page.getByText("$23.42",{exact:true}).waitFor({timeout:5000});
+  await page.locator("article").getByText("$23.42",{exact:true}).waitFor({timeout:5000});
+  const review=page.getByRole("complementary",{name:"Review and share"});
+  await review.getByText("$23.42",{exact:true}).waitFor({timeout:5000});
+  await page.getByRole("button",{name:"Edit market"}).click();
+  await page.getByRole("button",{name:/Choose products/}).click();
+  assert.equal(await page.getByLabel("Margin for Soap tray").inputValue(),"50");
+  await page.getByLabel("Margin for Soap tray").fill("14");
+  await page.getByLabel("Search products").fill("no results");
+  assert(await review.getByRole("checkbox").isDisabled());
+  await review.getByRole("button",{name:"Edit selection"}).click();
+  await page.getByLabel("Margin for Soap tray").fill("50");
+  if(width<880) await page.getByRole("button",{name:/Review prices/}).click();
   const create=page.getByRole("button",{name:/Create MCP link/});
   assert(await create.isDisabled());
   await fit();
@@ -50,6 +61,8 @@ exports.verify=async function(page,width,client,fit){
   assert(prompt.includes("Add to Cart")&&prompt.includes("Buy Now")&&prompt.includes("Guest checkout"));
   assert(prompt.includes("Payment gateway")&&prompt.includes("live payments and order submission off"));
   assert(prompt.includes(url)&&prompt.includes("Cove")&&!prompt.includes("goodsCents"));
+  await page.getByLabel("Prompt style").selectOption("Editorial");
+  assert((await page.getByRole("textbox",{name:"website prompt"}).inputValue()).includes("editorial"));
   assert.equal(await page.getByRole("link",{name:"Open "+client}).getAttribute("href"),origin+"/");
   assert.equal(await page.getByRole("button",{name:/order|checkout|pay now/i}).count(),0);
   await fit();
