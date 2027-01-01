@@ -94,15 +94,20 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       const r=await createAction({...market,request:request.current,selected,consent:shared});
       if("error" in r){consent(false);warn(r.error);return}
       finish(r);move();
-    }catch{consent(false);warn("Check Connected sites before retrying. We could not confirm creation.")}
+    }catch{consent(false);warn("Check Connected websites before retrying. We could not confirm creation.")}
     finally{wait(false)}
   }
   return <main className={css.builder}>
     <div className={css.row}>
-      {preview?<b>OctopusB2B · Local preview</b>:<a href={route}>← Connected sites</a>}
+      {preview?<b>OctopusB2B · Local preview</b>:<a href="/dropshipping">← Dropshipping</a>}
       <span className={css.badge}>Read-only MCP · Live payments off</span>
     </div>
     <h1 ref={top} tabIndex={-1}>MCP AI Store Builder</h1>
+    {!preview && <nav aria-label="Website tools" className="mb-4 flex flex-wrap gap-x-5 text-sm font-semibold text-blue-800 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:underline">
+      <a href={route}>Connected websites</a>
+      <a href="/dropship/pushed?tab=import">My Products</a>
+      <a href="/dropshipping?view=products">Find products</a>
+    </nav>}
     {preview&&<p className={css.preview}>Sample products and prices. The example link is inactive. Nothing is saved or published.</p>}
     <ol className={css.steps}>{["Market","Products & margins","Link & prompt"].map((s,i)=>
       <li key={s} aria-current={i===step?"step":undefined} data-done={i<step}><span>{i<step?"✓":i+1}</span>{s}</li>)}</ol>
@@ -110,7 +115,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     {step===0&&<div className={css.grid}>
       <form className={css.panel} onSubmit={e=>{e.preventDefault();void load()}}>
         <h2>Where will you sell?</h2>
-        <p>Choose a market to check delivery from My Products.</p>
+        <p>Choose a market to check shipping costs for items in My Products.</p>
         <label>Selling country<select required value={country} onChange={e=>{setCountry(e.target.value);setPostcode("")}}>
           <option value="">Choose a country</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
         {country&&<label>Delivery postcode {needsPostcode(country)?"(required)":"(optional)"}<input maxLength={20} value={postcode} onChange={e=>setPostcode(e.target.value)}/></label>}

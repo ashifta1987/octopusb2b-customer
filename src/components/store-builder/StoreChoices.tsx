@@ -1,6 +1,6 @@
 const options = [
   { title: "Dropship via Shopify", host: "Shopify app", href: "/integrations",
-    detail: "Manage a connected Shopify store or review setup instructions. New installs are coming soon.", action: "Open Shopify setup" },
+    detail: "Manage products, prices and orders for a connected store. New installs are currently unavailable here.", action: "Open Shopify" },
   { title: "MCP AI Store Builder", host: "Independent website", href: "/dropship/connected-sites/build",
     detail: "Choose your market, products and prices. Build your own dropshipping website with ChatGPT or Claude.", action: "Build my website" },
 ];

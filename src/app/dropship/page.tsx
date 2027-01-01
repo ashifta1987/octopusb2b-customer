@@ -29,7 +29,7 @@ export default async function DropshipStorePage() {
   const { supabase, user, orgIds } = await getViewer();
   const head = (
     <PageHead
-      title="My Stores"
+      title="Dropshipping activity"
       actions={
         <>
           <ButtonLink href="/dropship/pushed">Listings and issues</ButtonLink>
@@ -93,12 +93,12 @@ export default async function DropshipStorePage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">Sell with Shopify</h2>
           {storeUrl?<a href={storeUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white">Review in Shopify ↗</a>:
-          <Link className="text-sm font-semibold underline" href="/integrations">{channels.error?"Check connection":shops.length?"Choose store":"Connect Shopify"} →</Link>}
+          <Link className="text-sm font-semibold underline" href="/integrations">{channels.error?"Check connection":shops.length?"Choose store":"Shopify setup"} →</Link>}
         </div>
         <p className="mt-1 break-words text-sm text-slate-600">{channels.error?"Store status unavailable.":storeUrl?"Connected to "+shops[0].shop:shops.length?"Select the correct store before publishing.":"Connect your store on the Shopify page to publish."}</p>
         <ol className="mt-4 grid grid-cols-2 gap-2 @min-[760px]/workspace:grid-cols-4">
           {[
-            ["Choose products","Check landed cost","/dropshipping"],
+            ["Choose products","Check landed cost","/dropshipping?channel=shopify"],
             ["Import list","Review variants","/dropship/pushed?tab=import"],
             ["Pricing rules","Check margins","/dropship/pushed?tab=pricing"],
             [failed?"Resolve issues":"Linked products",failed?failed+" need review":"Check listing status","/dropship/pushed?tab="+(failed?"issues":"linked")]
@@ -128,7 +128,7 @@ export default async function DropshipStorePage() {
                   ))}
                 </ul>
               ) : <p className="text-sm">No stores connected yet.</p>}
-              {!connections.length && !channels.error && <div className="mt-2"><ButtonLink href="/integrations">Connect a store</ButtonLink></div>}
+              {!connections.length && !channels.error && <div className="mt-2"><ButtonLink href="/integrations">Shopify setup</ButtonLink></div>}
             </Card>
             {attention.length > 0 && (
               <Card title="Needs your attention">
@@ -216,7 +216,7 @@ export default async function DropshipStorePage() {
             <EmptyState
               title="No listings saved yet."
               body="Pick products from the dropship catalogue and push them to your store."
-              action={{ label: "Open the dropship catalogue", href: "/dropshipping" }}
+              action={{ label: "Open the dropship catalogue", href: "/dropshipping?channel=shopify" }}
             />
           ) : (
             <Table
