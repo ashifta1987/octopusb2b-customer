@@ -5,7 +5,7 @@ async function run(){
  const {handle}=await import('../src/app/dropship/stores/payments/handler.mjs')
  const {simulate}=await import('../src/app/dropship/stores/payments/simulation.mjs')
  const rows=[]
- const env={VERCEL_ENV:'preview',PG_TEST_DB_URL:'https://fixture.supabase.co',PG_TEST_DB_KEY:'dummy',PG_TEST_SEAL:'1'.repeat(64)}
+ const env={VERCEL_ENV:'preview',PG_TEST_SEAL:'1'.repeat(64)}
  for(const p of ['STRIPE','AIRWALLEX','RAZORPAY','PAYPAL']){
    env['PG_TEST_'+p+'_ID']='app'
    env['PG_TEST_'+p+'_SECRET']='sk_test_example'
@@ -13,25 +13,30 @@ async function run(){
  env.PG_TEST_PAYPAL_PARTNER='partner'
  env.PG_TEST_AIRWALLEX_SCOPE='test'
  let archived=false,owner='one',tracking,live=false
- const viewer=async()=>({user:{id:owner},orgIds:['org'],supabase:{rpc:async fn=>{
+ const viewer=async()=>({user:{id:owner},orgIds:['org'],supabase:{rpc:async (fn,args)=>{
+   if(fn==='ds_test_gateway'){
+     const {site,gateway,op,nonce,payload}=args
+     const own=rows.filter(r=>r.owner===owner)
+     if(op==='lookup')return {data:own.find(r=>r.provider===gateway&&r.pending===nonce&&r.expires_at>Date.now())?.store_id}
+     if(op==='list')return {data:own.filter(r=>r.store_id===site&&r.sealed)}
+     let row=own.find(r=>r.store_id===site&&r.provider===gateway)
+     if(!row && ['begin','manual'].includes(op)){
+       row={store_id:site,owner,provider:gateway};rows.push(row)
+     }
+     if(!row)return {data:false}
+     if(op==='remove')rows.splice(rows.indexOf(row),1)
+     if(op==='begin')Object.assign(row,{pending:nonce,expires_at:Date.now()+600000})
+     if(['consume','save'].includes(op)&&nonce!==row.pending)return {data:false}
+     if(op==='consume')row.pending=payload
+     if(['manual','save'].includes(op))Object.assign(row,{sealed:payload,pending:null})
+     return {data:true}
+   }
    assert.equal(fn,'ds_projects')
-   return {data:['a','b'].map(id=>({id,data:{name:'Example <Store> '+id,country:'GB',workspace:{archived}}}))}
+   return {data:['a','b','c'].map((id,i)=>({id,data:{name:'Example <Store> '+id,country:['GB','US','AE'][i],workspace:{archived}}}))}
  }}})
  const json=Response.json.bind(Response)
  global.fetch=async (href,init)=>{
    const url=new URL(href)
-   if(url.host==='fixture.supabase.co'){
-     const data=init.body?JSON.parse(init.body):{}
-     if(init.method==='POST'){
-       let row=rows.find(r=>['owner_id','org_id','store_id','provider'].every(k=>r[k]===data[k]))
-       if(!row){row={};rows.push(row)}
-       return json([Object.assign(row,data)])
-     }
-     const matches=rows.filter(r=>Array.from(url.searchParams).every(([k,v])=>'eq.'+r[k]===v))
-     if(init.method==='DELETE')matches.forEach(r=>rows.splice(rows.indexOf(r),1))
-     if(init.method==='PATCH')matches.forEach(r=>Object.assign(r,data))
-     return json(matches)
-   }
    if(url.host==='api-m.sandbox.paypal.com'){
      if(url.pathname.endsWith('partner-referrals')){
        tracking=JSON.parse(init.body).tracking_id
@@ -65,11 +70,11 @@ async function run(){
    assert.equal((await get('unknown')).status,403)
    archived=true;assert.equal((await get('a')).status,403);archived=false
    env.VERCEL_ENV='production';assert.equal((await get('a')).status,404);env.VERCEL_ENV='preview'
-   const db=env.PG_TEST_DB_KEY
-   delete env.PG_TEST_DB_KEY
+   const db=env.PG_TEST_SEAL
+   delete env.PG_TEST_SEAL
    assert.equal((await post('stripe')).status,403)
    assert.match(await (await get('a')).text(),/Platform setup needed/)
-   env.PG_TEST_DB_KEY=db
+   env.PG_TEST_SEAL=db
    for(const p of ['stripe','airwallex','razorpay','paypal']){
      const link=new URL(location(await post(p)))
      const state=p==='paypal'?tracking:link.searchParams.get('state')
@@ -87,7 +92,7 @@ async function run(){
    assert.match(location(await back('&callback=stripe&error=denied&state='+await begin())),/failed/)
    const expired=await begin()
    rows.find(r=>r.store_id==='b').expires_at='2000-01-01'
-   assert.match(location(await finish(expired)),/failed/)
+   assert.equal((await finish(expired)).status,403)
    assert.throws(()=>simulate([{id:'1',type:'capture',amount:1}]))
    console.log('PASS authorization, test mode, owner/store isolation, replay, expiry, cancellation, missing setup, access guards')
    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']})
@@ -110,6 +115,17 @@ async function run(){
        await page.getByRole('combobox').selectOption(scenario)
        await click('Run simulation')
        await page.getByRole('article').getByText(expected,{exact:true}).waitFor()
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+     }
+     for(const [site,country] of [['b','US'],['c','AE']]){
+       await page.goto(base+site)
+       await page.getByText(new RegExp(' · '+country+' · USD')).waitFor()
+       assert.equal(await page.getByText('Not connected',{exact:true}).count(),4)
+       await click('Save preference Cash on delivery')
+       await page.goto(base+'a')
+       assert.equal(await page.getByText('Test preference saved').count(),0)
+       await page.goto(base+site)
+       await click('Remove Cash on delivery')
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
      }
      await page.goto(base+'b')

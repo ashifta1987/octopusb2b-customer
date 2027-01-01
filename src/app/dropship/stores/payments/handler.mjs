@@ -23,15 +23,15 @@ export async function handle(req,env,viewer){
     const nonce=q.get(callback==='paypal'?'merchantId':'state')
     if(!/^[a-f0-9]{48}$/.test(nonce||''))return fail()
     try{
-      id=await vault(env,user.id,orgIds[0])?.lookup(callback,nonce)
-    }catch{return fail(503)}
+      id=await vault(env,supabase,user.id,orgIds[0])?.lookup(callback,nonce)
+    }catch{return fail()}
     if(!id)return fail()
   }
   const {data,error}=await supabase.rpc('ds_projects')
   const store=!error && Array.isArray(data) && data.find(p=>p.id===id&&!p.data.workspace?.archived)
   if(!store) return fail()
   const base=url.origin+path+'?store='+encodeURIComponent(id)
-  const db=url.origin===env.PG_TEST_ORIGIN?vault(env,user.id,orgIds[0],id):null
+  const db=url.origin===env.PG_TEST_ORIGIN?vault(env,supabase,user.id,orgIds[0],id):null
   if(post || callback){
     if(!db) return fail()
     try{

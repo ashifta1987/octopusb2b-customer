@@ -1,9 +1,9 @@
-import {randomBytes,createCipheriv,createDecipheriv} from 'node:crypto'
+import {createHmac,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto'
 
-export function vault(env,owner_id,org_id,store_id){
-  const {PG_TEST_DB_URL:url,PG_TEST_DB_KEY:key,PG_TEST_SEAL:secret}=env
-  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url||'') || !key ||
-     !/^[a-f0-9]{64}$/i.test(secret||'') || url===env.NEXT_PUBLIC_SUPABASE_URL) return null
+export function vault(env,supabase,owner_id,org_id,store_id){
+  const secret=env.PG_TEST_SEAL
+  if(!/^[a-f0-9]{64}$/i.test(secret||''))return null
+  const proof=createHmac('sha256',Buffer.from(secret,'hex')).update('gateway-rpc-v1').digest('hex')
   const ids=store_id?{owner_id,org_id,store_id}:{owner_id,org_id}
   const context=p=>Buffer.from(JSON.stringify({...ids,provider:p}))
   function seal(p,data){
@@ -19,43 +19,27 @@ export function vault(env,owner_id,org_id,store_id){
     cipher.setAuthTag(b.subarray(-16))
     return JSON.parse(Buffer.concat([cipher.update(b.subarray(12,-16)),cipher.final()]).toString())
   }
-  async function db(method,payload,filters={}){
-    const where=method==='POST'?{}:Object.fromEntries(Object.entries({...ids,...filters}).map(([k,v])=>[k,'eq.'+v]))
-    const res=await fetch(url+'/rest/v1/store_test_connections?'+new URLSearchParams(where),{
-      method,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000),
-      headers:{apikey:key,...(key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+key}),
-        'Content-Type':'application/json',Prefer:'return=representation,resolution=merge-duplicates'},
-      body:payload?JSON.stringify(payload):undefined})
-    if(!res.ok) throw Error('Sandbox unavailable')
-    return res.json()
+  async function call(op,gateway=null,nonce=null,payload=null){
+    const {data,error}=await supabase.rpc('ds_test_gateway',{proof,op,site:store_id??null,gateway,nonce,payload})
+    if(error || !data)throw Error('Store authorization failed')
+    return data
   }
-  async function lookup(provider,pending){
-    const rows=await db('GET',null,{provider,pending})
-    return rows.length===1?rows[0].store_id:null
-  }
-  if(!store_id)return {lookup}
+  if(!store_id)return {lookup:(p,state)=>call('lookup',p,state)}
   return {
     async list(){
-      const rows=await db('GET')
-      return new Map(rows.filter(r=>r.sealed).map(r=>{
+      const rows=await call('list')
+      return new Map(rows.map(r=>{
         const {account,at}=read(r.provider,r.sealed)
         return [r.provider,{suffix:account?.slice(-4),at}]
       }))
     },
-    async begin(provider,pending){
-      await db('POST',{...ids,provider,pending,expires_at:new Date(Date.now()+600000).toISOString()})
-    },
-    async consume(provider,pending){
+    begin:(p,state)=>call('begin',p,state),
+    async consume(p,state){
       const lock=randomBytes(24).toString('hex')
-      const [row]=await db('PATCH',{pending:lock},{provider,pending})
-      if(!row || !(Date.parse(row.expires_at)>Date.now())) throw Error('Expired')
+      await call('consume',p,state,lock)
       return lock
     },
-    async save(provider,grant,lock){
-      const data={sealed:seal(provider,{...grant,at:new Date().toISOString()}),pending:null,expires_at:null}
-      const rows=lock?await db('PATCH',data,{provider,pending:lock}):await db('POST',{...ids,provider,...data})
-      if(rows.length!==1) throw Error('Connection changed')
-    },
-    remove:provider=>db('DELETE',null,{provider})
+    save:(p,grant,lock)=>call(lock?'save':'manual',p,lock,seal(p,{...grant,at:new Date().toISOString()})),
+    remove:p=>call('remove',p)
   }
 }
