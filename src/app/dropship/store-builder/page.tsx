@@ -21,9 +21,7 @@ import type { BrowserProduct } from "@/lib/customer-products";
 import { productPage } from "@/lib/catalogue-page";
 import { StoreBuilder } from "@/components/store-builder/StoreBuilder";
 import {
-  COUNTRY_COOKIE,
   POSTCODE_COOKIE,
-  resolveDestination,
   scopedPostcode,
 } from "@/lib/destination-memory";
 import { builderParcel, builderPostcode } from "@/lib/store-builder-parcel";
@@ -181,12 +179,17 @@ export default async function StoreBuilderPage({
     );
 
   const jar = await cookies();
-  const country =
-    resolveDestination({
-      param: privatePreview ? "GB" : firstParam(sp.country),
-      cookie: draft.country || jar.get(COUNTRY_COOKIE)?.value,
-      allowed: destinations,
-    }) ?? "GB";
+  const requested = firstParam(sp.country)?.toUpperCase() ?? "";
+  const country = draft.country || (destinations.includes(requested) ? requested : "");
+  if (!country) return <Shell studio><section className="mx-auto my-10 max-w-xl rounded-2xl bg-white p-6">
+    <h1 className="text-2xl font-bold">Where will you sell?</h1>
+    <p className="my-4">Confirm your selling country before choosing products. Prices are in USD and include delivery.</p>
+    <form><input type="hidden" name="workspace" value="original"/><label>Selling country
+    <select required name="country" defaultValue="" className="my-3 block min-h-12 w-full rounded-lg border p-2">
+      <option value="" disabled>Choose a country</option>
+      {[...destinations].sort((a,b)=>countryName(a).localeCompare(countryName(b))).map(c=><option key={c} value={c}>{countryName(c)}</option>)}
+    </select></label><button className="rounded-lg bg-navy px-5 py-3 text-white">Confirm country</button></form>
+  </section></Shell>;
   const memory = orgIds.length === 1 ? user.id + ":" + orgIds[0] : "";
   const saved = scopedPostcode(
     jar.get(POSTCODE_COOKIE)?.value,
@@ -280,7 +283,7 @@ export default async function StoreBuilderPage({
           countryLabel={countryName(country)}
           postcode={saved}
           ratesKey={country + postcode}
-          options={options}
+          options={options.filter(o=>o.country===country)}
         />
     </Shell>
   );

@@ -67,7 +67,7 @@ export function StoreConversation({
   const [error, setError] = useState("");
   const [usage, setUsage] = useState<PageUsage | null>();
   const [refresh, setRefresh] = useState(0);
-  const [mode, setMode] = useState<"AI" | "Guided">("Guided");
+  const [mode, setMode] = useState<"AI" | "Guided">("AI");
   const [detail, setDetail] = useState(0);
   const [page, setPage] = useState<Slug>();
   const [open, setOpen] = useState(false);
@@ -106,7 +106,7 @@ export function StoreConversation({
   const current = last?.draft ?? draft;
   const changes = accountReview ? differences(draft, current) : [];
   const show = last && !stale ? previewOf(current, products) : undefined;
-  const ready = canEdit && phase === "ready" && !busy;
+  const ready = canEdit && phase === "ready" && !busy && (mode==="Guided" || (!!usage && !usage.retryAt));
   const resetView = () => {
     setDetail(0);
     setPage(undefined);
@@ -119,11 +119,11 @@ export function StoreConversation({
       .then((data) => {
         if (active) {
           setUsage(data);
-          if (data?.retryAt) setMode("Guided");
+          if (!data || data.retryAt) setMode("Guided");
         }
       })
       .catch(() => {
-        if (active) setUsage(null);
+        if (active) {setUsage(null);setMode("Guided");}
       });
     return () => {
       active = false;
@@ -282,7 +282,7 @@ export function StoreConversation({
         </p>
       ) : (
         <p>
-          Uses your store selection, or up to 20 eligible My Products items if
+          Uses your store selection, or the first 20 eligible My Products items at most if
           your store is empty. Review each proposal before saving.
         </p>
       )}
@@ -297,7 +297,7 @@ export function StoreConversation({
         </button>
         <button
           type="button"
-          disabled={!!busy || !!usage?.retryAt || usage === undefined}
+          disabled={!!busy || !!usage?.retryAt || !usage}
           aria-pressed={mode === "AI"}
           onClick={() => changeMode("AI")}
         >

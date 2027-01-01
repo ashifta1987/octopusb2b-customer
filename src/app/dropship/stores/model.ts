@@ -43,3 +43,11 @@ export function issues(data:Settings){
  }
  return "";
 }
+
+export function shortlist(items:{id:string;title:string;category:string;cost:number|null;days:number|null}[],brief:string,excluded:string[],limit:number){
+ const terms=[...new Set(brief.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t=>t.length>2))];
+ const score=(item:typeof items[number])=>terms.filter(t=>(item.title+" "+item.category).toLowerCase().includes(t)).length;
+ const rank=items.filter(p=>p.cost!=null&&!excluded.includes(p.id)).sort((a,b)=>
+ score(b)-score(a)||(a.days??Infinity)-(b.days??Infinity)||a.cost!-b.cost!||a.id.localeCompare(b.id));
+ return rank.slice(0,Math.max(0,Math.min(20-excluded.length,limit))).map(x=>x.id);
+}

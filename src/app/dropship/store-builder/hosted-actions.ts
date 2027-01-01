@@ -52,6 +52,7 @@ export async function suggestDesign(name:string,country:string,brief:string):Pro
  const {data}=await supabase.auth.getSession();
  if(!data.session?.access_token||data.session.user.id!==user.id)return {ok:false,message:"Sign in again."};
  try{
+  brief=visualBrief(brief);
   const response=await fetch(appUrl("hq","/api/v1/store-agent/concept"),{
     method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
     body:JSON.stringify({name:name.trim(),focus:"",country,theme:"sea",brief:brief.trim()}),
