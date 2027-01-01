@@ -520,3 +520,25 @@
 @media screen {
   .customer-rail nav a[data-store-link] {margin-inline-start:14px;padding-inline-start:10px;font-size:13px}
 }
+
+/* Match standalone page headings and action rows to the shared PageHead. */
+@container workspace (max-width: 600px) {
+  .customer-content .flex:has(>h1.text-heading) > h1 {flex-basis:100%}
+  .customer-content .flex:has(>h1.text-heading) > .grow:empty {display:none}
+  .customer-content .flex:has(>h1.text-heading) > a.rounded-button {
+    flex:1 1 120px;align-self:stretch;padding-block:8px;
+  }
+  .customer-content form:is([action="/requests"],[action="/documents"],[action="/turnkey"]) > input[type=search] {
+    flex-basis:100%;width:100%;
+  }
+  .customer-content form:is([action="/documents"],[action="/turnkey"]) > :is(select,input[name=order]) {flex:1 1 120px}
+  .customer-content nav[aria-label="Store listings"] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .customer-content nav[aria-label="Store listings"] > a {padding-inline:6px}
+}
+.customer-content nav:is([aria-label="Store listings"],[aria-label="Brand workspace"]) > a {
+  min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+  text-align:center;line-height:1.35;border-radius:8px;font-size:14px;
+}
+.customer-content nav:is([aria-label="Store listings"],[aria-label="Brand workspace"]) > a[aria-current=page] {
+  background:var(--journey);border-color:var(--journey);color:white;
+}
