@@ -13,7 +13,7 @@ export default function Pricing({data,rules:r}:{data:Obj;rules:Obj}){
   const input="mt-1 block w-full rounded border border-blue-200 bg-white p-2 text-base";
   const markets=Array.isArray(data.markets)?data.markets.map(String):[];
   const currencies=Array.isArray(data.supported_currencies)?data.supported_currencies.map(String):[];
-  return <form onChange={e=>{if((e.target as HTMLInputElement).name!=="confirm")confirm(false)}} action={submit} className="space-y-4 rounded-md border border-blue-200 bg-white p-4 text-sm">
+  return <form onChange={e=>{if(!(e.target instanceof HTMLInputElement && e.target.name==="confirm"))confirm(false)}} action={submit} className="space-y-4 rounded-md border border-blue-200 bg-white p-4 text-sm">
     <h2 className="font-bold text-blue-950">Pricing rules · {r.saved===true?"Existing rules":"Suggested defaults"}</h2>
     <input type="hidden" name="version" value={String(r.saved_at??"")}/>
     <input type="hidden" name="count" value={count}/>
