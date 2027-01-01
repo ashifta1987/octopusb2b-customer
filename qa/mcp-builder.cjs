@@ -83,6 +83,10 @@ exports.verify=async function(page,width,client,fit){
   await page.getByLabel("Search themes").fill("linen");
   await page.getByRole("button",{name:"Preview Linen"}).click();
   await page.getByRole("button",{name:"Mobile",exact:true}).click();
+  const mobile=page.getByRole("button",{name:"Mobile",exact:true});
+  await mobile.hover();
+  const colours=await mobile.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).color]);
+  assert(["rgb(23, 84, 191)","rgb(17, 42, 85)"].includes(colours[0])&&colours[1]==="rgb(255, 255, 255)");
   await page.getByRole("dialog").getByText("Soap tray",{exact:true}).waitFor({timeout:5000});
   await fit();
   for(const tab of ["Product","Cart","Checkout"]){
@@ -123,6 +127,13 @@ exports.verify=async function(page,width,client,fit){
   assert.equal((await tool("build_site_brief")).result.content[0].text,prompt);
   for(const name of ["checkout","submit_order","charge"])assert((await tool(name)).error);
   await page.getByRole("button",{name:/Change theme/}).click();
+  const modal=page.getByRole("dialog");
+  await modal.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await page.keyboard.press("Escape");
+  await modal.waitFor({state:"hidden"});
+  await page.getByRole("button",{name:/Change theme/}).click();
+  await modal.getByRole("button",{name:"Cancel"}).waitFor({state:"visible"});
+  assert.equal(await modal.evaluate(el=>el.scrollTop),0);
   await page.getByRole("button",{name:"Preview Circuit",exact:true}).click();
   await page.getByLabel("Monogram").fill("CV");
   await page.getByRole("button",{name:/Save theme/}).click();
