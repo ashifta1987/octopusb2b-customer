@@ -24,8 +24,8 @@ const steps=["Market","Design","Products","Preview"];
 const countLabel=(count:number,noun:string)=>count+" "+noun+(count===1?"":"s");
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
-type Props={initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
-export default function Portfolio({initial,start,legacy,published={},initialAddresses={}}:Props){
+type Props={paymentsEnabled?:boolean;initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
+export default function Portfolio({paymentsEnabled,initial,start,legacy,published={},initialAddresses={}}:Props){
  const [archived,showArchived]=useState(false),[filter,findStore]=useState("");
  const [links,setLinks]=useState(initialAddresses);
  const [sites,setSites]=useState(published);
@@ -152,6 +152,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  <div className={css.actions}>
  {archived?<button disabled={!sites||!!live} onClick={()=>void moveStore(p,false)}>Restore store</button>:
  <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{live?"Edit store":!p.data.ids.length?"Add products":"Continue setup"}</button>
+ {paymentsEnabled&&<a href={"/dropship/stores/payments?store="+encodeURIComponent(p.id)}>Payments</a>}
  {visible.length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,3)}>Preview</button>}</div>}</div>
  <div className={css.controls}>
  <button aria-expanded={expanded===p.id} onClick={()=>expand(expanded===p.id?undefined:p.id)} aria-label={"Manage "+p.data.name+" "+reference}>Manage</button>
