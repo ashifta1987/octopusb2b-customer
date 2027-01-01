@@ -65,7 +65,7 @@ export async function connectDomain(host:string,challenge:string,stillCurrent:()
    const value=config.data.recommendedCNAME?.[0]?.value;
    if(typeof value==="string")records.push({type:"CNAME",name:host,value});
   }
-  if(!await stillCurrent()||await domainToken(host)!==challenge)return response("pending","The address or DNS proof changed. Review the current record and retry.");
+  if(!await stillCurrent()||await domainToken(host)!==challenge)return response("pending","DNS is still updating or the address changed. Check the saved TXT record and retry.");
   if(config.data.misconfigured!==false)return response("hosting",records.length?"Set the routing record at your DNS provider, keep the TXT record and retry.":"Waiting for DNS routing. Retry in a few minutes.",records);
   return response("ready","Domain and routing verified. Open your website to check HTTPS. A new certificate can take a few minutes.",records);
  }catch{return unavailable()}
