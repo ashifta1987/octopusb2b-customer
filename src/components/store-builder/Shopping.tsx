@@ -6,6 +6,7 @@ import {
   useState,
   useRef,
   type ReactNode,
+  type ComponentProps,
 } from "react";
 import {
   countryLabel,
@@ -63,9 +64,28 @@ const Basket = createContext<{
   lines: Item[];
   error: string;
 } | null>(null);
+// Private previews navigate inside the editor without changing its URL.
+const PreviewNavigation = createContext<((to: string) => void) | null>(null);
+function ShopLink({ href, ...props }: ComponentProps<"a"> & { href: string }) {
+  const navigate = useContext(PreviewNavigation);
+  if (!navigate) return <a href={href} {...props} />;
+  const { children, className, style, "aria-label": label } = props;
+  return (
+    <button
+      type="button"
+      data-shopping=""
+      aria-label={label}
+      className={className}
+      style={style}
+      onClick={() => navigate(href)}
+    >
+      {children}
+    </button>
+  );
+}
 function CartIcon({ count }: { count: number }) {
   return (
-    <a
+    <ShopLink
       data-shopping=""
       aria-label={"Cart (" + count + ")"}
       href="#cart"
@@ -93,7 +113,7 @@ function CartIcon({ count }: { count: number }) {
       >
         {count}
       </span>
-    </a>
+    </ShopLink>
   );
 }
 export function CartLink() {
@@ -154,13 +174,13 @@ export function CardAdd({ product: p }: { product: HostedItem }) {
         {attempted && cart.error ? (
           cart.error
         ) : qty > 0 ? (
-          <a
+          <ShopLink
             data-shopping=""
             className="inline-flex min-h-11 items-center underline"
             href="#cart"
           >
             {qty} in cart · View cart
-          </a>
+          </ShopLink>
         ) : null}
       </div>
     </div>
@@ -260,13 +280,16 @@ export function Shopping({
   store,
   handle,
   root,
+  onBrowse,
   children,
 }: {
   store: HostedStore;
   handle: string;
   root: string;
+  onBrowse?: (slot: number) => void;
   children: ReactNode;
 }) {
+  const embedded = !!onBrowse;
   const key = "hosted-cart:v1:" + handle.toLowerCase();
   const [lines, setLines] = useState<Item[]>([]);
   const [direct, setDirect] = useState<Item[]>([]);
@@ -275,6 +298,12 @@ export function Shopping({
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    if (embedded) {
+      setLines((old) => resolve(old, store));
+      setDirect((old) => resolve(old, store));
+      setReady(true);
+      return;
+    }
     const read = (suffix: string) => {
       try {
         return resolve(
@@ -302,27 +331,38 @@ export function Shopping({
       window.removeEventListener("hashchange", navigate);
       window.removeEventListener("pageshow", sync);
     };
-  }, [key, store]);
+  }, [embedded, key, store]);
   useEffect(() => {
     if (heading.current) {
       heading.current.focus();
+      if (embedded) return;
       window.scrollTo(0, 0);
     }
-  }, [screen]);
+  }, [screen, embedded]);
+  function navigate(to: string) {
+    setError("");
+    if (to.startsWith("#")) setScreen(to);
+    else {
+      setScreen("");
+      onBrowse?.(Number(to.match(/\/p\/(\d+)$/)?.[1] ?? 0));
+    }
+  }
+  const navigation = embedded ? navigate : null;
   function save(next: Line[], buy = false) {
     const items = resolve(next, store);
     try {
-      sessionStorage.setItem(
-        key + (buy ? ":buy" : ""),
-        JSON.stringify(
-          items.map(({ slot, title, option, qty }) => ({
-            slot,
-            title,
-            option,
-            qty,
-          })),
-        ),
-      );
+      if (!embedded)
+        sessionStorage.setItem(
+          key + (buy ? ":buy" : ""),
+          JSON.stringify(
+            items.map(({ slot, title, option, qty }) => ({
+              slot,
+              title,
+              option,
+              qty,
+            })),
+          ),
+        );
     } catch {
       setError("Allow browser storage to keep items in this cart.");
       return false;
@@ -350,141 +390,166 @@ export function Shopping({
         buy,
       ) &&
       !stay
-    )
-      location.hash = buy ? "buy-now" : "cart";
+    ) {
+      const target = buy ? "#buy-now" : "#cart";
+      if (embedded) navigate(target);
+      else location.hash = target;
+    }
   }
   const cart = screen === "#cart";
   const buy = screen === "#buy-now";
   if (!cart && !buy && screen !== "#checkout")
     return (
-      <Basket.Provider
-        value={{
-          count: lines.reduce((n, i) => n + i.qty, 0),
-          ready,
-          lines,
-          choose,
-          error,
-        }}
-      >
-        {children}
-      </Basket.Provider>
+      <PreviewNavigation.Provider value={navigation}>
+        <Basket.Provider
+          value={{
+            count: lines.reduce((n, i) => n + i.qty, 0),
+            ready,
+            lines,
+            choose,
+            error,
+          }}
+        >
+          {children}
+        </Basket.Provider>
+      </PreviewNavigation.Provider>
     );
   const items = buy ? direct : lines;
   const total = items.reduce((n, i) => n + i.qty * i.product.priceCents, 0);
   return (
-    <div className="min-h-screen bg-slate-50 text-base text-slate-900 [overflow-wrap:anywhere]">
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
-          <a href={root || "/"} className="text-xl font-bold">
-            {store.name}
-          </a>
-          <a href={root || "/"} className="py-2 text-sm underline">
-            Continue shopping
-          </a>
-          <CartIcon count={lines.reduce((n, i) => n + i.qty, 0)} />
-        </header>
-        <h1
-          tabIndex={-1}
-          ref={heading}
-          className="mt-8 text-3xl font-bold tracking-tight outline-none"
-        >
-          {cart ? "Your cart" : "Checkout preview"}
-        </h1>
-        <p className="mt-3 mb-6 text-sm text-slate-600">
-          Delivery to {countryLabel(store.country)} · USD · Orders and payments
-          are disabled.
-        </p>
-        {error && <p role="alert">{error}</p>}
-        {!items.length ? (
-          <div className="rounded-2xl bg-white p-6">
-            <p className="mb-4">
-              No items available. Products may have changed.
-            </p>
-            <a href={root || "/"} className={primary}>
-              Browse products
-            </a>
-          </div>
-        ) : (
-          <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
-            <section
-              aria-label="Items"
-              className="min-w-0 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5"
+    <PreviewNavigation.Provider value={navigation}>
+      <div
+        className={
+          (embedded ? "@container " : "min-h-screen ") +
+          "bg-slate-50 text-base text-slate-900 [overflow-wrap:anywhere]"
+        }
+      >
+        <div className="mx-auto max-w-5xl px-4 py-6">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
+            <ShopLink href={root || "/"} className="text-xl font-bold">
+              {store.name}
+            </ShopLink>
+            <ShopLink href={root || "/"} className="py-2 text-sm underline">
+              Continue shopping
+            </ShopLink>
+            <CartIcon count={lines.reduce((n, i) => n + i.qty, 0)} />
+          </header>
+          <h1
+            tabIndex={-1}
+            ref={heading}
+            className="mt-8 text-3xl font-bold tracking-tight outline-none"
+          >
+            {cart ? "Your cart" : "Checkout preview"}
+          </h1>
+          <p className="mt-3 mb-6 text-sm text-slate-600">
+            Delivery to {countryLabel(store.country)} · USD · Orders and
+            payments are disabled.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          {!items.length ? (
+            <div className="rounded-2xl bg-white p-6">
+              <p className="mb-4">
+                No items available. Products may have changed.
+              </p>
+              <ShopLink href={root || "/"} className={primary}>
+                Browse products
+              </ShopLink>
+            </div>
+          ) : (
+            <div
+              className={
+                "grid items-start gap-5 " +
+                (embedded
+                  ? "@[800px]:grid-cols-[1.3fr_1fr]"
+                  : "lg:grid-cols-[1.3fr_1fr]")
+              }
             >
-              {items.map((i) => (
-                <article
-                  className="flex gap-3 py-5"
-                  key={JSON.stringify([i.slot, i.option])}
-                >
-                  {i.product.image && (
-                    <img
-                      src={i.product.image}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="size-16 shrink-0 rounded-lg object-contain sm:size-24"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <a className="font-semibold" href={root + "/p/" + i.slot}>
-                      {i.title}
-                    </a>
-                    {i.option && <p>{i.option}</p>}
-                    <div className="my-2 flex flex-wrap justify-between gap-2">
-                      <span>
-                        {money(i.product.priceCents)} × {i.qty}
-                      </span>
-                      <strong>{money(i.product.priceCents * i.qty)}</strong>
-                    </div>
-                    {cart && (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Quantity
-                          value={i.qty}
-                          change={(qty) =>
-                            save(
-                              lines.map((l) => (l === i ? { ...l, qty } : l)),
-                            )
-                          }
-                        />
-                        <button
-                          data-shopping=""
-                          className="min-h-11 cursor-pointer text-sm underline"
-                          onClick={() => save(lines.filter((l) => l !== i))}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </section>
-            <section className="grid min-w-0 gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap justify-between gap-2 text-lg font-bold">
-                <span>Subtotal</span>
-                <span>{money(total)} USD</span>
-              </div>
-              {cart ? (
-                <a className={primary} href="#checkout">
-                  Checkout
-                </a>
-              ) : (
-                <>
-                  <a
-                    href={buy ? root + "/p/" + items[0].slot : "#cart"}
-                    className="text-sm underline"
+              <section
+                aria-label="Items"
+                className="min-w-0 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5"
+              >
+                {items.map((i) => (
+                  <article
+                    className="flex gap-3 py-5"
+                    key={JSON.stringify([i.slot, i.option])}
                   >
-                    {buy ? "Back to product" : "Edit cart"}
-                  </a>
-                  <Delivery
-                    key={screen}
-                    country={countryLabel(store.country)}
-                  />
-                </>
-              )}
-            </section>
-          </div>
-        )}
+                    {i.product.image && (
+                      <img
+                        src={i.product.image}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className={
+                          "size-16 shrink-0 rounded-lg object-contain " +
+                          (embedded ? "" : "sm:size-24")
+                        }
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <ShopLink
+                        className="font-semibold"
+                        href={root + "/p/" + i.slot}
+                      >
+                        {i.title}
+                      </ShopLink>
+                      {i.option && <p>{i.option}</p>}
+                      <div className="my-2 flex flex-wrap justify-between gap-2">
+                        <span>
+                          {money(i.product.priceCents)} × {i.qty}
+                        </span>
+                        <strong>{money(i.product.priceCents * i.qty)}</strong>
+                      </div>
+                      {cart && (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Quantity
+                            value={i.qty}
+                            change={(qty) =>
+                              save(
+                                lines.map((l) => (l === i ? { ...l, qty } : l)),
+                              )
+                            }
+                          />
+                          <button
+                            data-shopping=""
+                            className="min-h-11 cursor-pointer text-sm underline"
+                            onClick={() => save(lines.filter((l) => l !== i))}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </section>
+              <section className="grid min-w-0 gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex flex-wrap justify-between gap-2 text-lg font-bold">
+                  <span>Subtotal</span>
+                  <span>{money(total)} USD</span>
+                </div>
+                {cart ? (
+                  <ShopLink className={primary} href="#checkout">
+                    Checkout
+                  </ShopLink>
+                ) : (
+                  <>
+                    <ShopLink
+                      href={buy ? root + "/p/" + items[0].slot : "#cart"}
+                      className="text-sm underline"
+                    >
+                      {buy ? "Back to product" : "Edit cart"}
+                    </ShopLink>
+                    <Delivery
+                      key={screen}
+                      country={countryLabel(store.country)}
+                    />
+                  </>
+                )}
+              </section>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </PreviewNavigation.Provider>
   );
 }
 function Delivery({ country }: { country: string }) {

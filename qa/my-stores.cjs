@@ -78,12 +78,17 @@ module.exports=async function stores(page,width,styles){
      EMPTY_DRAFT:{},priceForMargin:()=>1400,
      priceProduct:(p,d,rates)=>({cost:rates.has(p.id)?900:null,price:d.prices[p.id],profit:d.prices[p.id]?d.prices[p.id]-900-Math.ceil(d.prices[p.id]*d.feeBp/10000):null,state:d.prices[p.id]>=1200?"ok":"low"})
     };
-    modules["@/lib/store-conversation"]={previewOf:d=>d};
-    modules["@/components/store-builder/StoreCanvas"]={StoreCanvas:({store})=>h("p",null,store.headline)};
+    modules["@/lib/hosted-store"]={money:n=>"$"+(n/100).toFixed(2),countryLabel:c=>c};
+    modules["@/lib/store-conversation"]={previewOf:d=>({...d,products:[{index:1,title:"Travel bag",available:true,priceCents:2000}]})};
+    modules["@/components/store-builder/StoreCanvas"]={StoreCanvas:({store,detail,onView,shoppingPreview})=>{
+      const shop=modules["@/components/store-builder/Shopping"];
+      return h("div",null,h("p",null,store.headline),shoppingPreview&&h(shop.CartLink),
+        detail?h(shop.Purchase,{product:store.products[0]}):h("div",null,h(shop.CardAdd,{product:store.products[0]}),h("button",{onClick:()=>onView(1)},"View travel bag")));
+    }};
     modules["../store-builder/hosted-actions"]={suggestDesign:async()=>({ok:true,headline:"Carry less",design:{preset:"harbour"}})};
     modules["./actions"].marketProducts=async()=>({held:[],items:[],products:[{id:"bag",title:"Travel bag",goodsCents:600,handlingCents:100},{id:"held",title:"Unavailable item"}]});
    `});
-   for(const [key,file] of [["./model","model.ts"],["./Panels","Panels.tsx"],["portfolio","Portfolio.tsx"]]){
+   for(const [key,file] of [["@/components/store-builder/Shopping","../../../components/store-builder/Shopping.tsx"],["./model","model.ts"],["./Panels","Panels.tsx"],["portfolio","Portfolio.tsx"]]){
     const source='import * as React from "react";\n'+fs.readFileSync("src/app/dropship/stores/"+file,"utf8");
     await define(key,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText);
    }
@@ -264,6 +269,27 @@ module.exports=async function stores(page,width,styles){
    await page.getByText("Carry less",{exact:true}).waitFor();
    if(width>640)await button("Phone width").click();
    await fit();
+   const previewUrl=page.url();
+   const action=name=>page.getByRole("button",{name,exact:true}).click();
+   await action("Add to Cart — Travel bag");
+   await action("Cart (1)");
+   await action("Increase quantity");
+   await page.getByText("$40.00 USD",{exact:true}).waitFor();
+   await fit();
+   await action("Checkout");
+   await page.getByText("Delivery details",{exact:true}).waitFor();
+   await fit();
+   await action("Continue shopping");
+   await action("View travel bag");
+   await action("Buy Now");
+   await page.getByText("$20.00 USD",{exact:true}).waitFor();
+   await action("Back to product");
+   await action("Add to Cart");
+   await page.getByText("$60.00 USD",{exact:true}).waitFor();
+   await action("Remove");
+   await action("Browse products");
+   assert.equal(page.url(),previewUrl);
+   console.log("Private cart and checkout passed",width);
    await button("Save Studio test").click();
    await page.getByText("In the studio",{exact:true}).waitFor();
    await button("Review changes").click();
@@ -287,5 +313,3 @@ module.exports=async function stores(page,width,styles){
   console.log(client,"My Stores review passed",width);
  }
 };
-
-

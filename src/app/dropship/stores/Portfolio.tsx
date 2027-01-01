@@ -5,6 +5,7 @@ import {destinations,validPostcode,needsPostcode} from "@/lib/shipping-parcel";
 import {EMPTY_DRAFT,priceForMargin,priceProduct,type Shipping} from "@/lib/store-builder";
 import {themes,defaults} from "@/lib/store-design";
 import {previewOf} from "@/lib/store-conversation";
+import {Shopping} from "@/components/store-builder/Shopping";
 import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
 import {suggestDesign} from "../store-builder/hosted-actions";
 import {deleteArchivedProject,marketProducts,saveProject,changeWebsite,saveAddress,checkAddress,checkHosting} from "./actions";
@@ -487,7 +488,14 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
 
  <div className={css.bar}><button disabled={ai} onClick={()=>jump(2)}>Back to products</button> {store&&<div className={css.sizes}><strong>Private preview</strong><button aria-pressed={!compact} onClick={()=>setCompact(false)}>Full width</button><button aria-pressed={compact} onClick={()=>setCompact(true)}>Phone width</button></div>}<button disabled={ai} onClick={()=>save(-1)}>Save draft & exit</button>{!visibilityKnown?<p role="alert">Publishing unavailable. Save your draft and reload.</p>:publish?<button disabled={ai||!store||!ready||!!changed.length} className={css.primary} onClick={()=>{publish();requestAnimationFrame(()=>document.querySelector('[aria-label="Publication review"]')?.scrollIntoView({block:"center"}))}}>{published?"Review changes":"Review & publish"}</button>:<button className={css.primary} disabled={ai} onClick={()=>save(4)}>Save for review</button>}</div>
 
- {store?<div className={css.preview+" "+css.engine} data-compact={compact}>{detail>0&&<button onClick={()=>view(0)}>Back to collection</button>}<StoreCanvas store={store} detail={detail} page={page} onPage={slug=>{view(0);showPage(slug)}} onView={n=>{showPage(undefined);view(n)}}/></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
+ {store?<div className={css.preview+" "+css.engine} data-compact={compact}>
+ <Shopping key={JSON.stringify([project.id,store.country,active.map(p=>p.id)])} store={store} root="" handle="" onBrowse={n=>{showPage(undefined);view(n)}}>
+ <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+ {detail>0&&<button type="button" className="min-h-11 font-semibold underline" onClick={()=>view(0)}>Back to collection</button>}
+ <span>Try the cart and checkout here. No orders or payments.</span>
+ </div>
+ <StoreCanvas shoppingPreview store={store} detail={detail} page={page} onPage={slug=>{view(0);showPage(slug)}} onView={n=>{showPage(undefined);view(n)}}/>
+ </Shopping></div>:<p role="alert">Check your prices, photos and store name before previewing.</p>}</>}
  </>
 }
 function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];update:(value:Addresses)=>void}){
