@@ -130,9 +130,10 @@ export default function Sites(){
   {active&&<section className={panel}>
    <h2 className="text-xl font-bold">{active.name} · {active.country}</h2>
    <p>{active.auto?"Automatic imports":"Manual selection"} · {items.filter(i=>i.visible).length} visible</p>
-   <details><summary className="cursor-pointer py-3 font-semibold">Advanced access and private API settings</summary>
+   <details><summary className="cursor-pointer py-3 font-semibold">Private API settings</summary>
    <p className="break-all">Website API · GET {root}v1</p>
    <p>Send the website key as a Bearer token from your server. Refresh the full catalogue every minute.</p>
+   </details>
    <section className="space-y-2 rounded-xl bg-blue-50 p-4">
     <h3 className="font-bold">Manage products with ChatGPT or Claude</h3>
     <p>Add this MCP address in your AI app and sign in as the owner. Select {active.name} · {active.country} · {active.id.slice(0,8)}.</p>
@@ -140,7 +141,6 @@ export default function Sites(){
     <p>For one hour, your AI app can see eligible items, including hidden ones. Ask it to show or hide a listing or suggest a USD price. Review the link it returns before making the change.</p>
     <button type="button" className="min-h-11 font-semibold underline" disabled={busy} onClick={()=>decide("disconnect")}>Disconnect AI access</button>
    </section>
-   </details>
    <p className="font-semibold">{active.handle?"Public catalogue link enabled":"Public catalogue link disabled"} · Website publishing is separate</p>
    {active.handle?<><details><summary className="cursor-pointer py-3 font-semibold">Get MCP link and website prompt</summary><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle}/></details>
     <button className={btn} onClick={()=>{if(confirm("Disable the public catalogue link? Connected websites may stop showing products."))void run("private",selected)}}>Disable public MCP</button></>:
