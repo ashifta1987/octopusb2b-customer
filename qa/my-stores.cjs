@@ -2,7 +2,33 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const ts=require("typescript");
+// Exercise the same ownership resolver used by the public website and owner actions.
+async function dnsProofChecks(){
+ const source=fs.readFileSync("src/lib/site-dns.ts","utf8");
+ const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const id="67d13d9d-f0bb-467c-8785-762eae535dfb",site="shop.example.com",name="_octopus."+site+".",proof="octopus-site="+id;
+ let rows=[],calls=0,answer={Status:0,Answer:[{name,type:16,data:proof}]};
+ class Resolver{async resolveTxt(){if(!rows.length)throw Error("not found");return rows}}
+ const modules={"server-only":{},"node:dns/promises":{Resolver},"./hosted-store":{validHandle:value=>value===id}};
+ const exports={};
+ require("node:vm").runInNewContext(js,{exports,require:key=>modules[key],URL,AbortSignal,fetch:async url=>{
+  calls++;assert.equal(url.hostname,"dns.google");assert.equal(url.searchParams.get("name"),name.slice(0,-1));
+  return {ok:true,json:async()=>answer}
+ }});
+ const check=()=>exports.domainToken(site);
+ assert.equal(await check(),id);
+ answer.Answer[0].data=JSON.stringify(proof);assert.equal(await check(),id);
+ answer.Answer.push({name,type:16,data:proof});assert.equal(await check(),null);
+ answer.Answer=[{name:"other.example.com",type:16,data:proof}];assert.equal(await check(),null);
+ answer.Status=3;assert.equal(await check(),null);
+ rows=[[proof],[proof]];assert.equal(await check(),null);
+ rows=[["octopus-site=bad"]];assert.equal(await check(),null);
+ rows=[["octopus-site=",id]];assert.equal(await check(),id);
+ assert.equal(calls,5);console.log("DNS proof fallback passed");
+}
+
 module.exports=async function stores(page,width,styles){
+ if(width===1440)await dnsProofChecks();
  const url="http://localhost:3000/__my_stores_qa";
  await page.route(url+"**",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><meta charset="utf-8"><main id="stores"></main>'}));
  for(const client of ["ChatGPT","Claude"]){
