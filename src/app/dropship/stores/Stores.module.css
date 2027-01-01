@@ -231,3 +231,5 @@
  .controls>button,.actions>button{flex:1;width:100%}
  .stores .confirm .row button{flex:auto}
 }
+.stores .confirm label + .row{margin-top:18px}
+.stores .confirm{max-height:90dvh;overflow:auto;overscroll-behavior:contain}
