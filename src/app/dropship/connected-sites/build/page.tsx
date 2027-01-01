@@ -1,13 +1,13 @@
 import {Shell} from "@/components/shell/Shell";
 import {getViewer} from "@/lib/viewer";
-import {SignInState} from "@/components/states";
+import {redirect} from "next/navigation";
 import Builder from "./Builder";
 import {loadOffers,buildCatalogue} from "./actions";
 
 export const dynamic="force-dynamic";
 export default async function BuildSite(){
   const {supabase,user,orgIds}=await getViewer();
-  if(!user)return <Shell><SignInState what="your independent websites"/></Shell>;
+  if(!user) redirect("/sign-in?next=%2Fdropship%2Fconnected-sites%2Fbuild");
   const db=supabase as unknown as {rpc:(n:string,a:object)=>Promise<{data:unknown;error:unknown}>};
   const access=orgIds.length===1?await db.rpc("ds_site_manage",{op:"list"}):null;
   if(!access||access.error||!Array.isArray(access.data))return <Shell>

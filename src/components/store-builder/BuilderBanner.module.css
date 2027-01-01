@@ -30,3 +30,8 @@
  .swatches {bottom:18%}
 }
 @container (max-width:335px){.links a{width:100%}.links{gap:0}}
+
+/* Extend the primary link across the artwork without covering Shopify. */
+.banner {position:relative;isolation:isolate}
+.links a:first-child::after {content:"";position:absolute;inset:0;z-index:1}
+.links a:not(:first-child) {position:relative;z-index:2}
