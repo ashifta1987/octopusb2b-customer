@@ -8,6 +8,12 @@ Prices are USD cents. The existing 15–70% target and estimated 3% fee follow t
 
 Only after explicit approval, the owner creates a new public read-only catalogue. Anyone with the URL can read visible products, including subsequent visible additions. Disable the link in Connected sites to stop future reads. A client may retain data it has already copied. The same URL works as the connection target for each supported client. Each client requires separate setup. The public connector has two read-only tools. The private owner assistant remains separate. The website prompt requests server-side catalogue refresh and preview before publication. Actual sync depends on the generated site and its hosting.
 
+## Checkout in the website prompt
+
+The copied public prompt and the public MCP tool `build_site_brief` share the same generator. It asks the website builder to verify the store and get approval for a plan before coding. The plan covers product discovery, a cart, Buy Now, guest checkout, a payment simulation and a clearly labelled demo confirmation. Live payment and order submission stay off. No merchant credentials are included. A separate provider sandbox requires explicit approval, test configuration and isolated records. Do not count the simulation as a tested gateway.
+
+The MCP feed supplies product availability and retail prices. It cannot reserve stock, take payments, create orders or fulfil them. A new prompt changes future builds. To revise an existing site, paste the prompt in its original conversation and review the changes privately.
+
 ## Deployment and verification
 
 Review the migration in database/mcp-builder.sql after independent-sites.sql and site-assistant.sql. It adds a request identifier, unique index and owner RPC. The RPC saves the site, listings and public handle atomically and checks the public feed before commit. It issues no checkout, payment, wallet or order operation. Owner rights, KYC, eligibility and public visibility use existing policies. Price suggestions are workflow checks. Existing owners still have their existing ability to set manual prices through the independent-site API.

@@ -51,6 +51,8 @@ async function run(){
   assert.deepEqual(errors,[]);
   const [link,prompt]=all("textarea").map(x=>x.value);
   assert(link.startsWith("https://example.invalid/"));
+  assert(prompt.includes("Add to Cart")&&prompt.includes("Buy Now")&&prompt.includes("Guest checkout"));
+  assert(prompt.includes("Payment gateway")&&prompt.includes("live payments and order submission off"));
   assert(prompt.includes(link)&&prompt.includes("Tide Home")&&prompt.includes("editorial"));
   assert(!prompt.includes("23.42"));
   assert(one("section").textContent.includes("2 selected"));
