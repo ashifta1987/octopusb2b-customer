@@ -108,10 +108,19 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  const change=(patch:Partial<Settings>)=>{set({...data,...patch});fail("")};
  const customize=(patch:Workspace)=>change({workspace:{...data.workspace,...patch}});
  const [expanded,expand]=useState<string>();
- const includesStore=(d:Settings)=>(d.name+" "+label(d.country)).toLowerCase().includes(filter.trim().toLowerCase());
- const matches=all.filter(p=>!!p.data.workspace?.archived===archived&&includesStore(p.data));
+ const includesStore=(d:Settings,id="")=>(d.name+" "+label(d.country)+" "+d.country+" #"+id.slice(0,8)).toLowerCase().includes(filter.trim().toLowerCase());
+ const matches=all.filter(p=>!!p.data.workspace?.archived===archived&&includesStore(p.data,p.id));
  const original=legacy&&!archived&&includesStore(legacy)?legacy:undefined;
  const archivedCount=all.filter(p=>p.data.workspace?.archived).length;
+ async function moveStore(p:Project,toArchive:boolean){
+  if(!sites||sites[p.id]||busy)return;
+  const ok=await update(p,{...p.data,workspace:{...p.data.workspace,archived:toArchive}});
+  if(ok){
+   expand(undefined);
+   notify(p.data.name+" · #"+p.id.slice(0,8)+(toArchive?" moved to Archived. You can restore it there.":" restored to Active."));
+  }
+  document.getElementById("studio-title")?.focus();
+ }
  const pc=validPostcode(data.country,data.postcode);
  const brandOK=!!data.name.trim()&&data.target>=15&&data.target<=70&&Number.isInteger(data.target);
  return <div className={css.stores}>
@@ -124,22 +133,32 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  {(all.length>0||legacy)&&<div className={css.toolbar}>
  <div className={css.row}><button aria-pressed={!archived} onClick={()=>{expand(undefined);showArchived(false)}}>Active ({all.length-archivedCount+(legacy?1:0)})</button>
  <button aria-pressed={archived} onClick={()=>{expand(undefined);showArchived(true)}}>Archived ({archivedCount})</button></div>
- <input type="search" value={filter} placeholder="Find a store or market" aria-label="Find a store or market" onChange={e=>findStore(e.target.value)}/></div>}
- {(!!all.length||legacy)&&!matches.length&&!original&&<section><h2>{archived&&!archivedCount?"No archived stores":"No matching stores"}</h2>{filter&&<button onClick={()=>findStore("")}>Clear search</button>}</section>}
- <div className={css.directory}>{matches.map(p=><section className={css.card} key={p.id}>
+ <input type="search" value={filter} placeholder="Search by store, market or ID" aria-label="Search by store, market or ID" onChange={e=>findStore(e.target.value)}/></div>}
+ {(!!all.length||legacy)&&!matches.length&&!original&&<section><h2>{filter.trim()?"No matching stores":archived?"No archived stores":"No active stores"}</h2>{!filter.trim()&&<p>{archived?"Deleted drafts appear here. You can restore them at any time.":"Create a website or restore a store from Archived."}</p>}{filter&&<button onClick={()=>findStore("")}>Clear search</button>}</section>}
+ <div className={css.directory}>{matches.map(p=>{
+ const visible=visibleIds(p.data);
+ const priced=visible.filter(id=>p.data.prices[id]).length;
+ const live=sites?.[p.id];
+ const reference="#"+p.id.slice(0,8);
+ const summary=!p.data.ids.length?"No products yet":!visible.length?"All products hidden":priced===visible.length?"All visible items priced":countLabel(visible.length-priced,"price")+" missing";
+ return <section className={css.card} key={p.id}>
  <div className={css.identity}>
  {sites?.[p.id]?.items?.[0]?.image?<img src={sites[p.id].items![0].image} alt=""/>:<b>{p.data.name.slice(0,2).toUpperCase()}</b>}
- <div><h2>{p.data.name}</h2><small>{label(p.data.country)} · USD</small></div></div>
- <div className={css.state}><span data-live={!!sites?.[p.id]}>{archived?"Archived":!sites?"Status unknown":sites[p.id]?"Published":"Private draft"}</span>
+ <div><h2>{p.data.name}</h2><small>{label(p.data.country)} · USD</small><small>Store {reference} · {p.updated?.slice(0,10)}</small></div></div>
+ <div className={css.state}><span data-live={!!sites?.[p.id]}>{!sites?"Status unknown":live?"Published":archived?"Archived":"Private draft"}</span>
  {sites?.[p.id]&&sites[p.id].revision!==p.revision&&<small>Unpublished edits</small>}</div>
  <div className={css.inventory}><strong>{countLabel(p.data.ids.length,"product")} in draft</strong>
- <small>{sites?.[p.id]?.items?sites[p.id].items!.length+" at publication":visibleIds(p.data).filter(id=>p.data.prices[id]).length+"/"+visibleIds(p.data).length+" visible items priced"}</small></div>
+ <small>{live?.items?countLabel(live.items.length,"product")+" at publication":summary}</small></div>
  <div className={css.actions}>
- {archived?<button onClick={()=>update(p,{...p.data,workspace:{...p.data.workspace,archived:false}})}>Restore store</button>:<>
- <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{sites?.[p.id]?"Edit store":"Continue setup"}</button> {visibleIds(p.data).length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,3)}>Studio & preview</button>}</div></>}</div>
- <button aria-expanded={expanded===p.id} onClick={()=>expand(expanded===p.id?undefined:p.id)} aria-label={"Manage "+p.data.name}>Manage</button>
+ {archived?<button disabled={!sites||!!live} onClick={()=>void moveStore(p,false)}>Restore store</button>:
+ <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{live?"Edit store":!p.data.ids.length?"Add products":"Continue setup"}</button>
+ {visible.length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,3)}>Preview</button>}</div>}</div>
+ <div className={css.controls}>
+ <button aria-expanded={expanded===p.id} onClick={()=>expand(expanded===p.id?undefined:p.id)} aria-label={"Manage "+p.data.name+" "+reference}>Manage</button>
+ {!archived&&<DeleteStore project={p} known={!!sites} published={!!live} remove={()=>void moveStore(p,true)} unpublish={()=>void visibility(p,"unpublish")}/>}
+ </div>
  {expanded===p.id&&
- <div className={css.options}><small>Saved {p.updated?.slice(0,10)} · Version {p.revision} · {visibleIds(p.data).filter(id=>p.data.prices[id]).length}/{visibleIds(p.data).length} visible items priced</small>
+ <div className={css.options}><small>Version {p.revision} · {summary}</small>
  {!archived&&<><div className={css.row}><button onClick={()=>begin(copyMarket(p.data))}>Duplicate</button>
 <button onClick={()=>{record(p);set(p.data);identify(p.id);load(undefined);jump(1)}}>Business & design</button>
 </div></>}
@@ -151,9 +170,8 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  <details className={css.offline}><summary>Manage visibility</summary>{review?.id===p.id?<div><p>Take this website offline? The draft and URL will be kept.</p><button onClick={()=>void visibility(p,"unpublish")}>Confirm unpublish</button> <button onClick={()=>confirmSite(undefined)}>Cancel</button></div>:<button onClick={()=>confirmSite(p)}>Unpublish</button>}</details>
  </div>:sites&&<p>Private draft · Not published</p>}
  
- <Management key={p.revision} project={p} restore={next=>void update(p,next)}/>
- {sites&&!sites[p.id]&&<button onClick={()=>{if(window.confirm("Archive this private draft? You can restore it later."))void update(p,{...p.data,workspace:{...p.data.workspace,archived:true}})}}>Archive draft</button>}</>}
- </div>}</section>)}
+ <Management key={p.revision} project={p} restore={next=>void update(p,next)}/></>}
+ </div>}</section>})}
  {original&&<section className={css.card}><div className={css.identity}><b>{original.name.slice(0,2).toUpperCase()||"OS"}</b><div><h2>{original.name||"Original store"}</h2><small>{label(original.country)} · USD</small></div></div>
  <div className={css.state}><span>Original workspace</span></div><div className={css.inventory}><strong>{countLabel(original.ids.length,"product")}</strong><small>Prices preserved</small></div>
  <div className={css.actions}><a href="/dropship/store-builder?workspace=original">Open original store ↗</a></div><button onClick={()=>begin(copyMarket(original))}>Copy into Studio</button></section>}
@@ -519,4 +537,31 @@ function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];upd
  </div>}
  </fieldset>
  <p role="status">{msg}</p></details></div>
+}
+
+function DeleteStore({project,known,published,remove,unpublish}:{
+ project:Project;known:boolean;published:boolean;remove:()=>void;unpublish:()=>void
+}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ const {id,data}=project;
+ const titleId="delete-"+id;
+ const name=data.name+" · #"+id.slice(0,8);
+ return <>
+  <button className={css.danger} disabled={!known} aria-label={"Delete "+name} aria-haspopup="dialog"
+   onClick={()=>dialog.current?.showModal()}>Delete</button>
+  <dialog ref={dialog} className={css.confirm} aria-labelledby={titleId} aria-describedby={titleId+"-detail"}>
+   <h2 id={titleId}>{published?"Unpublish before deleting?":"Delete this draft?"}</h2>
+   <p><strong>{name}</strong><br/>{label(data.country)} · {countLabel(data.ids.length,"product")} in draft</p>
+   <p id={titleId+"-detail"}>{published?
+    "Unpublishing takes the website offline and keeps its draft and URL. Choose Delete again afterwards to move the draft to Archived.":
+    "This moves the draft to Archived. You can restore it with its prices and settings. My Products stays unchanged."}</p>
+   <div className={css.row}>
+    <button onClick={()=>dialog.current?.close()}>Cancel</button>
+    <button className={css.destructive} disabled={!known} onClick={()=>{
+     dialog.current?.close();
+     if(published)unpublish();else remove();
+    }}>{published?"Unpublish website":"Delete draft"}</button>
+   </div>
+  </dialog>
+ </>
 }
