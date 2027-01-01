@@ -3,23 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type NavItem, NAV, sectionFor, matchesPage } from "./nav";
+import { NAV, sectionFor, matchesPage } from "./nav";
 import { Icon } from "./Icon";
 
-// Keep My Stores as one global search result. Its shortcuts belong to the rail.
-const storeLinks: NavItem[] = [
-  { href: "/dropship/connected-sites/build", label: "MCP AI Store Builder" },
-  { href: "/dropship/pushed?tab=import", label: "My Products" },
-  { href: "/dropship/connected-sites", label: "Connected websites" },
-];
-const rail = NAV.map(group=>({
-  ...group, items: group.items.flatMap(item=>item.href==="/dropship" ? [item,...storeLinks] : [item]),
-}));
+const rail = NAV;
 
 export function Sidebar({signedIn}: {signedIn: boolean}) {
   const pathname = usePathname();
 
-  const selected=storeLinks.find(item=>item.href.split("?")[0]===pathname)?.href ?? sectionFor(pathname).href;
+  const selected=sectionFor(pathname).href;
   const [closed,setClosed]=useState<string[]>(() => rail.flatMap(({ group, items }) =>
     group && !["Home", "Catalogues", "Commerce", "Sourcing"].includes(group) &&
     !items.some(item => item.href === selected) ? [group] : []
@@ -113,7 +105,7 @@ export function Sidebar({signedIn}: {signedIn: boolean}) {
                 selected === it.href;
               return (
                 <Link
-                  key={it.href} data-store-link={storeLinks.includes(it) || undefined}
+                  key={it.href}
                   href={it.href} prefetch={false} onClick={()=>setFilter("")}
                   aria-current={on ? "page" : undefined}
                   className={[

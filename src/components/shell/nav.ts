@@ -21,8 +21,8 @@ export const NAV: NavGroup[] = [
   { group: "Commerce", items: [
     { href: "/orders", label: "Orders" },
     { href: "/orders/approvals", label: "Approvals & limits" },
-    { href: "/dropship", label: "My Stores" },
     { href: "/integrations", label: "Shopify" },
+    { href: "/dropship/connected-sites/build", label: "MCP AI Store Builder" },
   ] },
   { group: "Manufacturing", items: [
     { href: "/brand/new", label: "Build your brand" },
@@ -65,7 +65,8 @@ const keywords: Record<string,string> = {
   "/warehouse": "inbound stock inventory",
   "/requests": "rfq history",
   "/settings/team": "members invite invitations",
-  "/dropship": "dropship store listings import build my store with ai builder independent website connected sites chatgpt claude gemini grok",
+  "/integrations": "dropshipping shopify app store imports listings",
+  "/dropship/connected-sites/build": "dropshipping build my store independent website chatgpt claude",
   "/turnkey": "turnkey projects",
   "/turnkey-projects": "turnkey enquiries",
   "/plan": "billing plan",
@@ -86,6 +87,8 @@ export function sectionFor(path:string) {
   const aliases:Record<string,string> = {"/rfq":"/requests","/products":"/sourcing","/dropship-catalogue":"/dropshipping","/account/invitations":"/settings/team","/terms":"/settings","/verify-account":"/settings/security"};
   const first = Object.keys(aliases).find(k=>path===k||path.startsWith(k+"/"));
   if(first)return SECTION[aliases[first]];
+  if(path.startsWith("/dropship/connected-sites/") || path==="/dropship/connected-sites") return SECTION["/dropship/connected-sites/build"];
+  if(path==="/dropship" || path.startsWith("/dropship/")) return SECTION["/dropshipping"];
   if(path==="/search")return {href:path,label:"Search"};
   return modules.find(m=>path===m.href||path.startsWith(m.href+"/")) ?? SECTION["/octo"];
 }

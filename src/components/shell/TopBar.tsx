@@ -73,7 +73,7 @@ export function TopBar({
       <QuickActions signedIn={!!uid}>
         <summary className="cursor-pointer list-none whitespace-nowrap rounded-full bg-primary px-3 py-2 text-sm font-semibold text-white">+ New ▾</summary>
         <div className="absolute right-0 top-full z-40 mt-1 w-52 max-h-[70dvh] overflow-y-auto rounded-md border border-blue-200 bg-white p-1 shadow-md">
-          {[["/rfq","Request a quote"],["/sample","Order a sample"],["/brand/new","Brand project"],["/dropship/new","Dropship request"],["/turnkey-projects/new","Turnkey enquiry"],["/warehouse/shipment","Request shipment"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} prefetch={false} className="flex min-h-11 items-center rounded-md px-3 py-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
+          {[["/rfq","Request a quote"],["/sample","Order a sample"],["/brand/new","Brand project"],["/turnkey-projects/new","Turnkey enquiry"],["/warehouse/shipment","Request shipment"],["/support/new","Support ticket"]].map(([href,label])=><Link key={href} prefetch={false} className="flex min-h-11 items-center rounded-md px-3 py-2 text-sm text-heading hover:bg-blue-50" href={href}>{label}</Link>)}
         </div>
       </QuickActions>
 

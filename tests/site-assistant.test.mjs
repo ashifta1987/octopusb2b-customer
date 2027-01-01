@@ -4,10 +4,11 @@ import {identify,clients,resource,respond,scope} from "../src/lib/site-assistant
 import {guestWebsite} from "../src/lib/guest-website.ts";
 import {matchesPage,NAV} from "../src/components/shell/nav.ts";
 
-test("one My Stores entry with searchable choices and public discovery",()=>{
+test("only Shopify and MCP builder channels, searchable choices and public discovery",()=>{
  const items=NAV.flatMap(g=>g.items);
+ assert.deepEqual(items.filter(i=>/^\/dropship(?:\/|$)|^\/integrations$/.test(i.href)).map(i=>i.href),["/integrations","/dropship/connected-sites/build"]);
  for(const word of ["store builder","chatgpt","claude","independent website"]){
-   assert.deepEqual(items.filter(i=>matchesPage(i,null,word)).map(i=>i.label),["My Stores"]);
+   assert.deepEqual(items.filter(i=>matchesPage(i,null,word)).map(i=>i.label),["MCP AI Store Builder"]);
  }
  for(const name of ["authorization-server","protected-resource"]){
    assert.equal(guestWebsite("/.well-known/oauth-"+name+"/api/storefront/assistant",new URLSearchParams(),"GET"),null);
