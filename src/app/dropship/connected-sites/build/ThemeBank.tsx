@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type CSSProperties} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {bank,preset,validTheme,fonts,suggest,type Theme,type Sample} from "@/lib/theme-bank";
 import {ink} from "@/lib/store-design";
@@ -83,6 +83,10 @@ export function ThemeBank({value,items,name,onApply,offline=false,editing=false}
  const [filter,show]=useState("All"),[term,search]=useState(""),[mobile,phone]=useState(false),[page,view]=useState("Home");
  const [busy,wait]=useState(false),[message,say]=useState(""),[active,open]=useState(false);
  const [mode,configure]=useState(false);
+ // Reset after React has mounted the new panel, including on a second open.
+ useLayoutEffect(()=>{
+   if(active)dialog.current?.scrollTo({top:0,left:0,behavior:"instant"});
+ },[active,mode]);
  const best=suggest(items);
  const all=mergeThemes(lib.themes);
  const visible=all.filter(t=>{
@@ -125,7 +129,7 @@ export function ThemeBank({value,items,name,onApply,offline=false,editing=false}
    catch{say("Choose a PNG, JPEG or WebP under 5 MB. References need two distinct colours.")}
    finally{wait(false)}
  }
- function switchView(v:boolean){configure(v);dialog.current?.scrollTo(0,0)}
+ function switchView(v:boolean){configure(v)}
  return <>
   <button className={css.launch} type="button" onClick={launch}>
    <span style={{background:value.paper,color:ink(value.paper),borderBottom:"5px solid "+value.accent}}>Aa</span>
