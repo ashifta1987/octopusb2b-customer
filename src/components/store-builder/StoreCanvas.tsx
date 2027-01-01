@@ -73,7 +73,7 @@ export function StoreCanvas({ store, shoppingPreview, handle, publicRoot, previe
     );
   const link = (index: number, children: ReactNode, cl?: string) =>
     handle ? (
-      <a className={cl} href={index ? root+"/p/"+index : root||"/"}>
+      <a className={cl===css.tile ? cl+" block" : cl} href={index ? root+"/p/"+index : root||"/"}>
         {children}
       </a>
     ) : (
@@ -91,7 +91,7 @@ export function StoreCanvas({ store, shoppingPreview, handle, publicRoot, previe
                 <div className={css.text}>
                   {d.eyebrow && <p className={css.label}>{d.eyebrow}</p>}
                   <h1>{store.name}</h1>
-                  {store.headline && <p className={css.lead}>{store.headline}</p>}
+                  {store.headline && store.headline.trim().toLowerCase()!==store.name.trim().toLowerCase() && <p className={css.lead}>{store.headline}</p>}
                   {link(first.index, "View product ↗", css.cta)}
                 </div>
                 <div className={css.stage}>
@@ -211,9 +211,9 @@ export function StoreCanvas({ store, shoppingPreview, handle, publicRoot, previe
                 {focus.compareAt&&focus.compareAt>focus.priceCents&&<><del>{money(focus.compareAt)}</del>{" "}</>}{focus.priceCents ? money(focus.priceCents) : "Price pending"}
               </strong>
               <p>
-                {market} · {focus.available ? (shoppingPreview?"Available in preview":catalogueOnly?"View catalogue item":"Available to enquire") : "Currently unavailable"}
+                {market}{!focus.available ? " · Currently unavailable" : !catalogueOnly ? " · Available to enquire" : ""}
               </p>
-              {!shoppingPreview&&!!focus.options?.length&&<p>Options · {focus.options.join(", ")}</p>}
+              {((!handle&&!shoppingPreview)||!focus.available||focus.priceCents<=0)&&!!focus.options?.length&&<p>Options · {focus.options.join(", ")}</p>}
               <Purchase key={focus.index} product={focus}/>
               <p className={css.copy}>{focus.description}</p>
               {!catalogueOnly&&focus.available&&(handle ? (
