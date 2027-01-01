@@ -106,6 +106,42 @@ module.exports=async function stores(page,width,styles){
    await page.getByRole("button",{name:"Active (2)"}).click();
    await removeSecond.waitFor();
    console.log("Delete, cancel and restore passed",width);
+   await page.addScriptTag({content:`
+    let eraseAttempts=0;
+    modules["./actions"].deleteArchivedProject=async(id,rev,code)=>{
+     if(id.slice(0,8)!==code||rev!==4)throw Error("Wrong project confirmation");
+     return ++eraseAttempts===2;
+    };
+   `});
+   await removeSecond.click();
+   await dialog.getByRole("button",{name:"Delete draft"}).click();
+   await page.getByRole("button",{name:"Archived (1)"}).click();
+   const erase=page.getByRole("button",{name:/^Delete permanently Second site/});
+   const confirmErase=dialog.getByRole("button",{name:"Delete permanently",exact:true});
+   const input=dialog.getByRole("textbox");
+   await erase.click();
+   const code=(await dialog.locator("label strong").innerText()).trim();
+   assert.match(code,/^[a-f0-9]{8}$/);
+   await input.fill("wrong");
+   assert(await confirmErase.isDisabled());
+   await fit();
+   await input.fill(code);
+   assert(await confirmErase.isEnabled());
+   await dialog.getByRole("button",{name:"Cancel"}).click();
+   await erase.click();
+   assert.equal(await input.inputValue(),"");
+   await input.fill(code);
+   await confirmErase.click();
+   await page.getByText(/Could not delete this store/).waitFor({timeout:5000});
+   await erase.click();
+   await input.fill(code);
+   await confirmErase.click();
+   await page.getByRole("heading",{name:"No archived stores"}).waitFor({timeout:5000});
+   await page.getByRole("button",{name:"Active (1)"}).click();
+   await page.getByRole("heading",{name:"First site"}).waitFor();
+   assert.equal(await removeSecond.count(),0);
+   await fit();
+   console.log("Permanent deletion, cancellation and failed save passed",width);
    console.log("Country-first websites passed",width);
    await page.addScriptTag({content:`
     modules["./actions"].checkHosting=async()=>true;
