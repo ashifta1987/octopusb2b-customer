@@ -6,7 +6,14 @@ import {calculate,validTarget,type Market,type Offer,type Created,type RequestPl
 import css from "./Builder.module.css";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
-const countries=destinations.map(code=>({code,name:names.of(code)||code})).sort((a,b)=>a.name.localeCompare(b.name,"en"));
+const preferredMarkets = ["US", "GB", "AU", "NZ", "AE"];
+const countries = destinations.map(code => ({
+  code,
+  name: names.of(code) || code,
+  // Convert the two ISO letters to regional indicator symbols.
+  flag: String.fromCodePoint(...Array.from(code, letter => 0x1F1E6 + letter.charCodeAt(0) - 65)),
+  rank: preferredMarkets.includes(code) ? preferredMarkets.indexOf(code) : preferredMarkets.length,
+})).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "en"));
 const styleNotes:Record<Style,string>={
   Minimal:"Clean product grids, simple type and generous spacing.",
   Editorial:"Large photography, collection stories and bold headlines.",
@@ -169,7 +176,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
         {count>0&&<p className={css.note}>We’ll recheck your {count} selected {count===1?"product":"products"} and keep margins for eligible items.</p>}
         <div className={css.fields}>
         <label>Selling country<select required value={country} onChange={e=>{setCountry(e.target.value);setPostcode("")}}>
-          <option value="">Choose a country</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+          <option value="">Choose a country</option>{countries.map(c=><option key={c.code} value={c.code} aria-label={c.name}>{c.flag} {c.name}</option>)}</select></label>
         {country&&<label>Delivery postcode {needsPostcode(country)?"(required)":"(optional)"}<input required={needsPostcode(country)} aria-invalid={badPostcode} aria-describedby={badPostcode?"postal-help":undefined} maxLength={20} value={postcode} onChange={e=>setPostcode(e.target.value)}/>
         {badPostcode&&<small id="postal-help" className={css.issue}>{postcode.trim()?"Use letters, numbers, spaces or hyphens.":"Enter a postcode to check delivery."}</small>}</label>}
         </div>
