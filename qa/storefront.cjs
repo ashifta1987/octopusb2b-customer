@@ -17,6 +17,20 @@ module.exports = async function storefront(page, base) {
       for (const product of cases.slice(1,3))
         assert.equal(await page.locator('a[href="'+product.path+'"]').count(), 1);
     }
+    if(path===cases[0].path){
+      const add=page.getByRole("button",{name:"Add to Cart — Soap tray"});
+      assert.ok(await page.getByRole("button",{name:"Unavailable — Cable"}).isDisabled());
+      await add.click();
+      await add.click();
+      assert.equal(page.url(),base+path);
+      const cart=page.getByRole("link",{name:"Cart (2)",exact:true});
+      await cart.waitFor();
+      assert.equal(await cart.locator("svg").count(),1);
+      await cart.click();
+      await page.getByText("$51.98 USD",{exact:true}).waitFor();
+      await page.getByRole("button",{name:"Remove",exact:true}).click();
+      await page.getByRole("link",{name:"Cart (0)",exact:true}).waitFor();
+    }
     if(path===cases[1].path){
       const click=name=>page.getByRole('button',{name,exact:true}).click();
       await click("Add to Cart");
@@ -34,7 +48,7 @@ module.exports = async function storefront(page, base) {
       await click("Buy Now");
       await page.getByText("$25.99 USD",{exact:true}).waitFor();
       await page.getByText("Back to product",{exact:true}).click();
-      await page.getByText("Cart (2)",{exact:true}).click();
+      await page.getByRole("link",{name:"Cart (2)",exact:true}).click();
       await click("Remove");
       await page.getByText("Browse products",{exact:true}).waitFor();
     }
