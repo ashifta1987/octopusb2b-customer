@@ -61,6 +61,8 @@ function Prompts({name,country,handle,style="Minimal",preview=false,site,theme,i
     </details>
     <h3>3. Build a private preview</h3>
     <p>Select the connector in your chat, paste the prompt and review the plan. Checkout is simulated. A gateway sandbox requires separate approval and setup. Real payments and order submission stay off.</p>
+    <h3>4. Check before publishing</h3>
+    <p>In your website editor, compare products and USD prices with this catalogue. Test mobile navigation and the simulated cart. Publish there only when ready. Sharing the catalogue does not publish a website.</p>
     {!preview&&<div className={css.buttons}><a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT ↗</a>
       <a href="https://claude.ai/" target="_blank" rel="noreferrer">Open Claude ↗</a></div>}
   </div>;
@@ -80,6 +82,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   const [bulk,setBulk]=useState("30"),[targets,setTargets]=useState<Record<string,string>>({});
   const [query,setQuery]=useState(""),[only,setOnly]=useState(false);
   const [shared,consent]=useState(false),[busy,wait]=useState(false),[error,warn]=useState("");
+  const [pricedOnly,setPricedOnly]=useState(false);
   const [created,finish]=useState<Created|null>(null);
   const request=useRef("");
   const top=useRef<HTMLHeadingElement>(null);
@@ -104,7 +107,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     const price=calculate(item,target);
     if(price)selected.push({id:item.id,target,price:price.price,cost:price.cost});
   }
-  const visible=offers?.filter(i=>(!only||Object.hasOwn(targets,i.id))&&
+  const visible=offers?.filter(i=>(!pricedOnly||!!calculate(i,15))&&(!only||Object.hasOwn(targets,i.id))&&
     (i.title+" "+i.category).toLowerCase().includes(query.trim().toLowerCase()))??[];
   const availableCount=offers?.filter(i=>calculate(i,15)).length??0;
   const invalid=count-selected.length;
@@ -115,7 +118,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   function fixMargin(){
     const first=chosen.find(i=>!byId.has(i.id));
     if(!first)return;
-    setOnly(true);setQuery("");setFocusMargin(first.id);
+    setOnly(true);setPricedOnly(false);setQuery("");setFocusMargin(first.id);
   }
   useLayoutEffect(()=>{
     if(!focusMargin)return;
@@ -123,7 +126,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     setFocusMargin("");
   },[focusMargin]);
   function showSelection(){
-    setOnly(true);setQuery("");
+    setOnly(true);setPricedOnly(false);setQuery("");
     jump(list.current);
   }
   // Place focus during the transition, before a user can begin editing the next step.
@@ -148,12 +151,12 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       const kept=Object.fromEntries(data.filter(x=>calculate(x,15)&&Object.hasOwn(targets,x.id)).map(x=>[x.id,targets[x.id]]));
       update(kept);
       if(Object.keys(kept).length!==count)warn("Some items are no longer available. Review the updated selection.");
-      setOffers(data);setQuery("");setOnly(false);
+      setOffers(data);setPricedOnly(false);setQuery("");setOnly(false);
     }catch{warn("Could not verify products or delivery. Check your owner access and try again.")}
     finally{wait(false)}
   }
   async function generate(){
-    if(busy||!shared||count===0||count!==selected.length)return;
+    if(busy||!bulkValid||!shared||count===0||count!==selected.length)return;
     wait(true);warn("");
     try{
       request.current ||= crypto.randomUUID();
@@ -212,7 +215,8 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
           <input type="search" aria-label="Search products" value={query} placeholder="Search products or categories" onChange={e=>setQuery(e.target.value)}/>
           <div className={css.row}>
             <small role="status">{visible.length} shown · {availableCount} available in {names.of(country)} · {count} selected</small>
-            {(only||query)&&<button onClick={()=>{setOnly(false);setQuery("")}}>Clear filters</button>}
+            <button type="button" aria-pressed={pricedOnly} onClick={()=>setPricedOnly(!pricedOnly)}>{pricedOnly?"Include unavailable":"Available only"}</button>
+            {(only||query||pricedOnly)&&<button onClick={()=>{setOnly(false);setPricedOnly(false);setQuery("")}}>Clear filters</button>}
           </div>
           {!bulkValid&&<p role="alert">Set the default margin to a whole number from 15 to 70 to select more products.</p>}
           {offers.length>0&&!availableCount&&<p className={css.note}>No delivery quotes are available. Check the market and postcode or refresh prices.</p>}
@@ -257,7 +261,8 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
         <aside ref={review} tabIndex={-1} aria-label="Review and share" className={css.panel}>
           <h2>{count} of {offers.length} selected</h2>
           <small>Margin is your share of the retail price after goods, handling, delivery and an estimated 3% fee. Taxes are excluded.</small>
-          <label>Default margin (%)<input type="number" min={15} max={70} aria-invalid={!bulkValid} value={bulk} onChange={e=>setBulk(e.target.value)}/></label>
+          <label>Default margin (%)<input type="number" min={15} max={70} aria-invalid={!bulkValid} value={bulk} onChange={e=>{setBulk(e.target.value);consent(false)}}/></label>
+          <small>New selections use this margin. Apply it below to replace individual margins, including filtered items.</small>
           <button disabled={!count||!validTarget(Number(bulk))} onClick={()=>update(Object.fromEntries(Object.keys(targets).map(id=>[id,bulk])))}>Apply to selected</button>
           {!validTarget(Number(bulk))&&<p>Use a whole percentage from 15 to 70.</p>}
           <hr/>
@@ -270,10 +275,11 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
             {invalid>0&&<p role="alert">Correct {invalid} invalid {invalid===1?"margin":"margins"} before sharing. <button type="button" onClick={fixMargin}>Go to invalid margin</button></p>}
           </div>:<button onClick={()=>jump(list.current)}>Choose items from My Products ↑</button>}
           <ThemeBank name={market.name} items={samples} value={theme??forStyle(style)} offline={preview} onApply={async t=>{choose(t);consent(false)}}/>
+          {count>0&&<p className={css.note}><strong>{market.name} · {names.of(country)} · USD</strong><br/>{count} {count===1?"item":"items"} selected{count>visible.filter(i=>Object.hasOwn(targets,i.id)).length?" including items outside this filter":""}. Creating the link shares the catalogue, not a published website.</p>}
           <small>We’ll recheck prices before creating your public link.</small>
-          <label className={css.pick}><input type="checkbox" disabled={!count||!!invalid} checked={shared} onChange={e=>consent(e.target.checked)}/>
+          <label className={css.pick}><input type="checkbox" disabled={!count||!!invalid||!bulkValid} checked={shared} onChange={e=>consent(e.target.checked)}/>
             Anyone with this link can read selected products, retail prices, your design, logo and future visible additions. I agree to share them.</label>
-          <button className={css.primary} disabled={!shared||!count||selected.length!==count} onClick={generate}>
+          <button className={css.primary} disabled={!shared||!count||selected.length!==count||!bulkValid} onClick={generate}>
             {busy?"Checking prices…":preview?"Preview link & prompt →":"Create MCP link & prompt →"}</button>
           {error&&<p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
         </aside>

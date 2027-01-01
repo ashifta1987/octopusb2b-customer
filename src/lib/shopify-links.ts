@@ -1,8 +1,8 @@
 export const destinations = new Map(Object.entries({
-  dashboard: "/dropship", products: "/dropship-catalogue",
+  dashboard: "/integrations", products: "/dropship-catalogue?channel=shopify",
   import: "/dropship/pushed?tab=import", linked: "/dropship/pushed?tab=linked",
   pricing: "/dropship/pushed?tab=pricing", issues: "/dropship/pushed?tab=issues",
-  orders: "/dropship#orders", stock: "/warehouse", shipments: "/shipments",
+  orders: "/dropship?view=activity#orders", stock: "/warehouse", shipments: "/shipments",
   wallet: "/wallet", stores: "/integrations", reports: "/dashboard",
   settings: "/settings", support: "/support",
 }));

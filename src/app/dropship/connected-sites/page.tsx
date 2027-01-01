@@ -15,7 +15,7 @@ async function owner<T>(op:string,target:string,id?:string):Promise<T>{
  if(r.error||!r.data)throw new Error("Unavailable");
  return r.data;
 }
-const btn="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
+const btn="min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
 const field="max-w-full rounded-lg border border-slate-300 p-2 bg-white min-w-0";
 const panel="break-words rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm";
 const root="https://app.octopusb2b.com/api/storefront/";
@@ -28,6 +28,7 @@ async function rpc<T>(op:string,site_id?:string,params:object={}):Promise<T>{
 export default function Sites(){
  const [sites,setSites]=useState<Site[]>([]);
  const [selected,select]=useState("");
+ const [filter,setFilter]=useState("");
  const [items,setItems]=useState<Item[]>([]);
  const [busy,wait]=useState(true);
  const [notice,say]=useState("");
@@ -72,7 +73,7 @@ export default function Sites(){
  async function run(op:string,id?:string,params?:object){
    if(busy)return;
    if(key&&!confirm("Have you saved the website key? Continuing will hide it."))return;
-   wait(true);say("");show("");select("");setItems([]);
+   wait(true);say("");show("");if(id!==selected)setFilter("");if(op!=="item"){select("");setItems([])}
    try{
      const result=op==="open"?{id,key:""}:await rpc<{id:string;key:string|null}>(op,id,params);
      show(result.key||"");
@@ -80,7 +81,7 @@ export default function Sites(){
      if(op!=="revoke"){
        setItems(await rpc<Item[]>("items",result.id));select(result.id||"");
      }
-     if(op!=="open")say(op==="revoke"?"Connection revoked.":"Saved. Refresh your website to see changes.");
+     if(op!=="open")say(op==="item"?"Product saved. Refresh your website to check the updated catalogue.":op==="revoke"?"Connection revoked.":"Saved. Refresh your website to see changes.");
    }catch{say("Could not confirm the latest state. Reload before retrying.")}
    finally{wait(false)}
  }
@@ -124,12 +125,15 @@ export default function Sites(){
   {key&&<section className={panel}><strong>Save this key now. It appears only once.</strong>
    <p>Set OCTOPUS_STORE_KEY in your hosting server’s secrets. Keep it out of chat and browser code.</p>
    <code className="block break-all">{key}</code><button className={btn} onClick={()=>show("")}>Hide key</button></section>}
-  <div className="flex flex-wrap gap-2">{sites.map(s=><button className={btn+" max-w-full break-all"} key={s.id} disabled={busy} aria-pressed={selected===s.id} onClick={()=>run("open",s.id)}>{s.name} · {s.country} · {s.id.slice(0,8)}</button>)}</div>
+  {!sites.length&&!busy&&<p>No connected websites yet. Start with MCP AI Store Builder to choose your market and products.</p>}
+  <div className="flex flex-wrap gap-2">{sites.map(s=><button className={btn+" max-w-full break-all aria-pressed:ring-4 aria-pressed:ring-blue-300"} key={s.id} disabled={busy} aria-pressed={selected===s.id} onClick={()=>run("open",s.id)}>{s.name} · {s.country} · {s.id.slice(0,8)}</button>)}</div>
   {active&&<section className={panel}>
    <h2 className="text-xl font-bold">{active.name} · {active.country}</h2>
    <p>{active.auto?"Automatic imports":"Manual selection"} · {items.filter(i=>i.visible).length} visible</p>
+   <details><summary className="cursor-pointer py-3 font-semibold">Private API settings</summary>
    <p className="break-all">Website API · GET {root}v1</p>
    <p>Send the website key as a Bearer token from your server. Refresh the full catalogue every minute.</p>
+   </details>
    <section className="space-y-2 rounded-xl bg-blue-50 p-4">
     <h3 className="font-bold">Manage products with ChatGPT or Claude</h3>
     <p>Add this MCP address in your AI app and sign in as the owner. Select {active.name} · {active.country} · {active.id.slice(0,8)}.</p>
@@ -137,23 +141,30 @@ export default function Sites(){
     <p>For one hour, your AI app can see eligible items, including hidden ones. Ask it to show or hide a listing or suggest a USD price. Review the link it returns before making the change.</p>
     <button type="button" className="min-h-11 font-semibold underline" disabled={busy} onClick={()=>decide("disconnect")}>Disconnect AI access</button>
    </section>
-   {active.handle?<><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle} site={active.id} items={items.filter(i=>i.visible)}/>
-    <button className={btn} onClick={()=>run("private",selected)}>Disable public MCP</button></>:
+   <p className="font-semibold">{active.handle?"Public catalogue link enabled":"Public catalogue link disabled"} · Website publishing is separate</p>
+   {active.handle?<><details><summary className="cursor-pointer py-3 font-semibold">Get MCP link and website prompt · Change theme</summary><Handoff key={active.handle} name={active.name} country={active.country} handle={active.handle} site={active.id} items={items.filter(i=>i.visible)}/></details>
+    <button className={btn} onClick={()=>{if(confirm("Disable the public catalogue link? Connected websites may stop showing products."))void run("private",selected)}}>Disable public MCP</button></>:
     <button className={btn} onClick={()=>{if(confirm("Anyone with this link can read all visible products and future additions. Enable public access?"))void run("public",selected)}}>Enable public MCP link</button>}
    <h3 className="font-bold">My Products</h3>
    {!items.length&&<p>No eligible single-unit products. <a className="underline" href="/dropship/pushed?tab=import">Review My Products</a> for approved photos and stock.</p>}
-   {items.map(i=><form key={i.id} className="flex flex-wrap items-center gap-3 border-t py-3" onSubmit={e=>{
+   {!!items.length&&<><p className="text-sm">Only checked products appear in the shared feed. Save each item separately. A blank price displays as Price pending.</p>
+    <input type="search" className={field+" w-full min-h-11"} aria-label="Find a website product" placeholder="Find a website product" value={filter} onChange={e=>setFilter(e.target.value)}/>
+    {!items.some(i=>i.title.toLowerCase().includes(filter.trim().toLowerCase()))&&<p role="status">No matching products. <button className="underline" onClick={()=>setFilter("")}>Clear search</button></p>}</>}
+   {items.map(i=><form key={selected+":"+i.id+":"+i.priceCents+":"+i.visible} style={i.title.toLowerCase().includes(filter.trim().toLowerCase())?undefined:{display:"none"}} className="flex flex-wrap items-center gap-3 border-t py-3" onSubmit={e=>{
      e.preventDefault();const f=new FormData(e.currentTarget);
-     void run("item",selected,{id:i.id,visible:f.has("visible"),priceCents:f.get("price")?Math.round(Number(f.get("price"))*100):null});
+     const next={id:i.id,visible:f.has("visible"),priceCents:f.get("price")?Math.round(Number(f.get("price"))*100):null};
+     if(next.visible===i.visible&&next.priceCents===i.priceCents){say("No changes to save.");return}
+     if(active.handle&&(i.visible||next.visible)&&!confirm(i.title+" · "+terms(i)+" → "+terms(next)+". Update the shared catalogue?"))return;
+     void run("item",selected,next);
    }}>
-    <label className="min-w-0 basis-48 grow break-words"><input type="checkbox" name="visible" defaultChecked={i.visible}/> {i.title}</label>
-    <input className={field+" w-32"} aria-label={"USD for "+i.title} name="price" type="number" placeholder="USD" min=".01" max="999999.99" step=".01" defaultValue={i.priceCents===null?"":i.priceCents/100}/>
-    <button className={btn}>Save item</button>
+    <label className="min-w-0 basis-48 grow break-words"><input type="checkbox" name="visible" disabled={busy} defaultChecked={i.visible}/> {i.title}</label>
+    <input className={field+" w-32"} aria-label={"USD for "+i.title} name="price" disabled={busy} type="number" placeholder="USD" min=".01" max="999999.99" step=".01" defaultValue={i.priceCents===null?"":i.priceCents/100}/>
+    <button disabled={busy} className={btn}>Save item</button>
    </form>)}
-   <div className="flex flex-wrap gap-4 border-t pt-4">
+   <details><summary className="cursor-pointer py-3 font-semibold">Connection settings</summary><div className="flex flex-wrap gap-4 border-t pt-4">
     <button onClick={()=>{if(confirm("Replace this website key immediately? Update your hosting secret afterwards."))void run("rotate",selected)}}>Rotate key</button>
     <button className="text-red-700" onClick={()=>{if(confirm("Disconnect this site and disable its public feed?"))void run("revoke",selected)}}>Disconnect site</button>
-   </div>
+   </div></details>
   </section>}
  </>}
  </main>
