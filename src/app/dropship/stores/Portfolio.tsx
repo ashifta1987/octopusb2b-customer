@@ -238,12 +238,21 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  const complete=ids.length>0&&!missing.length&&rows.every(r=>r.cost!=null);
  const ready=complete&&shown.length>0&&!issues(data)&&rows.every(r=>r.state==="ok");
  function remove(id:string){set(selection(data,ids.filter(x=>x!==id)));type({})}
+ function suggestedSellingPrice(id:string,cost:number|null){
+  if(cost==null)return null;
+  const base=cost+Math.round((w.ad??0)*100)+(w.tax?1:0);
+  const fees=Math.max(300,draft.feeBp)+Math.ceil((w.tax??0)*100);
+  const margin=Math.max(w.minimum??15,w.items?.[id]?.target||data.target)*100;
+  const value=priceForMargin(base,fees,margin);
+  if(!value)return null;
+  return w.round==="exact"?value:w.round==="00"?Math.ceil(value/100)*100:Math.ceil((value+1)/100)*100-1;
+ }
  function fill(replace:boolean){
   const next={...prices};
   for(const r of rows){
    if(!replace&&next[r.p.id])continue;
-   const value=r.cost==null?null:priceForMargin(r.cost+Math.round((w.ad??0)*100)+(w.tax?1:0),Math.max(300,draft.feeBp)+Math.ceil((w.tax??0)*100),Math.max(w.minimum??15,w.items?.[r.p.id]?.target||data.target)*100);
-   if(value)next[r.p.id]=w.round==="exact"?value:w.round==="00"?Math.ceil(value/100)*100:Math.ceil((value+1)/100)*100-1;
+   const value=suggestedSellingPrice(r.p.id,r.cost);
+   if(value)next[r.p.id]=value;
   }
   type({});set({...data,prices:next})
  }
@@ -285,7 +294,7 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  {phase!=="ready"&&<p role="status">{phase==="loading"?"Checking delivery…":phase==="verification"?"Verify your business to check delivery.":phase==="limited"?"Rate limit reached. Save, then retry later.":"Delivery unavailable. Check your products and destination."}</p>}
  {step===2&&<>
  <div className={css.bar}><h2>My Products · {ids.length} selected</h2><a href="/dropship/pushed?tab=import" target="_blank" rel="noreferrer">Manage products ↗</a></div>
- <p>Select up to 20 items for this store. Your My Products list stays unchanged.</p>
+ <p>Select up to 20 items for this store. Prices are in USD. Review suggestions in Pricing before applying them.</p>
  <div className={css.filters}><label>Category<select value={category} onChange={e=>chooseCategory(e.target.value)}><option value="">All categories</option>{[...new Set(cat.products.map(p=>p.category).filter(Boolean))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
  <input type="search" aria-label="Search My Products" placeholder="Search by name or category" value={query} onChange={e=>search(e.target.value)}/></div>
  <div className={css.row}><button disabled={ids.length>=20||!visible.some(p=>!ids.includes(p.id)&&shipping.has(p.id))} onClick={()=>set(selection(data,[...new Set([...ids,...visible.filter(p=>shipping.has(p.id)).map(p=>p.id)])].slice(0,20)))}>Add matching</button>
@@ -295,9 +304,24 @@ function Workbench({project,saveStudio,site,cat,data,step,set,jump,save,flag,pub
  {missing.map((id,i)=><p role="alert" key={id}>Unavailable selection {i+1} <button onClick={()=>remove(id)}>Remove unavailable item</button></p>)}
  {!visible.length&&<p>{selectedOnly&&!picked.length?"Choose All to add products.":query?"No matches. Try another search.":"No eligible products. Add products to My Products to continue."}</p>}
  <div className={css.grid}>{visible.map(p=>{
- const on=ids.includes(p.id),cost=priceProduct(p,draft,shipping).cost;
+ const on=ids.includes(p.id),delivery=shipping.get(p.id);
+ const {cost,price}=priceProduct(p,draft,shipping);
+ const selling=price??suggestedSellingPrice(p.id,cost);
+ const pending=phase==="loading";
+ const status=on?"✓ Selected":cost==null?pending?"Checking…":"Unavailable":ids.length>=20?"Limit reached":"＋ Add";
  return <button key={p.id} className={css.product} aria-pressed={on} disabled={!on&&(ids.length>=20||cost==null)} onClick={()=>on?remove(p.id):set({...data,ids:[...ids,p.id]})}>
- {p.image&&<img src={p.image} alt=""/>}<span><strong>{p.title}</strong><small>{cost==null?phase==="ready"?"No delivery quote":"Waiting for delivery quote":usd(cost)+" delivered cost"}</small><small>{p.units!=null?p.units+" in stock":"Stock checked"}{shipping.get(p.id)?.daysMin!=null&&" · "+shipping.get(p.id)?.daysMin+"–"+(shipping.get(p.id)?.daysMax??shipping.get(p.id)?.daysMin)+" days"}</small><b>{on?"✓ Selected":cost==null?"Unavailable":ids.length>=20?"Limit reached":"＋ Add"}</b></span></button>})}</div>
+ <span className={css.productHeading}>
+  {p.image&&<img key={p.image} src={p.image} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
+  <strong>{p.title}</strong>
+ </span>
+ <span className={css.productPrices}>
+  <span><small>Delivered cost</small><strong>{cost==null?pending?"Checking…":"No quote":usd(cost)}</strong></span>
+  <span><small>Selling price</small><strong>{selling==null?"—":usd(selling)}</strong>{selling!=null&&<small className={price==null?css.estimate:undefined}>{price==null?"Suggested":"In draft"}</small>}</span>
+ </span>
+ <span className={css.productMeta}>
+  <small>{p.units!=null?p.units+" in stock":"Stock checked"}{delivery?.daysMin!=null&&" · "+delivery.daysMin+"–"+(delivery.daysMax??delivery.daysMin)+" days"}</small>
+  <b>{status}</b>
+ </span></button>})}</div>
  {picked.length>0&&<details className={css.rules}><summary>Product names, photos, order & visibility ({picked.length})</summary>
  <p>Changes apply only to this website. Edit descriptions, collections and SEO in Studio after pricing.</p>
  {picked.map(p=>{const id=p.id,k=ids.indexOf(id),opt=w.items?.[id]??{};return <section key={id}>
