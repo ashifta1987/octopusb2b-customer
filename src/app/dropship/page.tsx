@@ -1,4 +1,4 @@
-import { StoreChoices } from "@/components/store-builder/StoreChoices";
+import { redirect } from "next/navigation";
 import {adminLink} from "@/lib/shopify-links";
 import { ShopifyAdminLink } from "@/components/ShopifyAdminLink";
 import { ChannelName } from "@/components/ChannelName";
@@ -24,7 +24,8 @@ import { portalHref } from "@/lib/mother-links";
 
 export const dynamic = "force-dynamic";
 
-export default async function DropshipStorePage() {
+export default async function DropshipStorePage({searchParams}: {searchParams: Promise<{view?:string}>}) {
+  if ((await searchParams).view !== "activity") redirect("/dropshipping");
   preloadShell();
   const { supabase, user, orgIds } = await getViewer();
   const head = (
@@ -88,7 +89,7 @@ export default async function DropshipStorePage() {
   return (
     <Shell>
       {head}
-      <StoreChoices />
+      <Link className="text-sm underline" href="/dropshipping">← Dropshipping</Link>
       <section id="listing-guide" className="my-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">Sell with Shopify</h2>

@@ -81,7 +81,7 @@ export default async function DropshipCatalogue({
       <nav aria-label="Dropshipping tools" className="my-3 flex flex-wrap gap-x-5 text-sm font-semibold text-blue-800 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
         <Link href="/dropshipping">← Dropshipping</Link>
         <Link href="/dropship/pushed?tab=import">My Products</Link>
-        <Link href="/integrations">Shopify</Link>
+        <Link href="/integrations">Dropship via Shopify</Link>
         <Link href="/dropship/connected-sites/build">MCP AI Store Builder</Link>
       </nav>
       <TestingNotice />

@@ -49,6 +49,11 @@ export async function proxy(request: NextRequest) {
   // Public merchant sites are read-only and use an anonymous database projection.
   if (["GET","HEAD"].includes(request.method) && isHostedStorePath(pathname)) return NextResponse.next();
   if (request.method === "GET" || request.method === "HEAD") {
+    // Retired onboarding links must not carry product or private-stock parameters into a new workflow.
+    if (pathname === "/dropship/new" || pathname === "/dropship/stores") {
+      const start = pathname === "/dropship/stores" && request.nextUrl.searchParams.get("start") === "1";
+      return NextResponse.redirect(new URL(start ? "/dropship/connected-sites/build" : "/dropshipping", request.url), 307);
+    }
     const canonical=pathname.replace(/^\/products(?=\/|$)/,"/sourcing").replace(/^\/dropship-catalogue(?=\/|$)/,"/dropshipping");
     if(canonical!==pathname){
       const url=request.nextUrl.clone();

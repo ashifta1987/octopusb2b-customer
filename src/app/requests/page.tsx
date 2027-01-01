@@ -49,7 +49,7 @@ const actions = {
   rfq: { href: "/rfq", label: "Request a quote", hint: "Choose a sourcing product or describe what you need." },
   sample: { href: "/sample", label: "Find a sample", hint: "Browse samples and review delivery costs before ordering." },
   shipment: { href: "/warehouse/shipment", label: "Request shipment", hint: "Your warehouse shipment requests and replies will appear here." },
-  dropship: { href: "/dropship/new", label: "Request dropshipping", hint: "Tell us which product you want to sell in your store." },
+  dropship: { href: "/dropshipping", label: "Dropshipping", hint: "Choose Dropship via Shopify or MCP AI Store Builder." },
   pool: { href: "/pools", label: "Browse group orders", hint: "Join a group order to combine quantities with other buyers." },
 };
 function actionFor(path: string) {
@@ -196,8 +196,8 @@ async function List({
       sent: d.created_at,
       status: { label: d.merchant_label || humanise(d.merchant_status), tone: "blue" },
       who: "—",
-      href: d.dropship_product_id ? `/dropshipping/${encodeURIComponent(d.dropship_product_id)}` : "/dropship",
-      cta: d.dropship_product_id ? "View product" : "My stores",
+      href: d.dropship_product_id ? `/dropshipping/${encodeURIComponent(d.dropship_product_id)}` : "/dropshipping",
+      cta: d.dropship_product_id ? "View product" : "Dropshipping",
     })),
   ].sort((a, b) => (b.sent ?? "").localeCompare(a.sent ?? ""));
 

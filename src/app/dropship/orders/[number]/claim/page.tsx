@@ -16,7 +16,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ number: 
   const orderNumber = decodeURIComponent(number);
   const { supabase, user, orgIds } = await getViewer();
   const crumbs = [
-    { label: "My dropship store", href: "/dropship" },
+    { label: "Dropshipping", href: "/dropshipping" },
     { label: orderNumber, href: `/dropship/orders/${encodeURIComponent(orderNumber)}` },
     { label: "Raise a claim" },
   ];

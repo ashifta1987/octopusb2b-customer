@@ -46,7 +46,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
   preloadShell();
   const {result,shopify} = await searchParams;
   const { supabase, user, orgIds } = await getViewer();
-  const head = <PageHead title="Shopify" />;
+  const head = <PageHead title="Dropship via Shopify" />;
   const gate = gateState(user, orgIds, "your Shopify stores", "Shopify");
   if (gate) return <Shell>{head}{gate}</Shell>;
 
@@ -133,7 +133,7 @@ export default async function IntegrationsPage({searchParams}: {searchParams: Pr
             <Link href="/dropship/pushed?tab=import">My Products</Link>
             <Link href="/dropship/pushed?tab=pricing">Pricing rules</Link>
             <Link href="/dropship/pushed?tab=linked">Linked products</Link>
-            <Link href="/dropship#orders">Orders</Link>
+            <Link href="/dropship?view=activity#orders">Orders</Link>
           </nav>
           <details className="rounded-xl border border-blue-100 bg-white p-4">
             <summary className="cursor-pointer font-semibold">Shopify sync settings</summary>

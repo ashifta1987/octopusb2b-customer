@@ -57,7 +57,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
   const { number } = await params;
   const orderNumber = decodeURIComponent(number);
   const { supabase, user, orgIds } = await getViewer();
-  const crumbs = [{ label: "My dropship store", href: "/dropship" }, { label: orderNumber }];
+  const crumbs = [{ label: "Dropshipping", href: "/dropshipping" }, { label: orderNumber }];
 
   if (!user || orgIds.length === 0) {
     return (
@@ -117,7 +117,7 @@ export default async function DropshipOrderPage({ params }: { params: Promise<{ 
             {o.shipping_method && <Chip tone="grey">{`${humanise(o.shipping_method)}, ${o.destination_country}`}</Chip>}
           </>
         }
-        actions={<ButtonLink href="/dropship">Back</ButtonLink>}
+        actions={<ButtonLink href="/dropshipping">Back</ButtonLink>}
       />
       <PurchaseGate kind="dropship" id={o.id}/>
       <TwoCol

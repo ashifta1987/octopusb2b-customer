@@ -104,7 +104,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 {[
                   ["New request for quote", "/rfq"],
                   ["Top up the wallet", "/wallet/top-up"],
-                  ["Request a product we do not list", "/dropship/new"],
+                  ["Dropshipping", "/dropshipping"],
                   ["Track a shipment", "/shipments"],
                 ].map(([l, h]) => (
                   <li key={h}>

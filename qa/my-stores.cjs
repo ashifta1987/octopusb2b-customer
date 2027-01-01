@@ -63,6 +63,7 @@ module.exports=async function stores(page,width,styles){
   const fit=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),client+" overflow at "+width);
   const options=page.locator('#stores a');
   await options.first().waitFor({timeout:5000});
+  assert.deepEqual(await options.locator("h2").allTextContents(),["Dropship via Shopify","MCP AI Store Builder"]);
   assert.deepEqual(await options.evaluateAll(links=>links.map(link=>link.getAttribute("href"))),["/integrations","/dropship/connected-sites/build"]);
   await fit();
   await require("./mcp-builder.cjs").verify(page,width,client,fit);
