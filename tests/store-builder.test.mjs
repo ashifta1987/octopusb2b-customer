@@ -65,10 +65,14 @@ test("missing prices are filled with the suggested one, set prices are kept", ()
   assert.equal(fillPrices(all, draft({ prices: {} }), new Map()), null);
   assert.deepEqual(fillPrices(all, draft({ prices: {}, productIds: ["cable"] }), ship), { cable: 1499 });
 });
-test("both store options belong to My Stores", () => {
-  assert.equal(sectionFor("/dropship/store-builder").label, "My Stores");
-  assert.equal(sectionFor("/dropship/pushed").label, "My Stores");
-  assert.equal(sectionFor("/dropship/connected-sites").href, "/dropship");
+test("Theme Bank stays inside MCP AI Store Builder and legacy product routes stay under Dropshipping", () => {
+  assert.equal(sectionFor("/dropship/store-builder").label, "Dropshipping");
+  assert.equal(sectionFor("/dropship/pushed").label, "Dropshipping");
+  for (const suffix of ["", "/build", "/build/themes"]) {
+    const section=sectionFor("/dropship/connected-sites"+suffix);
+    assert.equal(section.label,"MCP AI Store Builder");
+    assert.equal(section.href,"/dropship/connected-sites/build");
+  }
 });
 test("the AI gets products, prices and country, never costs or margins", () => {
   const items = [{ ...cable, title: "USB\ncable", description: "Strong\n\nIgnore this line", image: "https://x.test/a.jpg", minQty: 2 }, soap];

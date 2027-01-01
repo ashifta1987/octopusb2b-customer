@@ -131,7 +131,7 @@ export function ThemeBank({value,items,name,onApply,offline=false,editing=false}
    <span style={{background:value.paper,color:ink(value.paper),borderBottom:"5px solid "+value.accent}}>Aa</span>
    <span>{editing?"Change theme":"Choose theme"} · {value.name}<small>Theme Bank · 50 free designs</small></span>→
   </button>
-  <dialog ref={dialog} className={css.bank} aria-label="Theme Bank" onClose={()=>open(false)} onCancel={e=>{if(busy)e.preventDefault()}}>
+  <dialog ref={dialog} className={css.bank} aria-label="Theme Bank" onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&["search","text"].includes(e.target.type))e.preventDefault()}} onClose={()=>open(false)} onCancel={e=>{if(busy)e.preventDefault()}}>
    {active&&<fieldset disabled={busy}>
     <div className={css.row}><div><h2>Theme Bank</h2><small>{all.length} free designs · {name}</small></div>
       <button type="button" onClick={()=>dialog.current?.close()}>Cancel</button></div>

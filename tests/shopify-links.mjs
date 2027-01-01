@@ -24,9 +24,9 @@ test("reject mismatches and avoid implicit store selection",()=>{
 });
 
 import { readFileSync } from "node:fs";
-test("Shopify setup shows coming soon without a dead install link and includes local media", () => {
+test("Shopify setup explains unavailable installs without a dead install link and includes local media", () => {
   const page = readFileSync(new URL("../src/app/integrations/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /Coming soon to the Shopify App Store/);
+  assert.match(page, /New installations are currently unavailable/);
   assert.doesNotMatch(page, /apps\.shopify\.com/);
   assert.match(page, /<ShopifyAdminLink/);
   assert.match(page, /Get setup help/);

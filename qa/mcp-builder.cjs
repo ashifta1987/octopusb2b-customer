@@ -70,11 +70,18 @@ exports.verify=async function(page,width,client,fit){
   await fit();
   await page.getByRole("button",{name:/Choose theme/}).click();
   assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),50);
+  await page.getByRole("button",{name:"Favourite Linen",exact:true}).click();
+  await page.getByLabel("Theme category").selectOption("Favourites");
+  assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),1);
   await page.getByLabel("Search themes").fill("linen");
   await page.getByRole("button",{name:"Preview Linen"}).click();
   await page.getByRole("button",{name:"Mobile",exact:true}).click();
   await page.getByRole("dialog").getByText("Soap tray",{exact:true}).waitFor({timeout:5000});
   await fit();
+  for(const tab of ["Product","Cart","Checkout"]){
+    await page.getByRole("dialog").getByRole("button",{name:tab,exact:true}).click();
+    await fit();
+  }
   await page.getByRole("button",{name:"Use this theme"}).click();
   await page.getByRole("checkbox",{name:/Anyone with this link/}).check();
   await create.click();
@@ -107,5 +114,13 @@ exports.verify=async function(page,width,client,fit){
   assert.deepEqual(data.products,[{id:"abc",title:"Soap tray",available:true,priceCents:2342}]);
   assert.equal((await tool("build_site_brief")).result.content[0].text,prompt);
   for(const name of ["checkout","submit_order","charge"])assert((await tool(name)).error);
+  await page.getByRole("button",{name:/Change theme/}).click();
+  await page.getByRole("button",{name:"Preview Circuit",exact:true}).click();
+  await page.getByLabel("Monogram").fill("CV");
+  await page.getByRole("button",{name:/Save theme/}).click();
+  await page.getByText(/Prompt updated/).waitFor({timeout:5000});
+  const revised=await page.getByRole("textbox",{name:"complete prompt"}).inputValue();
+  assert(revised.includes("Circuit")&&revised.includes("CV")&&revised.includes(url));
+  assert.equal(await page.getByRole("textbox",{name:"MCP link"}).inputValue(),url);
   console.log("MCP builder and protocol fixture passed",client,width);
 };

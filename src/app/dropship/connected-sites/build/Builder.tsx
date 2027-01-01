@@ -190,7 +190,9 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
         {badPostcode&&<small id="postal-help" className={css.issue}>{postcode.trim()?"Use letters, numbers, spaces or hyphens.":"Enter a postcode to check delivery."}</small>}</label>}
         </div>
         <label>Store name<input aria-invalid={badName} aria-describedby={badName?"name-help":undefined} required placeholder="e.g. Tide & Timber" value={name} maxLength={60} onChange={e=>setName(e.target.value)}/>{badName&&<small className={css.issue} id="name-help">Enter a name without angle brackets or control characters.</small>}</label>
-        <label>Website style<select aria-label="Website style" value={style} onChange={e=>{choose(undefined);setStyle(e.target.value as Style)}}>{styles.map(s=><option key={s}>{s}</option>)}</select><small className={css.hint}>{styleNotes[style]}</small></label>
+        <label>Starting style<select aria-label="Website style" value={style} onChange={e=>{choose(undefined);setStyle(e.target.value as Style)}}>{styles.map(s=><option key={s}>{s}</option>)}</select><small className={css.hint}>{theme?"Changing the style resets your theme selection.":styleNotes[style]}</small></label>
+        <ThemeBank name={market.name||"Your store"} items={samples} value={theme??forStyle(style)} offline={preview} onApply={async t=>{choose(t);consent(false)}}/>
+        <small>Choose a free design now or preview it with your products in the next step.</small>
         {error&&<p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
         <button className={css.primary} disabled={!valid} type="submit">{busy?"Checking delivery…":"Choose products →"}</button>
       </form>
