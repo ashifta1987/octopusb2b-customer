@@ -2,7 +2,7 @@ import { SourcingSteps } from "@/components/SourcingSteps";
 import { ProductSummary } from "@/components/catalogue/ProductSummary";
 import { historyPhotos } from "@/lib/product-previews";
 import { Shell } from "@/components/shell/Shell";
-import { ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, type Tone, firstParam, withParams } from "@/components/catalogue/parts";
+import { buttonClass, ButtonLink, Chip, EmptyState, FilterTabs, LoadFailed, type Tone, firstParam, withParams } from "@/components/catalogue/parts";
 import { Table, formatDate } from "@/components/detail";
 import { NoCompanyState, SignInState } from "@/components/states";
 import { getViewer } from "@/lib/viewer";
@@ -222,7 +222,7 @@ async function List({
           })),
         ]}
       />
-      <form action="/requests" className="mt-3.5 flex items-center gap-2">
+      <form action="/requests" className="mt-3.5 flex flex-wrap items-center gap-2">
         {path && <input type="hidden" name="path" value={path} />}
         <label htmlFor="rs" className="sr-only">
           Search requests
@@ -235,6 +235,7 @@ async function List({
           placeholder="Search reference or product"
           className="h-9 min-w-0 flex-[1_1_300px] rounded-control border border-[#CBD2DC] bg-white px-2.5 text-[13px]"
         />
+        <button type="submit" className={buttonClass.secondary}>Search</button>
         {q && (
           <Link href={withParams("/requests", { path: path || undefined })} className="text-[12px] font-semibold text-primary">
             Clear

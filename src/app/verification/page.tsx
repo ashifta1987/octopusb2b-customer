@@ -17,18 +17,18 @@ export default async function Verification({searchParams}:{searchParams:Promise<
   const companies=orgIds.length>1 ? (await supabase.from("organizations").select("id,name")
     .in("id",orgIds).is("archived_at",null).returns<{id:string;name:string}[]>()).data : null;
   return <Shell>
-    <main className="mx-auto max-w-4xl space-y-4 p-5 text-sm text-slate-800">
+    <div className="mx-auto max-w-4xl space-y-4 text-sm text-slate-800">
       {sample ? <Link className="inline-flex min-h-12 items-center font-semibold text-blue-700" href={sample} prefetch={false}>
         ← Return to sample checkout
       </Link> : <Link className="text-blue-700" href="/settings">← Settings</Link>}
-      <h1 className="text-2xl font-semibold text-[#171c49]">Delivery &amp; business verification</h1>
-      <p>Personal buyers can save delivery details and continue immediately. Businesses submit documents for review.</p>
+      <div className="customer-title"><h1>Delivery &amp; business verification</h1></div>
+      <p className="customer-intro">Personal buyers can save delivery details and continue immediately. Businesses submit documents for review.</p>
       {companies && <nav className="flex flex-wrap gap-3" aria-label="Select company">
         {companies.map(c=><Link key={c.id} className="rounded border px-3 py-2 text-blue-800 aria-current:bg-blue-50" aria-current={org===c.id ? "page" : undefined} href={"/verification?"+new URLSearchParams({org:c.id,...(sample?{returnTo:sample}:{})})}>{c.name}</Link>)}
       </nav>}
       {org ? <Centre key={org} org={org} user={user.id} sample={sample} email={user.email ?? ""} /> :
         orgIds.length ? <p>{companies?.length ? "Choose an account to view verification." : "Account list unavailable. Reload or contact support."}</p> :
         <Link href="/settings" className="text-blue-700">Set up your account</Link>}
-    </main>
+    </div>
   </Shell>;
 }

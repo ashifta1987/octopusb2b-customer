@@ -167,6 +167,12 @@ module.exports=async function stores(page,width,styles){
   await fit();
   await page.getByRole("button",{name:"Approve change"}).click();
   await page.getByText("Listing updated. Checkout is off.").waitFor({timeout:5000});
+  await page.getByRole("heading",{name:"Connected websites",exact:true}).waitFor();
+  await page.getByText("Connect a website",{exact:true}).click();
+  await page.getByLabel("Website name",{exact:true}).fill("Test only");
+  await page.getByLabel("Selling country",{exact:true}).selectOption("GB");
+  await fit();
+  await page.getByText("Connect a website",{exact:true}).click();
   assert.equal(await page.getByLabel("USD for Braided cable").inputValue(),"16.99");
   assert.equal(await page.getByLabel("Braided cable",{exact:true}).isChecked(),true);
   await page.getByText("https://app.octopusb2b.com/api/storefront/assistant",{exact:true}).waitFor({timeout:5000});

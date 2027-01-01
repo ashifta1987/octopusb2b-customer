@@ -29,6 +29,7 @@ export function SelectionProvider({scope,initial,children}:{scope:string;initial
   const confirmed=useRef(initial);
   const generation=useRef(0);
   const revision=useRef(initial?.revision??-1);
+  const [dismissed,dismiss]=useState("");
   const [syncError,setSyncError]=useState("");
   const [saving,setSaving]=useState(false);
   const update=useCallback((next:Lists)=>{current.current=next;setLists(next)},[]);
@@ -41,7 +42,7 @@ export function SelectionProvider({scope,initial,children}:{scope:string;initial
       try{
         const response=await fetch("/api/product-lists",{method:"POST",cache:"no-store",keepalive:true,
           headers:{"Content-Type":"application/json"},body:JSON.stringify({scope,...task}),signal:AbortSignal.timeout(15000)});
-        if(!response.ok)throw Error(response.status===409?"full":"sync");
+        if(!response.ok)throw Error(response.status===409?"full":response.status===403?"access":"sync");
         const result:Snapshot=await response.json();
         if(result.revision>=revision.current){
           revision.current=result.revision;
@@ -54,9 +55,10 @@ export function SelectionProvider({scope,initial,children}:{scope:string;initial
             localStorage.setItem(key+".revision",String(result.revision));
           }catch{}
         }
-        setSyncError("");
+        setSyncError("");dismiss("");
       }catch(e){
-        setSyncError(e instanceof Error&&e.message==="full"?"Wishlist full. Remove an item first.":"Sync unavailable. Check your lists and retry.");
+        if(task.op!=="read")dismiss("");
+        setSyncError(e instanceof Error&&e.message==="access"?"Product lists could not sync. Check your signed-in account.":e instanceof Error&&e.message==="full"?"Wishlist full. Remove an item first.":"Sync unavailable. Check your lists and retry.");
         if(seq===generation.current&&confirmed.current)update({...current.current,saved:confirmed.current.saved,recent:confirmed.current.recent});
       }finally{setSaving(false)}
     };
@@ -118,8 +120,11 @@ export function SelectionProvider({scope,initial,children}:{scope:string;initial
   },[shown,page,retry]);
   return <Context.Provider value={{lists,signed:!!scope,open,change}}>
     {children}
-    {syncError&&!shown&&<button type="button" className="fixed bottom-4 right-4 z-50 rounded-lg bg-navy p-3 text-sm text-white" onClick={()=>send({op:"read"})}>{syncError} Refresh</button>}
-    {error&&!shown&&<p role="alert" className="fixed bottom-3 right-3 z-50 rounded-lg bg-navy p-3 text-white">{error}</p>}
+    {!shown&&(error||(syncError&&dismissed!==syncError))&&<div className="fixed bottom-3 right-3 z-50 flex w-[min(94vw,420px)] flex-wrap items-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm text-white shadow-lg">
+      <p role="alert" className="min-w-0 flex-[1_1_190px]">{error||syncError}</p>
+      {!error&&<button type="button" className="min-h-11 px-1 font-semibold underline" onClick={()=>send({op:"read"})}>Refresh</button>}
+      <button type="button" className="min-h-11 px-1 font-semibold" onClick={()=>error?setError(""):dismiss(syncError)}>Dismiss</button>
+    </div>}
     <dialog ref={dialog} aria-label="My products" onClose={()=>setShown(false)}
       className="fixed inset-0 m-auto max-h-[90dvh] w-[min(94vw,840px)] overflow-y-auto rounded-2xl bg-white p-4 text-navy shadow-xl backdrop:bg-navy/50 sm:p-6">
       <div className="flex items-center justify-between"><h2 className="text-xl font-bold">My products</h2>
