@@ -155,3 +155,10 @@ export async function projectReport(id:string):Promise<Report|null>{
  const r=await db.rpc("ds_project_tools",{p_project:id});
  return r.error?null:r.data as Report;
 }
+
+export async function deleteArchivedProject(id:string,revision:number,confirmation:string){
+ const {db}=await access();
+ if(!/^[0-9a-f]{8}$/.test(confirmation)||confirmation!==id.slice(0,8)||!Number.isSafeInteger(revision))return false;
+ const {data,error}=await db.rpc("ds_delete_archived_project",{p_id:id,p_revision:revision,p_confirmation:confirmation});
+ return !error&&data===true;
+}
