@@ -19,11 +19,32 @@
 .stores>ol [aria-current]{border-color:#185dbd;color:#185dbd}
 .stores>ol [data-done=true]{border-color:#128571;color:#126650}
 .row{justify-content:flex-start}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px}
-.stores .product:not(:where(.engine *)){display:flex;text-align:left;gap:14px;align-items:center}
-.product img{width:72px;height:72px;object-fit:contain;border-radius:10px}
-.product span{min-width:0;display:grid;gap:5px}
-.product b{font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:16px}
+.stores .product:not(:where(.engine *)){
+ display:grid;grid-template-rows:1fr auto auto;gap:14px;text-align:left;
+ padding:16px;border-radius:14px;color:var(--ink);box-shadow:0 2px 5px #15275006;
+}
+.productHeading,.productMeta{display:flex;align-items:center;gap:12px;min-width:0}
+.productHeading strong{font-size:15px;line-height:1.4}
+.productHeading img{flex:none;width:72px;height:72px;object-fit:contain;border-radius:10px;background:white;border:1px solid var(--line)}
+.productPrices{display:grid;grid-template-columns:1fr 1fr;background:#f4f7fb;border-radius:10px;padding:12px 0}
+.productPrices>span{display:flex;flex-direction:column;gap:3px;min-width:0;padding:0 12px}
+.productPrices>span+span{border-left:1px solid var(--line)}
+.productPrices strong{font-size:19px;letter-spacing:-.025em;line-height:1.25;font-variant-numeric:tabular-nums}
+.productPrices>span+span strong{color:#07654c}
+.stores .product small{font-size:12px;font-weight:550;line-height:1.4}
+.stores .product small.estimate{color:#80500b;font-weight:650}
+.productMeta{justify-content:space-between;gap:6px}
+.productMeta b{flex:none;color:#174f9d;background:#e8f1ff;padding:6px 10px;border-radius:8px;font-size:13px}
+.product[aria-pressed=true] .productMeta b{background:#164fa9;color:white}
+.product[aria-pressed=true] .productPrices{background:white}
+.stores .product:disabled:not(:where(.engine *)){opacity:1;color:#52637a}
+.product:disabled .productMeta b{color:#52637a;background:#edf1f6}
+@media(max-width:360px){
+ .stores .product:not(:where(.engine *)){padding:12px}
+ .productPrices>span{padding-inline:8px}
+ .productMeta{flex-wrap:wrap}
+}
 .stores [role=alert]:not(:where(.engine *)){padding:12px;color:#902814;background:#fff3ed;border-radius:10px}
 .preview{border:1px solid var(--line);border-radius:10px;overflow:auto}
 .stores :focus-visible:not(:where(.engine *)){outline:3px solid #1685ca;outline-offset:2px}

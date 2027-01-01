@@ -130,6 +130,10 @@ module.exports=async function stores(page,width,styles){
    await fit();
    await button(/Save and choose products/).click();
    assert(await button(/Unavailable item/).isDisabled());
+   const bag=button(/Travel bag/);
+   assert.match(await bag.innerText(),/Delivered cost\s*\$9\.00/);
+   assert.match(await bag.innerText(),/Selling price\s*\$14\.99\s*Suggested/);
+   assert.doesNotMatch(await button(/Unavailable item/).innerText(),/Suggested/);
    const search=page.getByLabel("Search My Products");
    await search.click();
    await search.pressSequentially("Travel");
@@ -141,6 +145,12 @@ module.exports=async function stores(page,width,styles){
    await button(/^Selected/).click();
    assert.equal(await button(/Unavailable item/).count(),0);
    await fit();
+   await button(/Review pricing/).click();
+   assert.equal(await page.getByLabel(/Selling price/).inputValue(),"");
+   await page.getByLabel(/Selling price/).fill("18.50");
+   await button(/^Products$/).click();
+   assert.match(await bag.innerText(),/Selling price\s*\$18\.50/);
+   assert.doesNotMatch(await bag.innerText(),/Suggested/);
    await button(/Review pricing/).click();
    await page.getByLabel(/Selling price/).fill("1.00");
    assert(await button(/Save & preview/).isDisabled());
