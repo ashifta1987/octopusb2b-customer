@@ -1,5 +1,5 @@
 "use client";
-import {useState,useRef} from "react";
+import {useState,useRef,useLayoutEffect} from "react";
 import {destinations,needsPostcode,validPostcode} from "@/lib/shipping-parcel";
 import {publicLink,storeBrief,styles,type Style} from "@/lib/mcp-brief";
 import {calculate,validTarget,type Market,type Offer,type Created,type RequestPlan,type Selection} from "@/lib/mcp-pricing";
@@ -94,9 +94,15 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   const chosen=offers?.filter(i=>Object.hasOwn(targets,i.id))??[];
   function showSelection(){
     setOnly(true);setQuery("");
-    requestAnimationFrame(()=>jump(list.current));
+    jump(list.current);
   }
-  function move(){requestAnimationFrame(()=>{top.current?.focus();top.current?.scrollIntoView({block:"start"})})}
+  // Place focus during the transition, before a user can begin editing the next step.
+  const previousStep=useRef(step);
+  useLayoutEffect(()=>{
+    if(error)jump(feedback.current);
+    else if(previousStep.current!==step)jump(top.current);
+    previousStep.current=step;
+  },[step,error]);
   function update(next:Record<string,string>){setTargets(next);consent(false);warn("")}
   function change(id:string,value?:string){
     const next={...targets};
@@ -112,9 +118,9 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       const kept=Object.fromEntries(data.filter(x=>calculate(x,15)&&Object.hasOwn(targets,x.id)).map(x=>[x.id,targets[x.id]]));
       update(kept);
       if(Object.keys(kept).length!==count)warn("Some items are no longer available. Review the updated selection.");
-      setOffers(data);setQuery("");setOnly(false);move();
+      setOffers(data);setQuery("");setOnly(false);
     }catch{warn("Could not verify products or delivery. Check your owner access and try again.")}
-    finally{wait(false);requestAnimationFrame(()=>jump(feedback.current))}
+    finally{wait(false)}
   }
   async function generate(){
     if(busy||!shared||count===0||count!==selected.length)return;
@@ -123,9 +129,9 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       request.current ||= crypto.randomUUID();
       const r=await createAction({...market,request:request.current,selected,consent:shared});
       if("error" in r){consent(false);warn(r.error);return}
-      finish(r);move();
+      finish(r);
     }catch{consent(false);warn("Check Connected websites before retrying. We could not confirm creation.")}
-    finally{wait(false);requestAnimationFrame(()=>jump(feedback.current))}
+    finally{wait(false)}
   }
   return <main className={css.builder}>
     <div className={css.row}>
@@ -166,7 +172,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     </div>}
     {offers&&!created&&<>
       <div className={css.row}><h2>{market.name} · {names.of(country)} · USD</h2>
-        <div className={css.buttons}><button onClick={()=>{setOffers(null);consent(false);warn("");move()}}>Edit market</button>
+        <div className={css.buttons}><button onClick={()=>{setOffers(null);consent(false);warn("")}}>Edit market</button>
         <button onClick={load}>Refresh prices</button></div></div>
       <div className={css.grid}>
         <section ref={list} tabIndex={-1} aria-label="Product selection" className={css.panel}>
@@ -246,7 +252,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       {preview&&<p>Example only. Use a live connection from OctopusB2B to connect your AI app.</p>}
       <Handoff name={market.name} country={country} handle={created.handle} style={style} preview={preview}/>
       {!preview?<a href={route+"?site="+created.id}>Manage products or disable this link →</a>:
-        <button onClick={()=>{finish(null);consent(false);move()}}>Back to products</button>}
+        <button onClick={()=>{finish(null);consent(false)}}>Back to products</button>}
     </section>}
     </fieldset>
 

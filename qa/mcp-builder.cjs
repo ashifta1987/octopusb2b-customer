@@ -49,10 +49,15 @@ exports.verify=async function(page,width,client,fit){
   await page.getByRole("button",{name:/Choose products/}).click();
   assert.equal(await page.getByLabel("Margin for Soap tray").inputValue(),"50");
   await page.getByLabel("Margin for Soap tray").fill("14");
+  await review.getByRole("alert").waitFor({state:"visible",timeout:5000});
+  assert.equal(await page.getByLabel("Margin for Soap tray").inputValue(),"14");
   await page.getByLabel("Search products").fill("no results");
+  await page.getByText("No products match this view.",{exact:true}).waitFor({timeout:5000});
+  assert(await review.getByRole("alert").isVisible());
   assert(await review.getByRole("checkbox").isDisabled());
   await review.getByRole("button",{name:"Edit selection"}).click();
   await page.getByLabel("Margin for Soap tray").fill("50");
+  await review.getByRole("alert").waitFor({state:"detached",timeout:5000});
   if(width<880) await page.getByRole("button",{name:/Review prices/}).click();
   const create=page.getByRole("button",{name:/Create MCP link/});
   assert(await create.isDisabled());
