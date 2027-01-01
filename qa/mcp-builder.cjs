@@ -55,7 +55,9 @@ exports.verify=async function(page,width,client,fit){
   await page.getByText("No products match this view.",{exact:true}).waitFor({timeout:5000});
   assert(await review.getByRole("alert").isVisible());
   assert(await review.getByRole("checkbox").isDisabled());
-  await review.getByRole("button",{name:"Edit selection"}).click();
+  assert(await page.getByRole("button",{name:/Create MCP link/}).isDisabled());
+  await review.getByRole("button",{name:"Go to invalid margin"}).click();
+  await page.locator('input[aria-invalid="true"]:focus').waitFor({timeout:5000});
   await page.getByLabel("Margin for Soap tray").fill("50");
   await review.getByRole("alert").waitFor({state:"detached",timeout:5000});
   if(width<880) await page.getByRole("button",{name:/Review prices/}).click();
@@ -65,6 +67,7 @@ exports.verify=async function(page,width,client,fit){
   await page.getByRole("checkbox",{name:/Anyone with this link/}).check();
   await create.click();
   const url=await page.getByRole("textbox",{name:"MCP link"}).inputValue({timeout:5000});
+  await page.getByText(/Your website has not been published/).waitFor({timeout:5000});
   const prompt=await page.getByRole("textbox",{name:"website prompt"}).inputValue();
   assert.equal(url,"https://app.octopusb2b.com/api/storefront/mcp/"+handle);
   assert(prompt.includes("Add to Cart")&&prompt.includes("Buy Now")&&prompt.includes("Guest checkout"));

@@ -92,6 +92,17 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   const invalid=count-selected.length;
   const byId=new Map(selected.map(row=>[row.id,row.price]));
   const chosen=offers?.filter(i=>Object.hasOwn(targets,i.id))??[];
+  const [focusMargin,setFocusMargin]=useState("");
+  function fixMargin(){
+    const first=chosen.find(i=>!byId.has(i.id));
+    if(!first)return;
+    setOnly(true);setQuery("");setFocusMargin(first.id);
+  }
+  useLayoutEffect(()=>{
+    if(!focusMargin)return;
+    jump(document.getElementById("margin-"+focusMargin));
+    setFocusMargin("");
+  },[focusMargin]);
   function showSelection(){
     setOnly(true);setQuery("");
     jump(list.current);
@@ -152,7 +163,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       <form className={css.panel} onSubmit={e=>{e.preventDefault();void load()}}>
         <h2>Where will you sell?</h2>
         <p>We’ll check delivery and calculate USD prices for items in My Products. Nothing is shared until you create a link.</p>
-        {count>0&&<p className={css.note}>We’ll recheck your {count} selected products and keep margins for eligible items.</p>}
+        {count>0&&<p className={css.note}>We’ll recheck your {count} selected {count===1?"product":"products"} and keep margins for eligible items.</p>}
         <div className={css.fields}>
         <label>Selling country<select required value={country} onChange={e=>{setCountry(e.target.value);setPostcode("")}}>
           <option value="">Choose a country</option>{countries.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
@@ -207,19 +218,19 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
               {!available?<p>Unavailable for this market. Check stock and shipping.</p>:<>
                 <div className={css.figures}>
                   <span>Delivered cost<b>{usd(item.goodsCents+item.handlingCents+item.delivery!)}</b></span>
-                  <label>Margin %<input type="number" min={15} max={70} step={1} aria-label={"Margin for "+item.title} value={target}
+                  <label>Margin %<input type="number" min={15} max={70} step={1} id={"margin-"+item.id} inputMode="numeric" aria-label={"Margin for "+item.title} value={target}
                     aria-invalid={checked&&!quote} disabled={!checked} onChange={e=>change(item.id,e.target.value)}/></label>
                   <span>Retail price<b>{quote?usd(quote.price):"—"}</b></span>
                   <span>Est. profit<b>{quote?usd(quote.profit):"—"}</b></span>
                 </div>
                 {checked&&!quote&&<p role="alert">Use a whole margin from 15% to 70% within the price limit.</p>}
-                <small>Goods {usd(item.goodsCents)} · Handling {usd(item.handlingCents)} · Delivery {usd(item.delivery!)}</small>
+                <small>Goods {usd(item.goodsCents)} · Handling {usd(item.handlingCents)} · Delivery {usd(item.delivery!)}{quote && <> · Est. fee {usd(quote.fee)}</>}</small>
               </>}
             </article>
           })}
           {offers.length>0&&<div className={css.quick}>
             <strong>{count} selected</strong>
-            <button onClick={()=>jump(review.current)}>{!bulkValid?"Set margin ↓":invalid?"Fix margins":count?"Review prices ↓":"Set margin ↓"}</button>
+            <button onClick={()=>invalid&&bulkValid?fixMargin():jump(review.current)}>{!bulkValid?"Set margin ↓":invalid?"Fix margins":count?"Review prices ↓":"Set margin ↓"}</button>
           </div>}
         </section>
         <aside ref={review} tabIndex={-1} aria-label="Review and share" className={css.panel}>
@@ -235,7 +246,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
               const price=byId.get(i.id);
               return <li key={i.id}><span>{i.title}</span><b>{price?usd(price):"Check margin"}</b></li>
             })}</ul>
-            {invalid>0&&<p role="alert">Correct {invalid} invalid {invalid===1?"margin":"margins"} before sharing.</p>}
+            {invalid>0&&<p role="alert">Correct {invalid} invalid {invalid===1?"margin":"margins"} before sharing. <button type="button" onClick={fixMargin}>Go to invalid margin</button></p>}
           </div>:<button onClick={()=>jump(list.current)}>Choose items from My Products ↑</button>}
           <small>We’ll recheck prices before creating your public link.</small>
           <label className={css.pick}><input type="checkbox" disabled={!count||!!invalid} checked={shared} onChange={e=>consent(e.target.checked)}/>
@@ -250,6 +261,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       <h2>{market.name} · {names.of(country)}</h2>
       <p>{created.count} selected · USD · Read-only catalogue</p>
       {preview&&<p>Example only. Use a live connection from OctopusB2B to connect your AI app.</p>}
+      <p role="status">Your catalogue link is ready. Your website has not been published. Follow the steps below to build a private preview.</p>
       <Handoff name={market.name} country={country} handle={created.handle} style={style} preview={preview}/>
       {!preview?<a href={route+"?site="+created.id}>Manage products or disable this link →</a>:
         <button onClick={()=>{finish(null);consent(false)}}>Back to products</button>}
