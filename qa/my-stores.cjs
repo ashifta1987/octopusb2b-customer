@@ -101,12 +101,15 @@ module.exports=async function stores(page,width,styles){
    }
    await page.addStyleTag({content:fs.readFileSync("src/app/dropship/stores/Stores.module.css","utf8")});
    await page.addScriptTag({content:'root.render(h(modules.portfolio.default,{initial:[],start:true}));'});
-   const market=page.locator("select").first(),next=page.getByRole("button",{name:/Continue to website/});
+   const market=page.getByRole("button",{name:/^Selling country,/}),next=page.getByRole("button",{name:/Continue to website/});
    for(const [country,name] of [["GB","First site"],["AU","Second site"]]){
     await next.waitFor({timeout:5000});
-    assert.equal(await market.inputValue(),"");
+    assert.match(await market.innerText(),/Select country/);
     assert(await next.isDisabled());
-    await market.selectOption(country);
+    await market.click();
+    const countrySearch=page.getByRole("combobox",{name:"Search countries"});
+    await countrySearch.fill(country);
+    await countrySearch.press("Enter");
     if(country==="AU"){
      assert(await next.isDisabled());
      await page.getByLabel(/Delivery postcode/).fill("2000");

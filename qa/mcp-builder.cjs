@@ -13,6 +13,13 @@ exports.mount=async function(define,page){
     await define(key,ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText);
   }
   await page.addScriptTag({content:'modules["@/lib/theme-bank"]=modules["./theme-bank.ts"];modules["@/lib/store-design"]=modules["./store-design.ts"];'});
+  const picker="src/components/country/";
+  await define("@/lib/shipping-markets",ts.transpileModule(fs.readFileSync("src/lib/shipping-markets.ts","utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText);
+  const flags=fs.readFileSync(picker+"flags.webp").toString("base64");
+  await page.addStyleTag({content:fs.readFileSync(picker+"country-picker.css","utf8").replace("./flags.webp","data:image/webp;base64,"+flags)});
+  await define("@/components/country/country-picker",ts.transpileModule('import * as React from "react";\n'+fs.readFileSync(picker+"country-picker.tsx","utf8"),{fileName:"picker.tsx",compilerOptions:{
+    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React
+  }}).outputText);
   // Match CSS-module isolation so .grid cannot change the hosted shopping preview.
   const scoped=fs.readFileSync(folder+"Builder.module.css","utf8").replace(/\.([a-zA-Z][\w-]*)/g,".mcpQA_$1");
   await page.addStyleTag({content:scoped});
@@ -42,7 +49,18 @@ exports.verify=async function(page,width,client,fit){
   assert.deepEqual(await tools.locator("a").evaluateAll(links=>links.map(link=>link.getAttribute("href"))),
     ["/dropship/connected-sites","/dropship/pushed?tab=import","/dropshipping?view=products"]);
   await fit();
-  await page.getByLabel("Selling country").selectOption("GB");
+  const picker=page.getByRole("button",{name:/^Selling country,/});
+  await picker.click();
+  const options=page.getByRole("listbox",{name:"Countries"});
+  assert.deepEqual((await options.locator(".ob-country-code").allTextContents()).slice(0,5),["US","GB","AU","NZ","CA"]);
+  assert.equal(await options.locator(".ob-country-flag").count(),249);
+  await fit();
+  const search=page.getByRole("combobox",{name:"Search countries"});
+  await search.fill("UAE");
+  assert.equal(await options.locator(".ob-country-code").first().textContent(),"AE");
+  await search.fill("UK");
+  await search.press("Enter");
+  assert.match(await picker.innerText(),/United Kingdom/);
   await page.getByLabel("Store name").fill("Cove");
   await fit();
   await page.getByRole("button",{name:/Choose products/}).click();

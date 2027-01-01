@@ -69,6 +69,13 @@ export function Flag({ code, className = "" }: { code: string; className?: strin
   );
 }
 
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+export function SellingCountry({ codes, ...props }: Pick<Props, "id" | "value" | "name" | "onChange" | "disabled"> & { codes: readonly string[] }) {
+  const countries = codes.map(code => [code, regionNames.of(code) || code] as const);
+  return <CountryPicker {...props} countries={countries} required shipping label="Selling country" />;
+}
+
 export function CountryPicker({
   countries,
   label,
@@ -99,9 +106,9 @@ export function CountryPicker({
   const selected = countries.find((c) => c[0] === code);
   const open = !!host && !disabled;
   const listId = uid + "-list";
-  const destinations = open && shipping && !query.trim() ? shippingMarkets(countries, code) : null;
+  const destinations = open && !query.trim() ? shippingMarkets(countries) : null;
   const matches = destinations?.rows ?? (open
-    ? countryMatches(countries, query, query.trim() ? postcodeMatches?.(query.trim()) : [code])
+    ? countryMatches(countries, query, postcodeMatches?.(query.trim()))
     : []);
   const rows =
     clearable && code && !query && !required
@@ -340,7 +347,7 @@ export function CountryPicker({
                   key={cc}
                   aria-selected={cc === code}
                   data-active={index === active}
-                  data-divider={destinations?.count === index && index > 0 || undefined}
+                  data-divider={shipping && destinations?.count === index && index > 0 || undefined}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => close(cc)}
                 >

@@ -20,11 +20,15 @@ async function run(){
   await sleep();
   assert.deepEqual(errors,[]);
   assert(button("Choose products").disabled);
-  await change(one("select"),"AU");
+  async function chooseCountry(code){
+    await click(one(".ob-country-trigger"));
+    await click(all(".ob-country-code").find(el=>el.textContent===code).closest('[role="option"]'));
+  }
+  await chooseCountry("AU");
   await change(one("[placeholder^='e.g.']"),"Tide Home");
   assert(button("Choose products").disabled);
-  await change(one("select"),"GB");
-  await change(all("select")[1],"Editorial");
+  await chooseCountry("GB");
+  await change(one("select"),"Editorial");
   await click(button("Choose products"));
   assert.equal(all("article").length,5);
   const boxes=all("article input[type=checkbox]");

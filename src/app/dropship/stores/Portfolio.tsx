@@ -1,4 +1,5 @@
 "use client";
+import {SellingCountry} from "@/components/country/country-picker";
 import {useState,useEffect,useContext,useRef,useLayoutEffect} from "react";
 import {LiveRatesProvider,RatesContext} from "@/components/catalogue/LiveRates";
 import {destinations,validPostcode,needsPostcode} from "@/lib/shipping-parcel";
@@ -20,7 +21,6 @@ import css from "./Stores.module.css";
 
 const names=new Intl.DisplayNames(["en"],{type:"region"});
 const label=(c:string)=>c?names.of(c)||c:"";
-const countries=[...destinations].sort((a,b)=>label(a).localeCompare(label(b),"en"));
 const steps=["Market","Design","Products","Preview"];
 const countLabel=(count:number,noun:string)=>count+" "+noun+(count===1?"":"s");
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
@@ -199,7 +199,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  {step===0&&<section><h2>Delivery destination</h2>
  <p>Your market determines which products can ship and how much delivery costs.</p>
  <div className={css.row}>{["GB","US","AE","AU"].map(c=><button key={c} aria-pressed={data.country===c} onClick={()=>change({country:c,postcode:""})}>{label(c)}</button>)}</div>
- <label>Selling country<select value={data.country} onChange={e=>change({country:e.target.value,postcode:""})}><option value="">Select a country</option>{countries.map(c=><option key={c} value={c}>{label(c)}</option>)}</select></label>
+ <div><label htmlFor="store-country">Selling country</label><SellingCountry id="store-country" codes={destinations} value={data.country} onChange={country=>change({country,postcode:""})}/></div>
  {data.country&&<><label>Delivery postcode {needsPostcode(data.country)?"(required)":"(optional)"}<input maxLength={20} autoComplete="off" value={data.postcode} onChange={e=>change({postcode:e.target.value})}/></label>
  {!pc&&<p role="alert">Enter a valid postcode for your delivery quote.</p>}</>}
  <p>Prices are in USD and include delivery. Duties may apply.</p>

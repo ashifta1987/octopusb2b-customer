@@ -26,7 +26,7 @@ createRoot(document.querySelector("#preview")).render(<Builder preview loadActio
 const result=esbuild.buildSync({
  stdin:{contents:app,resolveDir:process.cwd(),loader:"tsx"},jsx:"automatic",bundle:true,
  define:{"process.env.NODE_ENV":'"production"'},write:false,minify:true,
- outdir:"offline",loader:{".module.css":"local-css"},tsconfig:"tsconfig.json"
+ outdir:"offline",loader:{".webp":"dataurl",".module.css":"local-css"},tsconfig:"tsconfig.json"
 });
 const get=ext=>result.outputFiles.find(x=>x.path.endsWith(ext)).text;
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'"><title>OctopusB2B · MCP AI Store Builder</title><style>body{margin:0;background:#f5f7fb;padding:12px clamp(12px,3vw,32px)}'+get(".css")+'</style></head><body><div id="preview"></div><script>'+get(".js").replace(/<\\?\/script/gi,"<\\/script")+'</script></body></html>';
