@@ -167,6 +167,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  <div className={css.actions}>
  {archived?<button disabled={!sites||!!live} onClick={()=>void moveStore(p,false)}>Restore store</button>:
  <div className={css.row}><button className={css.primary} onClick={()=>open(p)}>{live?"Edit store":!p.data.ids.length?"Add products":"Continue setup"}</button>
+ <a className={css.paymentLink} href={"/dropship/stores/payments?store="+encodeURIComponent(p.id)}>Payments</a>
  {visible.length>0&&p.data.ids.every(id=>p.data.prices[id])&&<button onClick={()=>open(p,3)}>Preview</button>}</div>}</div>
  <div className={css.controls}>
  <button aria-expanded={expanded===p.id} onClick={()=>expand(expanded===p.id?undefined:p.id)} aria-label={"Manage "+p.data.name+" "+reference}>Manage</button>
@@ -189,7 +190,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  </div>}</section>})}
  {original&&<section className={css.card}><div className={css.identity}><b>{original.name.slice(0,2).toUpperCase()||"OS"}</b><div><h2>{original.name||"Original store"}</h2><small>{label(original.country)} · USD</small></div></div>
  <div className={css.state}><span>Original workspace</span></div><div className={css.inventory}><strong>{countLabel(original.ids.length,"product")}</strong><small>Prices preserved</small></div>
- <div className={css.actions}><a href="/dropship/store-builder?workspace=original">Open original store ↗</a></div><button onClick={()=>begin(copyMarket(original))}>Copy into Studio</button></section>}
+ <div className={css.actions}><a href="/dropship/store-builder?workspace=original">Open original store ↗</a><a className={css.paymentLink} href="/dropship/stores/payments?store=original">Payments</a></div><button onClick={()=>begin(copyMarket(original))}>Copy into Studio</button></section>}
  {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></fieldset></>:<>
  <ol aria-label="Store setup">{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}>{i<step&&i>0?<button disabled={busy||invalid} onClick={()=>jump(i)}><span>✓</span> {s}</button>:<><span>{step>i?"✓":i+1}</span> {s}</>}</li>)}</ol>
  {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small role="status">{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}

@@ -233,3 +233,11 @@
 }
 .stores .confirm label + .row{margin-top:18px}
 .stores .confirm{max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+
+.stores .card .actions .paymentLink{
+ justify-content:center;color:var(--ink);background:#f2f5fc;border:1px solid var(--line);
+ border-radius:9px;padding:8px 12px;font-size:14px;flex:auto
+}
+.stores .card .actions .paymentLink:hover{background:#e7edf9}
+.stores .card .actions .paymentLink:focus-visible{outline:3px solid #3757ba;outline-offset:2px}
+.stores .card .actions:has(> .paymentLink){display:flex;gap:10px;flex-wrap:wrap;align-items:center}
