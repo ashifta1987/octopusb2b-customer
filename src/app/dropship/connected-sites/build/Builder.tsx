@@ -77,7 +77,7 @@ const route="/dropship/connected-sites";
 export default function Builder({loadAction,createAction,preview=false}:Props){
   const [name,setName]=useState(""),[country,setCountry]=useState(""),[postcode,setPostcode]=useState("");
   const [theme,choose]=useState<Theme>();
-  const [style,setStyle]=useState<Style>(styles[0]);
+  const [phase,advance]=useState<"products"|"themes"|"review">("products");
   const [offers,setOffers]=useState<Offer[]|null>(null);
   const [bulk,setBulk]=useState("30"),[targets,setTargets]=useState<Record<string,string>>({});
   const [query,setQuery]=useState(""),[only,setOnly]=useState(false);
@@ -94,7 +94,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     el?.scrollIntoView({block:"start"});
   }
   const market={country,postcode:postcode.trim(),name:name.trim()};
-  const step=created?2:offers?1:0;
+  const step=created?3:!offers?0:phase==="products"?1:phase==="themes"?2:3;
   const badName=/[<>]/.test(name)||Array.from(name).some(c=>c.charCodeAt(0)<32)||Boolean(name&&!market.name);
   const badPostcode=Boolean(country&&!validPostcode(country,postcode));
   const valid=Boolean(country&&market.name&&!badPostcode&&!badName);
@@ -133,9 +133,9 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   const previousStep=useRef(step);
   useLayoutEffect(()=>{
     if(error)jump(feedback.current);
-    else if(previousStep.current!==step)jump(top.current);
+    else if(previousStep.current!==step||created)jump(top.current);
     previousStep.current=step;
-  },[step,error]);
+  },[step,error,created]);
   function update(next:Record<string,string>){setTargets(next);consent(false);warn("")}
   function change(id:string,value?:string){
     const next={...targets};
@@ -156,11 +156,11 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     finally{wait(false)}
   }
   async function generate(){
-    if(busy||!bulkValid||!shared||count===0||count!==selected.length)return;
+    if(step!==3||created||!theme||busy||!bulkValid||!shared||count===0||count!==selected.length)return;
     wait(true);warn("");
     try{
       request.current ||= crypto.randomUUID();
-      const r=await createAction({...market,request:request.current,selected,consent:shared,theme:theme??forStyle(style)});
+      const r=await createAction({...market,request:request.current,selected,consent:shared,theme});
       if("error" in r){consent(false);warn(r.error);return}
       finish(r);
     }catch{consent(false);warn("Check Connected websites before retrying. We could not confirm creation.")}
@@ -178,7 +178,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       <a href="/dropshipping?view=products">Find products</a>
     </nav>}
     {preview&&<p className={css.preview}>Sample products and prices. The example link is inactive. Nothing is saved or published.</p>}
-    <ol aria-label="Builder progress" className={css.steps}>{["Market","Products & margins","Link & prompt"].map((s,i)=>
+    <ol aria-label="Builder progress" className={css.steps}>{["Market","Products & margins","Select theme","Link & prompt"].map((s,i)=>
       <li key={s} aria-current={i===step?"step":undefined} data-done={i<step}><span>{i<step?"✓":i+1}</span>{s}</li>)}</ol>
     <fieldset disabled={busy}>
     {step===0&&<div className={css.grid}>
@@ -194,19 +194,16 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
         {badPostcode&&<small id="postal-help" className={css.issue}>{postcode.trim()?"Use letters, numbers, spaces or hyphens.":"Enter a postcode to check delivery."}</small>}</label>}
         </div>
         <label>Store name<input aria-invalid={badName} aria-describedby={badName?"name-help":undefined} required placeholder="e.g. Tide & Timber" value={name} maxLength={60} onChange={e=>setName(e.target.value)}/>{badName&&<small className={css.issue} id="name-help">Enter a name without angle brackets or control characters.</small>}</label>
-        <label>Starting style<select aria-label="Website style" value={style} onChange={e=>{choose(undefined);setStyle(e.target.value as Style)}}>{styles.map(s=><option key={s}>{s}</option>)}</select><small className={css.hint}>{theme?"Changing the style resets your theme selection.":styleNotes[style]}</small></label>
-        <ThemeBank name={market.name||"Your store"} items={samples} value={theme??forStyle(style)} offline={preview} onApply={async t=>{choose(t);consent(false)}}/>
-        <small>Choose a free design now or preview it with your products in the next step.</small>
         {error&&<p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
         <button className={css.primary} disabled={!valid} type="submit">{busy?"Checking delivery…":"Choose products →"}</button>
       </form>
       <aside className={css.info}><small>CHATGPT  /  CLAUDE</small><h2>Build your store with AI</h2>
         <p>Choose products and set your margins. Your AI tool sees retail prices and product details. Your costs stay private.</p>
         <hr/><strong>What you’ll get</strong>
-        <ul><li>A read-only catalogue link</li><li>Theme Bank with 50 free designs and live previews</li><li>A complete website prompt in your chosen style</li><li>A plan for a cart and simulated checkout</li></ul>
+        <ul><li>A read-only catalogue link</li><li>50 free themes and paid theme previews</li><li>A complete website prompt in your chosen style</li><li>A plan for a cart and simulated checkout</li></ul>
       </aside>
     </div>}
-    {offers&&!created&&<>
+    {offers&&step===1&&<>
       <div className={css.row}><h2>{market.name} · {names.of(country)} · USD</h2>
         <div className={css.buttons}><button onClick={()=>{setOffers(null);consent(false);warn("")}}>Edit market</button>
         <button onClick={load}>Refresh prices</button></div></div>
@@ -274,7 +271,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
             <button onClick={()=>invalid&&bulkValid?fixMargin():jump(review.current)}>{!bulkValid?"Set margin ↓":invalid?"Fix margins":count?"Review prices ↓":"Set margin ↓"}</button>
           </div>}
         </section>
-        <aside ref={review} tabIndex={-1} aria-label="Review and share" className={css.panel}>
+        <aside ref={review} tabIndex={-1} aria-label="Review products" className={css.panel}>
           <h2>{count} of {offers.length} selected</h2>
           <small>Margin is your share of the retail price after goods, handling, delivery and an estimated 3% fee. Taxes are excluded.</small>
           <label>Default margin (%)<input type="number" min={15} max={70} aria-invalid={!bulkValid} value={bulk} onChange={e=>{setBulk(e.target.value);consent(false)}}/></label>
@@ -290,25 +287,49 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
             })}</ul>
             {invalid>0&&<p role="alert">Correct {invalid} invalid {invalid===1?"margin":"margins"} before sharing. <button type="button" onClick={fixMargin}>Go to invalid margin</button></p>}
           </div>:<button onClick={()=>jump(list.current)}>Choose items from My Products ↑</button>}
-          <ThemeBank name={market.name} items={samples} value={theme??forStyle(style)} offline={preview} onApply={async t=>{choose(t);consent(false)}}/>
-          {count>0&&<p className={css.note}><strong>{market.name} · {names.of(country)} · USD</strong><br/>{count} {count===1?"item":"items"} selected{count>visible.filter(i=>Object.hasOwn(targets,i.id)).length?" including items outside this filter":""}. Creating the link shares the catalogue, not a published website.</p>}
-          <small>We’ll recheck prices before creating your public link.</small>
-          <label className={css.pick}><input type="checkbox" disabled={!count||!!invalid||!bulkValid} checked={shared} onChange={e=>consent(e.target.checked)}/>
-            Anyone with this link can read selected products, retail prices, your design, logo and future visible additions. I agree to share them.</label>
-          <button className={css.primary} disabled={!shared||!count||selected.length!==count||!bulkValid} onClick={generate}>
-            {busy?"Checking prices…":preview?"Preview link & prompt →":"Create MCP link & prompt →"}</button>
+          {count>0&&<p className={css.note}><strong>{market.name} · {names.of(country)} · USD</strong><br/>{count} {count===1?"item":"items"} selected{count>visible.filter(i=>Object.hasOwn(targets,i.id)).length?" including items outside this filter":""}. Next, preview your selection in the Theme Bank.</p>}
+          <button type="button" className={css.primary} disabled={!count||!!invalid||!bulkValid}
+            onClick={()=>{consent(false);warn("");advance("themes")}}>Select theme →</button>
           {error&&<p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
         </aside>
       </div>
     </>}
+    {step===2&&<section className={css.panel}>
+      <div className={css.row}>
+        <div><h2>Select theme</h2><p>{market.name} · {count} {count===1?"product":"products"} · USD</p></div>
+        <button type="button" onClick={()=>advance("products")}>← Back to products</button>
+      </div>
+      <ThemeBank inline name={market.name} items={samples} value={theme??forStyle("Minimal")} offline={preview}
+        onApply={async t=>{choose(t);consent(false);warn("");advance("review")}}/>
+    </section>}
+    {step===3&&!created&&theme&&<section className={css.panel}>
+      <div className={css.row}>
+        <h2>Review your catalogue</h2>
+        <div className={css.buttons}>
+         <button type="button" onClick={()=>{advance("products");consent(false);warn("")}}>Edit products</button>
+         <button type="button" onClick={()=>{advance("themes");consent(false);warn("")}}>Change theme</button>
+        </div>
+      </div>
+      <p>{market.name} · {names.of(country)} · {theme.name} · {count} {count===1?"product":"products"}</p>
+      <div className={css.summary}>
+       <strong>Retail prices · USD</strong>
+       <ul>{chosen.map(i=><li key={i.id}><span>{i.title}</span><b>{usd(byId.get(i.id)!)}</b></li>)}</ul>
+      </div>
+      <small>We’ll recheck prices before creating the public catalogue link. Your website stays unpublished.</small>
+      <label className={css.pick}><input type="checkbox" disabled={!count||!!invalid||!bulkValid} checked={shared} onChange={e=>consent(e.target.checked)}/>
+        Anyone with this link can read selected products, retail prices, your design, logo and future visible additions. I agree to share them.</label>
+      <button className={css.primary} disabled={!shared||!count||selected.length!==count||!bulkValid} onClick={generate}>
+        {busy?"Checking prices…":preview?"Preview link & prompt →":"Create MCP link & prompt →"}</button>
+      {error&&<p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
+    </section>}
     {created&&<section className={css.panel}>
       <h2>{market.name} · {names.of(country)}</h2>
       <p>{created.count} selected · USD · Read-only catalogue</p>
       {preview&&<p>Example only. Use a live connection from OctopusB2B to connect your AI app.</p>}
       <p role="status">Your catalogue link is ready. Your website has not been published. Follow the steps below to build a private preview.</p>
-      <Handoff name={market.name} country={country} handle={created.handle} style={style} theme={theme??forStyle(style)} site={created.id} items={samples} preview={preview}/>
+      <Handoff name={market.name} country={country} handle={created.handle} theme={theme} site={created.id} items={samples} preview={preview}/>
       {!preview?<a href={route+"?site="+created.id}>Manage products or disable this link →</a>:
-        <button onClick={()=>{finish(null);consent(false)}}>Back to products</button>}
+        <button onClick={()=>{finish(null);advance("products");consent(false)}}>Back to products</button>}
     </section>}
     </fieldset>
 

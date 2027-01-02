@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from "reac
 import {createClient} from "@/lib/supabase/client";
 import {bank,preset,validTheme,fonts,suggest,type Theme,type Sample} from "@/lib/theme-bank";
 import {ink} from "@/lib/store-design";
+import PaidThemes from "./PaidThemes";
 import css from "./Builder.module.css";
 
 export async function themeRPC<T>(op:string,target?:string,recipe?:Theme,slug_id?:string){
@@ -75,18 +76,23 @@ async function sampleImage(file:File,logo:boolean){
  }finally{img.close()}
 }
 
-export function ThemeBank({value,items,name,onApply,offline=false,editing=false}:{
- value:Theme;items:Sample[];name:string;onApply:(v:Theme)=>Promise<void>;offline?:boolean;editing?:boolean
+export function ThemeBank({value,items,name,onApply,offline=false,editing=false,inline=false}:{
+ value:Theme;items:Sample[];name:string;onApply:(v:Theme)=>Promise<void>;offline?:boolean;editing?:boolean;inline?:boolean
 }){
  const dialog=useRef<HTMLDialogElement>(null);
+ const embedded=useRef<HTMLElement>(null);
  const [draft,set]=useState(value),[lib,library]=useState<Library>({themes:[],stars:[],recent:[]});
  const [filter,show]=useState("All"),[term,search]=useState(""),[mobile,phone]=useState(false),[page,view]=useState("Home");
- const [busy,wait]=useState(false),[message,say]=useState(""),[active,open]=useState(false);
+ const [busy,wait]=useState(inline&&!offline),[message,say]=useState(""),[active,open]=useState(false);
+ const [paid,setPaid]=useState(false);
  const [mode,configure]=useState(false);
  // Reset after React has mounted the new panel, including on a second open.
  useLayoutEffect(()=>{
    if(active)dialog.current?.scrollTo({top:0,left:0,behavior:"instant"});
- },[active,mode]);
+   if(inline&&embedded.current&&embedded.current.getBoundingClientRect().top<0){
+     embedded.current.scrollIntoView({block:"start"});
+   }
+ },[active,mode,paid,inline]);
  const best=suggest(items);
  const all=mergeThemes(lib.themes);
  const visible=all.filter(t=>{
@@ -95,8 +101,18 @@ export function ThemeBank({value,items,name,onApply,offline=false,editing=false}
     (filter==="Favourites"&&lib.stars.includes(t.id))||(filter==="Recent"&&lib.recent.includes(t.id)))&&
     [t.name,p.layout,p.mood,t.font,t.accent].join(" ").toLowerCase().includes(term.trim().toLowerCase());
  }).sort((a,b)=>filter==="Recent"?lib.recent.indexOf(a.id)-lib.recent.indexOf(b.id):Number(preset(b).mood===best)-Number(preset(a).mood===best));
+ useEffect(()=>{
+   if(!inline||offline)return;
+   let live=true;
+   themeRPC<Library>("library").then(r=>{
+     if(!r?.themes)throw Error();
+     if(live)library(r)
+   }).catch(()=>{if(live)say("Saved favourites and additional designs are unavailable. The built-in themes still work.")})
+     .finally(()=>{if(live)wait(false)});
+   return ()=>{live=false};
+ },[inline,offline]);
  async function launch(){
-   set(value);say("");open(true);configure(false);show("All");search("");view("Home");
+   set(value);say("");setPaid(false);open(true);configure(false);show("All");search("");view("Home");
    dialog.current?.showModal();
    if(!offline){
      wait(true);
@@ -130,17 +146,15 @@ export function ThemeBank({value,items,name,onApply,offline=false,editing=false}
    finally{wait(false)}
  }
  function switchView(v:boolean){configure(v)}
- return <>
-  <button className={css.launch} type="button" onClick={launch}>
-   <span style={{background:value.paper,color:ink(value.paper),borderBottom:"5px solid "+value.accent}}>Aa</span>
-   <span>{editing?"Change theme":"Choose theme"} · {value.name}<small>Theme Bank · 50 free designs</small></span>→
-  </button>
-  <dialog ref={dialog} className={css.bank} aria-label="Theme Bank" onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&["search","text"].includes(e.target.type))e.preventDefault()}} onClose={()=>open(false)} onCancel={e=>{if(busy)e.preventDefault()}}>
-   {active&&<fieldset disabled={busy}>
-    <div className={css.row}><div><h2>Theme Bank</h2><small>{all.length} free designs · {name}</small></div>
-      <button type="button" onClick={()=>dialog.current?.close()}>Cancel</button></div>
+ const content=<fieldset disabled={busy}>
+    {!inline&&<div className={css.row}><div><h2>Theme Bank</h2><small>{paid?"Paid themes":all.length+" free designs"} · {name}</small></div>
+      <button type="button" onClick={()=>dialog.current?.close()}>Cancel</button></div>}
     {message&&<p role="status" className={css.note}>{message}</p>}
-    {!mode?<><div className={css.filters}>
+    {!mode&&<div className={css.tiers} role="group" aria-label="Theme access">
+      <button type="button" aria-pressed={!paid} onClick={()=>setPaid(false)}>Free themes ({all.length})</button>
+      <button type="button" aria-pressed={paid} onClick={()=>setPaid(true)}>Paid themes</button>
+    </div>}
+    {paid?<PaidThemes name={name} items={items} offline={offline}/>:!mode?<><div className={css.filters}>
      <input type="search" aria-label="Search themes" placeholder="Search themes, layouts or fonts" value={term} onChange={e=>search(e.target.value)}/>
      <select aria-label="Theme category" value={filter} onChange={e=>show(e.target.value)}>
       {["All","Recommended","Favourites","Recent",...moods].map(m=><option key={m}>{m}</option>)}
@@ -175,7 +189,16 @@ export function ThemeBank({value,items,name,onApply,offline=false,editing=false}
       </div>
      </div>
     </>}
-   </fieldset>}
+   </fieldset>;
+ if(inline)return <section ref={embedded} className={css.bank+" "+css.embedded} aria-label="Theme Bank">{content}</section>;
+ return <>
+  <button className={css.launch} type="button" onClick={launch}>
+   <span style={{background:value.paper,color:ink(value.paper),borderBottom:"5px solid "+value.accent}}>Aa</span>
+   <span>{editing?"Change theme":"Choose theme"} · {value.name}<small>Theme Bank · 50 free designs + paid themes</small></span>→
+  </button>
+  <dialog ref={dialog} className={css.bank} aria-label="Theme Bank" onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&["search","text"].includes(e.target.type))e.preventDefault()}} onClose={()=>open(false)} onCancel={e=>{if(busy)e.preventDefault()}}>
+   {active&&content}
+
   </dialog>
  </>
 }

@@ -10,7 +10,7 @@
 .builder a,.handoff a{color:var(--accent);font-weight:630;text-decoration:underline;text-underline-offset:3px}
 .builder .badge{background:#e3ebf7;color:#344e76;padding:6px 11px;font-size:12px;border-radius:20px;font-weight:650}
 .builder .preview{background:#fff3d9;color:#734509;border-radius:9px;padding:11px 15px;font-size:14px}
-.steps{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;list-style:none;padding:0;margin:21px 0 28px}
+.steps{display:grid;grid-template-columns:1fr 1.3fr 1.1fr 1.1fr;gap:10px;list-style:none;padding:0;margin:21px 0 28px}
 .steps li{color:var(--muted);padding:0 0 13px;display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;border-bottom:3px solid var(--line)}
 .steps span{display:grid;place-items:center;border-radius:50%;height:26px;flex:0 0 26px;background:#e8edf5}
 .steps [aria-current=step],.steps [data-done=true]{border-color:var(--accent);color:var(--accent)}
@@ -172,3 +172,48 @@
 .detail>div{display:grid;grid-template-columns:40% 1fr;align-items:center;gap:18px}
 .detail em{display:block;margin-top:1em;text-align:center}
 @media(max-width:780px){.studio,.filters{grid-template-columns:1fr}.bank{width:96vw}.bank .row{gap:8px}.tiles{gap:12px}.bank .buttons{gap:4px}}
+
+.tiers{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #d7dfeb;padding-bottom:14px}
+.tiers button{flex:1 1 115px}
+.paid{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,27%);gap:clamp(18px,2.3vw,28px);align-items:start}
+.juniper{--bg:#faf9f5;--rail:#f5f4ed;--surface:white;--text:#141413;--soft:#66655f;--edge:#e5e3da;--bubble:#f0eee6;--action:#a34b2b;--on:#fff;--leaf:#d97757;overflow:hidden;background:var(--bg);color:var(--text);border-radius:18px;border:1px solid var(--edge);font:14px/1.45 Inter,system-ui,sans-serif;container-type:inline-size}
+.juniper[data-dark=true]{--bg:#262624;--rail:#1f1e1d;--surface:#30302e;--text:#faf9f5;--soft:#c0beb6;--edge:#4e4e48;--bubble:#141413;--action:#e89b80;--on:#141413}
+.jTop,.jTop span,.jBar,.jChips,.jItem{display:flex;align-items:center;gap:10px}
+.jTop{border-bottom:1px solid var(--edge);padding:10px 16px;justify-content:space-between}
+.jTop span{font:600 20px/1.1 Georgia,serif;overflow-wrap:anywhere}
+.juniper svg{color:var(--leaf);flex:none}
+.bank .juniper button{border:1px solid var(--edge);background:var(--surface);color:var(--text);border-radius:10px;min-height:44px;font:500 13px/1.3 Inter,system-ui,sans-serif;padding:8px 12px;transition:none}
+.bank .juniper button:enabled:hover{background:var(--rail);border-color:var(--action);color:var(--action)}
+.bank .juniper button:disabled{cursor:default;opacity:.6}
+.jTop button{flex:none}
+.jPanel{display:grid;grid-template-columns:23% minmax(0,1fr);min-height:415px}
+.jRail{display:flex;flex-direction:column;padding:20px 12px;gap:8px;background:var(--rail);border-right:1px solid var(--edge)}
+.jRail span{color:var(--soft);font-size:13px;margin-top:10px}
+.bank .jRail button{text-align:left;overflow-wrap:anywhere}
+.jBody{display:grid;align-content:center;gap:16px;padding:clamp(14px,4cqw,36px)}
+.jWelcome{text-align:center;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:9px}
+.jWelcome strong{font:normal clamp(24px,4.2cqw,36px)/1.14 "Source Serif 4",Georgia,serif;letter-spacing:-.025em}
+.jBar{background:var(--surface);border:1px solid var(--edge);border-radius:20px;box-shadow:0 4px 20px #1414130d;padding:10px;gap:6px}
+.bank .juniper .jBar input{font:400 16px/1.4 Inter,system-ui,sans-serif;border:none;background:transparent;color:var(--text);margin:0;min-width:0;padding:6px}
+.jBar input::placeholder{color:var(--soft)}
+.bank .juniper .jBar button{border-radius:50%;color:var(--on);background:var(--action);font-size:22px;flex:0 0 44px;padding:0}
+.jChips{flex-wrap:wrap;justify-content:center;gap:6px}
+.jHint{font-size:12px;color:var(--soft);text-align:center}
+.jQuestion{width:fit-content;max-width:92%;margin-left:auto;padding:10px 15px;background:var(--bubble);border-radius:18px;overflow-wrap:anywhere}
+.jResults{display:grid;gap:10px;max-height:320px;overflow:auto;overscroll-behavior:contain}
+.jResults strong{font:600 19px/1.25 Georgia,serif}
+.jItem{padding:10px 0;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+.jItem span{flex:1 1 110px;font-size:13px}
+.jItem img{width:46px;height:46px;object-fit:contain;background:white;border-radius:9px}
+.jItem b{font-variant-numeric:tabular-nums}
+.jInfo{display:grid;gap:14px;align-content:center;padding:12px 0}
+.jInfo>span{color:#914427;background:#fcf0e8;border-radius:6px;font-size:11px;font-weight:750;letter-spacing:.1em;padding:5px 9px;width:fit-content}
+.bank .jInfo h3{font:500 38px/1 Georgia,serif;letter-spacing:-.04em}
+.jInfo ul{list-style:disc;padding-left:19px;margin:0;display:grid;gap:6px;font-size:14px}
+.bank .jInfo a{display:block;padding:13px 14px;color:white;text-align:center;background:#112a55;border-radius:10px;text-decoration:none}
+.bank .jInfo a:hover{background:#1754bf}
+@container(max-width:540px){.jPanel{grid-template-columns:minmax(0,1fr);min-height:340px}.jRail{display:none}.jTop{padding:9px}.jTop span{font-size:16px}.jBar{flex-wrap:wrap}.bank .juniper .jBar input{flex:1 1 115px}.jBar button{margin-left:auto}}
+@media(max-width:810px){.paid{grid-template-columns:1fr}.jInfo{padding:0;gap:10px}.bank .jInfo h3{font-size:30px}.tiers button{padding:8px 5px}}
+.bank.embedded{width:100%;max-width:none;max-height:none;height:auto;box-shadow:none;padding:0;overflow:visible;border-radius:0;scroll-margin-top:92px}
+.embedded .tile{min-width:0}
+@media(max-width:450px){.builder .steps{grid-template-columns:1fr 1fr;gap:8px 14px}.builder .steps li{flex-direction:row;align-items:center;padding-bottom:7px}}
