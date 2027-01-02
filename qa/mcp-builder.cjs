@@ -129,7 +129,10 @@ exports.verify=async function(page,width,client,fit){
   await review.getByRole("button",{name:"Go to invalid price"}).click();
   await page.locator('input[aria-invalid="true"]:focus').waitFor({timeout:5000});
   await page.getByLabel("Margin for Soap tray").fill("50");
+  // Change the value first. Re-entering the generated amount alone emits no React change.
+  await retail.fill("19.99");
   await retail.fill("23.42");
+  assert.equal(await margin.inputValue(),"50.04");
   await review.getByRole("alert").waitFor({state:"detached",timeout:5000});
   if(width<880) await page.getByRole("button",{name:/Review prices/}).click();
   const create=page.getByRole("button",{name:/Create MCP link/});
