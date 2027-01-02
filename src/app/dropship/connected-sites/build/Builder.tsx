@@ -17,6 +17,27 @@ const styleNotes:Record<Style,string>={
 };
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 
+function WarehouseFacts({item}:{item:Offer}){
+  const {units,warehouse:w}=item;
+  const cleared=w?.qc!==false;
+  const rows=[
+    {icon:"M2 21V8l10-5 10 5v13H2Zm4 0V10h12v11M6 14h12M6 18h12",
+      text:units!=null? "Own stock: "+units.toLocaleString("en-US"):w?"Supplier stock · quantity unknown":"Stock unconfirmed",ok:(units??0)>0},
+    {icon:"M8 5H4v17h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6",
+      text:w?.qc==null?"QC pending verification":w.qc?"QC passed":"QC failed",ok:w?.qc===true},
+    {icon:"M3 17H2V5h12v12H7m7-9h4l4 5v4h-2m-4 0h-2M7 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0m13 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+      text:w?.ready==null?"Shipping unconfirmed":cleared&&w.ready?"Ready to ship":"Not ready to ship",ok:cleared&&w?.ready===true},
+    {icon:"M12 2 2 7v10l10 5 10-5V7L12 2Zm0 20V12L2 7m10 5 10-5M7 4.5l10 5",
+      text:w?.samples==null?"Samples unconfirmed":cleared&&w.samples?"Samples available":"Samples unavailable",ok:cleared&&w?.samples===true}
+  ];
+  return <ul className={css.warehouse} aria-label="Warehouse availability">
+    {rows.map(row=><li key={row.icon} data-confirmed={row.ok}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={row.icon}/></svg>
+      {row.text}
+    </li>)}
+  </ul>
+}
+
 function CopyField({label,value,large=false}:{label:string;value:string;large?:boolean}){
   const input=useRef<HTMLTextAreaElement>(null);
   const [message,setMessage]=useState("");
@@ -78,6 +99,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
   const [name,setName]=useState(""),[country,setCountry]=useState(""),[postcode,setPostcode]=useState("");
   const [theme,choose]=useState<Theme>();
   const [style,setStyle]=useState<Style>(styles[0]);
+  const [checkedAt,setCheckedAt]=useState("");
   const [offers,setOffers]=useState<Offer[]|null>(null);
   const [bulk,setBulk]=useState("30"),[targets,setTargets]=useState<Record<string,string>>({});
   const [query,setQuery]=useState(""),[only,setOnly]=useState(false);
@@ -151,6 +173,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
       const kept=Object.fromEntries(data.filter(x=>calculate(x,15)&&Object.hasOwn(targets,x.id)).map(x=>[x.id,targets[x.id]]));
       update(kept);
       if(Object.keys(kept).length!==count)warn("Some items are no longer available. Review the updated selection.");
+      setCheckedAt(new Date().toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"}));
       setOffers(data);setPricedOnly(false);setQuery("");setOnly(false);
     }catch{warn("Could not verify products or delivery. Check your owner access and try again.")}
     finally{wait(false)}
@@ -209,7 +232,8 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
     {offers&&!created&&<>
       <div className={css.row}><h2>{market.name} · {names.of(country)} · USD</h2>
         <div className={css.buttons}><button onClick={()=>{setOffers(null);consent(false);warn("")}}>Edit market</button>
-        <button onClick={load}>Refresh prices</button></div></div>
+        <button onClick={load}>Refresh prices &amp; stock</button></div></div>
+      {!preview&&checkedAt&&<small role="status">Prices and warehouse data checked {checkedAt} · Local time</small>}
       <div className={css.grid}>
         <section ref={list} tabIndex={-1} aria-label="Product selection" className={css.panel}>
           <div className={css.row}><h2>My Products</h2><button aria-pressed={only} onClick={()=>{setOnly(!only);setQuery("")}}>{only?"Show all":"Selected only"} ({count})</button></div>
@@ -261,6 +285,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
                   <div><dt>Est. fee ({feeBp/100}%)</dt><dd>{quote?usd(quote.fee):"—"}</dd></div>
                 </dl>
               </>}
+              {!preview&&<WarehouseFacts item={item}/>}
               <label className={css.pick}>
                 <input id={"pick-"+item.id} type="checkbox" aria-label={"Select "+item.title} checked={checked} disabled={!available||(!checked&&!bulkValid)}
                   onChange={()=>change(item.id,checked?undefined:bulk)}/>

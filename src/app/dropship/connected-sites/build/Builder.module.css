@@ -172,3 +172,8 @@
 .detail>div{display:grid;grid-template-columns:40% 1fr;align-items:center;gap:18px}
 .detail em{display:block;margin-top:1em;text-align:center}
 @media(max-width:780px){.studio,.filters{grid-template-columns:1fr}.bank{width:96vw}.bank .row{gap:8px}.tiles{gap:12px}.bank .buttons{gap:4px}}
+
+.warehouse{margin:0;padding:11px 0 0;border-top:1px solid var(--line);list-style:none;display:grid;gap:6px;color:var(--muted);font-size:13px;font-weight:550;line-height:1.4}
+.warehouse li{display:flex;align-items:center;gap:8px}
+.warehouse svg{flex:none}
+.warehouse li[data-confirmed=true]{color:#086649}
