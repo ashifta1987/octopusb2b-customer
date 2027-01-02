@@ -48,7 +48,7 @@ async function run(){
   assert.equal(all("article input[type=number]")[1].value,"42");
   await change(one("input[type=search]"),"soap");
   assert.equal(all("article").length,1);
-  assert(one("article").textContent.includes("$23.42"));
+  assert.equal(one('article input[inputmode="decimal"]').value,"23.42");
   await click(button("Select theme"));
   await click(button("Paid themes"));
   await click(button("Compare two"));

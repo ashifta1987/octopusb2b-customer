@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {calculate,validateSelection} from "../src/lib/mcp-pricing.ts";
+import {calculate,quoteInput,validateSelection} from "../src/lib/mcp-pricing.ts";
 import {storeBrief,publicLink} from "../src/lib/mcp-brief.ts";
 import {reply} from "../src/lib/site-tools.ts";
 
@@ -76,4 +76,19 @@ test("website prompts take shoppers through checkout without enabling transactio
     ])assert(brief.includes(phrase),phrase);
     assert.doesNotMatch(brief,/Keep checkout, payments and order submission off|checkoutEnabled\s*[:=]\s*true/);
   }
+});
+
+test("manual USD price survives review without rounding the margin back into a price",()=>{
+  const offer={...item,goodsCents:250,handlingCents:25,delivery:365};
+  const quote=quoteInput(offer,{retail:"9.99"});
+  assert.deepEqual(quote,{cost:640,price:999,fee:30,profit:329});
+  assert.deepEqual(quoteInput(offer,{retail:"9,99"}),quote);
+  assert.equal(quoteInput(offer,"30").price,956);
+  const line={id:item.id,target:null,cost:640,price:999};
+  assert.deepEqual(validateSelection([offer],[line]),[{id:item.id,price:999}]);
+  for(const delivery of [null,0,366])assert.equal(validateSelection([{...offer,delivery}],[line]),null);
+  for(const price of [780,2500,999.5,"999",NaN,100000000])
+    assert.equal(validateSelection([offer],[{...line,price}]),null);
+  for(const retail of ["","-9","9.999","1e1","0","7.80","25","1000000"])
+    assert.equal(quoteInput(offer,{retail}),null);
 });
