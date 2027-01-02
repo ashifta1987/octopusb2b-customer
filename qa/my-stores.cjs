@@ -183,6 +183,41 @@ module.exports=async function stores(page,width,styles){
    assert.equal(await removeSecond.count(),0);
    await fit();
    console.log("Permanent deletion, cancellation and failed save passed",width);
+   await page.addScriptTag({content:`
+    let originalRevision=8;
+    modules["./actions"].changeOriginal=async(id,rev,action,code)=>{
+     if(id!=="1234abcd-0000-4000-8000-000000000001"||rev!==originalRevision||action==="erase"&&code!=="1234abcd")return false;
+     originalRevision++;
+     return true;
+    };
+    root.render(h(modules.portfolio.default,{key:"original",initial:[],start:false,
+      originalState:{id:"1234abcd-0000-4000-8000-000000000001",revision:8,archived:false,published:true},
+      legacy:{...modules["./model"].blank,name:"Original UK",country:"GB",ids:["bag"],prices:{bag:799}}}));
+   `});
+   const clickOriginal=name=>page.getByRole("button",{name,exact:true}).click({timeout:5000});
+   await clickOriginal("Delete Original UK · #1234abcd");
+   await clickOriginal("Unpublish website");
+   await clickOriginal("Archive");
+   await clickOriginal("Archive store");
+   await clickOriginal("Archived (1)");
+   await fit();
+   await clickOriginal("Restore store");
+   await clickOriginal("Active (1)");
+   await page.getByText("Prices preserved",{exact:true}).waitFor();
+   await clickOriginal("Delete Original UK · #1234abcd");
+   await clickOriginal("Delete draft");
+   await clickOriginal("Archived (1)");
+   await clickOriginal("Delete permanently Original UK #1234abcd");
+   await input.fill("incorrect");
+   assert(await confirmErase.isDisabled());
+   await clickOriginal("Cancel");
+   await clickOriginal("Delete permanently Original UK #1234abcd");
+   assert.equal(await input.inputValue(),"");
+   await input.fill("1234abcd");
+   await fit();
+   await confirmErase.click();
+   await page.getByRole("heading",{name:"Start your first store"}).waitFor({timeout:5000});
+   console.log("Original store lifecycle passed",width);
    console.log("Country-first websites passed",width);
    await page.addScriptTag({content:`
     modules["./actions"].checkHosting=async()=>true;
