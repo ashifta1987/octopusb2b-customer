@@ -9,6 +9,14 @@ export function entryContext(next: unknown) {
   const raw = typeof next === "string" ? next : "";
   const [path, query] = raw.split("?");
   const params = new URLSearchParams(query);
+  if (path === "/dropship/connected-sites/build") {
+    return {
+      kind: "dropshipping", label: "MCP AI Store Builder",
+      title: "Continue to your store builder", detail: "",
+      copy: "After you sign in, you’ll go straight to MCP AI Store Builder to choose products and connect your catalogue to ChatGPT or Claude.",
+      back: guestHome, backLabel: "Back to website",
+    };
+  }
   if ((path === "/dropship/store-builder" || path === "/dropship/stores") || path === "/integrations") {
     const build = (path === "/dropship/store-builder" || path === "/dropship/stores");
     return {
