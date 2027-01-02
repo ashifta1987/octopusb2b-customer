@@ -9,7 +9,7 @@ import {previewOf} from "@/lib/store-conversation";
 import {Shopping} from "@/components/store-builder/Shopping";
 import {StoreCanvas} from "@/components/store-builder/StoreCanvas";
 import {suggestDesign} from "../store-builder/hosted-actions";
-import {deleteArchivedProject,marketProducts,saveProject,changeWebsite,saveAddress,checkAddress,checkHosting} from "./actions";
+import {changeOriginal,deleteArchivedProject,marketProducts,saveProject,changeWebsite,saveAddress,checkAddress,checkHosting} from "./actions";
 import {suggestPages} from "../store-builder/content-actions";
 import {freshContent} from "@/lib/studio-content";
 import {Studio} from "@/components/store-builder/Studio";
@@ -25,9 +25,11 @@ const steps=["Market","Design","Products","Preview"];
 const countLabel=(count:number,noun:string)=>count+" "+noun+(count===1?"":"s");
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 type Catalogue=NonNullable<Awaited<ReturnType<typeof marketProducts>>>;
-type Props={initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
-export default function Portfolio({initial,start,legacy,published={},initialAddresses={}}:Props){
- const [archived,showArchived]=useState(false),[filter,findStore]=useState("");
+type Props={originalState?:{id:string;revision:number;archived:boolean;published:boolean};startArchived?:boolean;initialAddresses?:Addresses|null;published?:Websites|null;initial:Project[];start:boolean;legacy?:Settings};
+export default function Portfolio({initial,start,legacy:initialLegacy,originalState,startArchived=false,published={},initialAddresses={}}:Props){
+ const [legacy,setLegacy]=useState(initialLegacy);
+ const [meta,setMeta]=useState(originalState);
+ const [archived,showArchived]=useState(startArchived),[filter,findStore]=useState("");
  const [links,setLinks]=useState(initialAddresses);
  const [sites,setSites]=useState(published);
  const [review,confirmSite]=useState<Project>();
@@ -111,8 +113,25 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  const [expanded,expand]=useState<string>();
  const includesStore=(d:Settings,id="")=>(d.name+" "+label(d.country)+" "+d.country+" #"+id.slice(0,8)).toLowerCase().includes(filter.trim().toLowerCase());
  const matches=all.filter(p=>!!p.data.workspace?.archived===archived&&includesStore(p.data,p.id));
- const original=legacy&&!archived&&includesStore(legacy)?legacy:undefined;
- const archivedCount=all.filter(p=>p.data.workspace?.archived).length;
+ const original=legacy&&!!meta?.archived===archived&&includesStore(legacy,meta?.id)?legacy:undefined;
+ const archivedCount=all.filter(p=>p.data.workspace?.archived).length+(legacy&&meta?.archived?1:0);
+ const originalRow=original&&meta?{id:meta.id,revision:meta.revision,data:original,updated:""}:undefined;
+ async function originalAction(action:"archive"|"restore"|"erase"|"unpublish",code=""){
+  if(busy||!legacy||!meta)return;
+  wait(true);fail("");notify("");
+  try{
+   if(!await changeOriginal(meta.id,meta.revision,action,code)){
+    fail("Store unchanged. Reload to check its current status and your owner access.");
+    return;
+   }
+   if(action==="erase"){
+    setLegacy(undefined);setMeta(undefined);
+    if(!all.length){showArchived(false);findStore("")}
+   }else setMeta({...meta,revision:meta.revision+1,archived:action==="archive",published:false});
+   notify(legacy.name+" · "+({archive:"Moved to Archived. You can restore it there.",restore:"Restored to Active.",erase:"Permanently deleted.",unpublish:"Website offline. You can now archive it."})[action]);
+  }catch{fail("Could not confirm this change. Reload My Stores before trying again.")}
+  finally{wait(false);document.getElementById("studio-title")?.focus()}
+ }
  async function permanentlyDelete(p:Project,confirmation:string){
   if(busy||!sites||sites[p.id]||!p.data.workspace?.archived)return;
   wait(true);fail("");notify("");
@@ -189,9 +208,19 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
  
  <Management key={p.revision} project={p} restore={next=>void update(p,next)}/></>}
  </div>}</section>})}
- {original&&<section className={css.card}><div className={css.identity}><b>{original.name.slice(0,2).toUpperCase()||"OS"}</b><div><h2>{original.name||"Original store"}</h2><small>{label(original.country)} · USD</small></div></div>
- <div className={css.state}><span>Original workspace</span></div><div className={css.inventory}><strong>{countLabel(original.ids.length,"product")}</strong><small>Prices preserved</small></div>
- <div className={css.actions}><a href="/dropship/store-builder?workspace=original">Open original store ↗</a><a className={css.paymentLink} href="/dropship/stores/payments?store=original">Payments</a></div><button onClick={()=>begin(copyMarket(original))}>Copy into Studio</button></section>}
+ {original&&<section className={css.card}>
+ <div className={css.identity}><b>{original.name.slice(0,2).toUpperCase()||"OS"}</b><div><h2>{original.name||"Original store"}</h2>
+ <small>{label(original.country)} · USD</small>{meta&&<small>Store #{meta.id.slice(0,8)}</small>}</div></div>
+ <div className={css.state}><span data-live={!!meta?.published}>{!meta?"Status unknown":archived?"Archived":meta.published?"Published":"Private draft"}</span><small>Original workspace</small></div>
+ <div className={css.inventory}><strong>{countLabel(original.ids.length,"product")}</strong><small>Prices preserved</small></div>
+ <div className={css.actions}>{archived?<button onClick={()=>void originalAction("restore")}>Restore store</button>:<>
+ <a href="/dropship/store-builder?workspace=original">Open original store ↗</a>
+ <a className={css.paymentLink} href="/dropship/stores/payments?store=original">Payments</a>
+ <button onClick={()=>begin(copyMarket(original))}>Copy into Studio</button></>}</div>
+ <div className={css.controls}>{originalRow&&meta&&(archived?
+  <EraseStore original project={originalRow} disabled={meta.published} erase={code=>void originalAction("erase",code)}/>:
+  <DeleteStore project={originalRow} known published={meta.published} remove={()=>void originalAction("archive")} unpublish={()=>void originalAction("unpublish")} allowArchive/>)}</div>
+ </section>}
  {!all.length&&!legacy&&<section><h2>Start your first store</h2><p>Choose a market, select saved products and check delivery before setting prices.</p></section>}</div></fieldset></>:<>
  <ol aria-label="Store setup">{steps.map((s,i)=><li key={s} aria-current={i===step?"step":undefined} data-done={step>i}>{i<step&&i>0?<button disabled={busy||invalid} onClick={()=>jump(i)}><span>✓</span> {s}</button>:<><span>{step>i?"✓":i+1}</span> {s}</>}</li>)}</ol>
  {step>0&&<div className={css.bar}><strong>{label(data.country)} {data.postcode} · USD</strong><small role="status">{busy?"Working…":dirty?"Unsaved changes":row?"Saved privately":"New draft"}</small></div>}
@@ -210,7 +239,7 @@ export default function Portfolio({initial,start,legacy,published={},initialAddr
   {all.filter(p=>!p.data.workspace?.archived).slice(0,3).map(p=><button className={css.resume} key={p.id} onClick={()=>open(p)}>
     <strong>{p.data.name}</strong> <span>{label(p.data.country)} · {countLabel(p.data.ids.length,"product")} →</span>
   </button>)}
-  {legacy && <a className={css.resume} href="/dropship/store-builder?workspace=original">{legacy.name||"Original store"} · {label(legacy.country)} →</a>}
+  {legacy && !meta?.archived && <a className={css.resume} href="/dropship/store-builder?workspace=original">{legacy.name||"Original store"} · {label(legacy.country)} →</a>}
   {all.length>3 && <button onClick={exit}>View all websites</button>}
  </section>}
  {step===1&&<section><h2>Store details</h2><label>Store name<input maxLength={60} value={data.name} onChange={e=>change({name:e.target.value})}/></label>
@@ -563,18 +592,20 @@ function WebsiteAddress({p,saved,update}:{p:Project;saved?:Addresses[string];upd
  <p role="status">{msg}</p></details></div>
 }
 
-function DeleteStore({project,known,published,remove,unpublish}:{
+function DeleteStore({project,known,published,remove,unpublish,allowArchive=false}:{allowArchive?:boolean;
  project:Project;known:boolean;published:boolean;remove:()=>void;unpublish:()=>void
 }){
  const dialog=useRef<HTMLDialogElement>(null);
  const {id,data}=project;
+ const [archive,setArchive]=useState(false);
  const titleId="delete-"+id;
  const name=data.name+" · #"+id.slice(0,8);
  return <>
+  {allowArchive&&!published&&<button onClick={()=>{setArchive(true);dialog.current?.showModal()}}>Archive</button>}
   <button className={css.danger} disabled={!known} aria-label={"Delete "+name} aria-haspopup="dialog"
-   onClick={()=>dialog.current?.showModal()}>Delete</button>
+   onClick={()=>{setArchive(false);dialog.current?.showModal()}}>Delete</button>
   <dialog ref={dialog} className={css.confirm} aria-labelledby={titleId} aria-describedby={titleId+"-detail"}>
-   <h2 id={titleId}>{published?"Unpublish before deleting?":"Delete this draft?"}</h2>
+   <h2 id={titleId}>{published?"Unpublish before deleting?":archive?"Archive this store?":"Delete this draft?"}</h2>
    <p><strong>{name}</strong><br/>{label(data.country)} · {countLabel(data.ids.length,"product")} in draft</p>
    <p id={titleId+"-detail"}>{published?
     "Unpublishing takes the website offline and keeps its draft and URL. Choose Delete again afterwards to move the draft to Archived.":
@@ -584,13 +615,13 @@ function DeleteStore({project,known,published,remove,unpublish}:{
     <button className={css.destructive} disabled={!known} onClick={()=>{
      dialog.current?.close();
      if(published)unpublish();else remove();
-    }}>{published?"Unpublish website":"Delete draft"}</button>
+    }}>{published?"Unpublish website":archive?"Archive store":"Delete draft"}</button>
    </div>
   </dialog>
  </>
 }
 
-function EraseStore({project,disabled,erase}:{project:Project;disabled:boolean;erase:(code:string)=>void}){
+function EraseStore({project,disabled,erase,original=false}:{original?:boolean;project:Project;disabled:boolean;erase:(code:string)=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [code,setCode]=useState("");
  const {id,data}=project;
@@ -604,7 +635,7 @@ function EraseStore({project,disabled,erase}:{project:Project;disabled:boolean;e
   <dialog ref={dialog} className={css.confirm} aria-labelledby={title} aria-describedby={title+"-warning"}>
    <h2 id={title}>Permanently delete this store?</h2>
    <p><strong>{data.name} · #{reference}</strong><br/>{label(data.country)} · {countLabel(data.ids.length,"product")}</p>
-   <p id={title+"-warning"}>This cannot be undone. The draft, prices, saved versions, traffic history and website links will be deleted. Store addresses may become available to others. My Products and your DNS records are unchanged.</p>
+   <p id={title+"-warning"}>This cannot be undone. The draft, prices, saved versions, traffic history and website links will be deleted. {original?"Linked test payment settings will also be removed.":"Store addresses may become available to others."} My Products and your DNS records are unchanged.</p>
    <label>Type <strong>{reference}</strong> to confirm
     <input value={code} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={e=>setCode(e.target.value)}/>
    </label>

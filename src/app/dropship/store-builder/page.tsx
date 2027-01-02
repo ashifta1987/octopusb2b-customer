@@ -106,6 +106,7 @@ export default async function StoreBuilderPage({
     );
 
   const { saved: store, off } = await savedStore(supabase);
+  if (store?.is_archived) redirect("/dropship/stores?view=archived");
   if (off)
     return (
       <Shell>

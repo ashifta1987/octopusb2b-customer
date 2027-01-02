@@ -3,7 +3,7 @@ import type { BrowserProduct } from "@/lib/customer-products";
 import { productStock } from "@/components/catalogue/HqFacts";
 import { builderStatus, selectedOffers } from "@/lib/store-builder";
 
-type Saved = { my_products: unknown; draft: unknown; revision: number; can_edit: boolean; published?: unknown };
+type Saved = { original_id?:string; is_archived?:boolean; my_products: unknown; draft: unknown; revision: number; can_edit: boolean; published?: unknown };
 
 /** This company's saved store. The database picks the company from the session. */
 export async function savedStore(supabase: { rpc: unknown }) {
