@@ -162,3 +162,13 @@ export async function deleteArchivedProject(id:string,revision:number,confirmati
  const {data,error}=await db.rpc("ds_delete_archived_project",{p_id:id,p_revision:revision,p_confirmation:confirmation});
  return !error&&data===true;
 }
+
+export async function changeOriginal(id:string,revision:number,action:"archive"|"restore"|"erase"|"unpublish",code=""){
+ const {db}=await access();
+ if(!["archive","restore","erase","unpublish"].includes(action)||!Number.isSafeInteger(revision))return null;
+ if(action==="erase"&&(!/^[0-9a-f]{8}$/.test(code)||code!==id.slice(0,8)))return null;
+ const {data,error}=await db.rpc("ds_original_action",{p_id:id,p_revision:revision,p_action:action,p_code:code});
+ if(error||!data)return null;
+ const result=data as {revision?:number;deleted?:boolean};
+ return action==="erase"?result.deleted===true:result.revision===revision+1;
+}
