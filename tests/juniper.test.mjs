@@ -55,7 +55,20 @@ test("Budgets are enforced in cents before ranking and outages are labelled",asy
     assert.deepEqual(r.indices,expected);
     assert.notEqual(r.engine,"ai");
  }
- const result=await rank("under $20",rows,"test",async()=>completion([0]));
+ const result=await rank("pet hair under $20",rows,"test",async()=>completion([0]));
  assert.deepEqual(result,{engine:"ai",indices:[0]});
  assert.deepEqual(await rank("find pet hair",rows,undefined),{engine:"keyword",indices:[0]});
+});
+test("A couch cleaning question keeps its meaning after the server applies the budget",async()=>{
+ const rows=[{title:"Portable Humidifier",priceCents:3004},{title:"Handheld Pet Hair Remover for Sofas",priceCents:1124}];
+ let payload;
+ const r=await rank("Can I remove cat fur from my couch for under $20?",rows,"test",async(_,opts)=>{
+   payload=JSON.parse(JSON.parse(opts.body).messages[1].content);
+   return completion([0]);
+ });
+ assert.equal(payload.query,"can i remove cat fur from my couch?");
+ assert.deepEqual(payload.products,[[0,rows[1].title,null,11.24]]);
+ assert.deepEqual(r,{engine:"ai",indices:[1]});
+ assert.deepEqual(await rank("between $10 and $15",rows,"test"),{engine:"filter",indices:[1]});
+ assert.deepEqual(await rank("under $11.24",rows,"test"),{engine:"filter",indices:[]});
 });
