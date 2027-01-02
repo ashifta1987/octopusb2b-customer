@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { domainName, domainRoute } from "@/lib/store-domains";
 import { isHostedStorePath } from "@/lib/hosted-store";
-import { guestWebsite } from "@/lib/guest-website";
+import { connectedSiteReturn, guestWebsite } from "@/lib/guest-website";
 import { destination } from "@/lib/account-security";
 import { checkoutReturn, isSampleCheckout } from "@/lib/sample-route";
 import { customerBookmark, legacyRedirect } from "@/lib/mother-links";
@@ -94,13 +94,14 @@ export async function proxy(request: NextRequest) {
   const path=request.nextUrl.pathname;
   const query = request.nextUrl.searchParams;
   // Preserve the exact builder destination before the guest homepage redirect.
+  const siteReturn = connectedSiteReturn(path, query, request.method);
   const builderEntry = path === "/dropship/connected-sites/build" && ["GET","HEAD"].includes(request.method);
   const previewEntry = process.env.VERCEL_ENV==="preview" && request.method==="GET" &&
       (path==="/dropship/stores" || path==="/dropship/store-builder") && !query.has("mcp");
-  if (!user && (builderEntry || previewEntry)) {
+  if (!user && (siteReturn || builderEntry || previewEntry)) {
     const login=new URL("/sign-in",request.url);
     login.searchParams.set("from","website");
-    login.searchParams.set("next",builderEntry ? path : path==="/dropship/store-builder"||query.get("start")==="1"?"/dropship/stores?start=1":"/dropship/stores");
+    login.searchParams.set("next",siteReturn ?? (builderEntry ? path : path==="/dropship/store-builder"||query.get("start")==="1"?"/dropship/stores?start=1":"/dropship/stores"));
     const gate=NextResponse.redirect(login,303);
     gate.headers.set("Cache-Control","private, no-store");
     for (const cookie of response.cookies.getAll()) gate.cookies.set(cookie);

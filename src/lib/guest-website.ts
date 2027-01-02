@@ -46,3 +46,14 @@ export function guestWebsite(path: string, params: URLSearchParams, method: stri
   }
   return url.href;
 }
+
+// Carry only the selected store and an optional review through sign-in.
+// The destination still checks ownership before displaying either.
+export function connectedSiteReturn(path: string, query: URLSearchParams, method: string) {
+  if (path !== "/dropship/connected-sites" || !["GET", "HEAD"].includes(method)) return null;
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  const site = query.get("site") ?? "";
+  if (!uuid.test(site)) return path;
+  const review = query.get("review") ?? "";
+  return path + "?site=" + site + (uuid.test(review) ? "&review=" + review : "");
+}
