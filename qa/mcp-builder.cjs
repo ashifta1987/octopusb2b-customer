@@ -58,7 +58,7 @@ exports.verify=async function(page,width,client,fit){
     root.render(h(modules["./build/Builder"].default,{
       links:[{id:"store",name:"Connected shop",country:"GB"}],
       loadAction:async()=>[{id:"abc",title:"Soap tray",category:"Kitchen",goodsCents:800,handlingCents:50,delivery:250}],
-      createAction:async plan=>plan.consent && plan.selected.length===1 && plan.selected[0].price===2342
+      createAction:async plan=>plan.consent && plan.selected.length===1 && plan.selected[0].price===2342 && plan.selected[0].target===null
         ? {id:"demo",handle:"${handle}",count:1} : {error:"Wrong selection"}
     }));
   `});
@@ -89,9 +89,32 @@ exports.verify=async function(page,width,client,fit){
   await page.getByRole("button",{name:"Include unavailable"}).click();
   await page.getByRole("checkbox",{name:/Soap tray/}).check();
   await page.getByLabel("Margin for Soap tray").fill("50");
-  await page.locator("article").getByText("$23.42",{exact:true}).waitFor({timeout:5000});
+  const retail=page.getByLabel("Retail price in USD for Soap tray");
+  const margin=page.getByLabel("Margin for Soap tray");
+  assert.equal(await retail.inputValue(),"23.42");
   const review=page.getByRole("complementary",{name:"Review products"});
   await review.getByText("$23.42",{exact:true}).waitFor({timeout:5000});
+  await retail.fill("19.99");
+  assert.equal(await margin.inputValue(),"41.97");
+  await review.getByText("$19.99",{exact:true}).waitFor({timeout:5000});
+  const card=page.locator("article");
+  await card.getByText("$8.39",{exact:true}).waitFor({timeout:5000});
+  await card.getByText("$0.60",{exact:true}).waitFor({timeout:5000});
+  await fit();
+  for(const value of ["","10","19.999","50"]){
+    await retail.fill(value);
+    assert.equal(await retail.getAttribute("aria-invalid"),"true");
+    assert(await review.getByRole("button",{name:/Select theme/}).isDisabled());
+  }
+  await retail.fill("19.99");
+  await page.getByRole("button",{name:"Edit market"}).click();
+  await page.getByRole("button",{name:/Choose products/}).click();
+  assert.equal(await retail.inputValue(),"19.99");
+  await review.getByRole("button",{name:"Apply to selected"}).click();
+  assert.equal(await margin.inputValue(),"30");
+  await margin.fill("50");
+  assert.equal(await retail.inputValue(),"23.42");
+  console.log("Retail, fee, profit, margin, validation and recheck passed",width,client);
   await page.getByRole("button",{name:"Edit market"}).click();
   await page.getByRole("button",{name:/Choose products/}).click();
   assert.equal(await page.getByLabel("Margin for Soap tray").inputValue(),"50");
@@ -103,9 +126,10 @@ exports.verify=async function(page,width,client,fit){
   assert(await review.getByRole("alert").isVisible());
   assert(await review.getByRole("button",{name:/Select theme/}).isDisabled());
   assert.equal(await page.getByRole("button",{name:/Create MCP link/}).count(),0);
-  await review.getByRole("button",{name:"Go to invalid margin"}).click();
+  await review.getByRole("button",{name:"Go to invalid price"}).click();
   await page.locator('input[aria-invalid="true"]:focus').waitFor({timeout:5000});
   await page.getByLabel("Margin for Soap tray").fill("50");
+  await retail.fill("23.42");
   await review.getByRole("alert").waitFor({state:"detached",timeout:5000});
   if(width<880) await page.getByRole("button",{name:/Review prices/}).click();
   const create=page.getByRole("button",{name:/Create MCP link/});
