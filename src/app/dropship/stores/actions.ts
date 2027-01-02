@@ -66,10 +66,10 @@ export async function marketProducts(country:string,postcode:string,project?:str
    if(labels.data)Object.assign(options,labels.data)
   }
  }
- const products:(StoreProduct&{units?:number|null;options?:string[];gallery?:string[]})[]=[],items:LiveItem[]=[],held:string[]=[];
+ const products:(StoreProduct&{units?:number|null;warehouse?:{qc:boolean|null;ready:boolean;samples:boolean};options?:string[];gallery?:string[]})[]=[],items:LiveItem[]=[],held:string[]=[];
  for(const {row:r,status,offer,stock} of rows){
   if(!status.eligible||!offer||r.processing_cents==null||offer.minQty!==1){held.push((offer?.title||"Item")+" · "+status.label);continue}
-  products.push({options:options[r.product_id],units:stock?.own_units,gallery:gallery[r.product_id]??[offer.image],id:r.product_id,title:offer.title,category:r.category??"",description:offer.description,minQty:1,goodsCents:offer.goods,handlingCents:r.processing_cents,image:offer.image});
+  products.push({options:options[r.product_id],units:stock?.own_units,warehouse:stock?{qc:stock.qc_passed,ready:stock.ready_to_ship,samples:stock.samples_available}:undefined,gallery:gallery[r.product_id]??[offer.image],id:r.product_id,title:offer.title,category:r.category??"",description:offer.description,minQty:1,goodsCents:offer.goods,handlingCents:r.processing_cents,image:offer.image});
   items.push(builderParcel(r,country,postcode));
  }
  return {products,items,held};

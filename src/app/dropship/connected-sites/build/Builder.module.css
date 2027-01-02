@@ -217,3 +217,8 @@
 .bank.embedded{width:100%;max-width:none;max-height:none;height:auto;box-shadow:none;padding:0;overflow:visible;border-radius:0;scroll-margin-top:92px}
 .embedded .tile{min-width:0}
 @media(max-width:450px){.builder .steps{grid-template-columns:1fr 1fr;gap:8px 14px}.builder .steps li{flex-direction:row;align-items:center;padding-bottom:7px}}
+
+.warehouse{margin:0;padding:11px 0 0;border-top:1px solid var(--line);list-style:none;display:grid;gap:6px;color:var(--muted);font-size:13px;font-weight:550;line-height:1.4}
+.warehouse li{display:flex;align-items:center;gap:8px}
+.warehouse svg{flex:none}
+.warehouse li[data-confirmed=true]{color:#086649}

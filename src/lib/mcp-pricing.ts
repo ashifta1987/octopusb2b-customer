@@ -1,6 +1,10 @@
 import {priceForMargin, type StoreProduct} from "./store-builder.ts";
 
-export type Offer=Pick<StoreProduct,"id"|"title"|"image"|"category"|"goodsCents"|"handlingCents"> & {delivery:number|null};
+export type Offer=Pick<StoreProduct,"id"|"title"|"image"|"category"|"goodsCents"|"handlingCents"> & {
+  delivery:number|null;
+  units?:number|null;
+  warehouse?:{qc:boolean|null;ready:boolean;samples:boolean};
+};
 export type Market={country:string; postcode:string; name:string};
 export type Selection={id:string; target:number; cost:number; price:number};
 export type RequestPlan=Market & {theme?:import("./theme-bank.ts").Theme;request:string; selected:Selection[]; consent:boolean};
