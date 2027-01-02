@@ -93,12 +93,14 @@ export async function proxy(request: NextRequest) {
   const {data:{user}}=await supabase.auth.getUser();
   const path=request.nextUrl.pathname;
   const query = request.nextUrl.searchParams;
-  // Keep signed-out preview visitors on the staging sign-in host. Only fixed local destinations.
-  if (!user && process.env.VERCEL_ENV==="preview" && request.method==="GET" &&
-      (path==="/dropship/stores" || path==="/dropship/store-builder") && !query.has("mcp")) {
+  // Preserve the exact builder destination before the guest homepage redirect.
+  const builderEntry = path === "/dropship/connected-sites/build" && ["GET","HEAD"].includes(request.method);
+  const previewEntry = process.env.VERCEL_ENV==="preview" && request.method==="GET" &&
+      (path==="/dropship/stores" || path==="/dropship/store-builder") && !query.has("mcp");
+  if (!user && (builderEntry || previewEntry)) {
     const login=new URL("/sign-in",request.url);
     login.searchParams.set("from","website");
-    login.searchParams.set("next",path==="/dropship/store-builder"||query.get("start")==="1"?"/dropship/stores?start=1":"/dropship/stores");
+    login.searchParams.set("next",builderEntry ? path : path==="/dropship/store-builder"||query.get("start")==="1"?"/dropship/stores?start=1":"/dropship/stores");
     const gate=NextResponse.redirect(login,303);
     gate.headers.set("Cache-Control","private, no-store");
     for (const cookie of response.cookies.getAll()) gate.cookies.set(cookie);
