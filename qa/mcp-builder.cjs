@@ -37,9 +37,26 @@ exports.mount=async function(define,page){
 };
 
 exports.verify=async function(page,width,client,fit){
+  let revoked=false;
+  const route="**/api/juniper/search";
+  const handler=async r=>{
+    const body=r.request().postDataJSON();
+    if(revoked)return r.fulfill({status:404,json:{}});
+    const result=body.query?{engine:"ai",indices:[0]}:null;
+    if(body.site){
+      assert.equal(body.site,"store");
+      assert.equal(body.draft,undefined);
+      return r.fulfill({json:{site:"store",items:[{title:"Air humidifier",priceCents:1795}],result}});
+    }
+    assert.equal(body.draft[0].title,"Soap tray");
+    assert(!JSON.stringify(body).includes("goodsCents"));
+    return r.fulfill({json:{site:"",result}});
+  };
+  await page.route(route,handler);
   const origin=client==="ChatGPT"?"https://chatgpt.com":"https://claude.ai";
   await page.addScriptTag({content:`
     root.render(h(modules["./build/Builder"].default,{
+      links:[{id:"store",name:"Connected shop",country:"GB"}],
       loadAction:async()=>[{id:"abc",title:"Soap tray",category:"Kitchen",goodsCents:800,handlingCents:50,delivery:250}],
       createAction:async plan=>plan.consent && plan.selected.length===1 && plan.selected[0].price===2342
         ? {id:"demo",handle:"${handle}",count:1} : {error:"Wrong selection"}
@@ -113,6 +130,19 @@ exports.verify=async function(page,width,client,fit){
   assert(!/goodsCents|handlingCents|delivered cost|margin/i.test(await paid.innerText()));
   assert(await gallery.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await fit();
+  await paid.getByText("AI search",{exact:true}).waitFor({timeout:5000});
+  await paid.getByLabel("Search catalogue").selectOption("store");
+  await paid.getByText(/Live MCP/).waitFor({timeout:5000});
+  await paid.getByRole("searchbox").fill("something for dry air under $20");
+  await paid.getByRole("button",{name:"Search selected products"}).click();
+  await paid.getByText("Air humidifier",{exact:true}).waitFor({timeout:5000});
+  assert.equal(await paid.getByText("Soap tray",{exact:true}).count(),0);
+  await fit();
+  revoked=true;
+  await paid.getByRole("button",{name:"Refresh"}).click();
+  await paid.getByText(/Could not verify this MCP/).waitFor({timeout:5000});
+  assert.equal(await paid.getByText("Air humidifier",{exact:true}).count(),0);
+  await page.unroute(route,handler);
   await page.getByRole("button",{name:/Free themes/}).click();
   assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),50);
   await page.getByRole("button",{name:"Favourite Linen",exact:true}).click();

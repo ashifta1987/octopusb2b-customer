@@ -1,3 +1,4 @@
+import {ownedLinks} from "@/lib/juniper";
 import {Shell} from "@/components/shell/Shell";
 import {getViewer} from "@/lib/viewer";
 import {redirect} from "next/navigation";
@@ -17,5 +18,5 @@ export default async function BuildSite(){
     <p>Sign in as the owner of one verified dropshipping company to build an independent store.</p>
     <a href="/dropship/connected-sites">Connected sites</a>
   </Shell>;
-  return <Shell>{manage}<Builder loadAction={loadOffers} createAction={buildCatalogue}/></Shell>;
+  return <Shell>{manage}<Builder links={ownedLinks(access.data).map(({id,name,country})=>({id,name,country}))} loadAction={loadOffers} createAction={buildCatalogue}/></Shell>;
 }

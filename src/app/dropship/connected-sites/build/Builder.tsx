@@ -1,4 +1,5 @@
 "use client";
+import type {LinkChoice} from "@/lib/juniper";
 import {SellingCountry} from "@/components/country/country-picker";
 import {useState,useRef,useLayoutEffect} from "react";
 import {destinations,needsPostcode,validPostcode} from "@/lib/shipping-parcel";
@@ -67,7 +68,7 @@ function Prompts({name,country,handle,style="Minimal",preview=false,site,theme,i
     <CopyField label="MCP link" value={url}/>
     <p>Add this link as a custom MCP connector in ChatGPT or Claude. Choose no authentication. Anyone with the link can read the shared catalogue. Connector availability depends on your account.</p>
     <h3>2. Copy the complete prompt</h3>
-    <ThemeBank editing value={look??forStyle(design)} items={items} name={name} offline={preview}
+    <ThemeBank editing connected={site&&!preview?{id:site,name,country}:undefined} value={look??forStyle(design)} items={items} name={name} offline={preview}
      onApply={async t=>{
        if(site&&!preview&&await themeRPC("save",site,t)!==true)throw Error();
        apply(t);notify(true);
@@ -90,12 +91,13 @@ function Prompts({name,country,handle,style="Minimal",preview=false,site,theme,i
 }
 
 type Props={
+ links?:LinkChoice[];
  loadAction:(market:Market)=>Promise<Offer[]|null>;
  createAction:(plan:RequestPlan)=>Promise<Created|{error:string}>;
  preview?:boolean
 };
 const route="/dropship/connected-sites";
-export default function Builder({loadAction,createAction,preview=false}:Props){
+export default function Builder({loadAction,createAction,preview=false,links}:Props){
   const [name,setName]=useState(""),[country,setCountry]=useState(""),[postcode,setPostcode]=useState("");
   const [theme,choose]=useState<Theme>();
   const [phase,advance]=useState<"products"|"themes"|"review">("products");
@@ -324,7 +326,7 @@ export default function Builder({loadAction,createAction,preview=false}:Props){
         <div><h2>Select theme</h2><p>{market.name} · {count} {count===1?"product":"products"} · USD</p></div>
         <button type="button" onClick={()=>advance("products")}>← Back to products</button>
       </div>
-      <ThemeBank inline name={market.name} items={samples} value={theme??forStyle("Minimal")} offline={preview}
+      <ThemeBank inline links={links} name={market.name} items={samples} value={theme??forStyle("Minimal")} offline={preview}
         onApply={async t=>{choose(t);consent(false);warn("");advance("review")}}/>
     </section>}
     {step===3&&!created&&theme&&<section className={css.panel}>
