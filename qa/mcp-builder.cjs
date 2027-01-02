@@ -24,6 +24,9 @@ exports.mount=async function(define,page){
   const scoped=fs.readFileSync(folder+"Builder.module.css","utf8").replace(/\.([a-zA-Z][\w-]*)/g,".mcpQA_$1");
   await page.addStyleTag({content:scoped});
   await page.addScriptTag({content:'modules["./Builder.module.css"]=new Proxy({},{get:(_,k)=>k==="__esModule"?false:"mcpQA_"+k})'});
+  await define("./PaidThemes",ts.transpileModule('import * as React from "react";\n'+fs.readFileSync(folder+"PaidThemes.tsx","utf8"),{fileName:"PaidThemes.tsx",compilerOptions:{
+    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true
+  }}).outputText);
   await define("./ThemeBank",ts.transpileModule('import * as React from "react";\n'+fs.readFileSync(folder+"ThemeBank.tsx","utf8"),{fileName:"ThemeBank.tsx",compilerOptions:{
     target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true
   }}).outputText);
@@ -63,13 +66,14 @@ exports.verify=async function(page,width,client,fit){
   assert.match(await picker.innerText(),/United Kingdom/);
   await page.getByLabel("Store name").fill("Cove");
   await fit();
+  assert.equal(await page.getByRole("button",{name:/Choose theme|Paid themes/}).count(),0);
   await page.getByRole("button",{name:/Choose products/}).click();
   await page.getByRole("button",{name:"Available only"}).click();
   await page.getByRole("button",{name:"Include unavailable"}).click();
   await page.getByRole("checkbox",{name:/Soap tray/}).check();
   await page.getByLabel("Margin for Soap tray").fill("50");
   await page.locator("article").getByText("$23.42",{exact:true}).waitFor({timeout:5000});
-  const review=page.getByRole("complementary",{name:"Review and share"});
+  const review=page.getByRole("complementary",{name:"Review products"});
   await review.getByText("$23.42",{exact:true}).waitFor({timeout:5000});
   await page.getByRole("button",{name:"Edit market"}).click();
   await page.getByRole("button",{name:/Choose products/}).click();
@@ -80,20 +84,36 @@ exports.verify=async function(page,width,client,fit){
   await page.getByLabel("Search products").fill("no results");
   await page.getByText("No products match this view.",{exact:true}).waitFor({timeout:5000});
   assert(await review.getByRole("alert").isVisible());
-  assert(await review.getByRole("checkbox").isDisabled());
-  assert(await page.getByRole("button",{name:/Create MCP link/}).isDisabled());
+  assert(await review.getByRole("button",{name:/Select theme/}).isDisabled());
+  assert.equal(await page.getByRole("button",{name:/Create MCP link/}).count(),0);
   await review.getByRole("button",{name:"Go to invalid margin"}).click();
   await page.locator('input[aria-invalid="true"]:focus').waitFor({timeout:5000});
   await page.getByLabel("Margin for Soap tray").fill("50");
   await review.getByRole("alert").waitFor({state:"detached",timeout:5000});
   if(width<880) await page.getByRole("button",{name:/Review prices/}).click();
   const create=page.getByRole("button",{name:/Create MCP link/});
-  assert(await create.isDisabled());
+  assert.equal(await create.count(),0);
   await page.getByLabel("Default margin (%)").fill("71");
-  assert(await review.getByRole("checkbox").isDisabled());
+  assert(await review.getByRole("button",{name:/Select theme/}).isDisabled());
   await page.getByLabel("Default margin (%)").fill("30");
   await fit();
-  await page.getByRole("button",{name:/Choose theme/}).click();
+  await review.getByRole("button",{name:/Select theme/}).click();
+  const gallery=page.getByRole("region",{name:"Theme Bank",exact:true});
+  await gallery.getByRole("button",{name:"Paid themes"}).waitFor({timeout:5000});
+  assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),50);
+  const paid=page.getByRole("region",{name:"Juniper paid theme"});
+  await page.getByRole("button",{name:"Paid themes",exact:true}).click();
+  await paid.getByRole("heading",{name:"Juniper"}).waitFor({timeout:5000});
+  assert.equal(await paid.getByRole("link",{name:"Contact for pricing"}).getAttribute("href"),"/support/new?topic=juniper-theme");
+  assert.equal(await paid.getByRole("button",{name:/apply|use this theme|buy|checkout/i}).count(),0);
+  await paid.getByRole("button",{name:"Dark mode"}).click();
+  await paid.getByRole("searchbox").fill("soap");
+  await paid.getByRole("searchbox").press("Enter");
+  await paid.getByText("$23.42",{exact:true}).waitFor({timeout:5000});
+  assert(!/goodsCents|handlingCents|delivered cost|margin/i.test(await paid.innerText()));
+  assert(await gallery.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await fit();
+  await page.getByRole("button",{name:/Free themes/}).click();
   assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),50);
   await page.getByRole("button",{name:"Favourite Linen",exact:true}).click();
   await page.getByLabel("Theme category").selectOption("Favourites");
@@ -109,13 +129,16 @@ exports.verify=async function(page,width,client,fit){
     return [getComputedStyle(el).backgroundColor,getComputedStyle(el).color];
   });
   assert(["rgb(23, 84, 191)","rgb(17, 42, 85)"].includes(colours[0])&&colours[1]==="rgb(255, 255, 255)",JSON.stringify(colours));
-  await page.getByRole("dialog").getByText("Soap tray",{exact:true}).waitFor({timeout:5000});
+  await gallery.getByText("Soap tray",{exact:true}).waitFor({timeout:5000});
   await fit();
   for(const tab of ["Product","Cart","Checkout"]){
-    await page.getByRole("dialog").getByRole("button",{name:tab,exact:true}).click();
+    await gallery.getByRole("button",{name:tab,exact:true}).click();
     await fit();
   }
   await page.getByRole("button",{name:"Use this theme"}).click();
+  assert(await create.isDisabled());
+  await page.getByRole("heading",{name:"Review your catalogue"}).waitFor({timeout:5000});
+  await fit();
   await page.getByRole("checkbox",{name:/Anyone with this link/}).check();
   await create.click();
   const url=await page.getByRole("textbox",{name:"MCP link"}).inputValue({timeout:5000});

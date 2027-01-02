@@ -53,6 +53,11 @@ function context(sp: Search): {subject:string; body:string; category:string; sam
     const body=[service,product && "Product reference: "+product,"Product and quantity: ","Destination: ","Requirements: "].filter(Boolean).join("\n");
     return {subject:service,body,category:"sourcing"};
   }
+  if (topic === "juniper-theme") return {
+    subject:"Juniper paid theme pricing",
+    body:"Please share the price, licence terms and setup options for the Juniper theme in MCP AI Store Builder.",
+    category:"dropship"
+  };
   if (topic === "pricing") return {subject:"Pricing rule change",body:"Store address:\nRequested pricing changes:\n",category:"dropship"};
   if (topic === "channel") return { subject: "Connect a sales channel", body: "Store address:\n\n", category: "dropship" };
   if (topic === "close") return { subject: "Help with account closure", body: "Please explain what I need to complete before closing my account.", category: "general" };
