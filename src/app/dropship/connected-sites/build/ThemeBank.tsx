@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from "reac
 import {createClient} from "@/lib/supabase/client";
 import {bank,juniper,preset,validTheme,fonts,suggest,type Theme,type Sample} from "@/lib/theme-bank";
 import {ink} from "@/lib/store-design";
+import type {LinkChoice} from "@/lib/juniper";
 import PaidThemes from "./PaidThemes";
 import css from "./Builder.module.css";
 
@@ -76,8 +77,8 @@ async function sampleImage(file:File,logo:boolean){
  }finally{img.close()}
 }
 
-export function ThemeBank({value,items,name,onApply,offline=false,editing=false,inline=false}:{
- value:Theme;items:Sample[];name:string;onApply:(v:Theme)=>Promise<void>;offline?:boolean;editing?:boolean;inline?:boolean
+export function ThemeBank({value,items,name,onApply,links,connected,offline=false,editing=false,inline=false}:{
+ links?:LinkChoice[];connected?:LinkChoice;value:Theme;items:Sample[];name:string;onApply:(v:Theme)=>Promise<void>;offline?:boolean;editing?:boolean;inline?:boolean
 }){
  const dialog=useRef<HTMLDialogElement>(null);
  const embedded=useRef<HTMLElement>(null);
@@ -154,7 +155,7 @@ export function ThemeBank({value,items,name,onApply,offline=false,editing=false,
       <button type="button" aria-pressed={!paid} onClick={()=>setPaid(false)}>Free themes ({all.length})</button>
       <button type="button" aria-pressed={paid} onClick={()=>setPaid(true)}>Paid themes</button>
     </div>}
-    {paid?<PaidThemes name={name} items={items} editing={editing} onUse={()=>apply(juniper)}/>:!mode?<><div className={css.filters}>
+    {paid?<PaidThemes editing={editing} onUse={()=>apply(juniper)} links={links} connected={connected} name={name} items={items} offline={offline}/>:!mode?<><div className={css.filters}>
      <input type="search" aria-label="Search themes" placeholder="Search themes, layouts or fonts" value={term} onChange={e=>search(e.target.value)}/>
      <select aria-label="Theme category" value={filter} onChange={e=>show(e.target.value)}>
       {["All","Recommended","Favourites","Recent",...moods].map(m=><option key={m}>{m}</option>)}

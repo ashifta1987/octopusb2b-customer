@@ -12,7 +12,11 @@ Only after explicit approval, the owner creates a new public read-only catalogue
 
 After choosing products and setting margins, open Select theme. Choose a free design to review your catalogue and sharing permissions before creating the MCP link. The 50 free designs use the original presets. Recommendations run locally with a small text classifier trained on product families. Preview a selection on desktop or mobile, then edit colours, typography, a monogram and an optional logo. Reference screenshot processing only samples colours locally. Public logos are downscaled PNGs and share the same availability rules as the catalogue. Only upload artwork intended for sharing.
 
-Paid themes includes a preview of Juniper with product search and price comparison in the browser. Juniper is available for testing at USD 0.00. Selecting it updates the website prompt without charging the merchant or changing product prices.
+Under Paid themes, Juniper can search the draft selection or an existing store chosen in Search catalogue. The connected website preview uses its own link automatically. Every connected search rechecks ownership and calls get_storefront on the existing read-only MCP link. The preview drops stale results on failure and refreshes the catalogue after a minute. This refresh never resubmits a shopper question.
+
+Explicit searches send the question plus product names, categories and USD retail prices to GPT-4.1 mini through Vercel AI Gateway. The model ranks up to 100 candidates. It has no store tools and cannot supply product facts. Missing model access or invalid output switches to labelled keyword results. The server limits searches to 15 per user per minute per running instance. Browse, sort and compare do not call the model. The offline demo uses keyword search only.
+
+Juniper is available for testing at USD 0.00. Selecting it updates the website prompt without charging the merchant or changing product prices.
 
 Copy the complete prompt to include the public link and visual instructions. Changing a theme in Connected websites saves a new brief without changing the public handle. Paste it in the same AI conversation to update an independent website. Design changes do not automatically rewrite external websites. Favourites and recent saved themes belong to the authenticated user.
 
