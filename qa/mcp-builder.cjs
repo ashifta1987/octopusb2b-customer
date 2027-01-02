@@ -121,8 +121,8 @@ exports.verify=async function(page,width,client,fit){
   const paid=page.getByRole("region",{name:"Juniper paid theme"});
   await page.getByRole("button",{name:"Paid themes",exact:true}).click();
   await paid.getByRole("heading",{name:"Juniper"}).waitFor({timeout:5000});
-  assert.equal(await paid.getByRole("link",{name:"Contact for pricing"}).getAttribute("href"),"/support/new?topic=juniper-theme");
-  assert.equal(await paid.getByRole("button",{name:/apply|use this theme|buy|checkout/i}).count(),0);
+  await paid.getByText("Test price · USD 0.00",{exact:true}).waitFor({timeout:5000});
+  assert.equal(await paid.getByRole("link",{name:"Contact for pricing"}).count(),0);
   await paid.getByRole("button",{name:"Dark mode"}).click();
   await paid.getByRole("searchbox").fill("soap");
   await paid.getByRole("searchbox").press("Enter");
@@ -143,6 +143,9 @@ exports.verify=async function(page,width,client,fit){
   await paid.getByText(/Could not verify this MCP/).waitFor({timeout:5000});
   assert.equal(await paid.getByText("Air humidifier",{exact:true}).count(),0);
   await page.unroute(route,handler);
+  await paid.getByRole("button",{name:"Use Juniper"}).click();
+  await page.getByText(/· Juniper ·/).waitFor({timeout:5000});
+  await page.getByRole("button",{name:/Change theme/}).click();
   await page.getByRole("button",{name:/Free themes/}).click();
   assert.equal(await page.getByRole("button",{name:/^Preview /}).count(),50);
   await page.getByRole("button",{name:"Favourite Linen",exact:true}).click();

@@ -1,7 +1,7 @@
 "use client";
 import type {LinkChoice} from "@/lib/juniper";
 import {useState,useEffect,useRef} from "react";
-import type {Sample} from "@/lib/theme-bank";
+import {juniperPriceCents,type Sample} from "@/lib/theme-bank";
 import css from "./Builder.module.css";
 
 function Sprig(){
@@ -16,11 +16,11 @@ function price(item:Sample){
  return typeof p==="number"&&Number.isSafeInteger(p)&&p>0?p:null;
 }
 
-type Props={name:string;items:Sample[];offline:boolean;links?:LinkChoice[];connected?:LinkChoice};
+type Props={editing:boolean;onUse:()=>void;name:string;items:Sample[];offline:boolean;links?:LinkChoice[];connected?:LinkChoice};
 type Mode="all"|"search"|"compare"|"budget"|"category";
 type Results={mode:Mode;term:string;matches:Sample[];engine?:string};
 
-export default function PaidThemes({name,items,offline,links=[],connected}:Props){
+export default function PaidThemes({name,items,offline,links=[],connected,editing,onUse}:Props){
  const [choice,choose]=useState("");
  const site=connected??links.find(link=>link.id===choice);
  return <section className={css.paid} aria-label="Juniper paid theme">
@@ -38,9 +38,11 @@ export default function PaidThemes({name,items,offline,links=[],connected}:Props
     <h3>Juniper</h3>
     <p>Describe what you need and Juniper finds matching products in your catalogue.</p>
     <ul><li>AI product search</li><li>Live prices from your MCP link</li><li>Light and dark appearance</li></ul>
-    {offline?<strong>Contact for pricing</strong>:
-     <a href="/support/new?topic=juniper-theme" target="_blank" rel="noopener noreferrer">Contact for pricing</a>}
-    <small>Preview only. {offline?"":"Opens a support draft in a new tab. "}Your selected theme stays unchanged.</small>
+    <strong>Test price · USD {(juniperPriceCents/100).toFixed(2)}</strong>
+    {juniperPriceCents===0&&<>
+     <button type="button" className={css.primary} onClick={onUse}>{editing?"Save Juniper & update prompt":"Use Juniper"}</button>
+     <small>Free for testing. No payment required.</small>
+    </>}
   </div>
  </section>
 }

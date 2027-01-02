@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from "react";
 import {createClient} from "@/lib/supabase/client";
-import {bank,preset,validTheme,fonts,suggest,type Theme,type Sample} from "@/lib/theme-bank";
+import {bank,juniper,preset,validTheme,fonts,suggest,type Theme,type Sample} from "@/lib/theme-bank";
 import {ink} from "@/lib/store-design";
 import type {LinkChoice} from "@/lib/juniper";
 import PaidThemes from "./PaidThemes";
@@ -85,7 +85,7 @@ export function ThemeBank({value,items,name,onApply,links,connected,offline=fals
  const [draft,set]=useState(value),[lib,library]=useState<Library>({themes:[],stars:[],recent:[]});
  const [filter,show]=useState("All"),[term,search]=useState(""),[mobile,phone]=useState(false),[page,view]=useState("Home");
  const [busy,wait]=useState(inline&&!offline),[message,say]=useState(""),[active,open]=useState(false);
- const [paid,setPaid]=useState(false);
+ const [paid,setPaid]=useState(value.id===juniper.id);
  const [mode,configure]=useState(false);
  // Reset after React has mounted the new panel, including on a second open.
  useLayoutEffect(()=>{
@@ -113,7 +113,7 @@ export function ThemeBank({value,items,name,onApply,links,connected,offline=fals
    return ()=>{live=false};
  },[inline,offline]);
  async function launch(){
-   set(value);say("");setPaid(false);open(true);configure(false);show("All");search("");view("Home");
+   set(value);say("");setPaid(value.id===juniper.id);open(true);configure(false);show("All");search("");view("Home");
    dialog.current?.showModal();
    if(!offline){
      wait(true);
@@ -130,11 +130,11 @@ export function ThemeBank({value,items,name,onApply,links,connected,offline=fals
     library({...lib,stars:saved?lib.stars.filter(s=>s!==id):[...lib.stars,id]});
    }catch{say("Could not update favourites. Please retry.")}finally{wait(false)}
  }
- async function apply(){
-   if(!validTheme(draft)){say("Use up to six letters or numbers for the monogram.");return}
+ async function apply(selected:Theme){
+   if(!validTheme(selected)){say("Use up to six letters or numbers for the monogram.");return}
    wait(true);say("");
    try{
-     await onApply(draft);library({...lib,recent:[draft.id,...lib.recent.filter(s=>s!==draft.id)]});
+     await onApply(selected);library({...lib,recent:[selected.id,...lib.recent.filter(s=>s!==selected.id)]});
      dialog.current?.close();
    }catch{say("Save could not be confirmed. Reopen the website to check before retrying.")}
    finally{wait(false)}
@@ -155,7 +155,7 @@ export function ThemeBank({value,items,name,onApply,links,connected,offline=fals
       <button type="button" aria-pressed={!paid} onClick={()=>setPaid(false)}>Free themes ({all.length})</button>
       <button type="button" aria-pressed={paid} onClick={()=>setPaid(true)}>Paid themes</button>
     </div>}
-    {paid?<PaidThemes links={links} connected={connected} name={name} items={items} offline={offline}/>:!mode?<><div className={css.filters}>
+    {paid?<PaidThemes editing={editing} onUse={()=>apply(juniper)} links={links} connected={connected} name={name} items={items} offline={offline}/>:!mode?<><div className={css.filters}>
      <input type="search" aria-label="Search themes" placeholder="Search themes, layouts or fonts" value={term} onChange={e=>search(e.target.value)}/>
      <select aria-label="Theme category" value={filter} onChange={e=>show(e.target.value)}>
       {["All","Recommended","Favourites","Recent",...moods].map(m=><option key={m}>{m}</option>)}
@@ -186,7 +186,7 @@ export function ThemeBank({value,items,name,onApply,links,connected,offline=fals
        {draft.logo&&<button type="button" onClick={()=>set({...draft,logo:""})}>Remove logo</button>}
        <label>Match a screenshot’s colours<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{void upload(e.target.files?.[0],false);e.target.value=""}}/></label>
        <small>The screenshot stays here. Your saved theme, logo and monogram are shared with anyone who has the public link.</small>
-       <button type="button" className={css.primary} onClick={apply}>{editing?"Save theme & update prompt":"Use this theme"}</button>
+       <button type="button" className={css.primary} onClick={()=>apply(draft)}>{editing?"Save theme & update prompt":"Use this theme"}</button>
       </div>
      </div>
     </>}

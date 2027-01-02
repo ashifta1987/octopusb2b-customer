@@ -4,6 +4,9 @@ export type Theme={id:string;base:string;name:string;paper:string;accent:string;
 export type Sample={title:string;category?:string;image?:string|null;priceCents?:number|null};
 export const fonts=["sans","serif","mono","display"] as const;
 export const bank:Theme[]=themes.map(({id,name,paper,accent,font})=>({id,base:id,name,paper,accent,font,mark:"",logo:""}));
+// Keep test pricing separate from the saved eight-field design and product prices.
+export const juniperPriceCents=0;
+export const juniper:Theme={id:"juniper",base:"cobalt",name:"Juniper",paper:"#faf9f5",accent:"#a34b2b",font:"sans",mark:"",logo:""};
 export const preset=(t:Theme)=>themes.find(p=>p.id===t.base)!;
 export const forStyle=(style:string)=>bank.find(t=>t.id===({Minimal:"cobalt",Editorial:"linen",Colourful:"kiosk",Classic:"harbour"} as Record<string,string>)[style])||bank[0];
 export function validTheme(input:unknown):input is Theme{
@@ -31,7 +34,7 @@ export function themePrompt(t:Theme,link:string){
  return [
  "## Theme Bank · "+t.name+" / "+p.mood,
  "Apply this visual direction after approval. For a redesign keep all working features, catalogue IDs, connection, pricing, URLs and cart state. Never enable payments or order submission.",
- "Home · "+layouts[p.layout]+" Use "+p.art+" detailing and a navigation bar with search and bag.",
+ t.id==="juniper"?"Home · Juniper chat-style shop with a central product search box, collection sidebar that folds into a mobile menu, light and dark modes, Browse all, Lowest price and Compare two. Search only the connected catalogue and compare actual retail prices. Include a shopping bag.":"Home · "+layouts[p.layout]+" Use "+p.art+" detailing and a navigation bar with search and bag.",
  "Palette · "+t.paper+" background with "+ink(t.paper)+" text. Use "+t.accent+" actions with "+ink(t.accent)+" labels. Use "+t.font+" headings and legible sans-serif body type. Keep a visible focus ring.",
  "Brand · "+(t.logo?"Fetch the supplied PNG server-side at "+link.replace('/mcp/','/logo/')+" and use a local copy. ":"")+(t.mark?"Use this literal monogram as fallback "+JSON.stringify(t.mark):"Use the store name as wordmark."),
  "Collection · "+p.columns+" columns on desktop, two or one on phones. Use "+p.frame+" controls and consistently cropped product photos. Product pages pair a gallery with a sticky purchase panel that stacks on mobile.",
