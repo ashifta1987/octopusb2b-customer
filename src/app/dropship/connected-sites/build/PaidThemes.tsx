@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import type {Sample} from "@/lib/theme-bank";
+import {juniperPriceCents,type Sample} from "@/lib/theme-bank";
 import css from "./Builder.module.css";
 
 function Sprig(){
@@ -15,9 +15,7 @@ function price(item:Sample){
  return typeof p==="number"&&Number.isSafeInteger(p)&&p>0?p:null;
 }
 
-// Merchants can explore the preview without granting access to the licensed theme.
-// Keep interactions in this component. No catalogue mutation, model call or checkout.
-export default function PaidThemes({name,items,offline}:{name:string;items:Sample[];offline:boolean}){
+export default function PaidThemes({name,items,onUse,editing}:{name:string;items:Sample[];onUse:()=>void;editing:boolean}){
  const [dark,setDark]=useState(false);
  const [query,type]=useState("");
  const [request,setRequest]=useState<{mode:"all"|"search"|"compare"|"budget";term:string}|null>(null);
@@ -88,9 +86,11 @@ export default function PaidThemes({name,items,offline}:{name:string;items:Sampl
     <h3>Juniper</h3>
     <p>A chat-style shop where customers can search your catalogue, explore categories and compare prices.</p>
     <ul><li>Light and dark appearance</li><li>Mobile shopping layout</li><li>Product photos and USD prices</li></ul>
-    {offline?<strong>Contact for pricing</strong>:
-     <a href="/support/new?topic=juniper-theme" target="_blank" rel="noopener noreferrer">Contact for pricing</a>}
-    <small>Preview only. {offline?"":"Opens a support draft in a new tab. "}Your selected theme stays unchanged.</small>
+    <strong>Test price · USD {(juniperPriceCents/100).toFixed(2)}</strong>
+    {juniperPriceCents===0&&<>
+     <button type="button" className={css.primary} onClick={onUse}>{editing?"Save Juniper & update prompt":"Use Juniper"}</button>
+     <small>Free for testing. No payment required.</small>
+    </>}
    </div>
  </section>
 }
