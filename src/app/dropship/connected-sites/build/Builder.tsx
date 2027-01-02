@@ -58,11 +58,37 @@ export function Handoff(props:Delivery){
   if(props.site&&!props.theme)return <SavedTheme site={props.site}>{t=><Prompts {...props} theme={t??undefined}/>}</SavedTheme>;
   return <Prompts {...props}/>;
 }
+function OpenAssistant({prompt}:{prompt:string}){
+  const [status,setStatus]=useState<"idle"|"copied"|"blocked">("idle");
+  async function copyPrompt(){
+    // Start the write during the click, before the new tab takes focus.
+    try{
+      await navigator.clipboard.writeText(prompt);
+      setStatus("copied");
+    }catch{
+      setStatus("blocked");
+    }
+  }
+  return <>
+    <p>Opening ChatGPT or Claude copies the complete prompt. Paste it into your chat to review it before sending.</p>
+    <div className={css.buttons}>
+      <a href="https://chatgpt.com/" target="_blank" rel="noreferrer" onClick={copyPrompt}>Open ChatGPT ↗</a>
+      <a href="https://claude.ai/" target="_blank" rel="noreferrer" onClick={copyPrompt}>Open Claude ↗</a>
+    </div>
+    <div role="status">
+      {status==="copied"&&"Complete prompt copied. Paste it into your chat."}
+      {status==="blocked"&&"Automatic copy was blocked. Copy the complete prompt below before pasting into your chat."}
+    </div>
+    {status==="blocked"&&<CopyField label="prompt for chat" large value={prompt}/>}
+  </>;
+}
+
 function Prompts({name,country,handle,style="Minimal",preview=false,site,theme,items=[]}:Delivery){
   const url=preview?"https://example.invalid/api/storefront/mcp/"+handle:publicLink(handle);
   const [design,setDesign]=useState<Style>(style);
   const [look,apply]=useState(theme);
   const [updated,notify]=useState(false);
+  const completePrompt=storeBrief(name,country,url,design,look??forStyle(design));
   return <div className={css.handoff}>
     <h3>1. Connect your catalogue</h3>
     <CopyField label="MCP link" value={url}/>
@@ -74,7 +100,7 @@ function Prompts({name,country,handle,style="Minimal",preview=false,site,theme,i
        apply(t);notify(true);
      }}/>
     {updated&&<p role="status">Prompt updated. Paste it in your original AI conversation to redesign the website. Your MCP link stays the same.</p>}
-    <CopyField key={JSON.stringify(look)+design} label="complete prompt" large value={storeBrief(name,country,url,design,look)}/>
+    <CopyField key={JSON.stringify(look)+design} label="complete prompt" large value={completePrompt}/>
     <details><summary>Copy the theme or website instructions separately</summary>
     <CopyField label="theme prompt" value={themePrompt(look??forStyle(design),url)}/>
     <label>Prompt style<select value={design} onChange={e=>setDesign(e.target.value as Style)}>{styles.map(s=><option key={s}>{s}</option>)}</select></label>
@@ -85,8 +111,7 @@ function Prompts({name,country,handle,style="Minimal",preview=false,site,theme,i
     <p>Select the connector in your chat, paste the prompt and review the plan. Checkout is simulated. A gateway sandbox requires separate approval and setup. Real payments and order submission stay off.</p>
     <h3>4. Check before publishing</h3>
     <p>In your website editor, compare products and USD prices with this catalogue. Test mobile navigation and the simulated cart. Publish there only when ready. Sharing the catalogue does not publish a website.</p>
-    {!preview&&<div className={css.buttons}><a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT ↗</a>
-      <a href="https://claude.ai/" target="_blank" rel="noreferrer">Open Claude ↗</a></div>}
+    {!preview&&<OpenAssistant key={completePrompt} prompt={completePrompt}/>}
   </div>;
 }
 
