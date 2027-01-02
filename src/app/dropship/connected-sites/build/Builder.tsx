@@ -4,7 +4,7 @@ import {SellingCountry} from "@/components/country/country-picker";
 import {useState,useRef,useLayoutEffect} from "react";
 import {destinations,needsPostcode,validPostcode} from "@/lib/shipping-parcel";
 import {publicLink,storeBrief,styles,type Style} from "@/lib/mcp-brief";
-import {calculate,feeBp,validTarget,type Market,type Offer,type Created,type RequestPlan,type Selection} from "@/lib/mcp-pricing";
+import {calculate,quoteInput,type PriceInput,feeBp,validTarget,type Market,type Offer,type Created,type RequestPlan,type Selection} from "@/lib/mcp-pricing";
 import {ThemeBank,themeRPC,SavedTheme} from "./ThemeBank";
 import {type Theme,type Sample,forStyle,themePrompt} from "@/lib/theme-bank";
 import css from "./Builder.module.css";
@@ -128,7 +128,7 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
   const [phase,advance]=useState<"products"|"themes"|"review">("products");
   const [checkedAt,setCheckedAt]=useState("");
   const [offers,setOffers]=useState<Offer[]|null>(null);
-  const [bulk,setBulk]=useState("30"),[targets,setTargets]=useState<Record<string,string>>({});
+  const [bulk,setBulk]=useState("30"),[targets,setTargets]=useState<Record<string,PriceInput>>({});
   const [query,setQuery]=useState(""),[only,setOnly]=useState(false);
   const [shared,consent]=useState(false),[busy,wait]=useState(false),[error,warn]=useState("");
   const [pricedOnly,setPricedOnly]=useState(false);
@@ -152,8 +152,9 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
   const selected:Selection[]=[];
   for(const item of offers??[]){
     if(!Object.hasOwn(targets,item.id))continue;
-    const target=Number(targets[item.id]);
-    const price=calculate(item,target);
+    const input=targets[item.id];
+    const target=typeof input==="string"?Number(input):null;
+    const price=quoteInput(item,input);
     if(price)selected.push({id:item.id,target,price:price.price,cost:price.cost});
   }
   const visible=offers?.filter(i=>(!pricedOnly||!!calculate(i,15))&&(!only||Object.hasOwn(targets,i.id))&&
@@ -167,11 +168,11 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
   function fixMargin(){
     const first=chosen.find(i=>!byId.has(i.id));
     if(!first)return;
-    setOnly(true);setPricedOnly(false);setQuery("");setFocusMargin(first.id);
+    setOnly(true);setPricedOnly(false);setQuery("");setFocusMargin((typeof targets[first.id]==="string"?"margin-":"retail-")+first.id);
   }
   useLayoutEffect(()=>{
     if(!focusMargin)return;
-    jump(document.getElementById("margin-"+focusMargin));
+    jump(document.getElementById(focusMargin));
     setFocusMargin("");
   },[focusMargin]);
   function showSelection(){
@@ -185,8 +186,8 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
     else if(previousStep.current!==step||created)jump(top.current);
     previousStep.current=step;
   },[step,error,created]);
-  function update(next:Record<string,string>){setTargets(next);consent(false);warn("")}
-  function change(id:string,value?:string){
+  function update(next:Record<string,PriceInput>){setTargets(next);consent(false);warn("")}
+  function change(id:string,value?:PriceInput){
     const next={...targets};
     if(value===undefined)delete next[id];else next[id]=value;
     update(next);
@@ -235,7 +236,7 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
       <form className={css.panel} onSubmit={e=>{e.preventDefault();void load()}}>
         <h2>Where will you sell?</h2>
         <p>We’ll check delivery and calculate USD prices for items in My Products. Nothing is shared until you create a link.</p>
-        {count>0&&<p className={css.note}>We’ll recheck your {count} selected {count===1?"product":"products"} and keep margins for eligible items.</p>}
+        {count>0&&<p className={css.note}>We’ll recheck your {count} selected {count===1?"product":"products"} and keep your pricing choices for eligible items.</p>}
         <div className={css.fields}>
         <div><label htmlFor="mcp-country">Selling country</label>
           <SellingCountry id="mcp-country" codes={destinations} value={country} onChange={code=>{setCountry(code);setPostcode("")}}/>
@@ -248,7 +249,7 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
         <button className={css.primary} disabled={!valid} type="submit">{busy?"Checking delivery…":"Choose products →"}</button>
       </form>
       <aside className={css.info}><small>CHATGPT  /  CLAUDE</small><h2>Build your store with AI</h2>
-        <p>Choose products and set your margins. Your AI tool sees retail prices and product details. Your costs stay private.</p>
+        <p>Choose products and set retail prices or margins. Your AI tool sees retail prices and product details. Your costs stay private.</p>
         <hr/><strong>What you’ll get</strong>
         <ul><li>A read-only catalogue link</li><li>50 free themes and paid theme previews</li><li>A complete website prompt in your chosen style</li><li>A plan for a cart and simulated checkout</li></ul>
       </aside>
@@ -277,12 +278,15 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
             }}>Deselect results</button>
           </div>}
           {!offers.length?<p>No eligible single-unit products. {!preview&&<a href="/dropship/pushed?tab=import">Review My Products</a>}</p>:!visible.length?<p>No products match this view.</p>:null}
-          {visible.length>0&&<p>Choose products for your website, then adjust each margin. Prices are in USD per item and include delivery to {names.of(country)}.</p>}
+          {visible.length>0&&<p>Choose products for your website, then edit either the retail price or the margin. Prices are in USD per item and include delivery to {names.of(country)}.</p>}
           <div className={css.cards}>
           {visible.map(item=>{
             const checked=Object.hasOwn(targets,item.id);
-            const target=checked?targets[item.id]:bulk;
-            const quote=calculate(item,Number(target));
+            const input=checked?targets[item.id]:bulk;
+            const quote=quoteInput(item,input);
+            const manual=typeof input!=="string";
+            const retail=manual?input.retail:quote?(quote.price/100).toFixed(2):"";
+            const target=manual?(quote?(100*quote.profit/quote.price).toFixed(2):""):input;
             const available=!!calculate(item,15);
             return <article className={css.product} key={item.id} data-selected={checked}>
               <label className={css.photo} htmlFor={"pick-"+item.id}>
@@ -295,13 +299,15 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
               </div>
               {!available?<p>Unavailable for this market. Check stock and shipping.</p>:<>
                 <div className={css.figures}>
-                  <span>Retail price<b>{quote?usd(quote.price):"—"}</b></span>
+                  <label>Retail price ($)<input id={"retail-"+item.id} inputMode="decimal" aria-label={"Retail price in USD for "+item.title}
+                    value={retail} aria-invalid={checked&&manual&&!quote} disabled={!checked}
+                    onChange={e=>change(item.id,{retail:e.target.value})}/></label>
                   <span>Est. profit<b>{quote?usd(quote.profit):"—"}</b></span>
                   <span>Delivered cost<b>{usd(item.goodsCents+item.handlingCents+item.delivery!)}</b></span>
-                  <label>Margin %<input type="number" min={15} max={70} step={1} id={"margin-"+item.id} inputMode="numeric" aria-label={"Margin for "+item.title} value={target}
-                    aria-invalid={checked&&!quote} disabled={!checked} onChange={e=>change(item.id,e.target.value)}/></label>
+                  <label>Margin %<input type="number" min={15} max={70} step={manual?"any":1} id={"margin-"+item.id} inputMode="numeric" aria-label={"Margin for "+item.title} value={target}
+                    aria-invalid={checked&&!manual&&!quote} disabled={!checked} onChange={e=>change(item.id,e.target.value)}/></label>
                 </div>
-                {checked&&!quote&&<p role="alert">Use a whole margin from 15% to 70% within the price limit.</p>}
+                {checked&&!quote&&<p role="alert">{manual?"Enter a USD price with up to two decimals that leaves a 15% to 70% margin after fees.":"Enter a whole margin from 15% to 70% within the price limit."}</p>}
                 <dl className={css.costs}>
                   <div><dt>Goods</dt><dd>{usd(item.goodsCents)}</dd></div>
                   <div><dt>Handling</dt><dd>{usd(item.handlingCents)}</dd></div>
@@ -320,14 +326,14 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
           </div>
           {offers.length>0&&<div className={css.quick}>
             <strong>{count} selected</strong>
-            <button onClick={()=>invalid&&bulkValid?fixMargin():jump(review.current)}>{!bulkValid?"Set margin ↓":invalid?"Fix margins":count?"Review prices ↓":"Set margin ↓"}</button>
+            <button onClick={()=>invalid&&bulkValid?fixMargin():jump(review.current)}>{!bulkValid?"Set margin ↓":invalid?"Fix prices":count?"Review prices ↓":"Set margin ↓"}</button>
           </div>}
         </section>
         <aside ref={review} tabIndex={-1} aria-label="Review products" className={css.panel}>
           <h2>{count} of {offers.length} selected</h2>
           <small>Margin is your share of the retail price after goods, handling, delivery and an estimated 3% fee. Taxes are excluded.</small>
           <label>Default margin (%)<input type="number" min={15} max={70} aria-invalid={!bulkValid} value={bulk} onChange={e=>{setBulk(e.target.value);consent(false)}}/></label>
-          <small>New selections use this margin. Apply it below to replace individual margins, including filtered items.</small>
+          <small>New selections use this margin. Apply it below to replace individual prices and margins, including filtered items.</small>
           <button disabled={!count||!validTarget(Number(bulk))} onClick={()=>update(Object.fromEntries(Object.keys(targets).map(id=>[id,bulk])))}>Apply to selected</button>
           {!validTarget(Number(bulk))&&<p>Use a whole percentage from 15 to 70.</p>}
           <hr/>
@@ -335,9 +341,9 @@ export default function Builder({loadAction,createAction,preview=false,links}:Pr
             <div className={css.row}><strong>Retail prices · USD</strong><button onClick={showSelection}>Edit selection</button></div>
             <ul>{chosen.map(i=>{
               const price=byId.get(i.id);
-              return <li key={i.id}><span>{i.title}</span><b>{price?usd(price):"Check margin"}</b></li>
+              return <li key={i.id}><span>{i.title}</span><b>{price?usd(price):"Check price"}</b></li>
             })}</ul>
-            {invalid>0&&<p role="alert">Correct {invalid} invalid {invalid===1?"margin":"margins"} before sharing. <button type="button" onClick={fixMargin}>Go to invalid margin</button></p>}
+            {invalid>0&&<p role="alert">Correct {invalid} invalid {invalid===1?"price":"prices"} before sharing. <button type="button" onClick={fixMargin}>Go to invalid price</button></p>}
           </div>:<button onClick={()=>jump(list.current)}>Choose items from My Products ↑</button>}
           {count>0&&<p className={css.note}><strong>{market.name} · {names.of(country)} · USD</strong><br/>{count} {count===1?"item":"items"} selected{count>visible.filter(i=>Object.hasOwn(targets,i.id)).length?" including items outside this filter":""}. Next, preview your selection in the Theme Bank.</p>}
           <button type="button" className={css.primary} disabled={!count||!!invalid||!bulkValid}
