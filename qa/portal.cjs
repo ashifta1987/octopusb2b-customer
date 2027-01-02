@@ -27,6 +27,28 @@ const assert = require('node:assert/strict');
       const errors=[];
       page.on('pageerror',error=>errors.push([error.name,error.message.slice(0,180)]));
       const base=process.env.BASE_URL||'https://app.octopusb2b.com';
+      if(engine === 'chrome'){
+        const builder = '/dropship/connected-sites/build';
+        const start = await page.request.get(base+builder+'?next=/dashboard&start=1',{maxRedirects:0});
+        assert.equal(start.status(),303);
+        const expected = new URL('/sign-in',base);
+        expected.searchParams.set('from','website');
+        expected.searchParams.set('next',builder);
+        assert.equal(new URL(start.headers().location,base).href,expected.href);
+        if(process.env.BASE_URL){
+          await page.goto(base+builder);
+        }else{
+          await page.goto('https://www.hostoctopus.com/',{waitUntil:'domcontentloaded'});
+          const banner = page.getByRole('link',{name:'Build my store',exact:true});
+          assert.equal(await banner.getAttribute('href'),base+builder);
+          await banner.click();
+        }
+        await page.waitForURL(expected.href);
+        await page.getByRole('button',{name:/Continue with Google/}).waitFor();
+        await page.getByText('MCP AI Store Builder',{exact:true}).waitFor();
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        console.log('Signed-out Build my store passed',width,expected.pathname,expected.searchParams.get('next'));
+      }
       if(width===1440){
         const expected=new Map([
           ['sign-in','/'],['performance','/'],['octo','/'],['orders','/'],['cart','/'],['dashboard','/'],
