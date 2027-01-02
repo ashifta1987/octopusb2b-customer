@@ -33,8 +33,8 @@ async function catalogue(m:Market,selection?:Set<string>) {
     }
   }
   const rows:Offer[]=inventory.products.filter(x=>wanted(x.id)).map(
-    ({id,title,category,image,goodsCents,handlingCents})=>({
-      id,title,category,image,goodsCents,handlingCents,delivery:rates.get(id)??null
+    ({id,title,category,image,goodsCents,handlingCents,units,warehouse})=>({
+      id,title,category,image,goodsCents,handlingCents,units,warehouse,delivery:rates.get(id)??null
     }));
   return {db,rows};
 }
