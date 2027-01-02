@@ -64,8 +64,8 @@ begin
 end $$;
 create trigger archive_guard before update on public.dropship_stores for each row execute function store_studio.guard_original_archive();
 
-create function public.ds_original_action(p_id uuid,p_revision bigint,p_action text,p_code text)
-returns jsonb language plpgsql security definer set search_path='' as $$
+create or replace function public.ds_original_action(p_id uuid,p_revision bigint,p_action text,p_code text)
+returns jsonb language plpgsql security definer set search_path='' as $
 declare o uuid:=public.ds_org_read(); s public.dropship_stores%rowtype;
 begin
  perform public.ds_feature_guard('stores');
@@ -77,10 +77,19 @@ begin
   perform public.ds_store_unpublish();
  elsif s.published is not null then raise exception 'STORE_CHANGED';
  elsif p_action='erase' and s.is_archived and p_code=left(p_id::text,8) then
-  delete from store_studio.builder_snapshots where org=o;
-  delete from store_studio.history where org=o;
-  delete from store_studio.daily_traffic where org=o;
-  delete from public.dropship_stores where org_id=o and original_id=p_id;
+  with removed as (
+    delete from public.dropship_stores
+     where org_id=o and original_id=p_id and revision=p_revision and is_archived and published is null
+     returning org_id
+  ), snapshots as (
+    delete from store_studio.builder_snapshots h using removed r where h.org=r.org_id
+  ), versions as (
+    delete from store_studio.history h using removed r where h.org=r.org_id
+  ), traffic as (
+    delete from store_studio.daily_traffic h using removed r where h.org=r.org_id
+  )
+  select org_id into o from removed;
+  if not found then raise exception 'STORE_CHANGED'; end if;
   perform public.write_audit('ds_store.erased','dropship_stores',p_id::text,jsonb_build_object('revision',p_revision));
   return jsonb_build_object('deleted',true);
  elsif not ((p_action='archive' and not s.is_archived) or (p_action='restore' and s.is_archived)) or p_action is null then
@@ -88,6 +97,6 @@ begin
  end if;
  update public.dropship_stores set is_archived=(p_action='archive'), revision=revision+1 where org_id=o and original_id=p_id returning * into s;
  return jsonb_build_object('revision',s.revision,'archived',s.is_archived,'published',s.published is not null);
-end $$;
+end $;
 revoke all on function public.ds_original_action(uuid,bigint,text,text) from public,anon,authenticated,service_role;
 grant execute on function public.ds_original_action(uuid,bigint,text,text) to authenticated;
