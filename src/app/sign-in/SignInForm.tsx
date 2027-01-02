@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { priceCheckerReturn } from "@/lib/price-checker-return";
 import type { entryContext } from "./entry";
 import Image from "next/image";
@@ -33,9 +33,10 @@ const googleButton =
   "hover:bg-[#F8F9FB] enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
 export function SignInForm({entry, googleOnly=false, resume=null}: {entry: ReturnType<typeof entryContext>; googleOnly?: boolean; resume?: string | null}) {
+  const verifying = useRef(false);
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"google" | "email" | null>(null);
+  const [busy, setBusy] = useState<"google" | "email" | "verify" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [redirectTo, setRedirectTo] = useState<string | undefined>();
 
@@ -70,11 +71,56 @@ export function SignInForm({entry, googleOnly=false, resume=null}: {entry: Retur
 
   useEffect(() => {
     function restore(event: PageTransitionEvent) {
-      if (event.persisted) setBusy(null);
+      if (event.persisted) {
+        verifying.current = false;
+        setBusy(null);
+      }
     }
     window.addEventListener("pageshow", restore);
     return () => window.removeEventListener("pageshow", restore);
   }, []);
+
+  async function verifyEmail(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sentTo || !redirectTo || busy || verifying.current) return;
+    const form = event.currentTarget;
+    const token = String(new FormData(form).get("otp") ?? "").trim();
+    if (!/^\d{6,10}$/.test(token)) {
+      setError("Enter the full numeric code from your latest email.");
+      return;
+    }
+    verifying.current = true;
+    setBusy("verify");
+    setError(null);
+    try {
+      const response = await fetch(redirectTo, {
+        method: "POST", mode: "same-origin", redirect: "error",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: sentTo, token }),
+      });
+      if (response.ok) {
+        const { next } = await response.json();
+        if (typeof next === "string" && next.startsWith("/") &&
+            new URL(next, window.location.origin).origin === window.location.origin) {
+          form.reset();
+          window.location.replace(next);
+          return;
+        }
+      }
+      if (response.status === 401) {
+        form.reset();
+        setError("That code is invalid or expired. Try the latest code or request a new email.");
+      } else if (response.status === 429) {
+        setError("Too many attempts. Wait a moment before trying again.");
+      } else {
+        setError("We couldn’t verify your code. Try again or use the link in your email.");
+      }
+    } catch {
+      setError("Check your connection and try again, or use the link in your email.");
+    }
+    verifying.current = false;
+    setBusy(null);
+  }
 
   async function google() {
     setError(null);
@@ -162,20 +208,27 @@ export function SignInForm({entry, googleOnly=false, resume=null}: {entry: Retur
         )}
 
         {sentTo ? (
-          /* Naming the address is the point: a typo is the usual reason a link
-           never arrives, and the old screen gave no way to notice or retry. */
-          <div role="status">
-            <div className="rounded-card border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3.5 text-[13.5px] leading-5 text-[#166534]">
-              <strong className="font-semibold">Check your inbox.</strong> A sign-in link is on its way to{" "}
-              <span className="font-semibold break-all">{sentTo}</span>. Open the newest link in this browser
-              on this device.
-            </div>
-            <button
-              type="button"
-              onClick={() => setSentTo(null)}
-              className="mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary hover:text-primary-hover"
-            >
-              Use a different address
+          <div>
+            <p role="status" className="mb-4 text-sm leading-5 text-slate-700">
+              Enter the code sent to <strong className="break-all">{sentTo}</strong> or open
+              the sign-in link in the same browser on this device. Use the newest email.
+            </p>
+            <form method="post" onSubmit={verifyEmail} aria-busy={busy === "verify"} autoComplete="off">
+              <label htmlFor="otp" className="mb-1.5 block text-sm font-semibold text-heading">
+                Email code
+              </label>
+              <input id="otp" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code"
+                required autoFocus readOnly={busy !== null} spellCheck={false}
+                className="min-h-12 w-full rounded-control border border-slate-300 px-3 py-2 text-base tracking-widest focus:border-primary" />
+              <button type="submit" disabled={busy !== null || !redirectTo}
+                className="mt-4 min-h-12 w-full rounded-full bg-navy px-4 py-3 font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
+                {busy === "verify" ? "Verifying…" : "Verify and sign in"}
+              </button>
+            </form>
+            <button type="button" disabled={busy !== null}
+              onClick={() => { setSentTo(null); setError(null); }}
+              className="mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary hover:text-primary-hover">
+              Change address or request a new email
             </button>
           </div>
         ) : (
@@ -223,7 +276,7 @@ export function SignInForm({entry, googleOnly=false, resume=null}: {entry: Retur
                 disabled={busy !== null || !redirectTo}
                 className="mt-4 flex w-full items-center justify-center min-h-12! rounded-full bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {busy === "email" ? "Sending…" : "Email me a sign-in link"}
+                {busy === "email" ? "Sending…" : "Email me a code and link"}
               </button>
             </form></>}
           </>

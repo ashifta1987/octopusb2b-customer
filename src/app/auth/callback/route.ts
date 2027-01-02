@@ -70,6 +70,45 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
+async function finishSignIn(supabase: Awaited<ReturnType<typeof createClient>>, next: string) {
+  const {data:level,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(levelError || (level.nextLevel==="aal2" && level.currentLevel!=="aal2")){
+    return "/verify-account?next=" + encodeURIComponent(next);
+  }
+  if(!await recordBrowser())console.error("[security] Sign-in history unavailable");
+  const invitation = await ensureAccount(supabase);
+  return invitation ?? next;
+}
+
+// An email OTP is a different proof from the PKCE code in the link.
+// Only accept same-origin JSON and keep both the address and OTP out of URLs.
+export async function POST(request: Request) {
+  const fail = (status: number) => NextResponse.json({ ok: false }, { status });
+  if (request.headers.get("origin") !== siteOrigin(request) ||
+      request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") {
+    return fail(403);
+  }
+  const body = await request.json().catch(() => null);
+  if (typeof body?.email !== "string" || !body.email.trim() || body.email.length > 320 ||
+      typeof body.token !== "string" || !/^\d{6,10}$/.test(body.token)) return fail(400);
+
+  const next = destination(safeNext(new URL(request.url).searchParams.get("next")));
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: body.email.trim(), token: body.token, type: "email",
+    });
+    if (error?.status === 429) return fail(429);
+    if (error && (error.status ?? 0) >= 500) return fail(503);
+    if (error || !data?.session) return fail(401);
+    return NextResponse.json({ next: await finishSignIn(supabase, next) }, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch {
+    return fail(503);
+  }
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const origin = siteOrigin(request);
@@ -80,13 +119,7 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      const {data:level,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if(levelError || (level.nextLevel==="aal2" && level.currentLevel!=="aal2")){
-        return NextResponse.redirect(origin+"/verify-account?next="+encodeURIComponent(next));
-      }
-      if(!await recordBrowser())console.error("[security] Sign-in history unavailable");
-      const invitation = await ensureAccount(supabase);
-      return NextResponse.redirect(`${origin}${invitation ?? next}`);
+      return NextResponse.redirect(origin + await finishSignIn(supabase, next));
     }
     console.error("[auth/callback] code exchange failed:", error.message);
     return NextResponse.redirect(signInRetry(origin, next, error.message));
