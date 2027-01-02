@@ -222,3 +222,13 @@
 .warehouse li{display:flex;align-items:center;gap:8px}
 .warehouse svg{flex:none}
 .warehouse li[data-confirmed=true]{color:#086649}
+
+.jShop{min-width:0;display:grid;align-content:start;gap:14px}
+.bank .jSource{display:grid;gap:6px;font-size:14px;min-width:0}
+.bank .jSource select{width:100%;max-width:100%;min-width:0;margin:0;text-overflow:ellipsis;padding-right:24px}
+.jStatus{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px 16px;border-bottom:1px solid var(--edge);font-size:13px;color:var(--soft);background:var(--rail)}
+.jStatus span{flex:1 1 130px;overflow-wrap:anywhere}
+.jEngine{font:600 13px/1.4 system-ui,sans-serif;color:var(--action)}
+.jPanel,.jBody,.jResults,.jItem,.jItem span,.jWelcome{min-width:0;overflow-wrap:anywhere}
+.jBody{grid-template-columns:minmax(0,1fr)}
+.jShop .jBar input{flex:1 1 100px}
